@@ -5,7 +5,7 @@ document.addEventListener('DOMContentLoaded', function () {
     // Dashboard release version, shown in the info line. The wrapper page
     // (src/pages/index.astro) parses this exact
     // line at build time for the JSON-LD softwareVersion: keep the format.
-    const DASHBOARD_VERSION = '3.2.1';
+    const DASHBOARD_VERSION = '3.2.2';
     const FALLBACK_JSON_URL = 'https://raw.githubusercontent.com/stakemap-sol/Solana-Stake-Pools-Research/main/stakepool-data/mainnet-beta/820/mainnet-beta-4.json';
     const MANIFEST_URL = 'https://raw.githubusercontent.com/stakemap-sol/Solana-Stake-Pools-Research/main/stakepool-data/mainnet-beta/manifest.json';
     // Phase 3: R2 live data endpoints. The manifest may carry live_data_url and
@@ -3578,6 +3578,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 validators: totals.validator_count || 0
             },
             __snapshot_source_url: epochEntry.snapshot_source_url || '',
+            __corrections_url: epochEntry.corrections_url || '',
             metadata: {
                 epoch: epochEntry.epoch,
                 timestamp_utc: epochEntry.snapshot_timestamp_utc,
@@ -3589,6 +3590,85 @@ document.addEventListener('DOMContentLoaded', function () {
         };
     }
     
+    // ---------- the past of registry rows that were found late ----------
+    // Some stake was recorded under another row before its own row joined the
+    // registry. The data repository keeps the corrected past of such a row
+    // in history-corrections/<ROW>.json. The aggregated history and the files
+    // of the validators are built with it, the published snapshots stay as
+    // they were recorded. So when the history names a row for an epoch and
+    // the snapshot of that epoch does not know it, the stake of the row is
+    // moved out of its old place here, before any view reads the snapshot.
+    // An entry of the history can also point to one file with every
+    // correction of its epoch (corrections_url).
+    const CORRECTIONS_BASE_URL = MANIFEST_URL.replace(/stakepool-data\/.*$/, 'history-corrections/');
+    const CORRECTIONS_TIMEOUT_MS = 15000;
+    const correctionFiles = new Map();
+    function loadCorrectionFile(url) {
+        if (!correctionFiles.has(url)) {
+            correctionFiles.set(url, fetchWithTimeout(url, { cache: 'default' }, CORRECTIONS_TIMEOUT_MS)
+                .then((r) => {
+                    if (!r.ok) throw new Error('status ' + r.status);
+                    return r.json();
+                })
+                .catch((err) => {
+                    // The next epoch asks again; this one is shown as it was recorded.
+                    console.warn('[stake-dashboard] correction not loaded: ' + url + ' (' + (err && err.message) + ')');
+                    correctionFiles.delete(url);
+                    return null;
+                }));
+        }
+        return correctionFiles.get(url);
+    }
+    // Moves the stake of one row inside a snapshot. byVote: vote account ->
+    // [active, activating, deactivating, stake accounts].
+    function moveStakeToRow(snapshot, row, from, after, byVote) {
+        const defs = snapshot.pool_definitions;
+        const at = defs.findIndex((d) => d.short_name === after);
+        defs.splice(at < 0 ? defs.length : at + 1, 0, row);
+        snapshot.validators.forEach((v) => {
+            const move = v && v.info ? byVote[v.info.vote_pubkey] : null;
+            const pools = v && v.aggregations ? v.aggregations.by_pool : null;
+            if (!move || !Array.isArray(pools)) return;
+            const source = pools.find((p) => p && p.name === from);
+            // A move that does not fit what was recorded is left out.
+            if (!source || source.active_lamports < move[0] || source.activating_lamports < move[1] ||
+                source.deactivating_lamports < move[2] || source.count < move[3]) return;
+            source.active_lamports -= move[0];
+            source.activating_lamports -= move[1];
+            source.deactivating_lamports -= move[2];
+            source.count -= move[3];
+            if (!source.count) pools.splice(pools.indexOf(source), 1);
+            pools.push({
+                name: row.short_name,
+                count: move[3],
+                active_lamports: move[0],
+                activating_lamports: move[1],
+                deactivating_lamports: move[2],
+                authority_keys: row.public_key ? [row.public_key] : []
+            });
+            // The sums by group were made before the move; views count them from by_pool.
+            delete v.aggregations.by_group;
+        });
+    }
+    async function correctSnapshot(snapshot, epoch, historyEntry) {
+        if (!snapshot || !Array.isArray(snapshot.pool_definitions) || !Array.isArray(snapshot.validators)) return;
+        const known = new Set(snapshot.pool_definitions.map((d) => d && d.short_name));
+        const missing = (historyEntry.pool_definitions || []).filter((d) => d && d.short_name && !known.has(d.short_name));
+        if (!missing.length) return;
+        let parts;
+        if (historyEntry.__corrections_url) {
+            const all = await loadCorrectionFile(historyEntry.__corrections_url);
+            parts = ((all && all.rows) || []).map((p) => ({ row: p.row, from: p.from, after: p.after, byVote: p.stake }));
+        } else {
+            const files = await Promise.all(missing.map((d) =>
+                loadCorrectionFile(CORRECTIONS_BASE_URL + encodeURIComponent(d.short_name) + '.json')));
+            parts = files.filter(Boolean).map((f) => ({ row: f.row, from: f.from, after: f.after, byVote: (f.epochs || {})[String(epoch)] }));
+        }
+        parts.forEach((p) => {
+            if (p.row && p.byVote && !known.has(p.row.short_name)) moveStakeToRow(snapshot, p.row, p.from, p.after, p.byVote);
+        });
+    }
+
     // Lazy-load the full per-epoch snapshot for a given epoch. Used when user
     // opens an old epoch on a pool detail page - the validators table needs real
     // per-validator stake data which pseudo-snapshots cannot provide.
@@ -3628,6 +3708,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 throw new Error(`Failed to load full snapshot: ${response.status}`);
             }
             const fullData = await response.json();
+            await correctSnapshot(fullData, epoch, epochData);
             fullEpochCache.set(epoch, fullData);
             pseudoEpochStash.set(epoch, epochData);
             // Also replace pseudo entry in epochMap so future reads hit full data
@@ -7703,7 +7784,10 @@ document.addEventListener('DOMContentLoaded', function () {
             const sortedEpochs = Array.from(epochMap.keys()).sort((a, b) => Number(a) - Number(b));
             
             sortedEpochs.forEach(epochNum => {
-                const epochData = epochMap.get(epochNum);
+                // A past epoch always counts from the history, also while its
+                // full snapshot is open: the line of a chart stays the same
+                // whichever epoch is selected.
+                const epochData = pseudoEpochStash.get(epochNum) || epochMap.get(epochNum);
                 if (!epochData) return;
                 
                 const validators = epochData.validators || (epochData.data && epochData.data.validators) || [];
