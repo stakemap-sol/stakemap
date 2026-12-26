@@ -159,7 +159,7 @@
     .total-stake-item .icon { font-size: 26px; line-height: 1; color: var(--header-color); }
     .total-stake-item .stake-info .value { font-size: 20px; font-weight: 700; }
     .total-stake-item .stake-info .label { font-size: 13px; color: var(--secondary-text-color); }
-    #total-stake-icon { color: #9945FF; } #total-validators-icon { color: #0d6efd; } #activating-stake-icon { color: #28a745; } #deactivating-stake-icon { color: #dc3545; }
+    #total-stake-icon { color: #9945FF; } #total-validators-icon { color: #0d6efd; } #activating-stake-icon { color: var(--cv-in, #28a745); } #deactivating-stake-icon { color: #dc3545; }
     
 	/* Маленькі екрани: плитки завжди на всю ширину, один стовпчик */
 	@media (max-width: 560px) { .total-stake-grid { grid-template-columns: 1fr; } }
@@ -457,7 +457,7 @@
     .breakdown-item { display: flex; justify-content: space-between; align-items: center; font-size: 14px; padding: 4px 0; }
     .breakdown-item .label { display: flex; align-items: center; gap: 8px; }
     .breakdown-item .value { font-weight: 500; }
-    .breakdown-item .icon-activating { color: #28a745; }
+    .breakdown-item .icon-activating { color: var(--cv-in, #28a745); }
     .breakdown-item .icon-deactivating { color: #dc3545; }
     .breakdown-item .icon-total-validators { color: #8a63d2; }
     .pool-details{ font-size:14px; color:var(--secondary-text-color); margin-top:0; }
@@ -974,8 +974,8 @@
 }
 .stake-stat.active { color: var(--text-color); }
 .stake-stat.active i { color: #9945FF; }
-.stake-stat.activating { color: #28a745; }
-.stake-stat.activating i { color: #28a745; }
+.stake-stat.activating { color: var(--cv-in, #28a745); }
+.stake-stat.activating i { color: var(--cv-in, #28a745); }
 .stake-stat.deactivating { color: #dc3545; }
 .stake-stat.deactivating i { color: #dc3545; }
 
@@ -1154,7 +1154,7 @@ body.dark-theme-body .pool-tooltip-stat .label {
 }
 
 .pool-tooltip-stat.active .label i { color: #9945FF; }
-.pool-tooltip-stat.activating .label i { color: #28a745; }
+.pool-tooltip-stat.activating .label i { color: var(--cv-in, #28a745); }
 .pool-tooltip-stat.deactivating .label i { color: #dc3545; }
 
 /* No results message */
@@ -1920,7 +1920,7 @@ body:not(.dark-theme) .pool-epoch-loader {
 }
 
 #stake-pool-dashboard .pool-metric-icon.activating {
-	color: #28a745 !important;
+	color: var(--cv-in, #28a745) !important;
 }
 
 #stake-pool-dashboard .pool-metric-icon.deactivating {
@@ -1942,7 +1942,7 @@ body:not(.dark-theme) .pool-epoch-loader {
 }
 
 #stake-pool-dashboard .pool-metric-value.positive {
-	color: #28a745 !important;
+	color: var(--cv-in, #28a745) !important;
 }
 
 #stake-pool-dashboard .pool-metric-value.negative {
@@ -3175,7 +3175,7 @@ body:not(.dark-theme) .pool-epoch-loader {
 }
 
 .pv-arrow-up {
-	color: #28a745;
+	color: var(--cv-in, #28a745);
 }
 
 .pv-arrow-down {
@@ -3189,7 +3189,7 @@ body:not(.dark-theme) .pool-epoch-loader {
 }
 
 .pv-trend-up {
-	color: #28a745;
+	color: var(--cv-in, #28a745);
 }
 
 .pv-trend-down {
@@ -3244,7 +3244,7 @@ body:not(.dark-theme) .pool-epoch-loader {
 }
 
 .pv-value.pv-positive {
-	color: #28a745;
+	color: var(--cv-in, #28a745);
 }
 
 .pv-value.pv-negative {
@@ -3902,7 +3902,7 @@ select#pool-epoch-select option {
 }
 #stake-pool-dashboard .cv-copied-icon {
     display: none;
-    color: #28a745;
+    color: var(--cv-in, #28a745);
 }
 #stake-pool-dashboard .validator-item:hover .cv-copy-icon,
 #stake-pool-dashboard .cv-vrow:hover .cv-copy-icon {
@@ -3948,7 +3948,7 @@ select#pool-epoch-select option {
     color: var(--text-color);
 }
 #stake-pool-dashboard .cv-key.is-copied {
-    color: #28a745;
+    color: var(--cv-in, #28a745);
 }
 #stake-pool-dashboard .cv-key-label {
     font-family: 'Inter', sans-serif;
@@ -4087,7 +4087,7 @@ body:not(.dark-theme-body) #stake-pool-dashboard .cv-client-mark.inv-light img {
     border-style: dashed;
 }
 #stake-pool-dashboard .pool-badge-wrapper.is-activating-only .pool-badge-stake {
-    color: #28a745 !important;
+    color: var(--cv-in, #28a745) !important;
 }
 #stake-pool-dashboard .pool-badge-wrapper.is-exiting .pool-badge-stake {
     color: #dc3545 !important;
@@ -4216,7 +4216,7 @@ body:not(.dark-theme-body) #stake-pool-dashboard .cv-client-mark.inv-light img {
     font-variant-numeric: tabular-nums;
 }
 .cv-flow-val.is-up {
-    color: #28a745;
+    color: var(--cv-in, #28a745);
 }
 .cv-flow-val.is-down {
     color: #dc3545;
@@ -4431,7 +4431,7 @@ body.dark-theme-body .cv-ep-btn {
     font-variant-numeric: tabular-nums;
 }
 .cv-ep-num.is-latest {
-    color: #28a745;
+    color: var(--cv-in, #28a745);
     background: rgba(40, 167, 69, 0.14);
 }
 .cv-ep-num.is-past {
@@ -4492,7 +4492,7 @@ body.dark-theme-body .cv-ep-num.is-past {
     font-size: 12px; font-weight: 600; white-space: nowrap;
 }
 #stake-pool-dashboard .cv-vd-badge.is-inactive { color: #dc3545; background: rgba(220, 53, 69, 0.12); border: 1px solid rgba(220, 53, 69, 0.35); }
-#stake-pool-dashboard .cv-vd-badge.is-new { color: #28a745; background: rgba(40, 167, 69, 0.12); border: 1px solid rgba(40, 167, 69, 0.35); }
+#stake-pool-dashboard .cv-vd-badge.is-new { color: var(--cv-in, #28a745); background: rgba(40, 167, 69, 0.12); border: 1px solid rgba(40, 167, 69, 0.35); }
 #stake-pool-dashboard .cv-vd-keys { display: flex; flex-wrap: wrap; gap: 6px 8px; }
 #stake-pool-dashboard .cv-vd-then { display: flex; flex-wrap: wrap; gap: 6px 10px; }
 #stake-pool-dashboard .cv-vd-then:empty { display: none; }
@@ -4546,7 +4546,7 @@ body.dark-theme-body #stake-pool-dashboard .cv-vd-asof { border-color: #5c4a10; 
 #stake-pool-dashboard .cv-vd-src-name { font-weight: 600; }
 #stake-pool-dashboard .cv-vd-src-cat { font-size: 11px; color: var(--secondary-text-color); }
 #stake-pool-dashboard .cv-vd-muted { color: var(--secondary-text-color); }
-#stake-pool-dashboard .cv-vd-pos { color: #28a745; }
+#stake-pool-dashboard .cv-vd-pos { color: var(--cv-in, #28a745); }
 #stake-pool-dashboard .cv-vd-neg { color: #dc3545; }
 #stake-pool-dashboard .cv-vd-changes-list { display: flex; flex-direction: column; margin-top: 14px; }
 #stake-pool-dashboard .cv-vd-change {
@@ -5452,7 +5452,7 @@ body.dark-theme-body .cv-ep-past {
     text-align: left;
 }
 #stake-pool-dashboard .cv-key.cv-key-name.is-copied {
-    color: #28a745;
+    color: var(--cv-in, #28a745);
 }
 /* The text wraps between words; a single long word (a key) breaks only when
    it cannot fit. "anywhere" would let the name shrink to one letter per line. */
@@ -6275,7 +6275,7 @@ body.dark-theme-body #stake-pool-dashboard .cv-plot:has(> img[data-logo-iso][src
     white-space: nowrap;
 }
 #stake-pool-dashboard .cv-cell-text b.cv-vd-pos {
-    color: #28a745;
+    color: var(--cv-in, #28a745);
 }
 #stake-pool-dashboard .cv-cell-text b.cv-vd-neg {
     color: #dc3545;
@@ -8063,7 +8063,7 @@ body.dark-theme-body #stake-pool-dashboard .validator-stake-stats .stake-stat {
     color: var(--secondary-text-color);
 }
 #stake-pool-dashboard .cv-bubble-chip.is-up b {
-    color: #28a745;
+    color: var(--cv-in, #28a745);
 }
 #stake-pool-dashboard .cv-bubble-chip.is-down b {
     color: #dc3545;
@@ -8995,7 +8995,7 @@ body.dark-theme-body .cv-flow-val.is-down.is-soft {
 }
 #stake-pool-dashboard .cv-state.is-new,
 .pool-tooltip .cv-state.is-new {
-    color: #28a745;
+    color: var(--cv-in, #28a745);
     background: rgba(40, 167, 69, 0.08);
 }
 #stake-pool-dashboard .cv-state.is-leaving,
@@ -9478,5 +9478,33 @@ body.dark-theme-body #stake-pool-dashboard .cv-cell-text b.cv-vd-neg.is-soft {
     /* (the phone card of the validators list is centred, and so is this line) */
     #stake-pool-dashboard .validator-item .validator-main-info > .cv-chipline .cv-age-line {
         justify-content: center;
+    }
+}
+
+/* ==========================================================================
+   v3.2.1
+   ========================================================================== */
+/* Stake that arrives, as text: on the light tiles the green needs to be
+   darker to be read as easily as the red next to it (4.6 : 1). */
+body {
+    --cv-in: #17803a;
+}
+body.dark-theme-body {
+    --cv-in: #28a745;
+}
+/* The four stat cards of the main page: where a card is too narrow for a
+   number with its decimals the short number stands, as on phones (the whole
+   number is in the tooltip). The card is measured, not the screen. */
+@media (min-width: 561px) {
+    #stake-pool-dashboard .total-stake-item {
+        container: cvstat / inline-size;
+    }
+    @container cvstat (max-width: 209px) {
+        #stake-pool-dashboard .cv-num-full {
+            display: none;
+        }
+        #stake-pool-dashboard .cv-num-short {
+            display: inline;
+        }
     }
 }
