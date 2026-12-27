@@ -9626,25 +9626,34 @@ document.addEventListener('DOMContentLoaded', function () {
     }
     // ---------- the testnet node (v3.18.0) ----------
     // The program of the Foundation asks for a good node on testnet as well:
-    // so many good epochs of the last ten. Its epochs have numbers of their own,
-    // so every date is said as a day. outlook = what happens when nothing changes.
+    // so many good epochs of the last ten, or the stake on mainnet goes back.
+    // outlook = null when all is well; "risk" = enough good epochs today and too
+    // few by the day of `stops` when nothing is done before the day of `before`;
+    // "below" = too few already, `back` = when there are enough again. The epochs
+    // of testnet have numbers of their own, so every moment is said as a day.
     const pgDay = ts => new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' }).format(new Date(ts > 1e12 ? ts : ts * 1000));
-    const pgAt = x => (x && x.ts ? 'about ' + pgDay(x.ts) : (x && x.epoch ? 'testnet epoch ' + x.epoch : ''));
+    const pgAt = x => (x && x.ts ? (Math.abs(x.ts * 1000 - Date.now()) > 432e5 ? 'about ' : '') + pgDay(x.ts) : '');
     function pgTestnet(t) {
-        if (!t || !(t.of > 0) || !(t.needed > 0) || t.good === null || t.good === undefined) return null;
+        if (!t || !(t.of > 0) || !(t.needed > 0) || typeof t.good !== 'number') return null;
         const o = t.outlook || null;
-        const short = t.good < t.needed;
+        const ok = !o;
+        const label = o && o.label ? ' ' + escapeHtml(o.label) + '.' : '';
         const count = '<b>' + t.good + ' of the last ' + t.of + ' epochs on testnet</b> were good, ' + t.needed + ' are needed.';
-        const cells = (t.words || []).slice(-t.of).map(([epoch, word]) => '<i class="' + (PG_GOOD.indexOf(word) >= 0 || PG_SOFT.indexOf(word) >= 0 ? 'ok' : 'no') + '" data-cv-tip="' + escapeHtml('Testnet epoch ' + epoch + ': ' + (/^none$/i.test(word) ? 'not counted' : pgWord(word))) + '"></i>').join('');
-        const now = (t.issues || []).length ? ' ' + escapeHtml(pgIssues(t.issues).replace(/^./, c => c.toUpperCase())) + '.' : '';
-        const cause = o && o.label ? ' ' + escapeHtml(o.label) + '.' : now;
-        const stops = o && o.stops ? pgAt(o.stops) : '';
-        const back = o && o.back ? pgAt(o.back) : '';
-        const text = count + (!o && !short ? (t.version ? ' Its node there runs ' + escapeHtml(t.version) + '.' : '')
-            : cause + (short ? (back ? ' In order from the next epoch on, it has ' + t.needed + ' again ' + back + '.' : '')
-                : (stops ? ' If nothing changes, there are fewer than ' + t.needed + ' from ' + stops + ' on, and the stake goes back. An update before that day keeps it.' : '')));
-        return { ok: !o && !short, short, stops, back, html: '<div class="cv-pg-rule cv-pg-testnet ' + (!o && !short ? 'is-ok' : 'is-no') + '">' + pgMark(!o && !short) + '<div><p>' + text + '</p>' + (cells ? '<span class="cv-pg-ten" role="img" aria-label="' + t.good + ' of ' + t.of + ' testnet epochs were good">' + cells + '</span>' : '') + '</div></div>',
-            head: '<b>Testnet: ' + t.good + ' of ' + t.of + ' good epochs</b>, ' + (short || !stops ? 'the Foundation asks for ' + t.needed : 'fewer than ' + t.needed + ' from ' + stops) };
+        let text = count;
+        let head = '';
+        if (t.exempt) text = 'The program sees no good epoch on testnet and counts this validator as in order there.';
+        else if (ok) text += t.good === t.needed ? ' None of the next ones may be missed.' : (t.version ? ' Its node there runs ' + escapeHtml(t.version) + '.' : '');
+        else if (o.level === 'risk') {
+            const last = pgAt(o.before);
+            text += label + (last ? ' An update before ' + last + ' keeps the stake' : ' An update keeps the stake') + (o.stops ? ', without it the program gives nothing from epoch ' + o.stops.epoch + ' on (' + pgAt(o.stops) + ')' : '') + '.';
+            head = '<b>' + (t.version && o.key === 'version' ? 'Testnet node runs ' + escapeHtml(t.version) : 'Testnet node') + '</b>, ' + (last ? 'to be updated before ' + last : 'an update is needed');
+        } else {
+            text += label + (o.back ? ' In order from the next epoch on, it has ' + t.needed + ' again ' + pgAt(o.back) + ', for epoch ' + o.back.epoch + ' on mainnet.' : '');
+            head = '<b>Testnet: ' + t.good + ' of ' + t.of + ' good epochs</b>, the Foundation asks for ' + t.needed;
+        }
+        const cells = t.exempt ? '' : (t.words || []).slice(-t.of).map(([epoch, word]) => '<i class="' + (PG_GOOD.indexOf(word) >= 0 || PG_SOFT.indexOf(word) >= 0 ? 'ok' : 'no') + '" data-cv-tip="' + escapeHtml('Testnet epoch ' + epoch + ': ' + (/^none$/i.test(word) ? 'not counted' : pgWord(word))) + '"></i>').join('');
+        return { ok, level: o ? o.level : '', outlook: o, head,
+            html: '<div class="cv-pg-rule cv-pg-testnet ' + (ok ? 'is-ok' : 'is-no') + '">' + pgMark(ok) + '<div><p>' + text + '</p>' + (cells ? '<span class="cv-pg-ten" role="img" aria-label="' + t.good + ' of ' + t.of + ' testnet epochs were good">' + cells + '</span>' : '') + '</div></div>' };
     }
 
     // Every card: pill = [good | bad | mute, words], sum = [stake now, its plan in words], next = what comes, ahead = the line for the head of the page.
@@ -9695,7 +9704,7 @@ document.addEventListener('DOMContentLoaded', function () {
             const out = { pill: [none ? 'bad' : 'good', rec.label], plan: none ? '' : 'target ' + shortSol(lamportsToSol(rec.target)), parts: pgParts(rec.parts, true), next: '', ahead: null };
             if (none || (rec.issues || []).length) out.why = (none ? 'Nothing for epoch ' : 'Epoch ') + rec.epoch + ((rec.issues || []).length ? ': ' + pgIssues(rec.issues) : '');
             const v = r.live && r.version ? cvVersionAhead(r.version) : null;
-            if (r.live && r.now > 1e11 && v && !v.ok) {
+            if (r.live && r.now > 1e11 && v && !v.ok && !none) {
                 out.expect = { delta: -r.now, cond: v.now ? 'while it runs ' + escapeHtml(v.version) : 'if it still runs ' + escapeHtml(v.version) + ' in epoch ' + v.epoch,
                     why: 'Below the minimum the program gives nothing for the epoch, and comes back after the update' };
             } else if (r.live && pgGap(r.now, rec.target || 0)) {
@@ -9716,7 +9725,11 @@ document.addEventListener('DOMContentLoaded', function () {
                 out.next += tn.html;
                 if (!tn.ok) {
                     out.also = { ok: false, text: tn.head };
-                    if (!out.expect && r.now > 1e11 && !none) out.expect = { delta: -r.now, cond: 'if its testnet node stays as it is', why: 'With fewer than ' + r.testnet.needed + ' good epochs there the program gives nothing on mainnet' + (tn.stops ? ', from ' + tn.stops + ' on' : '') };
+                    const from = (tn.outlook.stops || {}).epoch;
+                    if (!none && r.now > 1e11 && !(out.expect && out.expect.cond)) {
+                        if (tn.level === 'below') out.expect = { delta: -r.now, why: (from ? 'From epoch ' + from + ' on the' : 'The') + ' program gives nothing: fewer than ' + r.testnet.needed + ' good epochs on testnet' };
+                        else out.expect = { delta: -r.now, cond: 'if its testnet node is not updated' + (tn.outlook.before ? ' before ' + pgAt(tn.outlook.before) : ''), why: (from ? 'From epoch ' + from + ' on the' : 'The') + ' program would give nothing, and it comes back after ' + r.testnet.needed + ' good epochs there' };
+                    }
                 }
             }
             // What an outage costs: the rule counts the skipped blocks of five epochs.
@@ -9989,30 +10002,34 @@ document.addEventListener('DOMContentLoaded', function () {
                     (old.length ? formatNumber(old.length, 0) + ' of its ' + formatNumber(rows.length, 0) + ' validators run an older client and hold ' + pgSol(sum) + ' of its stake.' : 'All ' + formatNumber(rows.length, 0) + ' of its validators are ready.'),
                 small: 'A validator below the minimum gets nothing from the program for that epoch. The versions shown here are live.',
                 heads: ['', 'Validator', 'Runs', 'Asked for', 'Stake, SOL'], yes: 'ready', no: 'older client', line: formatNumber(good.length, 0) + ' ready', outside: 'Older client', from: '', first: 'no',
-                strip: { ok: !old.length && !(test && test.rows.length), text: '<b>' + next.client + ' ' + escapeHtml(next.min || '') + '</b> ' + (next.now ? 'asked for now' : 'from epoch ' + next.epoch) + ', ' + (old.length ? formatNumber(old.length, 0) + (old.length === 1 ? ' validator runs' : ' validators run') + ' an older one' : 'all are ready') +
-                    (test && test.rows.length ? '; ' + formatNumber(test.rows.length, 0) + (test.rows.length === 1 ? ' testnet node is' : ' testnet nodes are') + ' at risk' : '') } };
+                strip: { ok: !old.length && !(test && test.risk), text: '<b>' + next.client + ' ' + escapeHtml(next.min || '') + '</b> ' + (next.now ? 'asked for now' : 'from epoch ' + next.epoch) + ', ' + (old.length ? formatNumber(old.length, 0) + (old.length === 1 ? ' validator runs' : ' validators run') + ' an older one' : 'all are ready') +
+                    (test && test.risk ? '; testnet nodes put ' + formatNumber(test.risk, 0) + (test.risk === 1 ? ' member' : ' members') + ' at risk' : '') } };
         }
     };
-    // The members whose node on testnet will not have enough good epochs when nothing changes.
+    // The members with too few good epochs on testnet, and those who will have
+    // too few when they do not update their node there.
     function paTestnet(d, live) {
         const T = d.testnet;
-        if (!T || !T.validators) return null;
-        const rows = Object.keys(T.validators).map(vote => {
-            const t = { needed: T.needed, of: T.of, epoch: T.epoch, ...T.validators[vote] };
-            const v = d.validators[vote];
-            if (!v || v.state !== 'in' || (!t.outlook && !(t.good < t.needed))) return null;
+        if (!T || !T.validators || !(T.needed > 0)) return null;
+        const member = k => d.validators[k] && d.validators[k].state === 'in';
+        const rows = Object.keys(T.validators).filter(k => member(k) && T.validators[k].outlook).map(vote => {
+            const t = T.validators[vote];
+            const o = t.outlook;
             const row = live.get(vote);
-            const now = row ? (getResolvedGroups(row, cvLiveSnapshot().pool_definitions).find(g => g.name === d.group) || {}).active_lamports || 0 : v.actual || 0;
-            const o = t.outlook || {};
-            const cause = o.label || pgIssues(t.issues);
-            return { vote, ok: false, out: true, stake: now, stops: o.stops && t.good >= t.needed ? o.stops.ts || 0 : 0,
-                why: [{ key: 'count', text: t.good + ' of ' + t.of + ' good epochs' }].concat(cause ? [{ key: o.key || 'cause', text: cause.charAt(0).toLowerCase() === cause.charAt(0) ? cause : cause.charAt(0).toLowerCase() + cause.slice(1) }] : [])
-                    .concat(o.stops && t.good >= t.needed ? [{ key: 'stops', text: 'not enough from ' + pgAt(o.stops) }] : (o.back ? [{ key: 'back', text: 'enough again ' + pgAt(o.back) }] : [])) };
-        }).filter(Boolean).sort((a, b) => (b.stake > 0) - (a.stake > 0) || a.stops - b.stops || b.stake - a.stake);
-        const held = rows.filter(r => r.stake >= 1e8);
-        const sum = held.reduce((a, r) => a + r.stake, 0);
-        const all = Object.keys(T.validators).filter(k => d.validators[k] && d.validators[k].state === 'in').length;
-        return { rows, all, text: '<b>Testnet nodes:</b> the program asks for ' + T.needed + ' good epochs of the last ' + T.of + ' there as well. ' + (rows.length ? formatNumber(rows.length, 0) + ' of ' + formatNumber(all, 0) + ' members will not have them if nothing changes' + (sum > 1e11 ? ', with ' + pgSol(sum) + ' of its stake' : '') + '.' : 'All ' + formatNumber(all, 0) + ' members have them.') };
+            const now = row ? (getResolvedGroups(row, cvLiveSnapshot().pool_definitions).find(g => g.name === d.group) || {}).active_lamports || 0 : d.validators[vote].actual || 0;
+            const why = [{ key: 'count', text: t.good + ' of ' + T.of + ' good epochs' }];
+            if (o.label) why.push({ key: o.key || 'cause', text: pgLow(o.label) });
+            if (o.level === 'risk' && o.before) why.push({ key: 'before', text: 'update before ' + pgAt(o.before) });
+            else if (o.back) why.push({ key: 'back', text: 'enough again ' + pgAt(o.back) });
+            return { vote, ok: false, out: true, below: o.level === 'below', stake: now, why };
+        }).sort((a, b) => (b.stake > 1e10) - (a.stake > 1e10) || b.below - a.below || b.stake - a.stake);
+        const all = Object.keys(T.validators).filter(member).length;
+        const say = (x, one, many) => (x && x.validators ? formatNumber(x.validators, 0) + ' ' + (x.validators === 1 ? one : many) + ' ' + pgSol(x.lamports) + ' of its stake go back. ' : '');
+        const first = rows.map(r => T.validators[r.vote].outlook).filter(o => o.level === 'risk' && o.before).sort((a, b) => a.before.ts - b.before.ts)[0];
+        const by = word => (first ? word + pgAt(first.before) : '');
+        const text = say(T.below, 'member has fewer, and', 'members have fewer, and') + say(T.risk, 'member has to update its node there' + by(' before ') + ', or', 'members have to update their nodes there' + by(', the first ones before ') + ', or');
+        return { rows, all, risk: ((T.below || {}).validators || 0) + ((T.risk || {}).validators || 0),
+            text: '<b>Testnet nodes:</b> the program asks for ' + T.needed + ' good epochs of the last ' + T.of + ' there as well. ' + (text || 'All ' + formatNumber(all, 0) + ' members have them.') };
     }
     function cvPoolAhead(group, epoch) {
         const block = document.getElementById('pool-ahead');
@@ -10063,7 +10080,7 @@ document.addEventListener('DOMContentLoaded', function () {
         const list = found || (p.view === 'all' ? M.rows : (p.view === 'no' ? no : (p.view === 'test' ? test : p.view === 'out' ? out.filter(r => !p.reason || r.why.some(w => w.key === p.reason)) : M.rows.slice(Math.max(0, M.seats - 6), M.seats + 6))));
         document.getElementById('pool-ahead-title').innerHTML = escapeHtml(M.title) + ' <small class="cv-pg-lead is-kept">' + escapeHtml(M.lead) + '</small>';
         const views = (M.first ? ['no', 'all'] : ['line', 'no', 'all']).concat(out.length ? ['out'] : [], test.length ? ['test'] : []);
-        const names4 = { line: ['At the line', 0], test: ['Testnet at risk', test.length], no: [M.outside, no.length], all: ['All', M.rows.length], out: [M.outHead ? M.outHead[0] : '', out.length] };
+        const names4 = { line: ['At the line', 0], test: ['Testnet', test.length], no: [M.outside, no.length], all: ['All', M.rows.length], out: [M.outHead ? M.outHead[0] : '', out.length] };
         const body = document.getElementById('pool-ahead-body');
         const html = '<div class="cv-pa-top"><div class="cv-pg-ladder is-ok is-wide' + (M.seats / M.all > 0.84 ? ' is-tight' : '') + '" style="--seats:' + (M.seats / M.all * 100).toFixed(2) + '%"><div class="cv-pg-rail" aria-hidden="true"></div>' +
             '<div class="cv-pg-rail-text"><span>' + M.from + '</span><span class="seats">' + escapeHtml(M.rail[0]) + '</span><span>' + escapeHtml(M.rail[1]) + '</span></div></div>' +
