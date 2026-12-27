@@ -196,7 +196,6 @@ document.addEventListener('DOMContentLoaded', function () {
     let epochMap = new Map();
     let latestEpochNumber = null;
     
-    // Змінні для валідаторів
     let validatorsData = [];
     // pool_definitions of the snapshot validatorsData came from. Needed to map
     // by_pool short names onto current group names for search, sort and badges.
@@ -211,7 +210,6 @@ document.addEventListener('DOMContentLoaded', function () {
     let isPoolSearchMode = false;
 	let poolSortOrder = [];
     
-    // Змінні для детального виду пулу  
     let currentPoolGroup = null;
     let poolValidators = [];
     // (the rows of the list on screen, and the list they were counted for)
@@ -219,7 +217,7 @@ document.addEventListener('DOMContentLoaded', function () {
     let poolRowsFor = '';
     let poolIndexAsked = false;   // the validators index is on its way for the ages of the list
     let poolDetailSortMode = 'pool-stake';
-    let poolDetailSortOrder = 'desc'; // 'desc' = від більшого до меншого, 'asc' = навпаки
+    let poolDetailSortOrder = 'desc'; // 'desc' = the largest first, 'asc' = the smallest first
     // The validators of a pool: a list of rows or a map of bubbles (the
     // choice is kept), the map on screen, and the active stake of the pool
     // the shares in the tooltips of the bubbles are counted from.
@@ -231,7 +229,6 @@ document.addEventListener('DOMContentLoaded', function () {
     // script_info of the snapshot shown on the pool page (same use as above).
     let poolScriptInfo = null;
     
-    // Кеш для зображень
     const imageCache = new Map();
     const brokenImages = new Set();
 
@@ -461,7 +458,6 @@ document.addEventListener('DOMContentLoaded', function () {
     // (an owner of several programs or pools gets the plural)
     const categoryOf = g => categoryName(g.category, !cvOwners.has(g.name));
     
-    // Перевірка валідності HTTP/HTTPS URL
     const isValidHttpUrl = (string) => {
         if (!string) return false;
         let url;
@@ -1252,19 +1248,16 @@ document.addEventListener('DOMContentLoaded', function () {
         return key ? key.substring(0, 2).toUpperCase() : '??';
     }
     
-    // Створення fallback елемента для зображення
     function createFallbackImage(validatorName, fallbackKey) {
         return `<div class="validator-image fallback">${escapeHtml(getInitials(validatorName, fallbackKey))}</div>`;
     }
     
-    // Глобальна функція обробки зображень валідаторів
     window.handleValidatorImage = function(img, validatorName, fallbackKey) {
         if (!img || typeof img !== 'object') return;
         
         const imageUrl = img.src;
         const wrapper = img.parentNode;
         
-        // Якщо зображення вже в кеші як бите, одразу заміняємось
         if (brokenImages.has(imageUrl)) {
             if (wrapper) {
                 wrapper.innerHTML = createFallbackImage(validatorName, fallbackKey);
@@ -1272,7 +1265,6 @@ document.addEventListener('DOMContentLoaded', function () {
             return;
         }
         
-        // Якщо є результат в кеші
         if (imageCache.has(imageUrl)) {
             if (!imageCache.get(imageUrl) && wrapper) {
                 wrapper.innerHTML = createFallbackImage(validatorName, fallbackKey);
@@ -1280,7 +1272,6 @@ document.addEventListener('DOMContentLoaded', function () {
             return;
         }
         
-        // Перевіряємо зображення
         const testImg = new Image();
         
         testImg.onload = () => {
@@ -1437,20 +1428,17 @@ document.addEventListener('DOMContentLoaded', function () {
         return Math.max(8 - left, Math.min(x, cvWindowWidth() - 8 - left - tooltip.offsetWidth));
     }
 	window.showPoolTooltip = function(element) {
-		// Видаляємо старий тултіп, якщо він є
 		const existingTooltip = document.getElementById('dynamic-pool-tooltip');
 		if (existingTooltip) {
 			existingTooltip.remove();
 		}
 	
-		// Створюємо новий тултіп
 		const tooltip = document.createElement('div');
 		tooltip.id = 'dynamic-pool-tooltip';
 		tooltip.className = 'pool-tooltip';
 		tooltip.innerHTML = element.querySelector('.pool-tooltip-content').innerHTML.replace(/ data-cv-src="/g, ' src="');
 		document.body.appendChild(tooltip);
 	
-		// Позиціонування
 		const rect = element.getBoundingClientRect();
 		const tooltipRect = tooltip.getBoundingClientRect();
 		const PADDING = 10;
@@ -1473,7 +1461,6 @@ document.addEventListener('DOMContentLoaded', function () {
 		const tooltip = document.getElementById('dynamic-pool-tooltip');
 		if (tooltip) {
 			tooltip.classList.remove('visible');
-			// Даємо час на анімацію зникнення перед видаленням
 			setTimeout(() => {
 				tooltip.remove();
 			}, 200);
@@ -2300,12 +2287,10 @@ document.addEventListener('DOMContentLoaded', function () {
 			<div id="validators-list-items-container"></div>
 		`;
 		
-		// ⭐ ВИКЛИКАЄМО НОВІ ФУНКЦІЇ
 		updateSortButtons(isStale, epochNum);
 		updateValidatorStats(isStale, epochNum);
 		renderValidatorsListItems();
 	}
-// ⭐ НОВА ФУНКЦІЯ ДЛЯ ОНОВЛЕННЯ КНОПОК СОРТУВАННЯ
     function updateSortButtons(isStale = false, epochNum = null) {
         const sortBar = document.getElementById('validators-sort-bar');
         if (!sortBar) return;
@@ -2339,14 +2324,13 @@ document.addEventListener('DOMContentLoaded', function () {
         sortBarRender(sortBar, items, validatorsSortAsc ? 'asc' : 'desc', pastEpochBadge);
     }
     
-    // Ініціалізація даних валідаторів
 	function initValidatorsData(validators, isStale, epochNum, poolDefs, scriptInfo) {
 		validatorsData = validators || [];
 		validatorsPoolDefs = poolDefs || latestPoolDefinitions;
 		validatorsScriptInfo = scriptInfo || null;
 		if (!liveRedraw) validatorsVisibleCount = VALIDATORS_PER_PAGE;
 		filterValidators();
-        sortValidators(); // ⭐ Додаємо явний виклик сортування
+        sortValidators();
 		populateValidatorsTab(isStale, epochNum);
 	}
 
@@ -2358,7 +2342,6 @@ document.addEventListener('DOMContentLoaded', function () {
         renderValidatorsListItems();
     };
     
-// ⭐ НОВА ФУНКЦІЯ ДЛЯ АНАЛІЗУ ПОШУКОВОГО ЗАПИТУ
     function analyzeSearchQuery(value) {
         const poolNamesMap = new Map();
         latestPoolDefinitions.forEach(def => {
@@ -2410,10 +2393,8 @@ document.addEventListener('DOMContentLoaded', function () {
 	const debouncedSearch = debounce((value) => {
         searchQuery = value;
         
-        // Виносимо логіку аналізу запиту в окрему функцію
         analyzeSearchQuery(value);
         
-        // Оновлюємо інтерфейс
         const container = document.querySelector('.validators-search-container');
         if (container) {
             container.classList.toggle('has-value', value.length > 0);
@@ -2421,7 +2402,6 @@ document.addEventListener('DOMContentLoaded', function () {
         
         validatorsVisibleCount = VALIDATORS_PER_PAGE;
         
-        // ⭐ ВИКЛИКАЄМО НОВІ ФУНКЦІЇ ЗАМІСТЬ populateValidatorsTab
         updateSortButtons(
             document.getElementById('epoch-stale-pill')?.style.display !== 'none', 
             document.getElementById('epoch-select')?.value
@@ -2745,12 +2725,10 @@ document.addEventListener('DOMContentLoaded', function () {
     function applyTheme(theme) {
         const isDark = theme === 'dark';
 
-        // Застосовуємо клас до контейнера дашборда
         document.querySelectorAll('.sofzp-dashboard-section').forEach(c => 
             isDark ? c.classList.add('dark-theme') : c.classList.remove('dark-theme')
         );
         
-        // ⭐ НОВЕ І ГОЛОВНЕ: Застосовуємо спеціальний клас до <body>
         isDark ? document.body.classList.add('dark-theme-body') : document.body.classList.remove('dark-theme-body');
 
         // Sync with site-wide theme system: data-theme attribute on <html>
@@ -2759,7 +2737,6 @@ document.addEventListener('DOMContentLoaded', function () {
         // in lockstep, regardless of which one the user clicks.
         document.documentElement.setAttribute('data-theme', isDark ? 'dark' : 'light');
 
-        // Оновлюємо стан перемикача в breadcrumbs
         const breadcrumbToggle = document.getElementById('theme-toggle-breadcrumb');
         if (breadcrumbToggle) breadcrumbToggle.checked = isDark;
         
@@ -5406,14 +5383,12 @@ document.addEventListener('DOMContentLoaded', function () {
 			});
 		}
 		
-		// Оновлюємо breadcrumbs
 		const breadcrumbSection = document.getElementById('breadcrumb-section');
 		if (breadcrumbSection) {
 			breadcrumbSection.textContent = tabToBreadcrumb[targetTab] || 'Pools';
 			breadcrumbSection.dataset.tab = targetTab;
 		}
 		
-		// Очищаємо пошук валідаторів при переході на іншу вкладку
 		if (targetTab !== 'validators' && searchQuery) {
 			window.clearValidatorSearch();
 		}
@@ -5444,7 +5419,6 @@ document.addEventListener('DOMContentLoaded', function () {
 	}
 
     // ============================================
-    // CHART FUNCTIONS (ВИКЛИК)
     // ============================================
     // Draws the charts of the main view that need it: a new chart, or one
     // whose width has changed. A resize that keeps the width (a phone hiding
@@ -5488,7 +5462,6 @@ document.addEventListener('DOMContentLoaded', function () {
     const redrawAllChartsDebounced = debounce(drawAllChartsNow, 200);
 
     // ============================================
-    // ФУНКЦІЯ ПЕРЕКЛЮЧЕННЯ ЕПОХ
     // ============================================
     
     // Block E Phase 3: async wrapper that ensures full snapshot data is loaded
@@ -5533,10 +5506,7 @@ document.addEventListener('DOMContentLoaded', function () {
         const minStakeSol = lamportsToSol(MIN_ACTIVE_STAKE);
         renderInfoNotes(minStakeSol, isStale, epochNum, latestEpochNumber);
 
-        // ⭐ ВИПРАВЛЕННЯ ЛОГІКИ СОРТУВАННЯ
-        // 1. Спочатку аналізуємо пошуковий запит
         analyzeSearchQuery(searchQuery);
-        // 2. Ініціалізуємо дані валідаторів (фільтрація + сортування відбудеться всередині)
         initValidatorsData(data.validators, isStale, epochNum, data.pool_definitions, data.script_info);
         requestAnimationFrame(subheaderShowCurrentTab);
 
@@ -10737,7 +10707,6 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     // ============================================
-    // MAIN ФУНКЦІЯ
     // ============================================
     async function main() {
         // A reload or a return from another site starts at the top: the page
@@ -10758,7 +10727,6 @@ document.addEventListener('DOMContentLoaded', function () {
         const loader = document.getElementById('sofzp-loader-overlay');
         document.getElementById('stake-pool-dashboard').classList.add('is-loading');
 
-        // Показуємо скелетони
         document.getElementById('summary-container').innerHTML = 
             '<div class="sp-summary-card total-stake-card"><div class="skeleton skeleton-text-small" style="width: 30%;"></div><div class="skeleton skeleton-text" style="height: 100px;"></div></div>';
         
@@ -10839,7 +10807,6 @@ document.addEventListener('DOMContentLoaded', function () {
         const initialIsDark = document.body.classList.contains('dark-theme-body');
         scanLogoVariants(initialIsDark, () => refreshAllPoolLogos(initialIsDark));
 
-        // Ремапінг історичних даних
         const historicByPool = fetched.historicData.byPool;
         cvHistoric = fetched.historicData;
         for (const [oldName, newName] of nameRemap.entries()) {
@@ -10853,7 +10820,6 @@ document.addEventListener('DOMContentLoaded', function () {
             }
         }
 
-        // Заповнюємо селектор епох
         const epochSelect = document.getElementById('epoch-select');
         const epochs = fetched.epochs.slice().sort((a, b) => b - a);
         epochSelect.innerHTML = epochs.map(e => 
@@ -10878,7 +10844,6 @@ document.addEventListener('DOMContentLoaded', function () {
         activateTab(initialTab);
         switchToEpochWithLazyLoad(initialEpoch, fetched.historicData);
 
-        // Ховаємо лоадер
         if (loader) {
             loader.classList.add('hidden');
         }
@@ -10951,7 +10916,6 @@ document.addEventListener('DOMContentLoaded', function () {
             }
         });
 
-        // Обробник теми (єдиний перемикач в breadcrumbs)
         const breadcrumbThemeToggle = document.getElementById('theme-toggle-breadcrumb');
         if (breadcrumbThemeToggle) {
             breadcrumbThemeToggle.addEventListener('change', (e) => {
@@ -10990,10 +10954,8 @@ document.addEventListener('DOMContentLoaded', function () {
         }, 200);
         
         // ============================================
-        // ФУНКЦІЇ ДЛЯ ДЕТАЛЬНОГО ВИДУ ПУЛУ
         // ============================================
         
-        // Функція для показу детального виду пулу
         async function showPoolDetail(poolGroup, opts) {
             // opts.history: the URL is already written (Back, Forward, a link), nothing is pushed.
             const viaHistory = !!(opts && opts.history);
@@ -11001,24 +10963,20 @@ document.addEventListener('DOMContentLoaded', function () {
             hideValidatorDetail();
             currentPoolGroup = poolGroup;
             
-            // Приховуємо головний вид, показуємо детальний
             document.getElementById('main-dashboard-view').style.display = 'none';
             document.getElementById('pool-detail-view').style.display = 'block';
             
-            // Показуємо третій рівень breadcrumbs (назва пулу)
             const detailSep = document.querySelector('.breadcrumb-detail-sep');
             const breadcrumbCurrent = document.getElementById('breadcrumb-current');
             if (detailSep) detailSep.style.display = 'inline';
             if (breadcrumbCurrent) breadcrumbCurrent.style.display = 'inline';
             
-            // Оновлюємо breadcrumb-section на "Pools" для сторінки пулу
             const breadcrumbSection = document.getElementById('breadcrumb-section');
             if (breadcrumbSection) {
                 breadcrumbSection.textContent = 'Pools';
                 breadcrumbSection.dataset.tab = 'pools';
             }
             
-            // Знаходимо дані пулу
             const poolDef = cvDefOf(poolGroup);
             if (!poolDef) {
                 console.error('Pool not found:', poolGroup);
@@ -11026,10 +10984,8 @@ document.addEventListener('DOMContentLoaded', function () {
                 return;
             }
             
-            // Оновлюємо breadcrumbs
             if (breadcrumbCurrent) breadcrumbCurrent.textContent = poolDef.long_name || poolDef.short_name;
             
-            // Заповнюємо header
             const poolImage = document.getElementById('pool-detail-image');
             const poolImageContainer = poolImage?.parentElement;
             if (isValidHttpUrl(poolDef.image)) {
@@ -11084,7 +11040,6 @@ document.addEventListener('DOMContentLoaded', function () {
             const owner = cvOwners.get(cvOwnerByGroup.get(poolGroup));
             if (owner) categoriesContainer.insertAdjacentHTML('beforeend', '<a class="pool-category-tag cv-ow-tag" data-cv-nav href="' + escapeHtml(poolHref(owner.key)) + '">' + cvLinkLabelHtml('One of the ' + owner.groups.length + ' ' + cvPartWord(owner.key) + ' of ' + owner.name) + '</a>');
             
-            // Official link - змінюємо текст на "Learn More"
             const poolLink = document.getElementById('pool-detail-url');
             if (poolDef.url) {
                 poolLink.href = poolDef.url;
@@ -11096,13 +11051,11 @@ document.addEventListener('DOMContentLoaded', function () {
                 poolLink.classList.add('pool-official-link-hidden');
             }
             
-            // ВИПРАВЛЕННЯ 5: Заповнюємо селектор епохи на сторінці пулу
             const poolEpochSelect = document.getElementById('pool-epoch-select');
             if (poolEpochSelect && epochMap && epochMap.size > 0) {
                 poolEpochSelect.innerHTML = '';
                 
                 
-                // Отримуємо список епох де цей пул присутній
                 const allEpochs = Array.from(epochMap.keys()).sort((a, b) => Number(b) - Number(a));
                 
                 // Bug 8 additional: OTHER is a synthetic aggregate, not in pool_definitions.
@@ -11112,17 +11065,14 @@ document.addEventListener('DOMContentLoaded', function () {
                 if (poolGroup === 'OTHER') {
                     epochs = allEpochs;
                 } else {
-                    // Фільтруємо епохи - показуємо тільки ті, де пул існує (з будь-яким іменем)
                     const poolAvailableEpochs = allEpochs.filter(epoch => {
                         const epochData = epochMap.get(epoch);
                         if (!epochData || !epochData.pool_definitions) return false;
-                        // Перевіряємо чи пул є в списку pool_definitions для цієї епохи (будь-яке з імен)
                         // Resolve each historical definition to its current group,
                         // so a pool keeps its epochs after a rename or a split.
                         return epochData.pool_definitions.some(def => cvMembers(poolGroup).indexOf(canonicalGroupForDef(def)) >= 0);
                     });
                     
-                    // Якщо не знайшли жодної епохи з цим пулом - показуємо всі (fallback)
                     epochs = poolAvailableEpochs.length > 0 ? poolAvailableEpochs : allEpochs;
                 }
                 
@@ -11133,7 +11083,6 @@ document.addEventListener('DOMContentLoaded', function () {
                     poolEpochSelect.appendChild(option);
                 });
                 
-                // Встановлюємо поточну епоху з URL або останню доступну
                 const urlParams = new URLSearchParams(window.location.search);
                 const epochParam = urlParams.get('epoch');
                 if (epochParam && epochs.includes(Number(epochParam))) {
@@ -11141,11 +11090,9 @@ document.addEventListener('DOMContentLoaded', function () {
                 } else if (epochs.includes(latestEpochNumber)) {
                     poolEpochSelect.value = latestEpochNumber;
                 } else {
-                    // Якщо latest не доступна для цього пулу - беремо найновішу доступну
                     poolEpochSelect.value = epochs[0];
                 }
                 
-                // Обробник зміни епохи
                 poolEpochSelect.onchange = async function() {
                     const newEpoch = this.value;
                     const params = new URLSearchParams(window.location.search);
@@ -11154,7 +11101,6 @@ document.addEventListener('DOMContentLoaded', function () {
                     const newUrl = window.location.pathname + '?' + params.toString();
                     window.history.replaceState({}, '', newUrl);
                     
-                    // СИНХРОНІЗАЦІЯ: Оновлюємо також головний селектор епохи
                     const mainEpochSelect = document.getElementById('epoch-select');
                     if (mainEpochSelect) {
                         mainEpochSelect.value = newEpoch;
@@ -11175,17 +11121,13 @@ document.addEventListener('DOMContentLoaded', function () {
                     // (a newer choice, or leaving the page, overtakes a load in flight)
                     if (this.value !== newEpoch || currentPoolGroup !== poolGroup) return;
                     
-                    // Оновлюємо дані для нової епохи
                     keepPoolBlockInPlace(() => updatePoolMetrics(poolGroup));
-                    // TODO: updatePoolCharts(poolGroup) - буде додано пізніше
                 };
             }
             
-            // Оновлюємо URL з параметром pool та epoch
             const params = new URLSearchParams(window.location.search);
             params.set('pool', poolGroup);
             
-            // Використовуємо poolEpochSelect, а не головний epochSelect
             if (poolEpochSelect && poolEpochSelect.value) {
                 const selectedEpoch = poolEpochSelect.value;
                 if (Number(selectedEpoch) === Number(latestEpochNumber)) params.delete('epoch');
@@ -11218,10 +11160,8 @@ document.addEventListener('DOMContentLoaded', function () {
                 }
             }
             
-            // Завантажуємо дані пулу з поточної епохи
             updatePoolMetrics(poolGroup);
             
-            // Прокручуємо наверх
             if (!viaHistory || (opts && opts.fresh)) {
                 const tableSection = findVote !== null ? document.querySelector('.pool-validators-section') : null;
                 if (tableSection) tableSection.scrollIntoView({ block: 'start' });
@@ -11229,7 +11169,6 @@ document.addEventListener('DOMContentLoaded', function () {
             }
         }
         
-        // Функція для повернення на головний дашборд
         // The validators of a pool keep their place on screen when the page
         // is drawn again for another epoch. The cards above them change
         // their height (a past epoch adds a line to each), and the rows and
@@ -11256,12 +11195,10 @@ document.addEventListener('DOMContentLoaded', function () {
             currentPoolGroup = null;
             hideValidatorDetail();
             
-            // Показуємо головний вид, приховуємо детальний
             document.getElementById('main-dashboard-view').style.display = 'block';
             document.getElementById('pool-detail-view').style.display = 'none';
             subheaderShowCurrentTab();
             
-            // Приховуємо третій рівень breadcrumbs (назва пулу)
             const detailSep = document.querySelector('.breadcrumb-detail-sep');
             const breadcrumbCurrent = document.getElementById('breadcrumb-current');
             if (detailSep) detailSep.style.display = 'none';
@@ -11270,12 +11207,10 @@ document.addEventListener('DOMContentLoaded', function () {
                 breadcrumbCurrent.textContent = '';
             }
             
-            // ВАЖЛИВО: Відновлюємо gap для main-dashboard-view
             document.getElementById('main-dashboard-view').style.display = 'flex';
             document.getElementById('main-dashboard-view').style.flexDirection = 'column';
             document.getElementById('main-dashboard-view').style.gap = '20px';
             
-            // СИНХРОНІЗАЦІЯ ЕПОХИ: Беремо епоху з URL і синхронізуємо головний селектор
             const params = new URLSearchParams(window.location.search);
             const epochParam = params.get('epoch');
             const mainEpochSelect = document.getElementById('epoch-select');
@@ -11299,7 +11234,6 @@ document.addEventListener('DOMContentLoaded', function () {
                 }
             }
             
-            // Оновлюємо URL - прибираємо параметр pool, але зберігаємо epoch
             params.delete('pool');
             params.delete('validator');
             params.delete('find');
@@ -11322,25 +11256,19 @@ document.addEventListener('DOMContentLoaded', function () {
             cvMainScrollY = null;
         }
         
-        // Оновлення метрик пулу з поточних даних
         let poolListMissing = null;   // the epoch whose list of validators could not be loaded
         function updatePoolMetrics(poolGroup) {
             console.log('=== Updating pool metrics for:', poolGroup);
             
-            // Знаходимо поточну епоху
-            // ВИПРАВЛЕННЯ: Використовуємо селектор епохи на сторінці пулу, якщо він є
             const poolEpochSelect = document.getElementById('pool-epoch-select');
             const mainEpochSelect = document.getElementById('epoch-select');
             
             let currentEpochNumber;
             if (poolEpochSelect && poolEpochSelect.value) {
-                // Якщо ми на сторінці пулу, беремо епоху з його селектора
                 currentEpochNumber = poolEpochSelect.value;
             } else if (mainEpochSelect && mainEpochSelect.value) {
-                // Інакше беремо з головного селектора
                 currentEpochNumber = mainEpochSelect.value;
             } else {
-                // Або використовуємо останню
                 currentEpochNumber = latestEpochNumber;
             }
             
@@ -11352,8 +11280,6 @@ document.addEventListener('DOMContentLoaded', function () {
             
             let currentEpochData = null;
             
-            // ПРАВИЛЬНИЙ ПІДХІД: Використовуємо epochMap який містить всі дані
-            // Пробуємо і числовий, і рядковий ключ
             if (epochMap) {
                 const numKey = Number(currentEpochNumber);
                 const strKey = String(currentEpochNumber);
@@ -11372,7 +11298,6 @@ document.addEventListener('DOMContentLoaded', function () {
             }
             
             if (!currentEpochData) {
-                // Fallback на allEpochData
                 if (allEpochData && allEpochData.length > 0) {
                     currentEpochData = allEpochData.find(e => e && e.metadata && String(e.metadata.epoch) === String(currentEpochNumber));
                     if (currentEpochData) {
@@ -11392,13 +11317,10 @@ document.addEventListener('DOMContentLoaded', function () {
                 return;
             }
             
-            // ВИПРАВЛЕННЯ 4: Відображаємо інформацію про епоху з жовтою плашкою та відсотком
             const epochInfo = document.getElementById('pool-epoch-info');
-            // FALLBACK: metadata може бути в currentEpochData.metadata або currentEpochData.data.metadata
             const metadata = currentEpochData.metadata || (currentEpochData.data && currentEpochData.data.metadata) || {};
             
             if (epochInfo && metadata) {
-                // Показуємо номер епохи
                 const epochValueEl = document.getElementById('pool-epoch-value');
                 const pastBadgeEl = document.getElementById('pool-past-epoch-badge');
                 const currentBadgeEl = document.getElementById('pool-current-epoch-badge');
@@ -11406,7 +11328,6 @@ document.addEventListener('DOMContentLoaded', function () {
                 const timestampEl = document.getElementById('pool-timestamp-value');
                 const stalePill = document.getElementById('pool-epoch-stale-pill');
                 
-                // ВИПРАВЛЕННЯ: Примусово приводимо до Number для коректного порівняння
                 const currentNum = Number(currentEpochNumber);
                 const latestNum = Number(latestEpochNumber);
                 const isLatest = currentNum === latestNum;
@@ -11416,31 +11337,25 @@ document.addEventListener('DOMContentLoaded', function () {
                 console.log('Badge logic - isLatest:', isLatest);
                 
                 if (epochValueEl) {
-                    // Просто номер епохи
                     epochValueEl.textContent = currentEpochNumber;
                     epochValueEl.style.color = isLatest ? 'var(--header-color)' : 'var(--text-color)';
                 }
                 
-                // Показуємо правильний бейдж
                 if (isLatest) {
-                    // Поточна епоха - зелений "current"
                     if (currentBadgeEl) currentBadgeEl.style.display = 'inline-flex';
                     if (pastBadgeEl) pastBadgeEl.style.display = 'none';
                     if (stalePill) stalePill.style.display = 'none';
                 } else {
-                    // Минула епоха - жовтий "past"
                     if (currentBadgeEl) currentBadgeEl.style.display = 'none';
                     if (pastBadgeEl) pastBadgeEl.style.display = 'inline-flex';
                     if (stalePill) stalePill.style.display = 'flex';
                 }
                 
-                // Показуємо відсоток завершення епохи - у дужках
                 if (epochProgressEl && metadata.epoch_completed_percent !== undefined) {
                     const completedPercent = metadata.epoch_completed_percent || 0;
                     epochProgressEl.textContent = `(${completedPercent.toFixed(2)}%)`;
                 }
                 
-                // Показуємо час снепшоту
                 if (timestampEl) {
                     const timestamp = metadata.timestamp_utc || metadata.timestamp;
                     if (timestamp) {
@@ -11458,7 +11373,6 @@ document.addEventListener('DOMContentLoaded', function () {
                 }
             }
             
-            // Дані можуть бути безпосередньо в currentEpochData.validators або в currentEpochData.data.validators
             const validators = currentEpochData.validators || (currentEpochData.data && currentEpochData.data.validators) || [];
             
             if (validators.length === 0) {
@@ -11471,7 +11385,6 @@ document.addEventListener('DOMContentLoaded', function () {
             const currentEpochDefs = currentEpochData.pool_definitions ||
                 (currentEpochData.data && currentEpochData.data.pool_definitions) || [];
             
-            // Прямий підрахунок
             let poolStats = {
                 active_lamports: 0,
                 activating_lamports: 0,
@@ -11515,7 +11428,6 @@ document.addEventListener('DOMContentLoaded', function () {
             console.log('Calculated pool stats:', poolStats);
             console.log('Found validators in pool:', poolStats.validator_count);
             
-            // Оновлюємо метрики
             const activeSol = lamportsToSol(poolStats.active_lamports);
             const activatingSol = lamportsToSol(poolStats.activating_lamports);
             const deactivatingSol = lamportsToSol(poolStats.deactivating_lamports);
@@ -11548,15 +11460,12 @@ document.addEventListener('DOMContentLoaded', function () {
             // Authority keys
             updatePoolAuthorityKeys(poolGroup);
             
-            // Оновлюємо таблицю валідаторів
             sortPoolValidators();
             renderPoolValidatorsTable();
             
-            // Оновлюємо графіки
             updatePoolCharts(poolGroup, poolValidatorsList);
         }
         
-        // Оновлення списку authority keys
         document.addEventListener('click', (e) => {
             if (!(e.target && e.target.closest && e.target.closest('[data-pool-retry]'))) return;
             const sel = document.getElementById('pool-epoch-select');
@@ -11566,10 +11475,8 @@ document.addEventListener('DOMContentLoaded', function () {
             const container = document.getElementById('pool-authority-list');
             container.innerHTML = '';
             
-            // Знаходимо всі пули з цієї групи
             const relatedPools = latestPoolDefinitions.filter(p => cvMembers(poolGroup).indexOf(p.group) >= 0);
             
-            // Розділяємо ключі на Staker та Withdrawer
             const stakerKeys = new Set();
             const withdrawerKeys = new Set();
             
@@ -11645,7 +11552,6 @@ document.addEventListener('DOMContentLoaded', function () {
             cvPoolPlots(poolGroup, currentEpoch, currentValidators, poolSearchQuery);
         }
 
-        // Збір історичних даних пулу по всіх епохах
         function collectPoolHistoryData(poolGroup) {
             const history = [];
             
@@ -11672,7 +11578,6 @@ document.addEventListener('DOMContentLoaded', function () {
                     if (row.epoch !== appHistory.latest && (row.validator_count > 0 || row.active_lamports > 0)) history.push(row);
                 });
             }
-            // Сортуємо епохи від старих до нових
             const sortedEpochs = Array.from(epochMap.keys()).sort((a, b) => Number(a) - Number(b));
             
             sortedEpochs.forEach(epochNum => {
@@ -11706,7 +11611,6 @@ document.addEventListener('DOMContentLoaded', function () {
                     }
                 });
                 
-                // Додаємо тільки якщо є дані для цього пулу
                 if (poolStats.validator_count > 0 || poolStats.active_lamports > 0) {
                     history.push(poolStats);
                 }
@@ -11735,7 +11639,6 @@ document.addEventListener('DOMContentLoaded', function () {
             });
         }
 
-        // Сортування валідаторів пулу
         function sortPoolValidators() {
             const asc = poolDetailSortOrder === 'asc';
             const amount = {
@@ -11765,7 +11668,6 @@ document.addEventListener('DOMContentLoaded', function () {
             });
         }
         
-        // Отримуємо відфільтрованих валідаторів
         function getFilteredPoolValidators() {
             const terms = splitSearchTerms(poolSearchQuery);
             if (terms.length === 0) return poolValidators;
@@ -11777,7 +11679,6 @@ document.addEventListener('DOMContentLoaded', function () {
             });
         }
         
-        // Оновлення інфо-блоку для валідаторів пулу
         function updatePoolValidatorsInfoNotes() {
             // The notes that stood here are gone, like on the main page: the
             // counting rule is in the Documentation and the bar under the
@@ -11786,7 +11687,6 @@ document.addEventListener('DOMContentLoaded', function () {
             if (container) container.innerHTML = '';
         }
         
-        // Оновлення статистики валідаторів пулу
         function updatePoolValidatorsStats() {
             const container = document.getElementById('pool-validators-stats-summary');
             if (!container || !currentPoolGroup) return;
@@ -11799,13 +11699,11 @@ document.addEventListener('DOMContentLoaded', function () {
             const totalCount = poolValidators.length;
             const visibleCount = filteredValidators.length;
             
-            // Отримуємо поточну епоху
             const poolEpochSelect = document.getElementById('pool-epoch-select');
             const currentEpoch = poolEpochSelect ? poolEpochSelect.value : latestEpochNumber;
             const isStale = Number(currentEpoch) !== Number(latestEpochNumber);
             const epochNote = isStale ? `<span class="epoch-inline-note">in epoch ${currentEpoch}</span>` : '';
             
-            // Рахуємо суми тільки для Pool Stake цього пулу
             const totalPoolStake = filteredValidators.reduce((sum, v) => 
                 sum + (v?.poolStake?.active_lamports || 0), 0);
             const totalActivatingStake = filteredValidators.reduce((sum, v) => 
@@ -11816,12 +11714,10 @@ document.addEventListener('DOMContentLoaded', function () {
             // Block B: resolve logo for current theme (stat card variant)
             const isDarkStatCard = document.body.classList.contains('dark-theme-body');
             const resolvedStatImage = resolveLogoUrlSync(poolImage, isDarkStatCard, 96);
-            // Іконка пулу або fallback
             const poolIconHtml = isValidHttpUrl(poolImage) ? 
                 `<img src="${resolvedStatImage}" data-logo-default="${poolImage}" data-logo-iso="96" alt="${poolLongName}">` :
                 `<i class="fas fa-users"></i>`;
             
-            // Текст для filtered стану - лаконічно показуємо кількість
             const isFiltered = poolSearchQuery && visibleCount < totalCount;
             // On the map every bubble is in sight at once, so the card says
             // how many validators are drawn while the map holds fewer of them
@@ -11829,7 +11725,7 @@ document.addEventListener('DOMContentLoaded', function () {
             // note stands after the label, or under it where the card is narrow.
             const onMapText = (poolValidatorsView === 'bubbles' && visibleCount > poolRowsVisible)
                 ? '<span class="cv-stat-onmap">' + poolRowsVisible + ' on<span class="cv-stat-the"> the</span> map</span>' : '';
-            const forCountText = isFiltered ? ` · ${visibleCount} shown` : '';
+            const forCountText = isFiltered ? ` \u00b7 ${visibleCount} shown` : '';
             
             // The cards do not repeat the pool's name; their tooltips say it,
             // with the pool's logo, on a line of its own.
@@ -11868,7 +11764,6 @@ document.addEventListener('DOMContentLoaded', function () {
             `;
         }
         
-        // Оновлення панелі сортування для валідаторів пулу
         function updatePoolValidatorsSortBar() {
             const sortBar = document.getElementById('pool-validators-sort-bar');
             if (!sortBar || !currentPoolGroup) return;
@@ -11878,7 +11773,6 @@ document.addEventListener('DOMContentLoaded', function () {
             const poolDef = cvDefOf(currentPoolGroup);
             const poolImage = poolDef?.image || '';
             
-            // Отримуємо поточну епоху
             const poolEpochSelect = document.getElementById('pool-epoch-select');
             const currentEpoch = poolEpochSelect ? poolEpochSelect.value : latestEpochNumber;
             const isStale = Number(currentEpoch) !== Number(latestEpochNumber);
@@ -11892,7 +11786,6 @@ document.addEventListener('DOMContentLoaded', function () {
             // Block B: resolve logo for current theme (sort button variant)
             const isDarkSortBar = document.body.classList.contains('dark-theme-body');
             const resolvedSortImage = resolveLogoUrlSync(poolImage, isDarkSortBar);
-            // Іконка пулу для кнопки Pool Stake
             const poolIconHtml = isValidHttpUrl(poolImage) ? 
                 `<img src="${resolvedSortImage}" data-logo-default="${poolImage}" class="pool-icon" alt="">` : 
                 `<i class="fas fa-layer-group" aria-hidden="true"></i>`;
@@ -11905,15 +11798,12 @@ document.addEventListener('DOMContentLoaded', function () {
                 item('age', fa('fa-hourglass-half'), 'Age'), item('name', fa('fa-arrow-down-a-z'), 'Name')],
                 poolDetailSortOrder, pastEpochBadge);
             
-            // Додаємо обробники для кнопок сортування
             sortBar.querySelectorAll('.sort-btn').forEach(btn => {
                 btn.addEventListener('click', () => {
                     const sortKey = btn.dataset.sort;
                     if (poolDetailSortMode === sortKey) {
-                        // Якщо той самий режим - перемикаємо напрямок
                         poolDetailSortOrder = poolDetailSortOrder === 'desc' ? 'asc' : 'desc';
                     } else {
-                        // Новий режим - починаємо з desc
                         poolDetailSortMode = sortKey;
                         poolDetailSortOrder = 'desc';
                     }
@@ -11924,7 +11814,6 @@ document.addEventListener('DOMContentLoaded', function () {
             });
         }
         
-        // Рендер таблиці валідаторів пулу
         function renderPoolValidatorsTable() {
             // Rank of every validator by its stake in this pool (kept when the table is filtered).
             const poolRankByVote = new Map();
@@ -11954,12 +11843,10 @@ document.addEventListener('DOMContentLoaded', function () {
                 poolRowsVisible = VALIDATORS_PER_PAGE;
             }
 
-            // Оновлюємо інфо-блоки та статистику
             updatePoolValidatorsInfoNotes();
             updatePoolValidatorsStats();
             updatePoolValidatorsSortBar();
             
-            // Оновлюємо стан пошуку
             const searchContainer = document.getElementById('pool-validators-search-container');
             if (searchContainer) {
                 if (poolSearchQuery) {
@@ -11969,7 +11856,6 @@ document.addEventListener('DOMContentLoaded', function () {
                 }
             }
             
-            // Фільтруємо по пошуку
             const displayValidators = getFilteredPoolValidators();
             
             if (displayValidators.length === 0) {
@@ -12140,13 +12026,11 @@ document.addEventListener('DOMContentLoaded', function () {
             };
         }
         
-        // Обробники подій для breadcrumbs (перевіряємо наявність елементів)
         const breadcrumbHome = document.getElementById('breadcrumb-home');
         if (breadcrumbHome) {
             breadcrumbHome.addEventListener('click', (e) => {
                 e.preventDefault();
                 showMainDashboard();
-                // Активуємо вкладку Pools (головна)
                 activateTab('pools');
             });
         }
@@ -12156,10 +12040,8 @@ document.addEventListener('DOMContentLoaded', function () {
             breadcrumbSection.addEventListener('click', (e) => {
                 e.preventDefault();
                 showMainDashboard();
-                // Активуємо вкладку з data-tab
                 const tab = breadcrumbSection.dataset.tab || 'pools';
                 activateTab(tab);
-                // Скролимо до вкладок
                 const tabsNav = document.querySelector('.sp-tabs-nav');
                 if (tabsNav) {
                     tabsNav.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -12181,7 +12063,6 @@ document.addEventListener('DOMContentLoaded', function () {
             });
         }
 
-        // Пошук в детальному виді пулу
         const poolSearchInput = document.getElementById('pool-validators-search');
         if (poolSearchInput) {
             poolSearchInput.addEventListener('input', debounce((e) => {
@@ -12191,7 +12072,6 @@ document.addEventListener('DOMContentLoaded', function () {
             }, 250));
         }
         
-        // Кнопка очищення пошуку
         const poolSearchClear = document.getElementById('pool-validators-search-clear');
         if (poolSearchClear) {
             poolSearchClear.addEventListener('click', () => {
@@ -12203,7 +12083,6 @@ document.addEventListener('DOMContentLoaded', function () {
             });
         }
         
-        // Додаємо обробник для кліку на картки пулів - ТІЛЬКИ навігація.
         // Bug 9 fix: duplicate pool-keys-toggle and desc-wrap logic was cancelling itself
         // (toggle called twice on capture+bubble phases). Keeping toggle/desc logic only
         // in the first grid listener above.
@@ -12227,7 +12106,6 @@ document.addEventListener('DOMContentLoaded', function () {
         // so duplicating it at document level caused the toggle to fire multiple times
         // and eat the user's click. Description collapse is fully handled upstream.
         
-        // Перевіряємо URL при завантаженні для показу пулу
         const urlParams = new URLSearchParams(window.location.search);
         const poolParam = urlParams.get('pool');
         cvShowPool = showPoolDetail;
@@ -12246,7 +12124,6 @@ document.addEventListener('DOMContentLoaded', function () {
             }, 100);
         }
         
-        // ВИПРАВЛЕННЯ: Обробка кнопки "назад" браузера
         window.addEventListener('popstate', function() {
             cvRenderRoute(false);
         });
@@ -12259,8 +12136,6 @@ document.addEventListener('DOMContentLoaded', function () {
         window.addEventListener('scroll', window.hidePoolTooltip, { passive: true });
     }
 
-    // Запускаємо основну функцію. Будь-який неперехоплений виняток
-    // показуємо користувачу замість тихого зависання на "Loading data... 0%".
     main().catch(err => {
         console.error('[stake-dashboard] main() crashed:', err);
         const dash = document.getElementById('stake-pool-dashboard');
