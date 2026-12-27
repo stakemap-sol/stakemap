@@ -10403,7 +10403,8 @@ document.addEventListener('DOMContentLoaded', function () {
         const cap = o.cap ? o.cap / 1e9 : Infinity;
         const limit = Number((caAsk('sfdp', 'third_party_stake') || {}).limit) || Infinity;
         const of = n => (n > limit ? 0 : Math.min(cap, n * o.rate));
-        return Math.max(0, of(st.sfdp.others + y) - of(st.sfdp.others));
+        // (what it matches already counts, the stake of others is known a little less exactly)
+        return Math.max(0, Math.min(cap - (st.sfdp.matching || 0), of(st.sfdp.others + y) - of(st.sfdp.others)));
     }
     // Every way a staker can take, with what each one adds on top of his SOL.
     function caWays(st, x) {
