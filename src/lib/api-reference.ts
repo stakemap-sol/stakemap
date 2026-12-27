@@ -1,0 +1,294 @@
+// The data API in one place: the page /api/, its Markdown twin /api.md and
+// /openapi.json are built from this file, so they cannot drift apart.
+// The long reference with every field stays in DATA_API.md of the data repo.
+
+import { SITE } from './site';
+
+const NET = 'mainnet-beta';
+export const API_BASE = SITE.data.apiBase;
+export const EXAMPLE_VOTE = 'Fhks5gukimP6vxKYbRY4V1aw888EgHhpdDSscD9V6bub';
+
+export const API_PAGE = {
+  path: '/api/',
+  title: 'Solana staking data API: pools, validators, history | StakeMap',
+  description:
+    'Free JSON API for Solana stake: who stakes with which validator, live and for every epoch since July 2025. No key, open license, OpenAPI file and examples.',
+  h1: 'Solana staking data API',
+  lead: 'The data behind StakeMap is open. A handful of JSON files tell who stakes with every Solana validator, right now and in every epoch since July 2025: stake pools, delegation programs, exchanges and other large holders. There is no key and no sign-up, the license is CC BY 4.0, and a website may read the files straight from the browser.',
+};
+
+export interface ApiFile {
+  id: string;
+  path: string;
+  title: string;
+  what: string;
+  changes: string;
+  // Seconds a browser may keep the file. Left out where the CDN sets a longer time.
+  maxAge?: number;
+  type?: 'application/json' | 'text/csv';
+  param?: { name: string; description: string; example: string };
+}
+
+export const FILES: ApiFile[] = [
+  {
+    id: 'getLive',
+    path: `/${NET}/live.json`,
+    title: 'Every validator now',
+    what: 'The current epoch: each validator with its name, keys, commission and client, and its stake by pool, program and holder.',
+    changes: 'every few minutes',
+    maxAge: 60,
+  },
+  {
+    id: 'getValidator',
+    path: `/${NET}/validators/{vote}.json`,
+    title: 'One validator, every epoch',
+    what: 'Its stake and rank in each finished epoch, split by staker, with former names, commission and client.',
+    changes: 'once per epoch',
+    maxAge: 300,
+    param: { name: 'vote', description: 'Vote account of the validator', example: EXAMPLE_VOTE },
+  },
+  {
+    id: 'getValidators',
+    path: `/${NET}/validators/index.json`,
+    title: 'All validators since July 2025',
+    what: 'Every validator seen since epoch 820, active or gone: keys, current and former names, first and last epoch, latest stake and rank.',
+    changes: 'once per epoch',
+    maxAge: 300,
+  },
+  {
+    id: 'getHistory',
+    path: `/${NET}/aggregated-history.json`,
+    title: 'Every pool, every epoch',
+    what: 'Stake and number of validators of each pool, program and holder in each finished epoch, with the totals of the network.',
+    changes: 'once per epoch',
+    maxAge: 300,
+  },
+  {
+    id: 'getManifest',
+    path: `/${NET}/manifest.json`,
+    title: 'The archive',
+    what: 'The address of the newest snapshot and of one full snapshot per past epoch. Archived files never change.',
+    changes: 'several times per epoch',
+    maxAge: 60,
+  },
+  {
+    id: 'getStatus',
+    path: `/${NET}/status.json`,
+    title: 'Is the data fresh',
+    what: 'The current epoch, the time of the last successful run and the interval we aim for.',
+    changes: 'after every run',
+    maxAge: 30,
+  },
+  {
+    id: 'getRegistry',
+    path: '/registry/stakepools_list.csv',
+    title: 'Who is who',
+    what: 'The registry: each pool, program and holder with its keys on the chain, its group, category, website and logo.',
+    changes: 'when a pool is added or changed',
+    type: 'text/csv',
+  },
+];
+
+export const RECIPES = [
+  {
+    title: 'Who stakes with a validator right now',
+    lang: 'shell',
+    code: `curl -s ${API_BASE}/${NET}/live.json \\
+  | jq -r --arg vote ${EXAMPLE_VOTE} '
+      .validators[] | select(.info.vote_pubkey == $vote)
+      | .aggregations.by_group[]
+      | [.name, (.active_lamports / 1e9 | floor)] | @tsv'`,
+  },
+  {
+    title: 'How the stake of a pool changed, epoch by epoch',
+    lang: 'python',
+    code: `import requests
+
+url = "${API_BASE}/${NET}/aggregated-history.json"
+for epoch in requests.get(url, timeout=60).json()["epochs"][-10:]:
+    pool = epoch["pool_stats"].get("JITO_POOL", {})
+    sol = pool.get("active_lamports", 0) / 1e9
+    print(epoch["epoch"], round(sol), pool.get("validator_count", 0))`,
+  },
+  {
+    title: 'The latest finished epoch of one validator',
+    lang: 'javascript',
+    code: `const vote = '${EXAMPLE_VOTE}';
+const answer = await fetch(\`${API_BASE}/${NET}/validators/\${vote}.json\`);
+const { name, epochs } = await answer.json();
+const last = epochs.at(-1);
+
+console.log(name, last.epoch, last.active / 1e9, 'SOL, rank', last.stake_rank);
+for (const [group, [active]] of Object.entries(last.groups)) {
+  console.log(group, active / 1e9);
+}`,
+  },
+];
+
+export const NOTES = [
+  {
+    title: 'What the numbers mean',
+    text: [
+      'All amounts are lamports, and 1 SOL is 1,000,000,000 lamports. Active stake counts now, activating stake starts with the next epoch, deactivating stake leaves with it. Inside one epoch the active stake of a validator does not change.',
+      'A group is one pool, program or holder in the registry, for example JITO_POOL, SFDP_STAKE for the delegation program of the Solana Foundation, or MARINADE. OTHER is stake whose owner nobody has named yet.',
+    ],
+  },
+  {
+    title: 'How fresh it is',
+    text: [
+      'The file status.json tells the time of the last successful run and the interval we aim for. When the data is older than three intervals, treat it as delayed. A snapshot is published only when it covers at least 95 percent of the validators and adds up with the stake that the network itself reports.',
+      'Archived snapshots never change, so download each of them once. Asking for live.json more often than once a minute gives you the same file.',
+    ],
+  },
+  {
+    title: 'For AI assistants and agents',
+    text: [
+      'For a question about one validator take its file under validators/, for a question about a pool take aggregated-history.json, and for the state of this minute live.json. Name the epoch next to every number you quote.',
+      'Send a User-Agent header of your own: the defaults of urllib in Python and of libwww in Perl are turned away, the other common clients pass.',
+    ],
+  },
+];
+
+export const CITE = {
+  text: 'Data: StakeMap by CryptoVik, as of epoch N - https://stakemap.info/',
+  html: '<a href="https://stakemap.info/">Data: StakeMap by CryptoVik</a>',
+};
+
+export const LINKS = [
+  { href: '/openapi.json', text: 'OpenAPI file', what: 'the same list for tools and agents' },
+  { href: '/api.md', text: 'This page as Markdown', what: 'for assistants and notes' },
+  { href: SITE.data.apiDocsUrl, text: 'Full reference on GitHub', what: 'every field, the rules of the data, more examples' },
+  { href: SITE.data.repoUrl, text: 'The dataset on GitHub', what: 'every archived snapshot, the registry and the guide to stake pools' },
+];
+
+const duration = (s: number) => (s < 60 ? `${s} seconds` : s === 60 ? 'a minute' : `${s / 60} minutes`);
+export const changesOf = (f: ApiFile) => f.changes + (f.maxAge ? `, cached for ${duration(f.maxAge)}` : '');
+
+/** The page as Markdown: the same words, the same order. */
+export function apiMarkdown(): string {
+  return [
+    `# ${API_PAGE.h1}`,
+    '',
+    API_PAGE.lead,
+    '',
+    `Base address: ${API_BASE}`,
+    '',
+    '## The files',
+    '',
+    '| File | What is in it | Changes |',
+    '|---|---|---|',
+    ...FILES.map((f) => `| ${API_BASE}${f.path} | ${f.title}. ${f.what} | ${changesOf(f)} |`),
+    '',
+    '## Examples',
+    '',
+    ...RECIPES.flatMap((r) => [`### ${r.title}`, '', '```' + r.lang, r.code, '```', '']),
+    ...NOTES.flatMap((n) => [`## ${n.title}`, '', ...n.text.flatMap((p) => [p, ''])]),
+    '## License and how to name the source',
+    '',
+    `The data is free for any use, commercial included, under ${SITE.data.licenseName} (${SITE.data.licenseUrl}). Please name the source:`,
+    '',
+    '```',
+    CITE.text,
+    '```',
+    '',
+    '## More',
+    '',
+    ...LINKS.filter((l) => l.href !== '/api.md').map((l) => `- ${l.text}: ${new URL(l.href, SITE.url).href} - ${l.what}`),
+    `- Contact: ${SITE.email}`,
+    '',
+  ].join('\n');
+}
+
+/** OpenAPI 3.1 for the same files. Schemas name the fields an agent needs first. */
+export function openApi(version: string) {
+  const lamports = { type: 'integer', description: 'Lamports, 1 SOL = 1000000000' };
+  const stake = { active_lamports: lamports, activating_lamports: lamports, deactivating_lamports: lamports };
+  const object = (properties: object, extra: object = {}) => ({ type: 'object', properties, ...extra });
+  const array = (items: object) => ({ type: 'array', items });
+  const text = { type: 'string' };
+  const name = { type: ['string', 'null'], description: 'Null when the validator has not published a name' };
+  const number = { type: 'number' };
+  const integer = { type: 'integer' };
+  const schemas: Record<string, object> = {
+    getLive: object({
+      metadata: object({ timestamp_utc: { type: 'string', format: 'date-time' }, epoch: integer, epoch_completed_percent: number, cluster_name: text }),
+      pool_definitions: array(object({ short_name: text, long_name: text, group: text, category: text, type: text, public_key: text, description: text, url: text, image: text })),
+      validators: array(object({
+        info: object({ identity_pubkey: text, vote_pubkey: text, name, website: text, icon_url: text }),
+        totals: object({ total_active_lamports: lamports, total_activating_lamports: lamports, total_deactivating_lamports: lamports, total_stake_accounts: integer }),
+        aggregations: object({ by_group: array(object({ name: { type: 'string', description: 'Group of the registry, OTHER = no known owner' }, count: { type: 'integer', description: 'Stake accounts' }, ...stake })) }),
+        meta: object({ commission: number, client: text, version: text, delinquent: { type: 'boolean' }, jito: { type: ['object', 'null'] } }),
+      })),
+    }),
+    getValidator: object({
+      vote: text,
+      identity: text,
+      name,
+      aliases: array(text),
+      first_epoch: integer,
+      last_epoch: integer,
+      epochs: array(object({
+        epoch: integer,
+        ts: { type: 'string', format: 'date-time' },
+        active: lamports,
+        activating: lamports,
+        deactivating: lamports,
+        accounts: integer,
+        stake_rank: integer,
+        groups: { type: 'object', description: 'Group of the registry -> [active, activating, deactivating] in lamports', additionalProperties: array(integer) },
+      })),
+    }),
+    getValidators: object({
+      last_epoch: integer,
+      active_validators_count: integer,
+      validators: array(object({ vote: text, identity: text, name, aliases: array(text), first_epoch: integer, last_epoch: integer, active_lamports: lamports, stake_rank: integer })),
+    }),
+    getHistory: object({
+      last_aggregated_epoch: integer,
+      epochs: array(object({
+        epoch: integer,
+        snapshot_timestamp_utc: { type: 'string', format: 'date-time' },
+        totals: object({ active_lamports: lamports, validator_count: integer }),
+        pool_stats: { type: 'object', description: 'Group of the registry -> its stake in this epoch', additionalProperties: object({ ...stake, validator_count: integer }) },
+      })),
+    }),
+    getManifest: object({ latest_data_url: text, historic_data_urls: array(text), live_data_url: text, status_url: text, aggregated_history_url: text }),
+    getStatus: object({ cluster: text, last_success_utc: { type: 'string', format: 'date-time' }, last_attempt_utc: { type: 'string', format: 'date-time' }, consecutive_failures: integer, current_epoch: integer, epoch_completed_percent: number, expected_interval_seconds: integer }),
+  };
+  const paths = Object.fromEntries(
+    FILES.map((f) => {
+      const type = f.type || 'application/json';
+      return [
+        f.path,
+        {
+          get: {
+            operationId: f.id,
+            summary: f.title,
+            description: `${f.what} Changes: ${changesOf(f)}.`,
+            ...(f.param && {
+              parameters: [{ name: f.param.name, in: 'path', required: true, description: f.param.description, schema: text, example: f.param.example }],
+            }),
+            responses: {
+              200: { description: f.title, content: { [type]: { schema: schemas[f.id] || text } } },
+              ...(f.param && { 404: { description: 'No validator with this vote account since epoch 820' } }),
+            },
+          },
+        },
+      ];
+    }),
+  );
+  return {
+    openapi: '3.1.0',
+    info: {
+      title: 'StakeMap data API',
+      summary: 'Solana stake by pool and validator, live and for every epoch since July 2025',
+      description: `${API_PAGE.lead} Please name the source: "${CITE.text}". Send a User-Agent header of your own.`,
+      version,
+      contact: { name: 'StakeMap by CryptoVik', url: `${SITE.url}${API_PAGE.path}`, email: SITE.email },
+      license: { name: SITE.data.licenseName, url: SITE.data.licenseUrl },
+    },
+    externalDocs: { description: 'Every field, the rules of the data, more examples', url: SITE.data.apiDocsUrl },
+    servers: [{ url: API_BASE }],
+    paths,
+  };
+}
