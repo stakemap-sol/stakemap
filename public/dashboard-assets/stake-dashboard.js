@@ -5,7 +5,7 @@ document.addEventListener('DOMContentLoaded', function () {
     // Dashboard release version, shown in the info line. The wrapper page
     // (src/pages/index.astro) parses this exact
     // line at build time for the JSON-LD softwareVersion: keep the format.
-    const DASHBOARD_VERSION = '3.18.0';
+    const DASHBOARD_VERSION = '3.19.0';
     const FALLBACK_JSON_URL = 'https://raw.githubusercontent.com/stakemap-sol/Solana-Stake-Pools-Research/main/stakepool-data/mainnet-beta/820/mainnet-beta-4.json';
     const MANIFEST_URL = 'https://raw.githubusercontent.com/stakemap-sol/Solana-Stake-Pools-Research/main/stakepool-data/mainnet-beta/manifest.json';
     // Phase 3: R2 live data endpoints. The manifest may carry live_data_url and
@@ -8096,7 +8096,7 @@ document.addEventListener('DOMContentLoaded', function () {
         sel.value = String(epoch);
         sel.dispatchEvent(new Event('change'));
     }
-    window.addEventListener('resize', debounce(() => { const box = document.getElementById('pool-land'); if (poolLand && box && box.offsetParent && box.__cvLand && box.__cvLand.W !== box.clientWidth) cvPoolLandDraw(); }, 200));
+    window.addEventListener('resize', debounce(() => { const box = document.getElementById('pool-land'); if (poolLand && box && box.offsetParent && box.__cvW && box.__cvW !== box.clientWidth) cvPoolLandDraw(); pwPastDraw(true); }, 200));
     function cvVdRenderChanges(m) {
         const body = document.getElementById('cv-vd-changes-body');
         const chart = document.getElementById('cv-tl-chart');
@@ -8258,6 +8258,7 @@ document.addEventListener('DOMContentLoaded', function () {
         if (same) same.focus({ preventScroll: true });
         if (mainLand) cvMainLand(mainLand.points, mainLand.highlightEpoch);
         cvPoolLandDraw();
+        pwPastDraw();
         if (document.querySelector('#cv-net-layers .cv-ly-plot')) cvNetDraw();
         document.querySelectorAll('.interactive-chart-container').forEach(c => { if (c.__cvPlan && c.__cvDrawnWidth) renderInteractiveChart(c, c.__cvPlan.data, c.__cvPlan.title, c.__cvPlan.highlightEpoch, c.__cvPlan.opts); });
         cvRedrawCharts();
@@ -8583,10 +8584,12 @@ document.addEventListener('DOMContentLoaded', function () {
         if (!box) return;
         opts = opts || {};
         const pick = opts.pick;
+        const pickAttr = opts.pickAttr || 'data-tl-pick';
         const many = m.epochs.length > 2 && m.epochs.some(e => e.active > 0);
         box.style.display = many ? 'block' : 'none';
         if (!many) { box.innerHTML = ''; box.__cvLand = null; return; }
         const W = box.clientWidth;
+        box.__cvW = W;
         if (landLater(box, () => cvRenderLayers(box, m, opts))) return;
         const H = opts.height ? opts.height(W) : (W < 600 ? 238 : 330);
         const plain = cvPlain && !opts.bars;
@@ -8649,13 +8652,13 @@ document.addEventListener('DOMContentLoaded', function () {
                 }
                 return best;
             };
-            const full = room(40 + title.length * 6.9);
-            const small = full && full.h >= 23 ? null : room(22);
+            const full = room(opts.words ? 30 + title.length * 7.4 : 40 + title.length * 6.9);
+            const small = opts.words || (full && full.h >= 23) ? null : room(22);
             const spot = full && full.h >= 23 ? full : (small && small.h >= 17 ? small : null);
             if (spot) {
-                tags += '<button type="button" class="cv-ly-tag' + (spot === full ? '' : ' is-small') + '" data-tl-pick="' + escapeHtml(l.name) + '" data-ly="' + k +
+                tags += '<button type="button" class="cv-ly-tag' + (spot === full ? '' : ' is-small') + '" ' + pickAttr + '="' + escapeHtml(l.name) + '" data-ly="' + k +
                     '" style="left:' + (spot.x / W * 100).toFixed(2) + '%;top:' + spot.y.toFixed(1) + 'px"' + (spot === full ? '' : ' data-cv-tip="' + escapeHtml(title) + '"') +
-                    ' aria-label="Only ' + escapeHtml(title) + '">' + cvSourceLogoMini(cvTlSource(l.name), 96) + (spot === full ? '<span>' + escapeHtml(title) + '</span>' : '') + '</button>';
+                    ' aria-label="Only ' + escapeHtml(title) + '">' + (opts.words ? '' : cvSourceLogoMini(cvTlSource(l.name), 96)) + (spot === full ? '<span>' + escapeHtml(title) + '</span>' : '') + '</button>';
             }
         });
         // The seasons go by the date of the epochs.
@@ -8689,7 +8692,7 @@ document.addEventListener('DOMContentLoaded', function () {
         // (it rises from left to right once, not at every new number)
         const fresh = !landShown.has(box.id + opts.seed);
         landShown.add(box.id + opts.seed);
-        const strips = (!lone && opts.strips ? opts.strips(e0, n, by) : []).filter(Boolean);
+        const strips = ((!lone || opts.words) && opts.strips ? opts.strips(e0, n, by) : []).filter(Boolean);
         box.__cvFmt = fmt;
         box.__cvLayers = m;
         box.__cvLayersLone = lone;
@@ -8707,9 +8710,11 @@ document.addEventListener('DOMContentLoaded', function () {
             box.__cvLand = null;
             paths += [peak ? top : -1, n - 1].filter(i => i >= 0 && sums[i] > 0).map(i => '<circle class="cv-ly-dot" cx="' + Math.max(4, Math.min(W - 4, X(i))).toFixed(1) + '" cy="' + high(i).toFixed(1) + '" r="3.5"' + (drawn.length > 1 ? '' : ' style="fill:' + drawn[0].color + '"') + '/>').join('');
         }
-        box.innerHTML = cvLayersLegendHtml(list, E !== null && E >= e0 && E < e0 + n ? E - e0 : n - 1, lone, m) + '<div class="cv-ly-plot' + (fresh ? ' is-new' : '') + (opts.bars ? ' is-bars' : '') + (plain ? ' is-plain' : '') + '" style="height:' + H + 'px">' + (opts.bars || plain ? '' : '<canvas class="cv-land" aria-hidden="true"></canvas>') +
+        // (what a pool counts and the chain does not show is hatched, as in its bar)
+        const hatch = opts.hatch ? '<i class="cv-ly-hatch" aria-hidden="true" style="clip-path:polygon(0 100%,' + Array.from({ length: Math.ceil(crown.length / every) + 1 }, (_, j) => Math.min(last, j * every)).map(x => (Math.min(W, x) / W * 100).toFixed(2) + '% ' + ((foot - crown[x]) / H * 100).toFixed(2) + '%').join(',') + ',100% 100%)"></i>' : '';
+        box.innerHTML = (opts.words ? '' : cvLayersLegendHtml(list, E !== null && E >= e0 && E < e0 + n ? E - e0 : n - 1, lone, m)) + '<div class="cv-ly-plot' + (fresh ? ' is-new' : '') + (opts.bars ? ' is-bars' : '') + (plain ? ' is-plain' : '') + '" style="height:' + H + 'px">' + (opts.bars || plain ? '' : '<canvas class="cv-land" aria-hidden="true"></canvas>') +
             '<svg viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" aria-hidden="true">' + paths + mark +
-            '<line class="tracker-line-svg" x1="-999" x2="-999" y1="0" y2="' + H + '"></line></svg>' + (opts.bars ? '' : tags + numbers) + pin + '<div class="pool-tooltip cv-flow-tip cv-ly-tip" aria-hidden="true"></div></div>' +
+            '<line class="tracker-line-svg" x1="-999" x2="-999" y1="0" y2="' + H + '"></line></svg>' + hatch + (opts.bars ? '' : tags + numbers) + pin + '<div class="pool-tooltip cv-flow-tip cv-ly-tip" aria-hidden="true"></div></div>' +
             landAxisHtml(when, W, x => time(epochAt(x)), plain) + landStripsHtml(strips, W, n, e0);
         if (slid) box.querySelector('.cv-ly-legend').scrollLeft = slid;
         landPaint(box);
@@ -8888,11 +8893,16 @@ document.addEventListener('DOMContentLoaded', function () {
         const e = by[i];
         const date = e ? cvEpochDate(e.ts) : '';
         const lone = box.__cvLayersLone;
+        if (e && e.gap) {
+            tip.innerHTML = '<div class="pool-tooltip-title">Epoch ' + (e0 + i) + '</div><div class="cv-flow-more">No record of this epoch</div>';
+            tip.classList.add('visible');
+            return;
+        }
         const rows = list.map((l, k) => ({ l, k, v: l.v[i] })).filter(r => (!lone || r.l === lone) && r.v >= MIN_ACTIVE_STAKE).sort((a, b) => b.v - a.v);
         tip.innerHTML = '<div class="pool-tooltip-title">Epoch ' + (e0 + i) + (date ? '<span class="cv-tip-dim">' + escapeHtml(date) + '</span>' : '') +
             (lone ? '' : '<b class="cv-ly-total">' + (box.__cvFmt || cvTlShort)(e ? e.active : 0) + '</b>') + '</div>' +
             (list.length < 2 ? '' : rows.length ? rows.slice(0, 8).map(r => '<div class="cv-flow-row' + (r.k === layer ? ' is-on' : '') + '"><i class="cv-ly-key" style="background:' + r.l.color + '"></i><span class="cv-flow-name">' +
-                escapeHtml(r.l.name ? cvLayerTitle(m, r.l.name) : 'Smaller ones') + '</span><span class="cv-flow-val">' + cvTlShort(r.v) + '</span></div>').join('') +
+                escapeHtml(r.l.name ? cvLayerTitle(m, r.l.name) : 'Smaller ones') + '</span><span class="cv-flow-val">' + cvTlShort(r.v) + (m.noteOf ? '<span class="cv-tip-dim">' + m.noteOf(r.l.name, i) + '</span>' : '') + '</span></div>').join('') +
                 (rows.length > 8 ? '<div class="cv-flow-more">and ' + (rows.length - 8) + ' more</div>' : '') : '<div class="cv-flow-more">No stake</div>') + landStripRows(box.__cvStrips, i);
         tip.classList.add('visible');
         const w = tip.offsetWidth;
@@ -10124,6 +10134,7 @@ document.addEventListener('DOMContentLoaded', function () {
     // validator gets it.
     const PW_FILES = { SFDP_STAKE: 'sfdp', JITO_POOL: 'jito', VAULT_POOL: 'vault', JPOOL_POOL: 'jpool', JAG_POOL: 'jag', BLAZESTAKE: 'blaze' };
     const PW_ROWS = 10;
+    const PW_COLORS = ['var(--header-color)', '#63c2b3', '#e2a63b', '#8a6fd1'];     // (.p0 to .p3 in the stylesheet)
     let cvPw = null;                        // { group, epoch, key, d, part, all }
     function cvPoolShares(group, epoch) {
         const block = document.getElementById('pool-why');
@@ -10133,13 +10144,14 @@ document.addEventListener('DOMContentLoaded', function () {
         const owner = cvOwners.has(group);
         if (charts && (charts.compareDocumentPosition(block) & Node.DOCUMENT_POSITION_PRECEDING ? !owner : owner)) (owner ? charts.before(block) : charts.after(block));
         document.getElementById('pool-detail-view').classList.toggle('is-owner', owner);
-        if (owner) { cvPw = null; block.style.display = 'none'; return; }
+        if (owner) { cvPw = null; pwPastDraw(); document.getElementById('pool-why-one').innerHTML = ''; block.style.display = 'none'; return; }
         const key = PW_FILES[group];
         const live = epoch === Number(latestEpochNumber);
         if (!key || !cvProgramsUrl) { cvPw = null; block.style.display = 'none'; return; }
         if (cvPw && cvPw.group === group && cvPw.epoch === epoch && cvPw.d) return;
         const mine = { group, epoch, key, d: null, part: cvPw && cvPw.group === group ? cvPw.part : '', all: false };
         cvPw = mine;
+        cvLoadParts(key).then(past => { mine.past = past; if (cvPw === mine && mine.d) cvPoolSharesRender(); });
         // (a finished epoch has a file of its own; where there is none the block stays away)
         const file = live ? cvLoadProgram(key) : cvFetchJsonState(cvProgramsUrl + key + '/' + epoch + '.json').then(r => (r.state === 'ok' && r.data && r.data.validators ? r.data : null)).catch(() => null);
         Promise.all([file, cvLoadHow()]).then(([d]) => {
@@ -10161,9 +10173,12 @@ document.addEventListener('DOMContentLoaded', function () {
         const how = (cvHow[w.key] || {}).parts || {};
         const share = p => p.lamports / sum * 100;
         const pct = p => formatNumber(share(p), share(p) < 10 ? 1 : 0) + '%';
+        // (a share keeps its colour in every epoch: the order of its file over time)
+        const order = w.past ? w.past.parts.map(p => p.key) : [];
+        const place = (p, i) => { const at = order.indexOf(p.key); return at < 0 ? (order.length ? order.length + i : i) : at; };
         // (the pool of Jito counts nothing ahead: its shares are the stake that lies on the chain)
         const lies = w.key === 'jito';
-        const cls = (p, i) => 'p' + (i % 4) + (lies || p.kind === 'chain' ? ' is-real' : '');
+        const cls = (p, i) => 'p' + (place(p, i) % 4) + (lies || p.kind === 'chain' ? ' is-real' : '');
         const people = n => formatNumber(n, 0) + (n === 1 ? ' validator' : ' validators');
         document.getElementById('pool-why-title').innerHTML = 'What the stake is for <small class="cv-pg-lead is-kept">' + (lies ? 'epoch ' : 'targets of epoch ') + w.d.epoch + '</small>';
         const bar = w.parts.map((p, i) => '<button type="button" class="' + cls(p, i) + '" data-pw="' + escapeHtml(p.key) + '" style="flex-grow:' + Math.max(1, Math.round(share(p) * 10)) + '" aria-pressed="' + (w.part === p.key) + '" aria-label="' +
@@ -10190,10 +10205,55 @@ document.addEventListener('DOMContentLoaded', function () {
                 (h ? '<p>' + escapeHtml(h.what) + (h.how ? ' ' + escapeHtml(h.how) : '') + (isValidHttpUrl(h.link || cvHow[w.key].link) ? ' <a href="' + escapeHtml(h.link || cvHow[w.key].link) + '" target="_blank" rel="noopener noreferrer">The rules<i class="fas fa-arrow-up-right-from-square" aria-hidden="true"></i></a>' : '') + '</p>' : '') +
                 '<div class="cv-pw-list">' + rows + '</div>' + (list.length > PW_ROWS ? '<button type="button" class="cv-pw-more" data-pw-more>' + (w.all ? 'Show less' : 'Show all ' + formatNumber(list.length, 0)) + '</button>' : '') + '</div>';
         }
-        document.getElementById('pool-why-body').innerHTML = '<div class="cv-pw' + (at >= 0 ? ' has-one' : '') + '"><div class="cv-pw-bar" role="group" aria-label="The shares of the pool">' + bar + '</div><div class="cv-pw-keys">' + keys + '</div>' + one +
+        document.getElementById('pool-why-body').innerHTML = '<div class="cv-pw"><div class="cv-pw-bar" role="group" aria-label="The shares of the pool">' + bar + '</div><div class="cv-pw-keys">' + keys + '</div></div>';
+        document.getElementById('pool-why-one').innerHTML = '<div class="cv-pw' + (at >= 0 ? ' has-one' : '') + '">' + one +
             '<small class="cv-pw-note">' + (lies ? 'The stake on chain, sorted by the reason it is there.' : 'Hatched: targets set by the program. On chain the stake is not divided into these shares; it follows the targets step by step.' +
             (real ? ' Full colour: what the chain shows on top of them.' : '')) + '</small></div>';
+        pwPastDraw();
         cvPoolSharesLight('');
+    }
+    // ---------- the shares of a pool over time (v3.19.0) ----------
+    // The chart of every page once more, a layer for every share: what a pool
+    // gave its stake for in every epoch that its program tells about. A share
+    // that is chosen stands alone, with the number of its validators under it.
+    const pwPast = new Map();               // key of a program -> promise of its parts.json
+    function cvLoadParts(key) {
+        if (!pwPast.has(key)) pwPast.set(key, cvFetchJsonState(cvProgramsUrl + key + '/parts.json').then(r => (r.state === 'ok' && r.data && (r.data.parts || []).length > 1 && (r.data.epochs || []).length > 2 ? r.data : null))
+            .catch(() => { pwPast.delete(key); return null; }));
+        return pwPast.get(key);
+    }
+    function pwPastDraw(resized) {
+        const box = document.getElementById('pool-why-land');
+        const head = document.getElementById('pool-why-past-head');
+        const w = cvPw;
+        if (!box || !head || (resized && (!box.offsetParent || !box.__cvW || box.__cvW === box.clientWidth))) return;
+        const d = w && w.d ? w.past : null;
+        box.parentElement.hidden = !d;
+        if (!d) { box.innerHTML = ''; return; }
+        const theme = getComputedStyle(box);
+        const color = i => { const own = /^var\((.+)\)$/.exec(PW_COLORS[i % 4]); return own ? theme.getPropertyValue(own[1]).trim() || '#0f8f83' : PW_COLORS[i % 4]; };
+        const e0 = d.epochs[0];
+        const n = d.epochs[d.epochs.length - 1] - e0 + 1;
+        const list = d.parts.map((p, i) => ({ name: p.key, color: color(i), v: new Float64Array(n) }));
+        const by = new Array(n).fill(null);
+        const people = d.parts.map(() => new Array(n).fill(null));
+        d.epochs.forEach((e, j) => {
+            by[e - e0] = { epoch: e, ts: ((epochMap.get(e) || {}).metadata || {}).timestamp_utc || null, active: d.parts.reduce((a, p) => a + (p.lamports[j] || 0), 0), groups: [] };
+            d.parts.forEach((p, i) => { list[i].v[e - e0] = p.lamports[j] || 0; people[i][e - e0] = p.lamports[j] > 0 ? p.validators[j] : null; });
+        });
+        // (an epoch that the program did not record: the land goes on, the words say it)
+        for (let i = 1; i < n; i++) if (!by[i]) {
+            by[i] = { epoch: e0 + i, ts: ((epochMap.get(e0 + i) || {}).metadata || {}).timestamp_utc || null, active: by[i - 1].active, groups: [], gap: true };
+            list.forEach(l => { l.v[i] = l.v[i - 1]; });
+        }
+        const at = d.parts.findIndex(p => p.key === w.part);
+        const lies = w.key === 'jito';
+        head.innerHTML = '<b>' + (at < 0 ? 'How the shares changed' : escapeHtml(d.parts[at].label) + ' over time') + '</b><small>' + (lies ? '' : 'targets, ') + 'epoch ' + e0 + ' to ' + (e0 + n - 1) + '</small>';
+        cvRenderLayers(box, { epochs: by.filter(Boolean), layers: { e0, n, list, by }, selectedEpoch: w.epoch, titleOf: key => (d.parts.find(p => p.key === key) || {}).label || key,
+            noteOf: (key, i) => { const x = people[d.parts.findIndex(p => p.key === key)][i]; return x ? ' on ' + formatNumber(x, 0) : ''; } }, {
+            words: true, pick: at < 0 ? null : w.part, pickAttr: 'data-pw', seed: 'shares-' + w.key, onEpoch: cvPoolSelectEpoch, hatch: !lies && !(at >= 0 && d.parts[at].kind === 'chain'), air: 44, height: width => (width < 600 ? 170 : 200),
+            strips: () => (at < 0 ? [] : [{ name: 'Validators', title: 'Validators', fmt: v => formatNumber(v, 0), v: people[at] }])
+        });
     }
     // ---------- the programs of an owner (v3.15.0) ----------
     // Each has stake accounts of its own, so the bar is in full colours; under
@@ -10235,6 +10295,13 @@ document.addEventListener('DOMContentLoaded', function () {
     function cvPoolSharesLight(key) {
         const on = key || (cvPw && cvPw.part) || '';
         document.querySelectorAll('#pool-why-body [data-pw]').forEach(b => b.classList.toggle('is-off', !!on && b.getAttribute('data-pw') !== on));
+        // (and its layer in the way of the shares)
+        const land = document.getElementById('pool-why-land');
+        const parts = key && land && cvPw && cvPw.past && !cvPw.part ? cvPw.past.parts.map(p => p.key) : null;
+        if (land) {
+            land.classList.toggle('has-hover', !!parts && parts.indexOf(key) >= 0);
+            land.querySelectorAll('.cv-ly').forEach(l => l.classList.toggle('is-hover', !!parts && Number(l.getAttribute('data-ly')) === parts.indexOf(key)));
+        }
     }
     function cvPoolSharesInit() {
         const block = document.getElementById('pool-why');
