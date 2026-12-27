@@ -258,7 +258,7 @@ export function stakerTexts(p) {
   const full = token ? `${name} (${token})` : name;
   // "The Jito Stake Pool stakes ...", "stake from the Solana Foundation".
   const The = page.the ? 'The ' : '';
-  const the = page.the ? 'the ' : '';
+  const inside = page.mid || `${page.the ? 'the ' : ''}${name}`;
   const one = p.validators === 1;
   const fill = (text, amount) =>
     text.replace('{sol}', amount).replace('{n}', p.validators.toLocaleString('en-US')).replace('{s}', one ? '' : 's');
@@ -311,9 +311,9 @@ export function stakerTexts(p) {
     description,
     lead,
     headings: {
-      validators: one ? `The validator behind ${the}${name}` : `Validators with stake from ${the}${name}`,
-      history: `Stake history of ${the}${name}`,
-      rules: `How ${the}${name} chooses validators`,
+      validators: one ? `The validator behind ${inside}` : `Validators with stake from ${inside}`,
+      history: `Stake history of ${inside}`,
+      rules: `How ${inside} chooses validators`,
     },
   };
 }

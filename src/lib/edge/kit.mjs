@@ -68,7 +68,8 @@ export function stakerHere(group, list) {
 export function readStakerList(raw) {
   const at = Object.fromEntries(raw.fields.map((f, i) => [f, i]));
   const rows = raw.stakers.map((r) => ({
-    group: r[at.group], name: r[at.name], category: r[at.category], image: r[at.image], url: r[at.url],
+    // (the largest staker has no public name: it stands with the large holders)
+    group: r[at.group], name: r[at.name], category: r[at.group] === 'LARGEST_STAKER' ? 'BIG_OLD_LOCK_STAKES' : r[at.category], image: r[at.image], url: r[at.url],
     active: r[at.active], validators: r[at.validators], previous: r[at.previous],
     funded: r[at.funded] ?? null, median: r[at.median] ?? null, // with 100 SOL or more, and the middle one of them
   }));
@@ -135,6 +136,7 @@ const COLORS = {
   SFDP_STAKE: '#9945FF', SF_INCENTIVE: '#6D5DF6', SF_DISCRETIONARY: '#C58CFF', JITO_POOL: '#14C99B', MARINADE: '#0E9AA7', MAR_SELECT: '#6CCFD6', BLAZESTAKE: '#22B8FF', VAULT_POOL: '#FF6A1F',
   JPOOL_POOL: '#F7C81E', PHASE_POOL: '#5B8CFF', STKE_POOL: '#FF5C8A', JAG_POOL: '#C98A1B', DYNO_POOL: '#8C5A3C', SHINOBI_POOL: '#D64545', DEFIN_POOL: '#E055C8', FIREDANCER: '#7BC043',
   DOUBLEZERO: '#4A5FA5', EDGEVANA: '#1F5FBF', SELF_STAKE: '#9A8F3C', BOND_STAKE: '#6B8E9F', OTHER: '#8A94A6',
+  COINBASE: '#0052FF', KRAKEN: '#5741D9', UPBIT: '#2456B8', OKX: '#4B5563', BINANCE_STAKING: '#C99700', BITHUMB: '#F47521', GEMINI: '#00B8D4', ROBINHOOD: '#7FB800', COINSPOT: '#F2A900', JUPITER_PERPS: '#5FA777', LARGEST_STAKER: '#C9A227',
 };
 const FREE = ['#FF8A4C', '#2FA37C', '#EC5F8A', '#8BC34A', '#B07AA1', '#5AA9A1', '#A3714F', '#7C6CF2', '#C2B23A'];
 

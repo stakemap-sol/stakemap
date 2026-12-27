@@ -5,7 +5,7 @@ document.addEventListener('DOMContentLoaded', function () {
     // Dashboard release version, shown in the info line. The wrapper page
     // (src/pages/index.astro) parses this exact
     // line at build time for the JSON-LD softwareVersion: keep the format.
-    const DASHBOARD_VERSION = '3.12.4';
+    const DASHBOARD_VERSION = '3.12.5';
     const FALLBACK_JSON_URL = 'https://raw.githubusercontent.com/stakemap-sol/Solana-Stake-Pools-Research/main/stakepool-data/mainnet-beta/820/mainnet-beta-4.json';
     const MANIFEST_URL = 'https://raw.githubusercontent.com/stakemap-sol/Solana-Stake-Pools-Research/main/stakepool-data/mainnet-beta/manifest.json';
     // Phase 3: R2 live data endpoints. The manifest may carry live_data_url and
@@ -432,7 +432,17 @@ document.addEventListener('DOMContentLoaded', function () {
         };
     };
     
-    const toTitleCaseKey = (key) => {
+    // The kind of a staker. (The largest one has no name in public, so it stands
+    // next to the stake without a known owner.)
+    const kindOf = d => (d.group === 'LARGEST_STAKER' ? 'OTHER' : d.category || 'OTHER');
+    // Stakers that are no stake pools: their pages say "Stake from this owner"
+    // where the page of a pool says "Stake in this pool".
+    const NO_POOLS = new Set(['COINBASE', 'KRAKEN', 'UPBIT', 'OKX', 'BINANCE_STAKING', 'ROBINHOOD', 'BITHUMB', 'COINSPOT', 'GEMINI', 'JUPITER_PERPS', 'LARGEST_STAKER']);
+    const cvHere = words => (NO_POOLS.has(currentPoolGroup) ? words.replace(/\bin this pool\b/i, 'from this owner').replace(/\bby this pool\b/i, 'by this owner') : words);
+    // How many of a kind: among the exchanges not every one has a pool.
+    const poolsCount = (n, cat) => n + (cat === 'CEX_POOL' || cat === 'OTHER' ? ' staker' : ' pool') + (n === 1 ? '' : 's');
+    const toTitleCaseKey = (key, one) => {
+        if (key === 'CEX_POOL') return one ? 'Exchange' : 'Exchanges';
         return (key || '').replace(/_/g,' ').toLowerCase().replace(/\b\w/g, c => c.toUpperCase());
     };
     
@@ -3265,7 +3275,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
                 if (!aggregatedGroups[groupName]) {
                     const def = definitionsMap[groupName] || {};
-                    const category = def.category || 'OTHER';
+                    const category = kindOf(def);
                     aggregatedGroups[groupName] = {
                         name: groupName,
                         category,
@@ -3444,7 +3454,7 @@ document.addEventListener('DOMContentLoaded', function () {
     const poolsTilesOpen = new Set();   // places whose tiles are all shown
 
     const poolTitle = g => (g.name === 'OTHER' ? 'Other Stakes' : (cleanText((g.definition || {}).long_name) || g.name));
-    const categoryTitle = cat => (cat === 'OTHER' ? 'Other' : toTitleCaseKey(cat));
+    const categoryTitle = (cat, one) => (cat === 'OTHER' ? 'Other' : toTitleCaseKey(cat, one));
     const isSmallPool = g => g.name !== 'OTHER' && g.total_active_lamports + g.total_activating_lamports < SMALL_POOL_SOL * 1e9;
     // (a pool without a picture shows the letters of its name)
     const poolLogoMini = (g, size) => (g.name !== 'OTHER' && !isValidHttpUrl((g.definition || {}).image)
@@ -3495,7 +3505,7 @@ document.addEventListener('DOMContentLoaded', function () {
         return '<div class="cv-deck' + (open ? ' is-open' : (more ? ' is-more' : '')) + '" role="group" aria-label="' + escapeHtml(label) + '"><div class="cv-deck-track" data-deck="' +
             escapeHtml(key) + '">' + inner + '</div>' + (more && !open ? deckEdgeHtml('prev') + deckEdgeHtml('next') : '') + '</div>' +
             (more ? '<button type="button" class="cv-more-line cv-deck-all" data-deck-open="' + escapeHtml(key) + '" aria-expanded="' + (open ? 'true' : 'false') + '">' +
-                (open ? 'Show less' : 'Show all ' + total + ' pools') + '<i class="fas fa-chevron-' + (open ? 'up' : 'down') + '" aria-hidden="true"></i></button>' : '');
+                (open ? 'Show less' : 'Show all ' + poolsCount(total, key)) + '<i class="fas fa-chevron-' + (open ? 'up' : 'down') + '" aria-hidden="true"></i></button>' : '');
     };
     function deckState(track) {
         const items = track.children;
@@ -3668,7 +3678,7 @@ document.addEventListener('DOMContentLoaded', function () {
             const size = cards.length ? ' cv-cat-n' + Math.min(3, cards.length) : ' cv-cat-tiles';
             html += '<div class="category-section cv-cat' + size + '" data-deck-box data-cat="' + escapeHtml(cat) + '">' +
                 '<div class="category-header"><div class="title">' + escapeHtml(title) + '</div><div class="cv-cat-tools">' +
-                '<div class="meta">' + n + (n === 1 ? ' pool' : ' pools') + '</div>' + (cards.length > 1 ? pagerHtml() : '') + '</div></div>' +
+                '<div class="meta">' + poolsCount(n, cat) + '</div>' + (cards.length > 1 ? pagerHtml() : '') + '</div></div>' +
                 (cards.length ? deckHtml(cards.map(card).join(''), cat, title, cards.length, cards.length > columns) : '') +
                 tilesHtml(tiles.map(g => poolTileHtml(g, p.epoch)), cat, cards.length ? smallTitle : '', cards.length && cards.length < columns ? width * cards.length / columns : width) + '</div>';
         });
@@ -3721,7 +3731,7 @@ document.addEventListener('DOMContentLoaded', function () {
             const title = poolTitle(g);
             return '<div class="cv-st-row"><span class="cv-st-c cv-st-source"><a class="cv-st-logo" data-cv-nav href="' + href + '" tabindex="-1" aria-hidden="true">' +
                 poolLogoMini(g) + '</a><span class="cv-vd-src-text"><a class="cv-vd-src-name" data-cv-nav href="' + href + '">' + cvLinkLabelHtml(title) + '</a>' +
-                (mode === 'category' ? '' : '<span class="cv-vd-src-cat">' + escapeHtml(categoryTitle(g.category || 'OTHER')) + '</span>') + '</span></span>' +
+                (mode === 'category' ? '' : '<span class="cv-vd-src-cat">' + escapeHtml(categoryTitle(g.category || 'OTHER', true)) + '</span>') + '</span></span>' +
                 stake(g.total_active_lamports) + share(g) +
                 '<span class="cv-st-c" data-label="Validators">' + (g.active_validator_count ? formatNumber(g.active_validator_count) : NONE) + '</span>' +
                 flow('Activating', g.total_activating_lamports, true) + flow('Deactivating', g.total_deactivating_lamports, false) + change(g.delta) +
@@ -3741,8 +3751,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 const list = p.list.filter(g => (g.category || 'OTHER') === cat);
                 if (!list.length) return;
                 const sum = list.reduce((a, g) => a + g.total_active_lamports, 0);
-                rows += '<div class="cv-st-group"><span>' + escapeHtml(categoryTitle(cat)) + '</span><span class="cv-st-group-meta">' + list.length +
-                    (list.length === 1 ? ' pool' : ' pools') + ', ' + cardSol(lamportsToSol(sum)).text + ' SOL, ' +
+                rows += '<div class="cv-st-group"><span>' + escapeHtml(categoryTitle(cat)) + '</span><span class="cv-st-group-meta">' + poolsCount(list.length, cat) + ', ' + cardSol(lamportsToSol(sum)).text + ' SOL, ' +
                     shareText(cvNetworkActive > 0 ? sum / cvNetworkActive * 100 : 0) + '</span></div>' + part(list, cat);
             });
         } else {
@@ -3772,15 +3781,15 @@ document.addEventListener('DOMContentLoaded', function () {
     const MAP_ISLANDS = {
         DELEGATION_PROGRAMS: { sign: [332, 180], plots: [[332, 284, 226], [233, 392, 110], [198, 331, 80], [348, 429, 72], [446, 366, 62]] },
         PERFORMANCE_POOLS: { sign: [608, 60], plots: [[608, 134, 148], [668, 211, 80], [569, 234, 64]] },
-        PRIVATE_STAKEPOOLS: { sign: [1256, 160], plots: [[1340, 345, 108], [1264, 285, 86], [1191, 328, 66], [1156, 288, 48], [1246, 365, 44], [1195, 253, 42], [1321, 253, 42], [1362, 280, 40], [1262, 231, 38]] },
+        PRIVATE_STAKEPOOLS: { sign: [718, 712], plots: [[719, 772, 148], [793, 843, 80], [621, 821, 62], [679, 864, 58]] },
         PAID_STAKEPOOLS: { sign: [172, 642], plots: [[181, 527, 106]] },
         DEX_POOL: { sign: [388, 528], plots: [[389, 612, 150], [453, 694, 88], [321, 693, 84]] },
         MINOR_POOLS: { sign: [600, 640], plots: [[599, 662, 34]] },
         OWN_STAKES: { sign: [442, 798], plots: [[442, 841, 78], [484, 890, 30]] },
-        CEX_POOL: { sign: [718, 712], plots: [[719, 772, 148], [793, 843, 80], [621, 821, 62], [679, 864, 58]] },
+        CEX_POOL: { sign: [1256, 160], plots: [[1336, 342, 140], [1260, 285, 94], [1187, 330, 82], [1243, 368, 60], [1153, 288, 54], [1321, 253, 52], [1195, 253, 50], [1263, 231, 42], [1364, 280, 42]] },
         COMMUNITY_POOLS: { sign: [1096, 666], plots: [[1190, 804, 112], [1037, 817, 88], [1101, 757, 76], [1165, 719, 70], [1040, 714, 70], [977, 765, 68]] },
         BIG_OLD_LOCK_STAKES: { sign: [1262, 456], plots: [[1261, 519, 150], [1344, 603, 88]] },
-        OTHER: { sign: [812, 384], plots: [[812, 478, 200]] }
+        OTHER: { sign: [812, 384], plots: [[812, 478, 200], [1046, 476, 112]] }
     };
     const MAP_SEASONS = [['winter', 'fa-snowflake'], ['spring', 'fa-seedling'], ['summer', 'fa-sun'], ['autumn', 'fa-leaf']];
     let mapSeason = null;           // chosen by the visitor; without it the epoch decides
@@ -3915,7 +3924,7 @@ document.addEventListener('DOMContentLoaded', function () {
         latestPoolDefinitions.forEach(def => {
             if (!def.group || def.group === 'OTHER' || held.has(def.group)) return;
             held.add(def.group);
-            empty.push({ name: def.group, definition: def, category: def.category });
+            empty.push({ name: def.group, definition: def, category: kindOf(def) });
         });
         const p = { list, empty, series, epoch, mode, isStale, selEpoch, highlightEpoch, categories: orderedCategories(list, categoryOrderInput) };
         const places = deckPlaces(container);
@@ -4075,7 +4084,7 @@ document.addEventListener('DOMContentLoaded', function () {
         const groups = new Map();
         latestPoolDefinitions.forEach(d => {
             if (!d.group || d.group === 'OTHER') return;
-            if (!groups.has(d.group)) groups.set(d.group, { name: d.group, definition: d, category: d.category, texts: new Set(), keys: [] });
+            if (!groups.has(d.group)) groups.set(d.group, { name: d.group, definition: d, category: kindOf(d), texts: new Set(), keys: [] });
             const g = groups.get(d.group);
             [d.long_name, d.short_name].forEach(t => { if (cleanText(t)) g.texts.add(findNorm(cleanText(t).replace(/_/g, ' '))); });
             if (d.public_key) g.keys.push(d.public_key);
@@ -4198,7 +4207,7 @@ document.addEventListener('DOMContentLoaded', function () {
             html += '<div class="cv-find-group">Pools<span>' + pools.length + '</span></div>' + pools.slice(0, FIND_SHOWN).map(h => {
                 const title = cleanText(h.g.definition.long_name) || h.g.name;
                 const token = h.token && findNorm(h.token) !== findNorm(title) ? findMark(h.token, q) + ', ' : '';
-                return item(poolHref(h.g.name, h.stake > 0 ? epoch : null), poolLogoMini(h.g), findMark(title, q), token + escapeHtml(categoryTitle(h.g.category || 'OTHER')),
+                return item(poolHref(h.g.name, h.stake > 0 ? epoch : null), poolLogoMini(h.g), findMark(title, q), token + escapeHtml(categoryTitle(h.g.category || 'OTHER', true)),
                     h.stake > 0 ? cardSol(lamportsToSol(h.stake)).text + ' SOL' : 'No stake', h.stake > 0 ? h.count + (h.count === 1 ? ' validator' : ' validators') : 'now', h.stake > 0 ? '' : 'is-gone');
             }).join('');
         }
@@ -6671,7 +6680,7 @@ document.addEventListener('DOMContentLoaded', function () {
         const goTip = g => escapeHtml(isPast
             ? 'Opens the ' + g.title + ' page for epoch ' + E + ' with this validator selected. A past epoch takes a moment to load.'
             : 'Opens the ' + g.title + ' page with this validator selected');
-        const catTitle = c => (c === 'OTHER' ? 'Other' : toTitleCaseKey(c));
+        const catTitle = (c, one) => (c === 'OTHER' ? 'Other' : toTitleCaseKey(c, one));
         const sortedBy = (arr, key, dir) => arr.slice().sort((a, b) => {
             const x = cvSourceValue(a, key);
             const y = cvSourceValue(b, key);
@@ -6876,7 +6885,7 @@ document.addEventListener('DOMContentLoaded', function () {
             const rowHtml = g => {
                 const d = g.delta === null ? null : cvSignedSol(g.delta);
                 const state = stateOf(g);
-                const cat = '<span class="cv-vd-src-cat">' + escapeHtml(catTitle(g.category)) + '</span>';
+                const cat = '<span class="cv-vd-src-cat">' + escapeHtml(catTitle(g.category, true)) + '</span>';
                 return '<div class="cv-st-row' + (state ? ' is-' + state : '') + '"' + rowTip(tipHead(g) + tipDetails(g) + tipLink(g)) + '>' +
                     '<span class="cv-st-c cv-st-source"><a class="cv-st-logo" data-cv-nav href="' + href(g) + '" tabindex="-1" aria-hidden="true">' +
                     cvSourceLogoMini(g, 96) + '</a><span class="cv-vd-src-text"><a class="cv-vd-src-name" data-cv-nav href="' +
@@ -6892,7 +6901,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 return '<div class="cv-st-row is-past"' + rowTip(tipHead(p) + '<div class="cv-flow-more">' +
                     (p.before !== null ? 'No stake since epoch ' + (p.before + 1) : 'Stake from epoch ' + p.after) + '</div>' + tipChange(p.delta) + tipLink(p)) + '>' +
                     '<span class="cv-st-c cv-st-source">' + cvSourceLogoMini(p, 96) + '<span class="cv-vd-src-text"><span class="cv-vd-src-name">' +
-                    escapeHtml(p.title) + '</span><span class="cv-vd-src-cat">' + escapeHtml(catTitle(p.category)) + '</span><span class="cv-vd-past-line">' +
+                    escapeHtml(p.title) + '</span><span class="cv-vd-src-cat">' + escapeHtml(catTitle(p.category, true)) + '</span><span class="cv-vd-past-line">' +
                     pastStatus(p) + '</span></span></span>' + none('Active stake, SOL') + shareCell(0, '') +
                     (hasCounts ? none('Stake accounts', 'cv-st-x') : '') + flowCell('Activating', 0, true) + flowCell('Deactivating', 0, false) + changeCell(d) +
                     '<span class="cv-st-c cv-st-trend" data-label="Stake over time">' + cvMiniSpark(seriesFull(p.name), E) + '</span></div>';
@@ -7073,7 +7082,7 @@ document.addEventListener('DOMContentLoaded', function () {
         const all = entry.groups.map(g => {
             const def = cvSourceDef(g.name);
             return { name: g.name, active: g.active, activating: g.activating, deactivating: g.deactivating,
-                count: g.count, def, title: cvSourceTitle(g.name, def), category: def.category || 'OTHER' };
+                count: g.count, def, title: cvSourceTitle(g.name, def), category: kindOf(def) };
         });
         return {
             all,
@@ -7153,7 +7162,8 @@ document.addEventListener('DOMContentLoaded', function () {
         PHASE_POOL: '#5B8CFF', STKE_POOL: '#FF5C8A', JAG_POOL: '#C98A1B', DYNO_POOL: '#8C5A3C', SHINOBI_POOL: '#D64545',
         DEFIN_POOL: '#E055C8', FIREDANCER: '#7BC043', DOUBLEZERO: '#4A5FA5', EDGEVANA: '#1F5FBF', SELF_STAKE: '#9A8F3C', BOND_STAKE: '#6B8E9F',
         BINANCE_POOL: '#F0B90B', JUPITER_POOL: '#8BC34A', BIG_CURRENT_LOCKED: '#5D7183', BIG_OLD_ONCE_LOCKED: '#A9B7C2', DFDVSOL_POOL: '#D97757', SANCTUM_POOL: '#FF5A5A',
-        PHANTOM_POOL: '#AB9FF2', BYBIT_POOL: '#F79A3E', HELIUS_POOL: '#FF7A45', MEXC_POOL: '#3355CC', BITGET_POOL: '#3FD0D8'
+        PHANTOM_POOL: '#AB9FF2', BYBIT_POOL: '#F79A3E', HELIUS_POOL: '#FF7A45', MEXC_POOL: '#3355CC', BITGET_POOL: '#3FD0D8',
+        COINBASE: '#0052FF', KRAKEN: '#5741D9', UPBIT: '#2456B8', OKX: '#4B5563', BINANCE_STAKING: '#C99700', BITHUMB: '#F47521', GEMINI: '#00B8D4', ROBINHOOD: '#7FB800', COINSPOT: '#F2A900', JUPITER_PERPS: '#5FA777', LARGEST_STAKER: '#C9A227'
     };
     const CV_PALETTE = ['#FF8A4C', '#2FA37C', '#EC5F8A', '#8BC34A', '#B07AA1', '#5AA9A1', '#A3714F', '#7C6CF2', '#C2B23A', '#F28E9C',
         '#86BCB6', '#D9534F', '#6C8EF5', '#D4A6C8', '#9C755F', '#A3A948'];
@@ -7458,7 +7468,7 @@ document.addEventListener('DOMContentLoaded', function () {
             let a = acc.get(g.name);
             if (!a) {
                 const def = cvSourceDef(g.name);
-                a = { name: g.name, def, title: cvSourceTitle(g.name, def), category: def.category || 'OTHER', past: true,
+                a = { name: g.name, def, title: cvSourceTitle(g.name, def), category: kindOf(def), past: true,
                     active: 0, activating: 0, deactivating: 0, count: null, before: null, after: null, peak: 0, peakEpoch: e.epoch };
                 acc.set(g.name, a);
             }
@@ -7755,7 +7765,7 @@ document.addEventListener('DOMContentLoaded', function () {
             (past ? '<div class="pool-tooltip-epoch">Epoch ' + escapeHtml(String(past)) + '</div>' : '') +
             (state ? '<div class="cv-tip-state"><span class="cv-state is-' + state + '">' + state + '</span>All pool stake here is ' +
                 (state === 'new' ? 'activating' : 'deactivating') + '</div>' : '') +
-            cvTipRow(poolLogo, 'Stake in this pool', exact(ps.active_lamports)) +
+            cvTipRow(poolLogo, cvHere('Stake in this pool'), exact(ps.active_lamports)) +
             (share ? cvTipRow(cvTipIco('share'), 'Share of the pool', share) : '') +
             ((ps.activating_lamports || 0) >= MIN_ACTIVE_STAKE ? cvTipRow(cvTipIco('activating'), 'Activating', '+' + exact(ps.activating_lamports), 'is-up') : '') +
             ((ps.deactivating_lamports || 0) >= MIN_ACTIVE_STAKE ? cvTipRow(cvTipIco('deactivating'), 'Deactivating', '-' + exact(ps.deactivating_lamports), 'is-down') : '') +
@@ -9937,11 +9947,11 @@ document.addEventListener('DOMContentLoaded', function () {
             const categoriesContainer = document.getElementById('pool-detail-categories');
             categoriesContainer.innerHTML = '';
             if (poolDef.category) {
-                const categories = poolDef.category.split(',').map(c => c.trim());
+                const categories = kindOf(poolDef).split(',').map(c => c.trim());
                 categories.forEach(cat => {
                     const tag = document.createElement('span');
                     tag.className = 'pool-category-tag';
-                    tag.textContent = toTitleCaseKey(cat);
+                    tag.textContent = toTitleCaseKey(cat, true);
                     categoriesContainer.appendChild(tag);
                 });
             }
@@ -11093,7 +11103,7 @@ document.addEventListener('DOMContentLoaded', function () {
                         : `${topValidators.length}`;
                     subtitleEl.textContent = `Showing ${matchText} matching query`;
                 } else {
-                    subtitleEl.textContent = `Top ${Math.min(MAX_ITEMS, sorted.length)} by pool stake`;
+                    subtitleEl.textContent = `Top ${Math.min(MAX_ITEMS, sorted.length)} by ${NO_POOLS.has(currentPoolGroup) ? 'stake from this owner' : 'pool stake'}`;
                 }
             }
             
@@ -11695,8 +11705,8 @@ document.addEventListener('DOMContentLoaded', function () {
                 <div class="pool-validators-stat-card"${poolTip('Active stake on these validators from')}>
                     <div class="stat-icon stat-icon-plain">${cardIco('active-stake')}</div>
                     <div class="stat-info">
-                        <div class="stat-value"${shortTipAttr('Pool stake', lamportsToSol(totalPoolStake))}>${numPairHtml(lamportsToSol(totalPoolStake), 1)}</div>
-                        <div class="stat-label">Pool stake${forCountText} ${epochNote}</div>
+                        <div class="stat-value"${shortTipAttr(NO_POOLS.has(currentPoolGroup) ? 'Its stake' : 'Pool stake', lamportsToSol(totalPoolStake))}>${numPairHtml(lamportsToSol(totalPoolStake), 1)}</div>
+                        <div class="stat-label">${NO_POOLS.has(currentPoolGroup) ? 'Its stake' : 'Pool stake'}${forCountText} ${epochNote}</div>
                     </div>
                 </div>
                 <div class="pool-validators-stat-card">
@@ -11748,7 +11758,7 @@ document.addEventListener('DOMContentLoaded', function () {
             const item = (key, lead, label) => ({ attr: ' data-sort="' + key + '"', lead, label, active: poolDetailSortMode === key, dir: true });
             const fa = name => '<i class="fas ' + name + '" aria-hidden="true"></i>';
             // The stake in this pool goes first: it is what the page is about.
-            sortBarRender(sortBar, [item('pool-stake', poolIconHtml, 'Stake in this pool'), item('total-stake', fa('fa-database'), 'Total stake'),
+            sortBarRender(sortBar, [item('pool-stake', poolIconHtml, cvHere('Stake in this pool')), item('total-stake', fa('fa-database'), 'Total stake'),
                 item('activating', fa('fa-arrow-trend-up'), 'Activating'), item('deactivating', fa('fa-arrow-trend-down'), 'Deactivating'),
                 item('age', fa('fa-hourglass-half'), 'Age'), item('name', fa('fa-arrow-down-a-z'), 'Name')],
                 poolDetailSortOrder, pastEpochBadge);
@@ -11878,7 +11888,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 const sol = lamportsToSol(lamports || 0);
                 return label + (pastEpoch ? ' in epoch ' + pastEpoch : '') + ': ' + (sol >= 0.005 ? formatNumber(sol, 2) : '0') + ' SOL';
             };
-            const onlyHere = currentPoolGroup === 'OTHER' ? 'No pools or programs' : 'Only staked by this pool';
+            const onlyHere = currentPoolGroup === 'OTHER' ? 'No pools or programs' : cvHere('Only staked by this pool');
             const cellHtml = (cls, sign, c) => '<div class="' + cls + (c.zero ? ' is-zero' : '') + '"' +
                 (c.tip ? ' data-cv-tip="' + escapeHtml(c.tip) + '"' : '') + '>' + sign +
                 '<span class="cv-cell-text"><b' + (c.cls ? ' class="' + c.cls + '"' : '') + '>' + c.value + '</b><small>' + c.label + '</small></span></div>';
@@ -11934,17 +11944,17 @@ document.addEventListener('DOMContentLoaded', function () {
                     </div>`;
 
                 const total = flowCell('active-stake', 'Total stake', validator.totals.total_active_lamports, pastEpoch);
-                const inPool = flowCell('', 'In this pool', validator.poolStake.active_lamports, pastEpoch);
-                inPool.tip = tileTip('Stake in this pool', validator.poolStake.active_lamports);
+                const inPool = flowCell('', cvHere('In this pool'), validator.poolStake.active_lamports, pastEpoch);
+                inPool.tip = tileTip(cvHere('Stake in this pool'), validator.poolStake.active_lamports);
                 const activating = flowCell('activating', 'Activating', validator.poolStake.activating_lamports, pastEpoch);
                 const deactivating = flowCell('deactivating', 'Deactivating', validator.poolStake.deactivating_lamports, pastEpoch);
-                activating.tip = tileTip('Activating in this pool', validator.poolStake.activating_lamports);
-                deactivating.tip = tileTip('Deactivating in this pool', validator.poolStake.deactivating_lamports);
+                activating.tip = tileTip(cvHere('Activating in this pool'), validator.poolStake.activating_lamports);
+                deactivating.tip = tileTip(cvHere('Deactivating in this pool'), validator.poolStake.deactivating_lamports);
 
                 return `
                     <div class="cv-vrow${isDelinquent ? ' is-delinquent' : ''}${state ? ' is-' + state : ''}">
                         <div class="cv-vrow-who">
-                            <span class="pv-rank" data-cv-tip="Rank by stake in this pool, of ${poolValidators.length}">#${poolRankByVote.get(validator.info.vote_pubkey) || '-'}</span>
+                            <span class="pv-rank" data-cv-tip="${cvHere('Rank by stake in this pool')}, of ${poolValidators.length}">#${poolRankByVote.get(validator.info.vote_pubkey) || '-'}</span>
                             <a class="cv-vlink cv-vlink-avatar" data-cv-nav href="${vHref}" tabindex="-1" aria-hidden="true">${avatarHtml}</a>
                             <div class="cv-vrow-name cv-name-line">
                                 <a class="cv-name-text cv-vlink" data-cv-nav href="${vHref}" data-cv-tip="${nameHtml}" data-cv-tip-when="clipped">${cvLinkLabelHtml(name)}</a>

@@ -75,6 +75,19 @@ test('little data is still a page', () => {
   assert.match(gone.body, /has no active stake/);
 });
 
+test('a name found on the chain says how it is known, with a page to check it', () => {
+  const found = PAGES.filter((x) => x.known);
+  assert.ok(found.length >= 11);
+  for (const page of found) {
+    const part = { group: page.group, epoch: 1126, ts, network: 4e17, active: 12e15, previous: 12e15, validators: [[VOTE, 'One', 12e15, 0, 0, 12e15]], left: 0, keys: [['W', VOTE]], history: { epochs: [1124, 1125], ts: [ts, ts], active: [12e15, 12e15], validators: [1, 1] } };
+    const p = stakerPage({ page, parts: [part], list });
+    assert.ok(page.known.endsWith('.') && !/^[A-Z][a-z]+ is/.test(page.known));
+    assert.ok(p.body.includes('<b>How we know:</b>') && p.md.includes('**How we know:**') && p.json.how_we_know === page.known);
+    for (const [, url] of page.proofs || []) assert.ok(/^https:\/\//.test(url) && p.body.includes(`href="${url}"`) && p.md.includes(url));
+    assert.doesNotMatch(p.body + p.md, /undefined|NaN|\[object/);
+  }
+});
+
 test('what the programs say about a validator, in sentences', async () => {
   const { programFacts, programHeading } = await import('../src/lib/edge/programs.mjs');
   const sol = (n) => n * 1e9;
