@@ -35,6 +35,12 @@ Base: https://data.stakemap.info/v1/ (additive versioning: /v1/ keeps working). 
 - Per-epoch history of every pool: https://data.stakemap.info/v1/mainnet-beta/aggregated-history.json
 - Index of validators: https://data.stakemap.info/v1/mainnet-beta/validators/index.json
 - History of one validator: https://data.stakemap.info/v1/mainnet-beta/validators/VOTE_ACCOUNT.json
+- All pools, programs and holders with their stake: https://data.stakemap.info/v1/mainnet-beta/stakers/index.json
+- One of them with its validators and its history: https://data.stakemap.info/v1/mainnet-beta/stakers/GROUP.json
+- Who came and who left in the last ten epochs: https://data.stakemap.info/v1/mainnet-beta/events/latest.json
+- Every move of one pool, program or holder: https://data.stakemap.info/v1/mainnet-beta/events/by-group/GROUP.json
+- Why a validator gets its stake, by the programs that say it: https://data.stakemap.info/v1/mainnet-beta/programs/by-validator/VOTE_ACCOUNT.json
+- The programs covered there, and one of them with every validator: https://data.stakemap.info/v1/mainnet-beta/programs/index.json and https://data.stakemap.info/v1/mainnet-beta/programs/KEY/latest.json
 - Registry of pools, programs and stakeholders (CSV): https://data.stakemap.info/v1/registry/stakepools_list.csv
 - API reference with examples: https://stakemap.info/api/ (as Markdown: https://stakemap.info/api.md)
 - OpenAPI description of the same files: https://stakemap.info/openapi.json
