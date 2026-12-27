@@ -1,0 +1,164 @@
+[
+ {
+  "slug": "sfdp",
+  "status": "open",
+  "asks": "The minimum client version of the epoch, at most 5% of skipped blocks, commission up to 5% and MEV commission up to 10%, hosting outside crowded networks, and a testnet validator with a good record.",
+  "apply": "Apply on the site of the Solana Foundation. Since November 2026 a membership lasts 12 months and is renewed by application.",
+  "link": "https://solana.org/delegation-program",
+  "chooses": "The Solana Foundation Delegation Program checks its published rules in every epoch and gives each validator that meets them two parts: half a SOL for every SOL that others stake with it, up to 50,000 SOL, and a residual amount that is the same for everyone.",
+  "checked": "2026-12-27"
+ },
+ {
+  "slug": "jito",
+  "status": "open",
+  "asks": "BAM in at least 6 of the last 10 epochs, commission up to 5% and MEV commission up to 10%, and 25,000 SOL of active stake to enter the pool.",
+  "apply": "There is no application. The program on chain adds validators that meet the rules and ranks them all every ten epochs.",
+  "link": "https://www.jito.network/docs/jitosol/jitosol-liquid-staking/stake-pool-operations/delegation-criteria/",
+  "chooses": "The Jito Stake Pool ranks the validators that pass its checks by commission, then by MEV commission, then by age, and gives the first ones equal shares of its stake: 250 of them from epoch 1130 (New Year's Eve 2026), up to 400 before.",
+  "checked": "2026-12-27"
+ },
+ {
+  "slug": "jpool",
+  "status": "open",
+  "asks": "A bond of at least 1 SOL, a published name and logo, less than 750,000 SOL of stake outside JPool, and a client that is ready for Alpenglow.",
+  "apply": "Fund the bond first. Direct stake counts from 10 SOL, and Community Good has an application that opens in rounds.",
+  "link": "https://docs.jpool.one/validator-docs/delegation-strategy/inclusion-and-removal-criteria",
+  "chooses": "JPool splits its stake into three parts: 45% follows the direct stake of a validator, 30% goes by a score for its work for Solana, which a council of validators gives, and 25% goes by expected yield.",
+  "checked": "2026-12-27"
+ },
+ {
+  "slug": "the-vault",
+  "status": "open",
+  "asks": "The approval of the Validator Board, commission up to 5% and MEV commission up to 10%, and a quarter of the earnings on the stake for the pool.",
+  "apply": "Follow the application process in the docs. The Validator Board votes on what the validator does for the ecosystem.",
+  "link": "https://docs.thevault.finance/delegation/validator-application-process",
+  "chooses": "The Vault stakes with validators that its Validator Board has approved. Half of its undirected stake goes to those with 0% commission that build their own blocks, 40% to the 100 with the most direct stake, and 10% follows the votes of its token V.",
+  "checked": "2026-12-27"
+ },
+ {
+  "slug": "blazestake",
+  "status": "open",
+  "asks": "An independent operator with work of its own for Solana.",
+  "apply": "Apply as a Verified Validator with a hot wallet, never with the keys of the validator.",
+  "link": "https://stake.solblaze.org/verified/",
+  "chooses": "BlazeStake gives every Verified Validator a fixed amount, double at 0% commission. The rest of its stake goes where holders of bSOL and voters with BLZE direct it.",
+  "checked": "2026-12-27"
+ },
+ {
+  "slug": "shinobi",
+  "status": "open",
+  "asks": "Answers to pings, commission up to 7%, and less than 750,000 SOL of existing stake.",
+  "apply": "The pool measures validators by itself. The page of a validator on xshin.fi shows its score and what keeps it out.",
+  "link": "https://xshin.fi/#/why",
+  "chooses": "The Shinobi Frontier Pool measures where validators really are and stakes with 40 of them that run well and stand farthest from the densest stake of the network, with at most 6 in one place and 6 at one hosting provider.",
+  "checked": "2026-12-27"
+ },
+ {
+  "slug": "jagpool",
+  "status": "open",
+  "asks": "A validator in Latin America or Asia-Pacific for at least 10 epochs, SFDP membership or 40,000 SOL of other stake, an active site and X account, commission up to 5% and MEV commission up to 10%.",
+  "apply": "Apply at jagpool.xyz and sign the message with the identity key of the validator. A person reviews the queue every week.",
+  "link": "https://www.jagpool.xyz/apply",
+  "chooses": "JagPool divides the stake of each region into parts: about 54% goes by performance, 23% to validators with approved public goods, 15% to active partners of the pool, and the rest is directed by holders or goes to providers of snapshots.",
+  "checked": "2026-12-27"
+ },
+ {
+  "slug": "phase",
+  "status": "open",
+  "asks": "SFDP membership, contributions to the Solana ecosystem, less than 300,000 SOL of total stake, and a refundable Phase Pass.",
+  "apply": "Apply at phase.cc. Contributions are reviewed every quarter, and two missed updates in a row end the membership.",
+  "link": "https://phase.cc/apply",
+  "chooses": "Phase Delegation shares its stake by the Index Power Score, which counts the contributions of a validator to Solana, how close its yearly profit is to zero, partner services it runs, and a rare client or network.",
+  "checked": "2026-12-24"
+ },
+ {
+  "slug": "dynosol",
+  "status": "open",
+  "asks": "At least 100 epochs of steady work and 99% uptime. Commission of 5% and MEV commission of 10% are recommended.",
+  "apply": "Fill in the form on dynosol.io. A registered company can add its documents and qualify for a larger share.",
+  "link": "https://www.dynosol.io",
+  "chooses": "DynoSOL reviews every application by hand and combines what a validator contributes with a score for how its stake grows over time.",
+  "checked": "2026-12-24"
+ },
+ {
+  "slug": "definity",
+  "status": "open",
+  "asks": "A team based in Asia-Pacific, the Middle East, Africa or South America, stake from SFDP, Jito MEV, commission up to 5% and MEV commission up to 10%.",
+  "apply": "The criteria and the way in stand on the site of the pool. Work in the region that can be checked helps.",
+  "link": "https://www.definity.finance/validators",
+  "chooses": "Definity divides its pool in every epoch by how rare the country, the city and the network of each validator are, so a rare location gets the most and a crowded one the minimum.",
+  "checked": "2026-12-24"
+ },
+ {
+  "slug": "marinade",
+  "status": "open",
+  "asks": "A funded bond, a bid in the stake auction, a supported client version, and uptime of at least 80% of the network average in each of the last 3 epochs.",
+  "apply": "Create a bond and set a bid with the Validator Bonds tool.",
+  "link": "https://docs.marinade.finance/marinade-protocol/protocol-overview/stake-auction-market/eligibility-criteria/",
+  "chooses": "Marinade gives out its stake in an auction that runs in every epoch: validators offer a part of their rewards to stakers, and the best offers with a funded bond win, with at most 15% of the stake for one validator.",
+  "checked": "2026-12-24"
+ },
+ {
+  "slug": "marinade-select",
+  "status": "closed for new stake",
+  "asks": "A company with verified identity, a vetting process of its own, and a bond of about 1 SOL for every 2,000 SOL of stake.",
+  "apply": "By invitation only. The program does not take new stake for now (December 2026).",
+  "link": "https://docs.marinade.finance/marinade-protocol/protocol-overview/marinade-select",
+  "chooses": "Marinade Select stakes with a short list of verified companies that have passed its own vetting, because it is made for large and regulated stakers.",
+  "checked": "2026-12-24"
+ },
+ {
+  "slug": "sol-strategies",
+  "status": "open",
+  "asks": "A high Stakewiz score, averaged over 30 days. No application, no KYC and no token are needed.",
+  "apply": "There is nothing to sign up for, because an algorithm chooses the set.",
+  "link": "https://solstrategies.io/blog/everything-is-liquid-sol-strategies-new-liquid-staking-solution-stkesol",
+  "chooses": "SOL Strategies takes about 40 to 60 validators with the best Stakewiz score over the last 30 days and gives them nearly equal parts.",
+  "checked": "2026-12-24"
+ },
+ {
+  "slug": "starpool",
+  "status": "open, very small",
+  "asks": "Total stake between 50,000 and 250,000 SOL, commission up to 5%, Jito MEV, skipped blocks up to 10%, and a known location outside crowded hosting.",
+  "apply": "The criteria stand in the docs of the pool, which rebalances every two weeks.",
+  "link": "https://starpool.global/docs/strategy.html",
+  "chooses": "StarPool shares half of its stake equally and the other half by a score in which a rare country, hosting provider and client count the most.",
+  "checked": "2026-12-24"
+ },
+ {
+  "slug": "layer33",
+  "status": "open, very small",
+  "asks": "Membership in a coalition of independent operators without institutional or venture money.",
+  "apply": "There is no public form; joining works through direct contact with the coalition.",
+  "link": "https://www.layer33.com/",
+  "chooses": "Layer33 spreads the stake of its pool evenly over the members of the coalition.",
+  "checked": "2026-12-24"
+ },
+ {
+  "slug": "firedancer",
+  "status": "open",
+  "asks": "SFDP membership in good standing, at least 50,000 SOL delegated, and Firedancer on mainnet.",
+  "apply": "The site of the program still shows the rules of its first phase. The Firedancer team approves or declines every operator.",
+  "link": "https://delegation.firedancer.io/delegation-program",
+  "chooses": "The Firedancer team decides on every operator itself. Most of those it has chosen since October 2026 hold about 20,000 SOL of the program.",
+  "checked": "2026-12-24"
+ },
+ {
+  "slug": "doublezero",
+  "status": "wound down",
+  "asks": "",
+  "apply": "The program left its validators at the end of October 2026. Rewards for publishing shreds continue.",
+  "link": "https://doublezero.xyz/validator",
+  "chooses": "",
+  "checked": "2026-12-24"
+ },
+ {
+  "slug": "edgevana",
+  "status": "dormant",
+  "asks": "",
+  "apply": "The pool has been almost empty since July 2026, though its rules are still published.",
+  "link": "https://stake.edgevana.com/docs/validators/delegation-strategy-algorithm",
+  "chooses": "",
+  "checked": "2026-12-24"
+ }
+]
