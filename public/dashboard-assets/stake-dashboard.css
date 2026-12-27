@@ -14319,3 +14319,45 @@ body.dark-theme-body #stake-pool-dashboard .cv-share-row > a:hover {
 #stake-pool-dashboard .is-hill .chart-path-line {
     opacity: 0;
 }
+/* The selections after the next one, if nobody changes anything. */
+#stake-pool-dashboard .cv-pg-later {
+    display: block;
+    margin-top: -6px;
+    line-height: 1.5;
+}
+#stake-pool-dashboard .cv-pg-later b {
+    color: var(--text-color);
+}
+#stake-pool-dashboard .cv-pg-later b.no {
+    color: #dc3545;
+}
+#stake-pool-dashboard .cv-pa-later {
+    margin-top: 16px;
+    font-size: 13.5px;
+}
+#stake-pool-dashboard .cv-pa-later > div {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+    gap: 8px;
+    margin-top: 9px;
+}
+#stake-pool-dashboard .cv-pa-later span {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 9px 12px;
+    border: 1px solid var(--border-color);
+    border-radius: 11px;
+    background: var(--card-bg);
+}
+#stake-pool-dashboard .cv-pa-later span b {
+    font-size: 15px;
+    font-variant-numeric: tabular-nums;
+}
+#stake-pool-dashboard .cv-pa-later span small {
+    color: var(--secondary-text-color);
+    font-size: 12px;
+}
+#stake-pool-dashboard .cv-pa-later span.is-next {
+    border-color: var(--header-color);
+}
