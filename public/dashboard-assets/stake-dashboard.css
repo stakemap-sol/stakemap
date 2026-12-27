@@ -1,4 +1,3 @@
-/* --- Глобальні змінні --- */
     .sofzp-dashboard-section {
         --bg-color: #f8f9fa; --card-bg: #ffffff; --text-color: #212529; --secondary-text-color: #6c757d;
         --header-color: #007bff; --border-color: #dee2e6; --shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
@@ -12,20 +11,19 @@
         --logo-border: rgba(0, 0, 0, 0.12);
         --logo-border-inner: rgba(0, 0, 0, 0.08);
         background-color: var(--bg-color); transition: background-color 0.4s ease; font-family: 'Inter', sans-serif;
-        position: relative; /* ⭐ НОВЕ: Для позиціонування оверлея */
+        position: relative;
     }
     .sofzp-dashboard-section.dark-theme {
         --bg-color: #121212; --card-bg: #1e1e1e; --text-color: #ffffff; --secondary-text-color: #bbbbbb;
         --header-color: #4dabf7; --border-color: #333; --shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
         --sparkline-color: #4dabf7; --sparkline-gradient-start: rgba(77, 171, 247, 0.3); --sparkline-gradient-end: rgba(77, 171, 247, 0);
         --chart-bg-color: rgba(77, 171, 247, 0.05);
-        /* Темний фон для логотипів у темній темі */
+
         --logo-bg: #2a2d36;
         --logo-border: rgba(255, 255, 255, 0.15);
         --logo-border-inner: rgba(255, 255, 255, 0.1);
     }
 
-    /* ⭐ НОВЕ: Стилі для індикатора завантаження */
     #sofzp-loader-overlay {
         position: fixed;
         inset: 0;
@@ -94,7 +92,7 @@
 	}
 	.controls-left{ display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
 	.controls-right{ display:flex; align-items:center; }
-	
+
 	.epoch-control{
 	  display:flex; align-items:center; gap:8px;
 	  border:1px solid var(--border-color); background:var(--card-bg);
@@ -102,23 +100,22 @@
 	}
 	.epoch-control .label{ font-size:13px; color:var(--secondary-text-color); }
 	.epoch-control i{ color:var(--header-color); }
-	
+
 	#epoch-select{
 	  border:none; background:transparent; color:var(--text-color);
 	  padding:6px 6px; outline:none; font:inherit; min-width:84px;
 	}
-	
-	/* існуючі стилі pills лишаємо як є */
+
 	.epoch-stale{ display:none; align-items:center; gap:8px; padding:6px 10px;
 	  border-radius:999px; border:1px solid #ffe08a; background:#fff3cd; color:#7a5b00; font-size:12px; }
 	.dark-theme .epoch-stale{ border-color:#5c4a10; background:#3a2d07; color:#ffd166; }
-	
+
 	.epoch-hint{ font-size:12px; color:var(--secondary-text-color); opacity:.9; }
 	@media (max-width: 700px){ .epoch-hint{ display:none; } }
-	
+
 	@media (max-width: 560px){
 	  .controls-bar{ justify-content:center; }
-	  .controls-right{ order:-1; } /* тумблер над селектом — як на макеті */
+	  .controls-right{ order:-1; }
 	}
 
     /* --- Summary --- */
@@ -127,31 +124,29 @@
     .sp-summary-card .title { font-size: 15px; font-weight: 500; color: var(--secondary-text-color); display: flex; align-items: center; }
     .sp-summary-card .value { font-size: 22px; font-weight: 600; color: var(--text-color); }
     .sp-summary-card .value .small-text { font-size: 13px; font-weight: 400; color: var(--secondary-text-color); margin-left: 5px; }
-    /* Snapshot Time: тримати все значення в одному рядку */
+
 	.sp-summary-card:first-child .value { white-space: nowrap; }
     .sp-summary-card .icon { margin-right: 10px; color: var(--header-color); font-size: 18px; width: 20px; text-align: center; }
-    
-	/* Snapshot Time ширший + TZ не ламається */
+
 	.sp-summary-card .value .small-text { white-space: nowrap; }
-	
-	/* Desktop: перша колонка ширша за інші */
+
 	@media (min-width: 900px) { .sp-summary-block { grid-template-columns: 1.35fr 1fr 1fr 1fr; } }
 	@media (max-width: 899px) { .sp-summary-block .sp-summary-card:first-child { grid-column: 1 / -1; } }
-    
+
     .total-stake-card { grid-column: 1 / -1; border-top: 1px solid var(--border-color); padding-top: 25px; margin-top: 10px; }
-	/* Завжди повна ширина контейнера, без «острівців» */
+
 	.total-stake-grid {
 	  display: grid;
-	  grid-template-columns: 1fr;          /* мобільний — одна колонка */
+	  grid-template-columns: 1fr;
 	  gap: 15px;
 	  margin-top: 10px;
 	  justify-items: stretch;
 	}
 	@media (min-width: 560px) {
-	  .total-stake-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }  /* планшет */
+	  .total-stake-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 	}
 	@media (min-width: 940px) {
-	  .total-stake-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }  /* десктоп */
+	  .total-stake-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 	}
 	.total-stake-item { width: 100%; }
     .total-stake-item { display: flex; align-items: center; gap: 12px; background-color: var(--bg-color); padding: 15px; border-radius: 12px; }
@@ -160,23 +155,21 @@
     .total-stake-item .stake-info .value { font-size: 20px; font-weight: 700; }
     .total-stake-item .stake-info .label { font-size: 13px; color: var(--secondary-text-color); }
     #total-stake-icon { color: #9945FF; } #total-validators-icon { color: #0d6efd; } #activating-stake-icon { color: var(--cv-in, #28a745); } #deactivating-stake-icon { color: #dc3545; }
-    
-	/* Маленькі екрани: плитки завжди на всю ширину, один стовпчик */
+
 	@media (max-width: 560px) { .total-stake-grid { grid-template-columns: 1fr; } }
 
 	/* Mobile: center summary tiles nicely + FORCE full width for wide children */
 	@media (max-width: 560px){
-	  .sp-summary-card{ 
-		align-items:center;         /* лишаємо центр для дрібних елементів */
+	  .sp-summary-card{
+		align-items:center;
 		text-align:center;
 	  }
 	  .sp-summary-card .title{ align-items:center; }
 	  .total-stake-item .stake-info{ align-items:center; }
-	
-	  /* ⬇️ КЛЮЧ: великі блоки всередині картки мають розтягуватися на всю ширину */
+
 	  .sp-summary-card .interactive-chart-container,
 	  .sp-summary-card .total-stake-grid {
-		align-self: stretch;        /* скасувати cross-axis centering для цих елементів */
+		align-self: stretch;
 		width: 100%;
 	  }
 	  /* Center the big card & its inner blocks on mobile */
@@ -185,20 +178,19 @@
 		.sp-summary-card .total-stake-grid {
 		  margin-left: auto;
 		  margin-right: auto;
-		  max-width: 460px; /* можеш підкрутити 420—520 за смаком */
+		  max-width: 460px;
 		}
 		.total-stake-card{ padding-left: 1px; padding-right: 1px; }
 	}
-	
-	/* Mobile: акуратне центрування всередині чорних плиток */
+
 	@media (max-width: 560px){
 	  .total-stake-item{
-		justify-content: center;        /* центр групи: іконка + текст */
+		justify-content: center;
 		align-items: center;
 	  }
 	  .total-stake-item .stake-info{
-		align-items: center;            /* центрує флекс-вміст */
-		text-align: center;             /* центрує сам текст */
+		align-items: center;
+		text-align: center;
 	  }
 	  .total-stake-item .stake-info .label{
 		display: inline-flex;
@@ -208,10 +200,10 @@
 		line-height: 1.2;
 	  }
 	  .total-stake-item .stake-info .label .epoch-inline-note{
-		text-align: center;             /* щоб "in epoch …" не тягнулось вліво */
+		text-align: center;
 	  }
 	}
-    
+
     /* --- Info --- */
     .sp-info-container { background-color: var(--card-bg); border-radius: 12px; border: 1px solid var(--border-color); padding: 15px 20px; margin-top: -5px; margin-bottom: -5px; font-size: 13px; color: var(--secondary-text-color); display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
     .sp-info-container span { display: flex; align-items: center; gap: 10px; }
@@ -219,14 +211,13 @@
     .sp-info-container b { color: var(--text-color); font-weight: 600; }
     .sp-info-container .stale { color:#7a5b00; }
     .dark-theme .sp-info-container .stale { color:#ffd166; }
-    
-    /* --- ПОКРАЩЕНІ ВКЛАДКИ --- */
-    .sp-tabs-nav { 
-        display: flex; 
-        flex-wrap: wrap; 
-        gap: 8px; 
-        border-bottom: 2px solid var(--border-color); 
-        margin-bottom: 25px; 
+
+    .sp-tabs-nav {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        border-bottom: 2px solid var(--border-color);
+        margin-bottom: 25px;
         padding-bottom: 0;
         background: var(--card-bg);
         border-radius: 12px 12px 0 0;
@@ -234,65 +225,63 @@
         box-shadow: var(--shadow);
     }
 
-    .sp-tab-link { 
-        padding: 14px 20px; 
-        cursor: pointer; 
-        border: 2px solid var(--border-color); 
-        background: var(--bg-color); 
-        color: var(--text-color); 
-        font-size: 15px; 
-        font-weight: 600; 
-        border-radius: 10px 10px 0 0; 
-        transition: all 0.3s ease; 
-        display: flex; 
-        align-items: center; 
-        gap: 8px; 
+    .sp-tab-link {
+        padding: 14px 20px;
+        cursor: pointer;
+        border: 2px solid var(--border-color);
+        background: var(--bg-color);
+        color: var(--text-color);
+        font-size: 15px;
+        font-weight: 600;
+        border-radius: 10px 10px 0 0;
+        transition: all 0.3s ease;
+        display: flex;
+        align-items: center;
+        gap: 8px;
         min-height: 48px;
         position: relative;
         box-shadow: 0 2px 4px rgba(0,0,0,0.1);
     }
 
-    .sp-tab-link:hover { 
-        color: var(--header-color); 
+    .sp-tab-link:hover {
+        color: var(--header-color);
         background: var(--card-bg);
         border-color: var(--header-color);
         transform: translateY(-2px);
         box-shadow: 0 4px 8px rgba(0,0,0,0.15);
     }
 
-    .sp-tab-link.active { 
-        color: #fff; 
-        font-weight: 700; 
+    .sp-tab-link.active {
+        color: #fff;
+        font-weight: 700;
         background: var(--header-color);
         border-color: var(--header-color);
         box-shadow: 0 4px 12px rgba(12, 124, 115, 0.3);
         transform: translateY(-1px);
     }
 
-    .sp-tab-link .fa-book { 
-        font-size: 16px; 
+    .sp-tab-link .fa-book {
+        font-size: 16px;
     }
 
-    /* Desktop покращення */
     @media (min-width: 769px) {
         .sp-tabs-nav {
             gap: 12px;
             padding: 16px 20px 0;
         }
-        
+
         .sp-tab-link {
             padding: 16px 24px;
             font-size: 16px;
             min-width: 140px;
             justify-content: center;
         }
-        
+
         .sp-tab-link:hover {
             transform: translateY(-3px);
         }
     }
 
-    /* Мобільні екрани */
     @media (max-width: 768px) {
         .sp-tabs-nav {
             display: grid;
@@ -303,7 +292,7 @@
             border-bottom: none;
             margin-bottom: 20px;
         }
-        
+
         .sp-tab-link {
             padding: 16px 12px;
             font-size: 14px;
@@ -316,51 +305,49 @@
             gap: 4px;
             border: 2px solid var(--border-color);
         }
-        
+
         .sp-tab-link.active {
             background: var(--header-color);
             color: white;
             border-color: var(--header-color);
         }
-        
-        /* Спеціальні іконки для мобільних */
+
         .sp-tab-link[data-tab="pools"]::before {
             content: "📊";
             font-size: 20px;
             display: block;
         }
-        
+
         .sp-tab-link[data-tab="validators"]::before {
             content: "👥";
             font-size: 20px;
             display: block;
         }
-        
+
         .sp-tab-link[data-tab="predictions"]::before {
             content: "🎯";
             font-size: 20px;
             display: block;
         }
-        
+
         .sp-tab-link[data-tab="docs"]::before {
             content: "📖";
             font-size: 20px;
             display: block;
         }
-        
+
         .sp-tab-link .fa-book {
             display: none;
         }
     }
 
-    /* Дуже маленькі екрани */
     @media (max-width: 480px) {
         .sp-tabs-nav {
             grid-template-columns: 1fr;
             gap: 6px;
             padding: 10px;
         }
-        
+
         .sp-tab-link {
             padding: 14px 16px;
             min-height: 56px;
@@ -369,7 +356,7 @@
             text-align: left;
             gap: 12px;
         }
-        
+
         .sp-tab-link[data-tab="pools"]::before,
         .sp-tab-link[data-tab="validators"]::before,
         .sp-tab-link[data-tab="predictions"]::before,
@@ -379,7 +366,6 @@
         }
     }
 
-    /* Темна тема для вкладок */
     .dark-theme .sp-tab-link {
         border-color: #444;
         background: #2a2a2a;
@@ -406,7 +392,7 @@
     .sp-groups-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 25px; }
     .sp-group-card { display: flex; flex-direction: column; padding: 25px; transition: transform 0.2s ease, box-shadow 0.2s ease; }
     .sp-group-card:hover { transform: translateY(-5px); }
-    
+
     /* Bug 8: "Other Stakes" is an aggregate, not a clickable pool - remove hover lift and pointer */
     .sp-pool-card-nonclickable:hover { transform: none !important; }
     .sp-pool-card-nonclickable .card-header { cursor: default !important; }
@@ -472,16 +458,15 @@
 	  content:""; position:absolute; left:0; right:0; bottom:0; height:38px;
 	  background:linear-gradient(to bottom, transparent, var(--card-bg)); pointer-events:none;
 	}
-	/* коли згорнуто — показуємо курсор (можна клікнути) */
+
 	.pool-details .desc-wrap.collapsed { cursor: pointer; }
-	
-	/* вимкнути clamp тимчасово для вимірювання (клас ставить JS) */
+
 	.pool-details .desc-wrap.no-clamp .desc-text{
 	  display:block;
 	  -webkit-line-clamp:unset;
 	  overflow:visible;
 	}
-	/* Кнопка "Show more" — нейтральна */
+
 	.desc-toggle{
 	  background:none; border:none; padding:0;
 	  color: var(--secondary-text-color);
@@ -489,13 +474,11 @@
 	  margin: 2px 0 10px;
 	}
 	.desc-toggle:hover{ color: var(--text-color); }
-    
-	/* на ширших екранах вирівняти статистику вліво — візуально спокійніше */
+
 	@media (min-width: 900px){
 	  .stat-item { align-items: flex-start; }
-	}    
-    
-    
+	}
+
     /* --- Keys --- */
     .pool-keys-container { border-top: 1px solid var(--border-color); padding-top: 15px; margin-top: auto; }
     .key-group { margin-bottom: 12px; }
@@ -539,16 +522,15 @@
     .pool-keys-list::-webkit-scrollbar-thumb:hover { background-color: #adb5bd; }
     .dark-theme .pool-keys-list::-webkit-scrollbar-thumb { background-color: #495057; border-color: var(--bg-color); }
     .dark-theme .pool-keys-list::-webkit-scrollbar-thumb:hover { background-color: #6c757d; }
-    
+
     /* --- Charts --- */
     @keyframes draw-chart { to { stroke-dashoffset: 0; } }
 
-    /* СТАБІЛЬНА висота, щоб картки не «підстрибували» до промальовки */
     .interactive-chart-container {
         position: relative; margin: 16px 0 8px;
         background-color: var(--chart-bg-color); border-radius: 12px; padding: 12px 0;
 		min-height: 120px;
-		width: 100%;         /* важливо для стабільного вимірювання clientWidth */
+		width: 100%;
 	}
     .chart-title { font-size: 13px; font-weight: 500; color: var(--secondary-text-color); margin-bottom: 8px; text-align: center; padding: 0 12px; }
     .interactive-chart-container svg { width: 100%; height: 60px; overflow: visible; }
@@ -565,14 +547,12 @@
     .interactive-chart-container:hover .tracker-dot-svg,
     .interactive-chart-container:hover .chart-tooltip { opacity: 1; }
 
-    /* Жовтий маркер обраної епохи */
     .selected-epoch-line { stroke: #f5c518; stroke-width: 2; opacity: 0.95; }
-    
-    /* Вейдж, прив'язаний до маркера */
+
     .selected-epoch-badge{
       position: absolute;
-      /* положення задаємо з JS: left = marker.x, top = padTop + y */
-      transform: translateX(-50%);    /* центруємо по Х від лінії */
+
+      transform: translateX(-50%);
       background: #f5c518;
       color: #1a1a1a;
       border-radius: 10px;
@@ -584,24 +564,19 @@
       opacity: 0.98;
       text-align: center;
       font-weight: 700;
-      min-width: 88px;                 /* акуратна ширина на вузьких картах */
+      min-width: 88px;
     }
-    
-    /* 2 рядки всередині бейджа */
+
     .selected-epoch-badge .ep { font-size: 11px; font-weight: 800; display:block; }
     .selected-epoch-badge .sub { font-size: 10px; font-weight: 600; opacity: .7; display:block; }
-    
-	/* Стиль для точки, що позначає обрану епоху на графіку */
+
 	.selected-epoch-dot {
-		fill: #f5c518; /* Жовтий колір, як у лінії маркера */
-		stroke: var(--card-bg); /* Обводка кольором фону картки, щоб точка виділялась */
+		fill: #f5c518;
+		stroke: var(--card-bg);
 		stroke-width: 2px;
 	}
-    
-    .dark-theme .selected-epoch-badge { color:#0d0d0d; }
 
-    
-    
+    .dark-theme .selected-epoch-badge { color:#0d0d0d; }
 
     /* --- Eligibility text tab --- */
     .eligibility-placeholder-content { padding: 10px 15px; }
@@ -611,7 +586,7 @@
     .eligibility-placeholder-content li { font-size: 15px; line-height: 1.7; color: var(--secondary-text-color); margin-bottom: 12px; padding-left: 25px; position: relative; }
     .eligibility-placeholder-content li::before { content: '•'; position: absolute; left: 0; top: 0; color: var(--header-color); font-size: 20px; line-height: 1.2; }
     .eligibility-placeholder-content .coming-soon-note { font-weight: 500; color: var(--text-color); background-color: var(--bg-color); padding: 15px; border-radius: 10px; margin-top: 10px; }
-    
+
     /* --- Docs --- */
     .docs-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 25px; }
     .doc-card { background-color: var(--bg-color); padding: 25px; border-radius: 12px; display: flex; flex-direction: column; gap: 15px; border: 1px solid var(--border-color); transition: border-color 0.3s, transform 0.2s ease; }
@@ -647,30 +622,27 @@
     .category-header .meta { font-size:13px; color:var(--secondary-text-color); padding: 4px 8px; border:1px solid var(--border-color); border-radius:999px; background: var(--card-bg); }
     .category-section .sp-groups-grid{ grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); }
     @media (min-width: 1100px){ .category-section .sp-groups-grid{ grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-    
-    
+
 /* --- Epoch / notes alignment tweaks --- */
 .stake-breakdown .breakdown-item { align-items: flex-start; }
 .stake-breakdown .breakdown-item .value { align-self: flex-start; }
 
-/* Лейбл: іконка виносится абсолютно, текст + нотатка рівняються по одному лівому краю */
 .stake-breakdown .breakdown-item .label{
   position: relative;
   display: block;
   /* line-height: 1.25; */
-  padding-left: 22px;         /* ширина зони під іконку (16px) + проміжок */
+  padding-left: 22px;
 }
 .stake-breakdown .breakdown-item .label i{
   position: absolute;
   left: 0; top: 5px;
-  width: 16px;                /* фіксована ширина під іконку */
+  width: 16px;
   text-align: center;
 }
 .stake-breakdown .breakdown-item .label .epoch-inline-note{ margin-left: 0; }
 
-/* стабілізація висоти у верхніх статах карток */
 .card-stats .stat-item { align-items: flex-start; }
-/* Нотатка під лейблом у верхніх статах картки */
+
 .card-stats .stat-item .label{
   display: inline-flex;
   flex-direction: column;
@@ -679,17 +651,14 @@
 }
 .card-stats .stat-item .label .epoch-inline-note{ margin-left: 0; }
 
-/* бейдж біля Epoch */
 .epoch-flag{display:inline-block;font-size:10px;line-height:1;
   padding:3px 6px;border-radius:999px;background:#ffd166;color:#3a2d07;
   margin-left:6px;vertical-align:middle;}
 .dark-theme .epoch-flag{background:#3a2d07;color:#ffd166;}
 
-/* маленька нотатка під лейблом */
 .epoch-inline-note{ display:block;font-size:10px;line-height:1.2;
   color:var(--secondary-text-color);opacity:.78;margin-top:2px; }
 
-/* щоб "0.1 SOL" не ламалось на 2 рядки */
 .nowrap{ white-space:nowrap; }
 
 /* --- VALIDATORS LIST STYLES --- */
@@ -932,7 +901,6 @@
 .stake-stat.deactivating { color: #dc3545; }
 .stake-stat.deactivating i { color: #dc3545; }
 
-/* ⭐ ВИПРАВЛЕНІ СТИЛІ ДЛЯ ПУЛІВ ВАЛІДАТОРІВ */
 .validator-pools {
     display: flex;
     flex-wrap: wrap;
@@ -943,7 +911,6 @@
     margin-left: auto;
 }
 
-/* Контейнер для бейджа і підпису під ним */
 .pool-badge-wrapper {
     position: relative;
     display: flex;
@@ -953,7 +920,6 @@
     min-width: 60px;
 }
 
-/* Круглий бейдж пула - ЗБІЛЬШЕНИЙ */
 .pool-badge {
     display: flex;
     align-items: center;
@@ -961,7 +927,7 @@
     width: 36px;
     height: 36px;
     border-radius: 50%;
-    background-color: var(--logo-bg); /* Адаптивний фон для обох тем */
+    background-color: var(--logo-bg);
     border: 2px solid var(--logo-border);
     overflow: hidden;
     flex-shrink: 0;
@@ -985,24 +951,21 @@
     box-sizing: border-box;
 }
 
-/* Ініціали для пулів без картинок */
 .pool-badge-initials {
     font-weight: 700;
     font-size: 16px;
     color: var(--text-color);
 }
 
-/* SVG іконка для OTHER пулів - адаптивний колір */
 .pool-badge svg {
     width: 60%;
     height: 60%;
-    /* Адаптивний колір для контрасту з фоном теми */
+
     color: var(--secondary-text-color);
 }
 
-/* Підпис стейку під бейджем */
 .pool-badge-stake {
-    font-size: 11px !important; /* Робимо шрифт меншим і важливим */
+    font-size: 11px !important;
     font-weight: 500;
     color: var(--secondary-text-color) !important;
     margin-top: 4px;
@@ -1011,10 +974,9 @@
 }
 
 .pool-badge-stake {
-    color: #a0a0a0 !important; /* Світліший сірий для темної теми */
+    color: #a0a0a0 !important;
 }
 
-/* ⭐ НОВИЙ ДИЗАЙН ТУЛТІПІВ v4 (ФІНАЛЬНА ВЕРСІЯ) */
 .pool-tooltip {
     position: fixed;
     visibility: hidden;
@@ -1026,8 +988,7 @@
     border-radius: 10px;
     max-width: 280px;
     min-width: 220px;
-    
-    /* Стилі для світлої теми */
+
     background-color: rgba(255, 255, 255, 0.85);
     backdrop-filter: blur(8px);
     -webkit-backdrop-filter: blur(8px);
@@ -1036,7 +997,6 @@
     color: var(--text-color);
 }
 
-/* ⭐ ВИПРАВЛЕНО: Правило для темної теми, що орієнтується на <body> */
 body.dark-theme-body .pool-tooltip {
     background-color: rgba(30, 30, 30, 0.85);
     border: 1px solid rgba(255, 255, 255, 0.15);
@@ -1124,7 +1084,7 @@ body.dark-theme-body .pool-tooltip-stat .label {
     font-size: 16px;
     margin: 0;
 }
-	
+
 	.validator-main-info {
 		display: flex;
 		align-items: center;
@@ -1141,7 +1101,7 @@ body.dark-theme-body .pool-tooltip-stat .label {
         font-size: 12px;
         padding: 6px 10px;
     }
-    
+
 	/* Replace/add within the @media (max-width: 768px) block */
 	.validator-item {
 		padding: 16px;
@@ -1150,18 +1110,18 @@ body.dark-theme-body .pool-tooltip-stat .label {
 		gap: 16px;
 		margin-bottom: 12px;
 	}
-	
+
 	.validator-main-info {
 		display: flex;
 		align-items: center;
 		gap: 16px;
 		width: 100%;
 	}
-	
+
 	.validator-info {
 		text-align: left; /* Revert to left align for better readability */
 	}
-	
+
 	.validator-stake-stats {
 		width: 100%;
 		flex-direction: row;
@@ -1173,7 +1133,7 @@ body.dark-theme-body .pool-tooltip-stat .label {
 		padding-top: 16px;
 		border-top: 1px solid var(--border-color);
 	}
-	
+
 	.validator-pools {
 		width: 100%;
 		max-width: none;
@@ -1183,20 +1143,20 @@ body.dark-theme-body .pool-tooltip-stat .label {
 		border-top: 1px solid var(--border-color);
 		justify-content: center; /* Center the pool icons */
 	}
-    
+
     .pool-badge-wrapper {
         min-width: 50px;
     }
-    
+
     .pool-badge {
         width: 40px;
         height: 40px;
     }
-    
+
     .pool-badge-initials {
         font-size: 14px;
     }
-    
+
 	.validators-sort-badge {
 		order: -1; /* Move to the top */
 		width: 100%;
@@ -1207,7 +1167,7 @@ body.dark-theme-body .pool-tooltip-stat .label {
 }
 
 @media (max-width: 480px) {
-    
+
     .validator-rank {
         min-width: 24px;
         font-size: 12px;
@@ -1221,7 +1181,6 @@ body.dark-theme-body .pool-tooltip-stat .label {
     }
 }
 
-/* Кнопка "Показати ще" */
 .validators-load-more-container {
     text-align: center;
     padding: 20px 0;
@@ -1245,21 +1204,20 @@ body.dark-theme-body .pool-tooltip-stat .label {
     transform: translateY(-2px);
 }
 
-/* Крок 1: Стилі для десктопа (базові) */
 .validator-item {
     display: flex;
     align-items: center;
-    gap: 20px; /* Збільшуємо загальний проміжок */
+    gap: 20px;
     flex-wrap: nowrap;
 }
 
 .validator-item > .validator-main-info {
-    flex: 1 1 300px; /* Трохи зменшуємо базу, щоб дати більше простору іншим */
+    flex: 1 1 300px;
     min-width: 250px;
 }
 
 .validator-item > .validator-stake-stats {
-    flex: 0 0 180px; /* Фіксована ширина, не буде розтягуватись чи стискатись */
+    flex: 0 0 180px;
     display: flex;
     flex-direction: row;
     justify-content: flex-start;
@@ -1267,13 +1225,12 @@ body.dark-theme-body .pool-tooltip-stat .label {
 }
 
 .validator-item > .validator-pools {
-    flex: 2 1 420px; /* Даємо пулам більше гнучкості */
+    flex: 2 1 420px;
     justify-content: flex-start;
-    margin-left: 12px; /* Додаємо явний відступ зліва */
+    margin-left: 12px;
 }
 
-/* Крок 2: Адаптація для мобільних */
-@media (max-width: 992px) { /* Планшетна версія, де пули переносяться вниз */
+@media (max-width: 992px) {
     .validator-item {
         flex-wrap: wrap;
     }
@@ -1286,57 +1243,53 @@ body.dark-theme-body .pool-tooltip-stat .label {
     }
 }
 
-@media (max-width: 768px) { /* Мобільна версія */
+@media (max-width: 768px) {
     .validator-item {
-        flex-direction: column; /* Все в одну колонку */
-        align-items: stretch; /* Елементи розтягуються на всю ширину */
+        flex-direction: column;
+        align-items: stretch;
         gap: 16px;
     }
 
     .validator-item > .validator-main-info,
     .validator-item > .validator-stake-stats,
     .validator-item > .validator-pools {
-        width: 100%; /* Кожен блок займає всю ширину */
+        width: 100%;
         border-top: 1px solid var(--border-color);
         padding-top: 16px;
         margin-top: 0;
-    	flex: 1 1 1px; /* Гнучкий блок з базовою шириною */
+    	flex: 1 1 1px;
     }
 
     .validator-item > .validator-main-info {
-        border-top: none; /* У першого блоку немає верхньої межі */
+        border-top: none;
         padding-top: 0;
     }
 
     .validator-item > .validator-stake-stats {
         flex-direction: row;
-        justify-content: center; /* На мобільному центруємо показники */
+        justify-content: center;
         gap: 24px;
     }
 
     .validator-item > .validator-pools {
-        justify-content: center; /* І пули теж центруємо */
+        justify-content: center;
     }
 }
 
-/* Мінімальна висота, щоб уникнути "стрибків" */
 .validator-item {
     min-height: 85px;
 }
 
-/* Покращуємо читабельність ключів */
 #stake-pool-dashboard .validator-pubkey span {
     color: var(--text-color-secondary);
     font-weight: 500;
     margin-right: 4px;
 }
 
-/* Виправляємо відступ у полі пошуку */
 #stake-pool-dashboard .validators-search-input {
     padding-left: 40px !important;
 }
 
-/* Стилі для ключів валідатора (щоб ID і Vote Account виглядали однаково) */
 .validator-identity,
 .validator-vote-account {
     font-size: 11px;
@@ -1359,15 +1312,14 @@ body.dark-theme-body .pool-tooltip-stat .label {
     font-weight: 500;
     margin-left: auto;
     pointer-events: none;
-    
-    /* Стиль для світлої теми */
+
     background: #fff3cd;
     color: #7a5b00;
     border: 1px solid #ffe08a;
 }
 
 .dark-theme .validators-sort-badge {
-    /* Стиль для темної теми */
+
     background: #3a2d07;
     color: #ffd166;
     border-color: #5c4a10;
@@ -1446,7 +1398,7 @@ body.dark-theme-body .pool-tooltip-stat .label {
     margin-bottom: 25px;
 }
 .docs-grid-main .doc-card {
-    height: 100%; /* Для однакової висоти */
+    height: 100%;
 }
 @media (min-width: 820px) {
     .docs-grid-main {
@@ -1454,17 +1406,16 @@ body.dark-theme-body .pool-tooltip-stat .label {
     }
 }
 .doc-card ul {
-    flex-grow: 1; /* Дозволяє карткам розтягуватись */
+    flex-grow: 1;
 }
 
-/* Нові стилі для іконок в кнопках */
 #tab-content-docs .support-btn-icon {
     width: 28px;
     height: 28px;
-    border-radius: 50% !important; /* Робить іконку круглою */
+    border-radius: 50% !important;
     object-fit: cover;
-    border: 1px solid rgba(255, 255, 255, 0.6); /* Додає тонку рамку */
-    background-color: #fff; /* Фон для картинок без прозорості */
+    border: 1px solid rgba(255, 255, 255, 0.6);
+    background-color: #fff;
 }
 
 /* --- Advanced Search Styles --- */
@@ -1502,7 +1453,7 @@ body.dark-theme-body .pool-tooltip-stat .label {
 }
 
 /* ============================================
-   POOL DETAIL VIEW STYLES 
+   POOL DETAIL VIEW STYLES
    ============================================ */
 
 /* Breadcrumbs Navigation - strengthened selectors */
@@ -1527,7 +1478,6 @@ body.dark-theme-body .pool-tooltip-stat .label {
 	align-items: center !important;
 }
 
-/* Малий перемикач теми для breadcrumbs */
 #stake-pool-dashboard .theme-switch-small {
 	transform: scale(0.8);
 	margin: 0 !important;
@@ -1575,7 +1525,6 @@ body.dark-theme-body .pool-tooltip-stat .label {
 	font-weight: 600 !important;
 }
 
-/* Початковий стан - елементи шляху приховані (тільки Home видно) */
 #stake-pool-dashboard #breadcrumb-sep-1,
 #stake-pool-dashboard #breadcrumb-pools,
 #stake-pool-dashboard #breadcrumb-sep-2,
@@ -1609,7 +1558,7 @@ body.dark-theme-body .pool-tooltip-stat .label {
 	border-radius: 12px !important;
 	object-fit: contain !important;
 	border: 2px solid var(--border-color) !important;
-	/* Адаптивний фон для логотипів */
+
 	background: var(--logo-bg) !important;
 	padding: 6px !important;
 }
@@ -1743,7 +1692,6 @@ body:not(.dark-theme) .pool-epoch-loader {
 	border: 1px solid #505050 !important;
 }
 
-/* Кнопка Learn More - посилені стилі */
 #stake-pool-dashboard .pool-official-link {
 	display: inline-flex !important;
 	align-items: center !important;
@@ -1786,7 +1734,6 @@ body:not(.dark-theme) .pool-epoch-loader {
 	}
 }
 
-/* Epoch info styles - як на головній сторінці */
 #stake-pool-dashboard .pool-epoch-info {
 	display: flex !important;
 	align-items: center !important;
@@ -1814,8 +1761,6 @@ body:not(.dark-theme) .pool-epoch-loader {
 	font-weight: 600 !important;
 }
 
-/* Past epoch badge - жовта плашка як на головній сторінці */
-/* НЕ встановлюємо display тут - керується через JS inline styles */
 #stake-pool-dashboard .past-epoch-badge {
 	align-items: center !important;
 	gap: 4px !important;
@@ -1902,7 +1847,7 @@ body:not(.dark-theme) .pool-epoch-loader {
 }
 
 /* Authority Keys Section */
-/* Authority Keys - тепер як в картках, сірі та непомітні */
+
 /* Bug 9 part 2: collapsible authority keys on pool detail page */
 .authority-keys-list .authority-keys-collapsible {
 	max-height: 400px;
@@ -1926,7 +1871,7 @@ body:not(.dark-theme) .pool-epoch-loader {
 .pool-authority-keys {
 	margin-top: 20px;
 	padding-top: 12px;
-	/* border-top прибрано - вже є border-bottom на pool-metrics-grid */
+
 }
 
 .pool-authority-keys h3 {
@@ -1994,12 +1939,6 @@ body:not(.dark-theme) .pool-epoch-loader {
 	margin: 32px 0;
 }
 
-/* Pool sparkline containers - ТОЧНО як interactive-chart-container на головній */
-
-/* Tracker елементи для pool sparklines */
-
-/* Бейдж для pool sparklines */
-
 /* Chart.js canvas styles */
 
 .chart-no-data {
@@ -2014,25 +1953,9 @@ body:not(.dark-theme) .pool-epoch-loader {
 	font-size: 14px;
 }
 
-/* Epoch Dynamics - об'єднаний графік */
-
 /* Scale toggle button */
 
-/* Wrapper для toggle + info icon */
-
-/* Info icon з кастомним tooltip */
-
-/* Кастомний tooltip */
-
-/* Mobile - tooltip по кліку */
-
-/* Tooltip для Epoch Dynamics */
-
-/* Приховуємо placeholder коли є графік */
-
 /* Stake Distribution - SVG donut */
-
-/* Анімація появи діаграми */
 
 @keyframes donutSegmentIn {
 	from {
@@ -2045,26 +1968,11 @@ body:not(.dark-theme) .pool-epoch-loader {
 	}
 }
 
-/* Сегменти діаграми (path) - плавні transitions */
-
-/* Hover ефект - сегмент світлішає */
-
-/* No data container - на весь блок */
-
-/* Логотип в центрі - впритул до діаграми */
-
 /* SVG fallback in donut center for pools without image (e.g. OTHER aggregate).
    Matches the new full-fill plus 12% padding pattern of the img above. */
 
-/* Легенда - один стовпчик з scroll */
-
 /* Custom scrollbar */
 
-/* Кнопка Reset */
-
-/* Tooltip для Stake Distribution */
-
-/* Pool Validators Section - стилі як на головній сторінці */
 .pool-validators-section {
 	margin-top: 32px;
 }
@@ -2106,7 +2014,6 @@ body:not(.dark-theme) .pool-epoch-loader {
 	color: var(--header-color);
 }
 
-/* Search container - як на головній */
 #stake-pool-dashboard .pool-validators-search-container {
 	position: relative !important;
 	margin-bottom: 20px !important;
@@ -2125,7 +2032,6 @@ body:not(.dark-theme) .pool-epoch-loader {
 	box-sizing: border-box !important;
 }
 
-/* Темна тема для пошуку */
 .dark-theme #stake-pool-dashboard .pool-validators-search-input {
 	background: #1a1a2e !important;
 	border-color: #2d2d44 !important;
@@ -2175,7 +2081,6 @@ body:not(.dark-theme) .pool-epoch-loader {
 	display: block !important;
 }
 
-/* Stats summary - як на головній */
 .pool-validators-stats-summary {
 	display: grid;
 	gap: 12px;
@@ -2217,7 +2122,6 @@ body:not(.dark-theme) .pool-epoch-loader {
 	flex-shrink: 0;
 }
 
-/* Іконки без фону для Stake/Activating/Deactivating */
 .pool-validators-stat-card .stat-icon.stat-icon-plain {
 	background: transparent;
 	border: none;
@@ -2254,7 +2158,6 @@ body:not(.dark-theme) .pool-epoch-loader {
 	margin-top: 2px;
 }
 
-/* Sort bar - як на головній */
 .pool-validators-sort-bar {
 	display: flex;
 	gap: 10px;
@@ -2421,7 +2324,6 @@ body:not(.dark-theme) .pool-epoch-loader {
 	justify-content: center;
 }
 
-/* Клікабельні заголовки для сортування */
 .pool-validators-header .pv-col-sortable {
 	cursor: pointer;
 	user-select: none;
@@ -2433,7 +2335,6 @@ body:not(.dark-theme) .pool-epoch-loader {
 	color: var(--header-color);
 }
 
-/* Індикатор сортування - поруч з текстом */
 .pv-sort-indicator {
 	font-size: 11px;
 	opacity: 0.4;
@@ -2665,7 +2566,7 @@ body:not(.dark-theme) .pool-epoch-loader {
 	.pool-validators-header {
 		display: none !important;
 	}
-	
+
 	/* Bug 7 fix: sort button with long pool name on mobile - allow wrapping into pill, keep compact */
 	.pool-validators-sort-btn {
 		max-width: 100%;
@@ -2675,39 +2576,38 @@ body:not(.dark-theme) .pool-epoch-loader {
 		padding: 6px 12px;
 		font-size: 12px;
 	}
-	
+
 	.pool-validators-sort-btn .pool-icon {
 		flex-shrink: 0;
 		width: 16px;
 		height: 16px;
 	}
-	
+
 	.pool-validators-sort-btn .sort-arrow {
 		flex-shrink: 0;
 	}
-	
+
 	.pool-validator-row {
 		grid-template-columns: 1fr;
 		gap: 8px;
 		padding: 14px;
-		/* Візуальне відділення карток */
+
 		background: var(--card-bg);
 		border-radius: 10px;
 		margin-bottom: 10px;
 		border: 1px solid var(--border-color);
 	}
-	
+
 	.pool-validator-row:last-child {
 		margin-bottom: 0;
 	}
-	
-	/* Пробіл між картками - колір шапки */
+
 	.pool-validators-list {
 		background: var(--bg-color);
 		padding: 10px;
 		border-radius: 12px;
 	}
-	
+
 	.pv-col-stake,
 	.pv-col-activating,
 	.pv-col-deactivating {
@@ -2717,21 +2617,21 @@ body:not(.dark-theme) .pool-epoch-loader {
 		padding: 8px 0;
 		border-top: 1px dashed var(--border-color);
 	}
-	
+
 	.pv-col-stake::before {
 		content: 'Stake';
 		font-size: 11px;
 		color: var(--secondary-text-color);
 		font-weight: 600;
 	}
-	
+
 	.pv-col-activating::before {
 		content: 'Activating';
 		font-size: 11px;
 		color: var(--secondary-text-color);
 		font-weight: 600;
 	}
-	
+
 	.pv-col-deactivating::before {
 		content: 'Deactivating';
 		font-size: 11px;
@@ -2755,66 +2655,40 @@ body:not(.dark-theme) .pool-epoch-loader {
 	.pool-header-main {
 		flex-direction: column;
 	}
-	
+
 	.pool-detail-name {
 		font-size: 22px;
 	}
-	
+
 	#stake-pool-dashboard .pool-metrics-grid {
 		grid-template-columns: repeat(2, 1fr) !important;
 		gap: 10px !important;
 	}
-	
+
 	#stake-pool-dashboard .pool-metric-card {
 		padding: 12px !important;
 		gap: 10px !important;
 	}
-	
+
 	#stake-pool-dashboard .pool-metric-icon {
 		font-size: 18px !important;
 		width: 22px !important;
 	}
-	
+
 	#stake-pool-dashboard .pool-metric-value {
 		font-size: 15px !important;
 	}
-	
+
 	#stake-pool-dashboard .pool-metric-label {
 		font-size: 10px !important;
 	}
-	
-	
-	
-	/* Графіки на мобільних - з бічним padding */
-	
-	
-	
-	
-	/* Назва пула - скорочена на мобільних */
-	
-	
-	
-	
-	
-	
-	
-	
-	
-	
-	/* Epoch Dynamics на мобільних */
-	
-	
-	
-	
-	
-	
+
 	/* Bug 2 fix: pool-header-right full width on mobile so Learn More is centered */
 	#stake-pool-dashboard .pool-header-right {
 		width: 100% !important;
 		justify-content: center !important;
 	}
-	
-	/* Learn More на мобільних - на всю ширину, менш помітна */
+
 	#stake-pool-dashboard .pool-official-link {
 		width: 100% !important;
 		justify-content: center !important;
@@ -2824,45 +2698,27 @@ body:not(.dark-theme) .pool-epoch-loader {
 		padding: 8px 12px !important;
 		font-size: 13px !important;
 	}
-	
-	/* Authority Keys на мобільних - скорочення pubkey */
+
 	.authority-key-item {
 		flex-wrap: nowrap;
 	}
-	
+
 	.authority-key-item .key-value {
 		max-width: 120px;
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
 	}
-	
-	/* Stake Distribution на мобільних - після Epoch Dynamics */
-	
-	
-	
-	
-	
-	
-	
-	
-	/* На планшеті - 1 стовпчик */
-	
-	
-	
-	
-	/* Бейдж не виходить за межі на мобільних */
-	
-	
+
 	.validators-controls {
 		flex-direction: column;
 		align-items: stretch;
 	}
-	
+
 	.validators-search {
 		max-width: none;
 	}
-	
+
 	.validators-sort-buttons {
 		overflow-x: auto;
 		justify-content: flex-start;
@@ -2874,47 +2730,42 @@ body:not(.dark-theme) .pool-epoch-loader {
 		grid-template-columns: repeat(2, 1fr) !important;
 		gap: 8px !important;
 	}
-	
+
 	#stake-pool-dashboard .pool-metric-card {
 		padding: 10px !important;
 		gap: 6px !important;
 	}
-	
+
 	#stake-pool-dashboard .pool-metric-icon {
 		font-size: 16px !important;
 		width: 20px !important;
 	}
-	
+
 	#stake-pool-dashboard .pool-metric-value {
 		font-size: 14px !important;
 	}
-	
+
 	#stake-pool-dashboard .pool-metric-label {
 		font-size: 10px !important;
 	}
-	
+
 	.breadcrumbs-nav {
 		font-size: 12px;
 	}
-	
+
 	.breadcrumb-separator {
 		margin: 0 5px;
 	}
-	
+
 	.pool-detail-image {
 		width: 48px;
 		height: 48px;
 	}
-	
+
 	.pool-detail-name {
 		font-size: 20px;
 	}
-	
-	/* Stake Distribution на дуже малих екранах */
-	
-	
-	/* На мобільному - 1 стовпчик */
-	
+
 }
 /* Pool epoch selector styles */
 #stake-pool-dashboard .pool-header-right {
@@ -2923,7 +2774,6 @@ body:not(.dark-theme) .pool-epoch-loader {
 	gap: 12px !important;
 }
 
-/* Pool Controls Bar - як на головній сторінці */
 #stake-pool-dashboard .pool-controls-bar {
 	display: flex !important;
 	align-items: center !important;
@@ -2948,7 +2798,6 @@ body:not(.dark-theme) .pool-epoch-loader {
 	align-items: center !important;
 }
 
-/* Epoch stale pill - жовта плашка */
 #stake-pool-dashboard .pool-epoch-stale {
 	display: none;
 	align-items: center;
@@ -2967,7 +2816,6 @@ body:not(.dark-theme) .pool-epoch-loader {
 	color: #ffd166;
 }
 
-/* Epoch control - селектор у стилі головної */
 #stake-pool-dashboard .pool-epoch-control {
 	display: flex !important;
 	align-items: center !important;
@@ -3050,7 +2898,6 @@ select#pool-epoch-select option {
 	color: var(--text-color, #fff) !important;
 }
 
-/* Compact epoch info - як на головній */
 #stake-pool-dashboard .pool-epoch-info-compact {
 	display: flex !important;
 	align-items: center !important;
@@ -3065,7 +2912,7 @@ select#pool-epoch-select option {
 }
 
 #stake-pool-dashboard .pool-epoch-info-compact .past-epoch-badge {
-	/* display керується через JS inline styles */
+
 	align-items: center !important;
 	gap: 4px !important;
 	padding: 2px 8px !important;
@@ -3077,9 +2924,8 @@ select#pool-epoch-select option {
 	text-transform: lowercase !important;
 }
 
-/* Current epoch badge - зелений */
 #stake-pool-dashboard .pool-epoch-info-compact .current-epoch-badge {
-	/* display керується через JS inline styles */
+
 	align-items: center !important;
 	gap: 4px !important;
 	padding: 2px 8px !important;
@@ -3131,7 +2977,7 @@ select#pool-epoch-select option {
 		flex-direction: column !important;
 		align-items: flex-start !important;
 	}
-	
+
 	#stake-pool-dashboard .pool-epoch-info-compact {
 		flex-wrap: wrap !important;
 	}
@@ -3972,7 +3818,7 @@ body.dark-theme-body #stake-pool-dashboard .cv-vd-asof { border-color: #5c4a10; 
     #stake-pool-dashboard .cv-inactive-row { grid-template-columns: 40px minmax(0, 1fr); }
     #stake-pool-dashboard .cv-inactive-meta,
     #stake-pool-dashboard .cv-inactive-stake { grid-column: 2; text-align: left; }
-    
+
 }
 
 /* ---- v2.4.0 round 3 ---- */
@@ -5850,14 +5696,7 @@ body.dark-theme-body #stake-pool-dashboard .cv-vd-toggle .cv-vd-chip {
         gap: 10px;
         font-size: 16px;
     }
-    
-    
-    
-    
-    
-    
-    
-    
+
     #stake-pool-dashboard .total-stake-grid {
         gap: 6px;
         margin-top: 2px;
@@ -7011,7 +6850,7 @@ body.dark-theme-body #stake-pool-dashboard .validator-stake-stats .stake-stat {
         flex: 0 0 auto;
         width: 100%;
     }
-    
+
 }
 /* ==========================================================================
    BUBBLES OF THE STAKERS BLOCK (v3.2.0)
@@ -13159,8 +12998,9 @@ body.dark-theme-body #stake-pool-dashboard .cv-share-row > a:hover {
 }
 #stake-pool-dashboard .cv-strip-head {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 10px;
+    gap: 4px 10px;
     min-height: 24px;
     margin-bottom: 5px;
     font-size: 13px;
@@ -13168,6 +13008,9 @@ body.dark-theme-body #stake-pool-dashboard .cv-share-row > a:hover {
 }
 #stake-pool-dashboard .cv-strip-head > span {
     white-space: nowrap;
+}
+#stake-pool-dashboard .cv-strip-head > .cv-vd-toggle {
+    flex: none;
 }
 #stake-pool-dashboard .cv-strip-head small {
     margin-left: auto;
@@ -13433,4 +13276,9 @@ body.dark-theme-body #stake-pool-dashboard .cv-share-row > a:hover {
 }
 #stake-pool-dashboard .cv-pg-ten i.no {
     background: #dc3545;
+}
+@media (max-width: 380px) {
+    .support-banner .support-links a {
+        padding: 10px 14px;
+    }
 }
