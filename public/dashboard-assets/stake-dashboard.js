@@ -1028,12 +1028,11 @@ document.addEventListener('DOMContentLoaded', function () {
     // The sign floats a little over its land (v3.12.2), only where it is on
     // screen. Its place on the way comes from the clock and from the name of
     // the picture, so a card that is drawn again goes on where it was.
-    const FLOAT_S = 5;
+    const FLOAT_S = 5;                  // (seconds, as in cv-float; a sign is up to 1000 thousandths of it ahead)
     // (when nobody has touched the page for a minute the signs rest, and the
     // clock of their way rests with them)
     let floatRest = 0;
     let floatRestFrom = 0;
-    let floatLate = false;
     function floatSleep(on) {
         const root = document.getElementById('stake-pool-dashboard');
         if (!root || !!floatRestFrom === on) return;
@@ -1042,36 +1041,44 @@ document.addEventListener('DOMContentLoaded', function () {
         floatRest += performance.now() - floatRestFrom;
         floatRestFrom = 0;
     }
-    const plotWatcher = 'IntersectionObserver' in window ? new IntersectionObserver(list => list.forEach(x => x.target.classList.toggle('is-live', x.isIntersecting)), { rootMargin: '40px' }) : null;
+    // All ways begin at one moment of the clock of the page, each sign a bit
+    // further on by its name: whatever is drawn anew or comes back on screen
+    // goes on where it would be.
+    function floatOn(plots) {
+        plots.forEach(plot => plot.classList.add('is-live'));
+        plots.forEach(plot => {
+            if (!plot.getAnimations) return;
+            const from = floatRest - Number(plot.dataset.float) * FLOAT_S;
+            plot.getAnimations({ subtree: true }).forEach(way => {
+                if (!/^cv-float/.test(way.animationName || '')) return;
+                if (floatRestFrom) way.currentTime = floatRestFrom - from; else way.startTime = from;
+            });
+        });
+    }
+    const plotWatcher = 'IntersectionObserver' in window ? new IntersectionObserver(list => {
+        list.filter(x => !x.isIntersecting).forEach(x => x.target.classList.remove('is-live'));
+        floatOn(list.filter(x => x.isIntersecting && !x.target.classList.contains('is-live')).map(x => x.target));
+    }, { rootMargin: '40px' }) : null;
     function plotWatch(plot, img) {
-        if (!plotWatcher || plot.dataset.float) return;
-        plot.dataset.float = '1';
+        if (!plotWatcher || plot.dataset.float) return false;
         const key = String(img.getAttribute('data-logo-default') || img.getAttribute('src') || '');
         let h = 7;
         for (let i = 0; i < key.length; i++) h = (h * 31 + key.charCodeAt(i)) % 1000;
-        plot.style.setProperty('--float-from', '-' + ((((floatRestFrom || performance.now()) - floatRest) / 1000 + h / 1000 * FLOAT_S) % FLOAT_S).toFixed(3) + 's');
-        plot.classList.add('is-live');
+        plot.dataset.float = String(h);
         plotWatcher.observe(plot);
+        return true;
     }
 
     // Plots written anew: a picture from the cache takes its place at once (it
-    // may be there before anybody listens), and the sign goes on floating.
+    // may be there before anybody listens), and the signs on screen go on floating.
     function plotsReady(box) {
-        const from = performance.now();
-        const signs = box.querySelectorAll('.cv-plot > img[data-logo-iso]');
-        signs.forEach(img => {
-            plotPlaceSprite(img);
-            plotWatch(img.parentElement, img);
+        const signs = Array.from(box.querySelectorAll('.cv-plot > img[data-logo-iso]'));
+        signs.forEach(plotPlaceSprite);
+        const seen = signs.filter(img => plotWatch(img.parentElement, img)).map(img => img.parentElement).filter(plot => {
+            const r = plot.getBoundingClientRect();
+            return r.width && r.bottom > -40 && r.top < window.innerHeight + 40;
         });
-        // (a busy page shows its first frame late: the way begins with that
-        // frame, and the clock learns how late it was)
-        if (!signs.length || floatLate || floatRestFrom || !signs[0].getAnimations) return;
-        floatLate = true;
-        requestAnimationFrame(() => {
-            const way = signs[0].getAnimations()[0];
-            const done = late => { floatRest += late; floatLate = false; };
-            if (way) way.ready.then(() => done(Math.max(0, (way.startTime || from) - from)), () => done(0)); else done(0);
-        });
+        if (seen.length) floatOn(seen);
     }
 
     // ---------- the tiles of the large pools (v3.10.0) ----------

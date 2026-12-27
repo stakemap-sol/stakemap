@@ -12777,12 +12777,12 @@ body.dark-theme-body #stake-pool-dashboard .cv-tile-seasons button[aria-pressed=
         height: 12%;
         border-radius: 50%;
         background: radial-gradient(closest-side, rgba(8, 26, 32, .42), rgba(8, 26, 32, .22) 55%, transparent);
-        animation: cv-float-shade 5s ease-in-out var(--float-from, 0s) infinite;
+        animation: cv-float-shade 5s ease-in-out infinite;
         pointer-events: none;
     }
     #stake-pool-dashboard .cv-plot.is-live > img[data-logo-iso],
     #stake-pool-dashboard .cv-plot.is-live > img[data-logo-stem] {
-        animation: cv-float 5s ease-in-out var(--float-from, 0s) infinite;
+        animation: cv-float 5s ease-in-out infinite;
     }
 }
 #stake-pool-dashboard.is-resting .cv-plot.is-live::before,
