@@ -84,7 +84,7 @@
 					<div class="sp-block cv-vd-block cv-net-timeline">
 						<div class="cv-vd-section-head">
 							<h3><i class="fas fa-timeline"></i> <span>Timeline <small class="cv-vd-of">all stake that has a name</small></span><button type="button" class="cv-copy-btn cv-block-link" data-block-link="" data-cv-copy="" data-cv-copied="Link copied" data-cv-tip="Copy the link to the timeline" aria-label="Copy the link to the timeline"><i class="fas fa-link cv-link-icon" aria-hidden="true"></i><i class="fas fa-check cv-copied-icon" aria-hidden="true"></i></button></h3>
-							<div class="cv-vd-toggle" id="cv-net-filter" role="group" aria-label="What the timeline shows"></div>
+							<div class="cv-net-tools"><div class="cv-vd-toggle" id="cv-net-filter" role="group" aria-label="What the timeline shows"></div><span class="cv-vd-toggle cv-vd-toggle-sm cv-look" data-cv-look role="group" aria-label="Look of the charts"></span></div>
 						</div>
 						<div class="cv-ly-box" id="cv-net-layers"></div>
 						<div id="cv-net-moves"></div>
@@ -123,7 +123,7 @@
 							  <li><b>The layers are stakers:</b> delegation programs, pools, known holders and the rest as "Other Stakes". A click on a name keeps one of them alone, a second click brings all back.</li>
 							  <li><b>Snow, flowers, grass and leaves</b> show the season of the epoch, and the flag stands on the highest point.</li>
 							  <li><b>A click on the land opens that epoch</b> on the whole page. A yellow sign marks a past epoch, and the double arrow in the bar at the top brings you back to now.</li>
-							  <li><b>Plots:</b> the stake of a pool, or of all Solana, divided between its validators. The building of a validator grows with its plot.</li>
+							  <li><b>Two looks:</b> the two signs over a chart change every chart between the land and plain areas, and your choice stays.</li>
 							</ul>
 						</div>
 						<div class="doc-card">
@@ -139,7 +139,7 @@
 						<div class="doc-card doc-wide">
 							<h3><i class="fas fa-signs-post"></i>What Is Where</h3>
 							<ul>
-							  <li><i class="fas fa-layer-group" aria-hidden="true"></i><b>Pools:</b> every staker with a name as cards, as a table or on the map. The search finds pools, tokens, validators and keys at once.</li>
+							  <li><i class="fas fa-layer-group" aria-hidden="true"></i><b>Pools:</b> every staker with a name as cards, as a table or on the map. In the card of an owner with several programs, such as the Solana Foundation, a click on a part shows it alone. The search finds pools, tokens, validators and keys at once.</li>
 							  <li><i class="fas fa-server" aria-hidden="true"></i><b>Validators:</b> the whole network in one list. Join several words with + to compare. The two round signs of a validator, a key and a ballot box, copy its identity key and its vote account.</li>
 							  <li><i class="fas fa-timeline" aria-hidden="true"></i><b>Timeline:</b> who came, who left, and why, epoch by epoch. Every pool and every validator has a timeline of its own.</li>
 							  <li><i class="fas fa-id-card" aria-hidden="true"></i><b>The page of a validator:</b> who stakes with it, by which rules, what is expected next, and what a new staker would bring. Table, Cards and Bubbles show the same stakers; a dashed outline with "new" or "leaving" marks stake that is arriving or leaving as a whole.</li>
@@ -272,6 +272,7 @@
 			<div class="sp-block cv-vd-block cv-land-block" id="pool-land-block" data-block="stake">
 				<div class="cv-vd-section-head">
 					<h3><i class="fas fa-mountain-sun"></i> <span id="pool-land-title">Stake over time</span><button type="button" class="cv-copy-btn cv-block-link" data-block-link="stake" data-cv-copy="" data-cv-copied="Link copied" data-cv-tip="Copy the link to this block" aria-label="Copy the link to this block"><i class="fas fa-link cv-link-icon" aria-hidden="true"></i><i class="fas fa-check cv-copied-icon" aria-hidden="true"></i></button></h3>
+					<span class="cv-vd-toggle cv-vd-toggle-sm cv-look" data-cv-look role="group" aria-label="Look of the charts"></span>
 				</div>
 				<div class="cv-ly-box" id="pool-land"></div>
 			</div>
@@ -298,7 +299,7 @@
 				<div class="cv-vd-section-head">
 					<h3><i class="fas fa-server"></i> <span id="pool-validators-title">Validators</span><button type="button" class="cv-copy-btn cv-block-link" data-block-link="validators" data-cv-copy="" data-cv-copied="Link copied" data-cv-tip="Copy the link to the validators" aria-label="Copy the link to the validators"><i class="fas fa-link cv-link-icon" aria-hidden="true"></i><i class="fas fa-check cv-copied-icon" aria-hidden="true"></i></button></h3>
 				</div>
-				<div id="pool-plots"></div>
+				<div id="pool-spread"></div>
 				<div class="pool-validators-info-notes" id="pool-validators-info-notes">
 				</div>
 				
@@ -394,6 +395,7 @@
 			<div class="sp-block cv-vd-block cv-land-block" id="cv-tl-chart-block" data-block="stake">
 				<div class="cv-vd-section-head">
 					<h3><i class="fas fa-mountain-sun"></i> <span id="cv-vd-land-title">Stake over time</span><button type="button" class="cv-copy-btn cv-block-link" data-block-link="stake" data-cv-copy="" data-cv-copied="Link copied" data-cv-tip="Copy the link to this block" aria-label="Copy the link to this block"><i class="fas fa-link cv-link-icon" aria-hidden="true"></i><i class="fas fa-check cv-copied-icon" aria-hidden="true"></i></button></h3>
+					<span class="cv-vd-toggle cv-vd-toggle-sm cv-look" data-cv-look role="group" aria-label="Look of the charts"></span>
 				</div>
 				<div class="cv-ly-box" id="cv-tl-chart"></div>
 			</div>

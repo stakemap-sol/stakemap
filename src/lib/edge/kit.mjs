@@ -151,7 +151,7 @@ export const COLORS = {
 const FREE = ['#FF8A4C', '#2FA37C', '#EC5F8A', '#8BC34A', '#B07AA1', '#5AA9A1', '#A3714F', '#7C6CF2', '#C2B23A'];
 
 // What lies on the land: snow, blossom, grass and leaves by the month of the epoch.
-const SKIN = ['#ffffff', '#9ddb62', '#66bd53', '#f0b146'];
+const SKIN = ['#f3f8fb', '#a5d477', '#74bb63', '#e3b15f'];
 const seasonAt = (iso) => (iso ? Math.floor(((new Date(iso).getUTCMonth() + 1) % 12) / 3) : -1);
 
 /**
@@ -206,7 +206,7 @@ export function bands(title, layers, first, last, dates = []) {
     let to = from;
     while (to < n - 1 && seasonAt(dates[to]) === seasonAt(dates[from])) to += 1;
     const d = line(from, to);
-    if (d) skin += `<path class="skin" style="stroke:${SKIN[Math.max(0, seasonAt(dates[from]))]}" d="${d}"/>`;
+    if (d) skin += `<path class="skin${layers.length > 1 ? ' thin' : ''}" style="stroke:${SKIN[Math.max(0, seasonAt(dates[from]))]}" d="${d}"/>`;
     from = to;
   }
   if (dates.length) paths += `<path class="edge" d="${line(0, n - 1)}"/>${skin}<rect class="sea" y="${H - 5}" width="${W}" height="5"/>`;
