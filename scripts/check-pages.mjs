@@ -202,6 +202,19 @@ else {
     if (p) { unique(p.titles[0], `/${kind}/`); check(p.hrefs.filter((h) => h.includes(`/${kind}/`)).length > 20, `list /${kind}/`, 'links to its pages as plain links'); }
   }
 
+  const programs = await get(`${ORIGIN}/delegation-programs/`);
+  if (programs.status !== 200) note('todo', '/delegation-programs/', 'the page of all programs', `status ${programs.status}`);
+  else {
+    const path = '/delegation-programs/';
+    const p = common('list', programs, path);
+    if (p) {
+      unique(p.titles[0], path);
+      await twins(p, path);
+      check(new Set(p.hrefs.filter((h) => /\/stakers\/[a-z0-9-]+\/$/.test(h))).size >= 10, path, 'links to the pages of the programs');
+      check(typesOf(p.jsonld).includes('ItemList'), path, 'JSON-LD ItemList');
+    }
+  }
+
   for (const v of chosen.values()) {
     const { vote_pubkey: vote, identity_pubkey: identity } = v.info;
     const path = `/validators/${vote}/`;

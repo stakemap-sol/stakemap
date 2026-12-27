@@ -8,11 +8,12 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import test from 'node:test';
 import { readStakerList, usePages } from '../src/lib/edge/kit.mjs';
-import { homeFacts, stakerPage, stakersList, validatorPage, validatorsList } from '../src/lib/edge/pages.mjs';
+import { homeFacts, programsList, stakerPage, stakersList, validatorPage, validatorsList } from '../src/lib/edge/pages.mjs';
 import { intoShell } from '../src/lib/edge/shell.mjs';
 import PAGES from '../src/lib/page-texts/staker-pages.json' with { type: 'json' };
+import PROGRAMS from '../src/lib/page-texts/delegation-programs.json' with { type: 'json' };
 
-usePages(PAGES);
+usePages(PAGES, PROGRAMS);
 const root = new URL('../', import.meta.url);
 const plain = (s) => s.replace(/\s+/g, ' ').trim();
 const VOTE = 'Fhks5gukimP6vxKYbRY4V1aw888EgHhpdDSscD9V6bub';
@@ -88,4 +89,27 @@ test('what the programs say about a validator, in sentences', async () => {
   assert.equal(say(file({ ...seat(null), epoch: 1100 })), '', 'an old record says nothing');
   assert.equal(say(null), '');
   assert.equal(programHeading('X', programFacts(file(seat({ place: 1, of: 313, seats: 250 }), none), list, 1126)), 'Is X in SFDP and the Jito pool');
+});
+
+test('every program with its rules, its stake and the way in', () => {
+  const offers = { programs: { jito: { group: 'JITO_POOL', epoch: 1125, offers: [{ key: 'share', label: 'Equal share <i>', how: 'A seat is worth $& SOL.' }, { key: 'x', label: 'No words' }] } } };
+  for (const o of [offers, null, {}]) {
+    const p = programsList({ list, offers: o });
+    const html = intoShell(shell, p);
+    assert.doesNotMatch(p.body + p.md + JSON.stringify(p.json), /undefined|NaN|\[object/);
+    assert.match(html, /<link rel="canonical" href="https:\/\/stakemap.info\/delegation-programs\/">/);
+    assert.match(html, /rel="alternate" type="application\/json" href="https:\/\/stakemap.info\/delegation-programs.json"/);
+    assert.match(p.body, /<a href="#jito">Jito Stake Pool<\/a>/);
+    assert.equal((p.body.match(/<article class="way"/g) || []).length, PROGRAMS.filter((x) => x.chooses).length);
+    assert.equal(p.json.programs[0].slug, 'jito');
+    assert.equal(p.json.programs.length + p.json.ended.length, PROGRAMS.length);
+    assert.equal(/Equal share &lt;i&gt;/.test(p.body), o === offers);
+    assert.equal(html.includes('A seat is worth $&amp; SOL.'), o === offers);
+  }
+  // Every text belongs to a page, and says when its rules were read.
+  for (const x of PROGRAMS) {
+    assert.ok(PAGES.some((q) => q.slug === x.slug), x.slug);
+    assert.match(x.checked, /^\d{4}-\d\d-\d\d$/);
+    assert.ok(x.apply && /^https:/.test(x.link), x.slug);
+  }
 });

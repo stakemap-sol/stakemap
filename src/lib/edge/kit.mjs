@@ -29,15 +29,19 @@ export { fmtDate, fmtShare, fmtShort, fmtSol };
 // src/lib/page-texts/staker-pages.json comes in from outside: the builder of
 // Cloudflare Pages and Node want the import of a JSON file written differently.
 let PAGES = [];
+let PROGRAMS = [];
 let BY_GROUP = new Map();
 let BY_SLUG = new Map();
-export function usePages(pages) {
+export function usePages(pages, programs = PROGRAMS) {
   PAGES = pages;
+  PROGRAMS = programs; // delegation-programs.json: what every program asks for
   BY_GROUP = new Map(pages.filter((p) => p.group).map((p) => [p.group, p]));
   BY_SLUG = new Map(pages.map((p) => [p.slug, p]));
 }
 export const pageOfSlug = (slug) => BY_SLUG.get(slug) || null;
 export const allPages = () => PAGES;
+export const programTexts = () => PROGRAMS;
+export const programText = (slug) => PROGRAMS.find((p) => p.slug === slug) || null;
 
 /** Name, address and logo of a staker; `list` is stakers/index.json. */
 export function stakerOf(group, list) {

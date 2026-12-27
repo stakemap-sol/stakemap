@@ -5,7 +5,7 @@
 
 import { DATA, HELD, HOME, allPages, pageOfSlug, readStakerList, withStake } from './kit.mjs';
 export { usePages } from './kit.mjs';
-import { homeFacts, stakerPage, stakersList, validatorPage, validatorsList } from './pages.mjs';
+import { homeFacts, programsList, stakerPage, stakersList, validatorPage, validatorsList } from './pages.mjs';
 import { intoShell } from './shell.mjs';
 
 const KEY = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
@@ -113,6 +113,15 @@ export const stakers = (ctx) => answer(ctx, async (url) => {
   return give(ctx, url, stakerPage({ page, parts, list }), form);
 });
 
+/** /delegation-programs/, and the same as .json and .md */
+export const delegationPrograms = (ctx) => answer(ctx, async (url) => {
+  if (url.pathname === '/delegation-programs') return moved(`/delegation-programs/${url.search}`);
+  const form = url.pathname.match(/^\/delegation-programs(?:\/|\.(json|md))$/);
+  if (!form) throw new NotFound();
+  const [list, offers] = await Promise.all([data('stakers/index.json'), data('programs/offers.json').catch(() => null)]);
+  return give(ctx, url, programsList({ list: readStakerList(must(list, 'list')), offers }), form[1] || 'html');
+});
+
 const xml = (urls) => `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map((u) => `<url><loc>${HOME}${u.path}</loc><lastmod>${u.date}</lastmod></url>`).join('\n')}\n</urlset>\n`;
 export const sitemapValidators = (ctx) => answer(ctx, async () => {
   const [index, list] = await Promise.all([data('validators/index.json'), data('stakers/index.json')]);
@@ -122,7 +131,7 @@ export const sitemapValidators = (ctx) => answer(ctx, async () => {
 export const sitemapStakers = (ctx) => answer(ctx, async () => {
   const list = readStakerList(must(await data('stakers/index.json'), 'list'));
   const alive = (p) => (p.groups || [p.group]).some((g) => (list.byGroup.get(g)?.active || 0) >= HELD);
-  return send(xml([{ path: '/stakers/', date: list.ts }, ...allPages().filter(alive).map((p) => ({ path: `/stakers/${p.slug}/`, date: list.ts }))]), 'application/xml');
+  return send(xml([{ path: '/stakers/', date: list.ts }, { path: '/delegation-programs/', date: list.ts }, ...allPages().filter(alive).map((p) => ({ path: `/stakers/${p.slug}/`, date: list.ts }))]), 'application/xml');
 });
 
 /**

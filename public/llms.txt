@@ -15,6 +15,7 @@
 - App: https://stakemap.info/
 - All validators with stake, each with a page of its own: https://stakemap.info/validators/
 - All stake pools, delegation programs, exchanges and large holders: https://stakemap.info/stakers/
+- Where a validator can get stake: every delegation program and pool with published rules, what it asks for, how to apply, how much it gives now: https://stakemap.info/delegation-programs/ (also https://stakemap.info/delegation-programs.json and https://stakemap.info/delegation-programs.md)
 - Who stakes with one validator, as text: https://stakemap.info/validators/VOTE_ACCOUNT/ (add .json or .md to the key instead of the slash for JSON or Markdown; an identity key leads to the same page)
 - Which validators one pool or program stakes with: https://stakemap.info/stakers/jito/, https://stakemap.info/stakers/sfdp/ and so on, also as .json and .md
 - A pool or a program: https://stakemap.info/?pool=GROUP (GROUP is the "group" column of the registry, for example JITO_POOL)
