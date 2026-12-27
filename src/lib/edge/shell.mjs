@@ -9,8 +9,8 @@ const OG = { url: `${HOME}/og/stakemap-og.jpg`, alt: 'StakeMap - The map of Sola
 export function intoShell(shell, page) {
   const url = HOME + page.path;
   const card = page.card || OG; // the picture a link to this page is shown with
-  const own = `${url.replace(/\/$/, '')}.`; // the twins of the page: .../<key>.json, .../<key>.md
-  const twins = page.files.filter(([, href]) => href.startsWith(own)).map(([label, href, type]) => `<link rel="alternate" type="${type}" href="${href}" title="${esc(label)}">`);
+  const own = `${url.replace(/\/$/, '')}.`; // the twins of the page: .../<key>.json, .../<key>.md, and its feed of alerts
+  const twins = page.files.filter(([, href, type]) => href.startsWith(own) || type === 'application/atom+xml').map(([label, href, type]) => `<link rel="alternate" type="${type}" href="${href}" title="${esc(label)}">`);
   const head = [
     `<title>${esc(page.title)}</title>`,
     `<meta name="description" content="${esc(page.description)}">`,

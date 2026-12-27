@@ -112,6 +112,7 @@ export function validatorPage({ shard, list, duplicate = false, programs = null 
   const path = `/validators/${vote}/`;
   const live = `/?validator=${vote}`;
   const files = [['this page as JSON', `${HOME}/validators/${vote}.json`, 'application/json'], ['this page as Markdown', `${HOME}/validators/${vote}.md`, 'text/markdown'], ['every epoch of this validator (JSON)', `${DATA}/validators/${vote}.json`, 'application/json']];
+  if (active > 0) files.push(['stake alerts, what comes and what leaves (Atom feed)', `${DATA}/alerts/${vote}.xml`, 'application/atom+xml']);
   const crumbs = [{ name: 'Validators', path: '/validators/' }, { name, path }];
 
   // Moves of the whole record, newest first.

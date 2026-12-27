@@ -5,7 +5,7 @@ document.addEventListener('DOMContentLoaded', function () {
     // Dashboard release version, shown in the info line. The wrapper page
     // (src/pages/index.astro) parses this exact
     // line at build time for the JSON-LD softwareVersion: keep the format.
-    const DASHBOARD_VERSION = '3.19.0';
+    const DASHBOARD_VERSION = '3.20.0';
     const FALLBACK_JSON_URL = 'https://raw.githubusercontent.com/stakemap-sol/Solana-Stake-Pools-Research/main/stakepool-data/mainnet-beta/820/mainnet-beta-4.json';
     const MANIFEST_URL = 'https://raw.githubusercontent.com/stakemap-sol/Solana-Stake-Pools-Research/main/stakepool-data/mainnet-beta/manifest.json';
     // Phase 3: R2 live data endpoints. The manifest may carry live_data_url and
@@ -5272,6 +5272,7 @@ document.addEventListener('DOMContentLoaded', function () {
             cvSetEventsUrl(manifest);
             cvSetProgramsUrl(manifest);
             cvSetCardsUrl(manifest);
+            cvSetAlertsUrl(manifest);
             const logos = loadOwnLogos(manifest);
 
             // Phase 3: start the staleness monitor as soon as the manifest is
@@ -6293,6 +6294,7 @@ document.addEventListener('DOMContentLoaded', function () {
         if (!h) return;
         const value = realName || vote || shown;
         h.removeAttribute('title');
+        h.style.setProperty('--len', String(Math.max(6, ...String(shown).split(/\s+/).map(w => Array.from(w).length))));
         h.innerHTML = '<button type="button" class="cv-key cv-key-name" data-cv-copy="' + escapeHtml(value) + '"' +
             (realName ? '' : cvHoverTip(escapeHtml(value))) + ' aria-label="' + (realName ? 'Copy name' : 'Copy vote account') +
             '"><span class="cv-key-name-text">' + escapeHtml(shown) + '</span>' + COPY_ICONS + '</button>';
@@ -6406,6 +6408,7 @@ document.addEventListener('DOMContentLoaded', function () {
         const useThen = E !== m.lastEpoch && !!thenInfo;
         cvVdSetProfile(useThen ? (isValidHttpUrl(thenInfo.website) ? thenInfo.website : '') : m.website,
             useThen ? cleanText(thenInfo.details || '').trim() : m.details);
+        cvAlertsButton();
         m.shownName = shownName;
         m.avatarHtml = avatarHtml;
         m.shownIcon = shownIcon;
@@ -9407,7 +9410,7 @@ document.addEventListener('DOMContentLoaded', function () {
     let cvCardsPromise = null;
     function cvSetCardsUrl(manifest) {
         cvCardsUrl = manifest && typeof manifest.cards_url === 'string' && manifest.cards_url ? dataApiUrl(manifest.cards_url).replace(/\/?$/, '/') : null;
-        document.querySelectorAll('#stake-pool-dashboard .cv-share-btn').forEach(b => { b.hidden = !cvCardsUrl; });
+        document.querySelectorAll('#stake-pool-dashboard .cv-share-btn[data-share]').forEach(b => { b.hidden = !cvCardsUrl; });
     }
     // What is shared: the name, the address of the app and of the page for search, the picture.
     function cvShareOf(kind, cards) {
@@ -9474,11 +9477,122 @@ document.addEventListener('DOMContentLoaded', function () {
         }).catch(() => window.open(url, '_blank', 'noopener'));
     }
     document.addEventListener('click', (e) => {
-        const b = e.target && e.target.closest ? e.target.closest('.cv-share-btn') : null;
+        const b = e.target && e.target.closest ? e.target.closest('.cv-share-btn[data-share]') : null;
         if (b) cvShareOpen(b.getAttribute('data-share'));
     });
     // (the page behind it changes: what was to be shared is not there any more)
     window.addEventListener('popstate', () => { const box = document.getElementById('cv-share'); if (box && box.open) box.close(); });
+
+    // ---------- stake alerts (v3.20.0) ----------
+    // alerts_url of the manifest: every validator with stake has a feed there,
+    // <vote>.xml for bots, e-mail and readers, and the same as <vote>.json for
+    // this window. The bell counts what is open and puts stake at risk.
+    let cvAlertsUrl = null;
+    const cvAlertsCache = new Map();        // vote -> { at, list }, asked again after ten minutes
+    const alShown = () => (window.innerWidth < 700 ? 3 : 5);     // (so the ways to get them stay in sight)
+    const AL_SIGNS = { good: 'fa-arrow-up', bad: 'fa-arrow-down', warning: 'fa-exclamation', info: 'fa-info' };
+    const alLink = (url, text) => '<a href="' + url + '" target="_blank" rel="noopener">' + text + '<i class="fas fa-arrow-up-right-from-square" aria-hidden="true"></i></a>';
+    // Where an operator reads: the words, and the line to copy.
+    const AL_WAYS = [
+        ['discord', 'Discord', () => 'Add a bot for feeds to your server, for example ' + alLink('https://monitorss.xyz', 'MonitoRSS') + ', and give it this address:', u => u],
+        ['telegram', 'Telegram', () => 'Give this address to a bot for feeds, in a chat of your own or in a group:', u => u],
+        ['slack', 'Slack', () => 'Add ' + alLink('https://slack.com/help/articles/218688467-Add-RSS-feeds-to-Slack', 'the RSS app of Slack') + ' and send this line in the channel:', u => '/feed subscribe ' + u],
+        ['mail', 'E-mail', () => 'Give this address to a service that sends feeds by e-mail, for example ' + alLink('https://blogtrottr.com', 'Blogtrottr') + ' or ' + alLink('https://feedrabbit.com', 'Feedrabbit') + ':', u => u],
+        ['reader', 'Feed reader', u => 'Add this address to your reader. For a program the same stands in ' + alLink(u.replace(/\.xml$/, '.json'), 'JSON') + ':', u => u]
+    ];
+    function cvSetAlertsUrl(manifest) {
+        cvAlertsUrl = manifest && typeof manifest.alerts_url === 'string' && manifest.alerts_url ? dataApiUrl(manifest.alerts_url).replace(/\/?$/, '/') : null;
+    }
+    // The alerts of a validator: what is open first, then the newest. null = they did not come.
+    function cvAlertsOf(vote) {
+        const hit = cvAlertsCache.get(vote);
+        if (hit && Date.now() - hit.at < 600000) return hit.list;
+        const rank = a => (a.open ? (a.level === 'warning' || a.level === 'bad' ? 0 : 1) : 2);
+        const list = cvFetchJsonState(cvAlertsUrl + encodeURIComponent(vote) + '.json').then(r => (r.state === 'ok' && r.data && Array.isArray(r.data.alerts) ? r.data.alerts : [])
+            .filter(a => a && a.title).sort((a, b) => rank(a) - rank(b) || String(b.published).localeCompare(String(a.published))))
+            .catch(() => { cvAlertsCache.delete(vote); return null; });
+        cvAlertsCache.set(vote, { at: Date.now(), list });
+        return list;
+    }
+    function cvAlertsButton() {
+        const b = document.getElementById('cv-vd-alerts');
+        const m = cvVd;
+        if (!b) return;
+        b.hidden = !(cvAlertsUrl && m && m.epochs.some(e => e.isLive && e.active > 0));
+        const count = n => {
+            b.classList.toggle('has-open', n > 0);
+            b.querySelector('.n').textContent = n > 0 ? String(n) : '';
+            b.setAttribute('aria-label', n > 0 ? 'Stake alerts, ' + n + ' open' : 'Stake alerts');
+        };
+        if (b.dataset.vote !== (m ? m.vote : '')) { b.dataset.vote = m ? m.vote : ''; count(0); }
+        if (b.hidden) return;
+        cvAlertsOf(m.vote).then(list => { if (cvVd && cvVd.vote === m.vote) count((list || []).filter(a => a.open && (a.level === 'warning' || a.level === 'bad')).length); });
+        // (a link that ends with #alerts opens the window)
+        if (cvBlockWanted === 'alerts') { cvBlockWanted = ''; cvAlertsOpen(); }
+    }
+    function cvAlertHtml(a) {
+        const level = AL_SIGNS[a.level] ? a.level : 'info';
+        const sign = '<i class="fas ' + AL_SIGNS[level] + '" aria-hidden="true"></i>';
+        return '<li class="is-' + level + (a.open ? ' is-open' : '') + '"><span class="cv-al-sign' + (a.group ? '' : ' is-bare') + '">' + (a.group ? cvSourceLogoMini(cvTlSource(a.group), 96) : '') + sign + '</span>' +
+            '<div><b>' + escapeHtml(a.title) + '</b><p>' + escapeHtml(a.text || '') + '</p><small>' + (a.open ? '<em>' + (a.kind === 'move' ? 'on its way' : 'open') + '</em>' : '') + escapeHtml(cvEpochDate(a.published)) + '</small></div></li>';
+    }
+    function cvAlertsHtml(x) {
+        const way = AL_WAYS.find(w => w[0] === x.way) || AL_WAYS[0];
+        const feed = cvAlertsUrl + x.vote + '.xml';
+        const list = x.list || [];
+        const line = way[3](feed);
+        const shown = alShown();
+        return '<div class="cv-share-head"><b>Stake alerts for ' + escapeHtml(x.name) + '</b><button type="button" class="cv-share-x" aria-label="Close"><i class="fas fa-xmark" aria-hidden="true"></i></button></div>' +
+            '<p class="cv-al-lead">What comes, what leaves and what puts stake at risk, up to a day before it counts. Free, without an account, new every hour.</p>' +
+            (list.length ? '<ul class="cv-al-list">' + list.slice(0, x.all ? list.length : shown).map(cvAlertHtml).join('') + '</ul>' +
+                (list.length > shown && !x.all ? '<button type="button" class="cv-al-more" data-al-all="1">All ' + list.length + ' alerts<i class="fas fa-chevron-down" aria-hidden="true"></i></button>' : '')
+                : '<p class="cv-al-none">' + (x.list === null ? 'The last alerts could not be loaded, the feed works all the same.' : 'Nothing yet. What comes and what leaves will stand here.') + '</p>') +
+            '<div class="cv-al-get"><b>Get them where you read</b><div class="cv-al-ways" role="group" aria-label="Where to get the alerts">' +
+            AL_WAYS.map(w => '<button type="button" data-al-way="' + w[0] + '" aria-pressed="' + (w === way) + '">' + w[1] + '</button>').join('') + '</div>' +
+            '<p>' + way[2](feed) + '</p><div class="cv-al-line"><code>' + escapeHtml(line) + '</code><button type="button" data-cv-copy="' + escapeHtml(line) + '"><i class="fas fa-copy" aria-hidden="true"></i><span>Copy</span><span class="is-done"><i class="fas fa-check" aria-hidden="true"></i> Copied</span></button></div></div>';
+    }
+    function cvAlertsOpen() {
+        const m = cvVd;
+        const root = document.getElementById('stake-pool-dashboard');
+        if (!cvAlertsUrl || !m || !root) return;
+        let way = null;
+        try { way = localStorage.getItem('cv-al-way'); } catch (_) { /* storage off */ }
+        const x = { vote: m.vote, name: m.shownName || m.rawName || shortenPubkey(m.vote), way, all: false, list: [] };
+        cvAlertsOf(m.vote).then(list => {
+            if (!cvVd || cvVd.vote !== m.vote) return;
+            x.list = list;
+            let box = document.getElementById('cv-alerts');
+            if (!box) {
+                box = document.createElement('dialog');
+                box.id = 'cv-alerts';
+                box.className = 'cv-share cv-al';
+                root.appendChild(box);
+                box.addEventListener('click', (e) => {
+                    if (e.target === box || e.target.closest('.cv-share-x')) { box.close(); return; }
+                    const w = e.target.closest('[data-al-way]');
+                    if (!w && !e.target.closest('[data-al-all]')) return;
+                    if (w) {
+                        box.__x.way = w.getAttribute('data-al-way');
+                        try { localStorage.setItem('cv-al-way', box.__x.way); } catch (_) { /* storage off */ }
+                    } else box.__x.all = true;
+                    const top = box.scrollTop;
+                    box.innerHTML = cvAlertsHtml(box.__x);
+                    box.scrollTop = top;
+                    const next = w ? box.querySelector('[data-al-way="' + box.__x.way + '"]') : box.querySelector('.cv-al-list li:nth-child(' + (alShown() + 1) + ')');
+                    if (next) { if (!w) next.tabIndex = -1; next.focus({ preventScroll: true }); }
+                });
+            }
+            box.__x = x;
+            box.setAttribute('aria-label', 'Stake alerts for ' + x.name);
+            box.innerHTML = cvAlertsHtml(x);
+            if (box.showModal) { if (!box.open) box.showModal(); } else box.setAttribute('open', '');
+            box.scrollTop = 0;
+        });
+    }
+    document.addEventListener('click', (e) => {
+        if (e.target && e.target.closest && e.target.closest('#cv-vd-alerts')) cvAlertsOpen();
+    });
+    window.addEventListener('popstate', () => { const box = document.getElementById('cv-alerts'); if (box && box.open) box.close(); });
 
     function cvSetProgramsUrl(manifest) {
         const named = manifest && typeof manifest.programs_url === 'string' ? manifest.programs_url : '';
