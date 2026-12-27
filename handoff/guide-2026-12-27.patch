@@ -1,12 +1,12 @@
-From cdd8d7bd2d84c05d9fd1eb6464bf63d487e0f5c6 Mon Sep 17 00:00:00 2001
+From f9b73e8ddcc780f114d10858cb58e97259eeed31 Mon Sep 17 00:00:00 2001
 From: Viktor <80635831+SOFZP@users.noreply.github.com>
-Date: Sun, 27 Dec 2026 06:31:55 +0200
+Date: Sun, 27 Dec 2026 06:44:14 +0200
 Subject: [PATCH] Guide: the rules of every pool as of December 2026, the
  Firedancer program is active again
 
 - What changed since August in one list; new rules of Shinobi, Jito, The Vault, JPool, Jagpool, StarPool and SFDP; DoubleZero and Edgevana moved to the dormant programs.
 - The Firedancer Delegation Program is back among the active ones: a new wallet since October 14, 883,000 SOL on 22 validators.
-- Notes: the Foundation's stake outside SFDP, the SFDP rules of January 4, 2027, and how a missed client update costs the whole delegation (44 cases in December, 3.0M SOL).
+- Notes: the Foundation's stake outside SFDP, the SFDP rules of January 4, 2027, and how a missed client update costs the whole delegation (54 cases in December, 3.7M SOL).
 
 Checked: all inner links and the 18 section markers; stake numbers against the epoch history and the live data of epoch 1126; the rules of The Vault, Jito and SFDP against their own public data.
 ---
@@ -14,7 +14,7 @@ Checked: all inner links and the 18 section markers; stake numbers against the e
  1 file changed, 201 insertions(+), 162 deletions(-)
 
 diff --git a/README.md b/README.md
-index f803717..1a57a6a 100644
+index f803717..4c167d2 100644
 --- a/README.md
 +++ b/README.md
 @@ -2,13 +2,13 @@
@@ -146,7 +146,7 @@ index f803717..1a57a6a 100644
 --   **SFDP** (Solana Foundation Delegation Program) is intentionally not detailed here - it is documented exhaustively at [solana.org/delegation-program](https://solana.org/delegation-program).
 +-   **Scope**: this document describes pools and programs with formal, published rules that a validator can act on to join. Discretionary stakes have no such rules and are tracked only on StakeMap. The Solana Foundation has two of them: the older [Incentive Stake](https://stakemap.info/?pool=SF_INCENTIVE) and the [Discretionary Stake](https://stakemap.info/?pool=SF_DISCRETIONARY) of December 2026 - 250,000 SOL each to three new validators and 10,714 SOL each to 42 others. Disclosure: the validator of the author is one of the 42.
 +-   **SFDP** (Solana Foundation Delegation Program) is intentionally not detailed here - it is documented exhaustively at [solana.org/delegation-program](https://solana.org/delegation-program). One change there matters for other programs too: since November 6, 2026 a membership lasts 12 months and can be renewed by application, and it also ends when stake from other sources passes 300,000 SOL ([FAQ](https://solana.org/faq)). The announcement also named a limit of 100 validators in the program at a time (quoted by [SFDP Watch](https://sfdp-watch.vercel.app/transition)). On December 24 the Foundation announced two more rules for January 4, 2027: metrics reported through the whole epoch, with at most 5 missed hours, and at least 95% voting performance for validators with 25,000 SOL or more ([criteria](https://solana.org/delegation-criteria)). Phase, Jagpool and Definity look at SFDP membership when they pick validators.
-+-   **Client updates in SFDP**: the program sets a minimum client version for every epoch, and a validator below it loses the whole delegation until it updates. In December 2026 this happened three times: to 16 validators on December 1, to 10 on December 7 and to 18 on December 27, 3.0M SOL in total. Most of the first group had the stake back one epoch later. The versions for the next epochs are listed in the [delegation criteria](https://solana.org/delegation-criteria), for example Agave 4.5.2 from epoch 1129 (around December 30).
++-   **Client updates in SFDP**: the program sets a minimum client version for every epoch, and a validator below it loses the whole delegation until it updates. Between December 1 and 27, 2026 this happened 54 times, to 3.7M SOL in total, and it was the reason for three of every four full losses of SFDP stake. Most of these validators had the stake back one or two epochs later. The versions for the next epochs are listed in the [delegation criteria](https://solana.org/delegation-criteria), for example Agave 4.5.2 from epoch 1129 (around December 30).
 +-   **Alpenglow** went live on mainnet on October 21, 2026 (epoch 1064). To vote, a validator now needs a registered BLS key and a vote account that can pay the Validator Admission Ticket, about 0.8 SOL per epoch. A validator that cannot pay is left out of the next epoch, and its stakers lose rewards. Votes are no longer transactions, so vote latency is gone and vote credits no longer mean what they did before.
  -   **Recommended Commission** refers to the typical commission level expected by the pool to qualify for delegation. It is not always a hard requirement but reflects what is practically needed to receive stake.
 --   **Status** lines reflect on-chain stake observable on StakeMap as of August 2026. Rules on paper and stake on chain do not always match - both are noted where they differ.
