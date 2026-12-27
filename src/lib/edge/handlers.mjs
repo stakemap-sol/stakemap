@@ -82,7 +82,8 @@ export const validators = (ctx) => answer(ctx, async (url) => {
     return give(ctx, url, validatorsList({ index: must(index, 'index'), list: readStakerList(must(list, 'list')) }), 'html');
   }
   if (!KEY.test(id)) throw new NotFound();
-  const [shard, list] = await Promise.all([data(`validators/${id}.json`), data('stakers/index.json')]);
+  // (what the programs say is an extra: a page never waits or fails for it)
+  const [shard, list, programs] = await Promise.all([data(`validators/${id}.json`), data('stakers/index.json'), data(`programs/by-validator/${id}.json`).catch(() => null)]);
   if (!shard) {
     // Not a vote account: perhaps the identity of a validator.
     const index = must(await data('validators/index.json'), 'index');
@@ -91,7 +92,7 @@ export const validators = (ctx) => answer(ctx, async (url) => {
     return moved(`/validators/${v.vote}${form === 'html' ? '/' : `.${form}`}`);
   }
   if (form === 'html' && !slash) return moved(`/validators/${id}/${url.search}`);
-  return give(ctx, url, validatorPage({ shard, list: readStakerList(must(list, 'list')), duplicate: shard.same_name === true }), form);
+  return give(ctx, url, validatorPage({ shard, list: readStakerList(must(list, 'list')), duplicate: shard.same_name === true, programs }), form);
 });
 
 export const stakers = (ctx) => answer(ctx, async (url) => {

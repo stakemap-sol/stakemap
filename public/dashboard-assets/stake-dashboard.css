@@ -10995,3 +10995,800 @@ body.dark-theme-body #stake-pool-dashboard .cv-find-panel {
         min-height: 96px;
     }
 }
+
+/* ==========================================================================
+   v3.7.0: programs - by which rules a validator gets its stake, what comes next
+   ========================================================================== */
+#stake-pool-dashboard #cv-vd-ahead {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 8px;
+}
+#stake-pool-dashboard .cv-ahead {
+    --pg: var(--cv-in);
+    display: inline-flex;
+    flex: 1 1 300px;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    padding: 8px 14px 8px 10px;
+    border: 1px solid var(--border-color);
+    border-radius: 12px;
+    background: var(--chart-bg-color);
+    color: var(--text-color);
+    font-family: inherit;
+    font-size: 14px;
+    line-height: 1.35;
+    text-align: left;
+    cursor: pointer;
+    transition: border-color 0.18s ease;
+}
+#stake-pool-dashboard .cv-ahead.is-no {
+    --pg: #dc3545;
+    border-color: color-mix(in srgb, #dc3545 45%, var(--border-color));
+}
+#stake-pool-dashboard .cv-ahead:hover,
+#stake-pool-dashboard .cv-ahead:focus-visible {
+    border-color: var(--header-color);
+}
+#stake-pool-dashboard .cv-ahead .cv-flow-logo {
+    flex: none;
+    width: 30px;
+    height: 30px;
+}
+#stake-pool-dashboard .cv-ahead > span:not(.cv-flow-logo):not(.cv-sr-only) {
+    flex: 1;
+    min-width: 0;
+}
+#stake-pool-dashboard .cv-ahead > .fas,
+#stake-pool-dashboard .cv-pg-rule > .fas {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--pg) 14%, var(--card-bg));
+    color: var(--pg);
+    font-size: 11px;
+}
+#stake-pool-dashboard .cv-pg-lead {
+    margin-left: 4px;
+    font-size: 13px;
+    font-weight: 400;
+    color: var(--secondary-text-color);
+}
+#stake-pool-dashboard .cv-pg-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 310px), 1fr));
+    gap: 14px;
+    margin-top: 14px;
+}
+#stake-pool-dashboard .cv-pg-card {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-width: 0;
+    padding: 16px;
+    border: 1px solid var(--border-color);
+    border-radius: 16px;
+    color: var(--text-color);
+    font-size: 14px;
+    line-height: 1.45;
+}
+#stake-pool-dashboard .cv-pg-card.is-lit {
+    border-color: var(--header-color);
+}
+#stake-pool-dashboard .cv-pg-card p {
+    margin: 0;
+}
+#stake-pool-dashboard .cv-pg-card small {
+    font-size: 12px;
+    color: var(--secondary-text-color);
+}
+#stake-pool-dashboard .cv-pg-card header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+#stake-pool-dashboard .cv-pg-card header .cv-flow-logo {
+    flex: none;
+    width: 36px;
+    height: 36px;
+}
+#stake-pool-dashboard .cv-pg-name {
+    flex: 1;
+    min-width: 0;
+    color: inherit;
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 1.25;
+    text-decoration: none;
+}
+#stake-pool-dashboard .cv-pg-name:hover,
+#stake-pool-dashboard .cv-pg-name:focus-visible {
+    color: var(--header-color);
+}
+#stake-pool-dashboard .cv-pg-pill {
+    --pg: var(--secondary-text-color);
+    flex: none;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--pg) 13%, var(--card-bg));
+    color: var(--pg);
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+#stake-pool-dashboard .cv-pg-pill.is-good {
+    --pg: var(--cv-in);
+}
+#stake-pool-dashboard .cv-pg-pill.is-bad {
+    --pg: #dc3545;
+}
+#stake-pool-dashboard .cv-pg-sum {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 12px;
+}
+#stake-pool-dashboard .cv-pg-sum b {
+    font-size: 22px;
+    font-weight: 700;
+    line-height: 1.2;
+    font-variant-numeric: tabular-nums;
+}
+#stake-pool-dashboard .cv-pg-sum span {
+    color: var(--secondary-text-color);
+}
+#stake-pool-dashboard .cv-pg-why {
+    color: #dc3545;
+}
+/* shares: full colour = on the chain, hatched = a plan */
+#stake-pool-dashboard .cv-pg-bar {
+    display: flex;
+    gap: 2px;
+    height: 9px;
+    border-radius: 999px;
+    overflow: hidden;
+}
+#stake-pool-dashboard .cv-pg-parts i {
+    --c: var(--header-color);
+    background-color: var(--c);
+}
+#stake-pool-dashboard .cv-pg-parts i.p1 { --c: #63c2b3; }
+#stake-pool-dashboard .cv-pg-parts i.p2 { --c: #e2a63b; }
+#stake-pool-dashboard .cv-pg-parts i.p3 { --c: #8a6fd1; }
+#stake-pool-dashboard .cv-pg-parts.is-plan i {
+    background-image: repeating-linear-gradient(-45deg, rgba(255, 255, 255, 0.42) 0 2.5px, transparent 2.5px 6px);
+}
+#stake-pool-dashboard .cv-pg-bar i {
+    flex: 1 1 0;
+    min-width: 5px;
+}
+#stake-pool-dashboard .cv-pg-keys {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 14px;
+    margin-top: 7px;
+    font-size: 13px;
+}
+#stake-pool-dashboard .cv-pg-keys i {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    margin-right: 6px;
+    border-radius: 3px;
+}
+/* what is expected: less in red, more in green, with the reason under it */
+#stake-pool-dashboard .cv-pg-expect {
+    --pg: var(--cv-in);
+    display: flex;
+    gap: 11px;
+    padding: 11px 13px;
+    border: 1px solid color-mix(in srgb, var(--pg) 42%, var(--border-color));
+    border-radius: 12px;
+    background: color-mix(in srgb, var(--pg) 9%, var(--card-bg));
+}
+#stake-pool-dashboard .cv-pg-expect.is-down {
+    --pg: #dc3545;
+}
+#stake-pool-dashboard .cv-pg-expect.is-cond {
+    border-style: dashed;
+}
+#stake-pool-dashboard .cv-pg-expect > .fas {
+    flex: 0 0 auto;
+    margin-top: 3px;
+    font-size: 15px;
+    color: var(--pg);
+}
+#stake-pool-dashboard .cv-pg-expect b {
+    font-size: 16px;
+    color: var(--pg);
+    white-space: nowrap;
+}
+#stake-pool-dashboard .cv-pg-expect small {
+    display: block;
+    margin-top: 3px;
+    line-height: 1.45;
+}
+/* all programs together: now, and what their plans make of it */
+#stake-pool-dashboard .cv-pg-total {
+    --pg: var(--cv-in);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px 18px;
+    margin: 14px 0 16px;
+    padding: 12px 18px;
+    border-radius: 14px;
+    background: var(--chart-bg-color);
+}
+#stake-pool-dashboard .cv-pg-total.is-down {
+    --pg: #dc3545;
+}
+#stake-pool-dashboard .cv-pg-total .then {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+#stake-pool-dashboard .cv-pg-total .then small {
+    font-size: 12px;
+    color: var(--secondary-text-color);
+}
+#stake-pool-dashboard .cv-pg-total .then b {
+    font-size: 19px;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+#stake-pool-dashboard .cv-pg-total > .fas {
+    font-size: 13px;
+    color: var(--secondary-text-color);
+}
+#stake-pool-dashboard .cv-pg-total .diff {
+    padding: 4px 12px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--pg) 14%, var(--card-bg));
+    font-weight: 700;
+    white-space: nowrap;
+    color: var(--pg);
+}
+#stake-pool-dashboard .cv-pg-total .of {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 14px;
+    margin-left: auto;
+}
+#stake-pool-dashboard .cv-pg-total .of > span {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13.5px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+#stake-pool-dashboard .cv-pg-total .of .cv-flow-logo {
+    width: 22px;
+    height: 22px;
+}
+/* the place at every choice of a pool */
+#stake-pool-dashboard .cv-pg-places > div {
+    display: flex;
+    justify-content: space-between;
+    gap: 2px;
+    margin-top: 7px;
+}
+#stake-pool-dashboard .cv-pg-places span {
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    align-items: center;
+    min-width: 0;
+    padding: 5px 0 4px;
+    border-radius: 9px;
+}
+#stake-pool-dashboard .cv-pg-places span b {
+    font-size: 13.5px;
+    font-variant-numeric: tabular-nums;
+}
+#stake-pool-dashboard .cv-pg-places span small {
+    font-size: 10.5px;
+    font-variant-numeric: tabular-nums;
+}
+#stake-pool-dashboard .cv-pg-places .is-up b {
+    color: var(--cv-in);
+}
+#stake-pool-dashboard .cv-pg-places .is-down b {
+    color: #dc3545;
+}
+#stake-pool-dashboard .cv-pg-places .is-next {
+    background: var(--chart-bg-color);
+    box-shadow: inset 0 0 0 1px var(--border-color);
+}
+/* what comes next */
+#stake-pool-dashboard .cv-pg-next {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 12px;
+    border-radius: 12px;
+    background: var(--chart-bg-color);
+}
+#stake-pool-dashboard .cv-pg-rule {
+    --pg: var(--cv-in);
+    display: flex;
+    gap: 10px;
+}
+#stake-pool-dashboard .cv-pg-rule.is-no {
+    --pg: #dc3545;
+}
+/* the places of a pool: seats in full colour, the rest behind the line, a pin where the validator stands */
+#stake-pool-dashboard .cv-pg-ladder {
+    --pg: var(--cv-in);
+    padding-top: 12px;
+}
+#stake-pool-dashboard .cv-pg-ladder.is-no {
+    --pg: #dc3545;
+}
+#stake-pool-dashboard .cv-pg-rail {
+    position: relative;
+    height: 10px;
+    border-radius: 999px;
+    background: linear-gradient(90deg, var(--header-color) var(--seats), transparent var(--seats)),
+        repeating-linear-gradient(-45deg, color-mix(in srgb, #dc3545 34%, var(--card-bg)) 0 3px, color-mix(in srgb, #dc3545 14%, var(--card-bg)) 3px 7px);
+}
+#stake-pool-dashboard .cv-pg-rail::after {
+    content: "";
+    position: absolute;
+    top: -4px;
+    bottom: -4px;
+    left: var(--seats);
+    width: 2px;
+    margin-left: -1px;
+    background: var(--text-color);
+}
+#stake-pool-dashboard .cv-pg-rail i {
+    position: absolute;
+    z-index: 1;
+    top: 50%;
+    left: var(--at);
+    width: 20px;
+    height: 20px;
+    margin: -10px 0 0 -10px;
+    border: 3px solid var(--card-bg);
+    border-radius: 50%;
+    background: var(--pg);
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+    box-sizing: border-box;
+}
+#stake-pool-dashboard .cv-pg-rail-text {
+    position: relative;
+    display: flex;
+    justify-content: space-between;
+    margin-top: 8px;
+    font-size: 12px;
+    color: var(--secondary-text-color);
+    font-variant-numeric: tabular-nums;
+}
+#stake-pool-dashboard .cv-pg-rail-text .seats {
+    position: absolute;
+    left: var(--seats);
+    transform: translateX(-72%);
+    color: var(--text-color);
+    font-weight: 600;
+    white-space: nowrap;
+}
+/* the rules a program checks */
+#stake-pool-dashboard .cv-pg-checks summary {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    list-style: none;
+    cursor: pointer;
+}
+#stake-pool-dashboard .cv-pg-checks summary::-webkit-details-marker {
+    display: none;
+}
+#stake-pool-dashboard .cv-pg-checks summary > .fas {
+    margin-left: auto;
+    font-size: 11px;
+    color: var(--secondary-text-color);
+    transition: transform 0.18s ease;
+}
+#stake-pool-dashboard .cv-pg-checks[open] summary > .fas {
+    transform: rotate(180deg);
+}
+#stake-pool-dashboard .cv-pg-dots {
+    display: inline-flex;
+    gap: 4px;
+}
+#stake-pool-dashboard .cv-pg-dots i {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: var(--cv-in);
+}
+#stake-pool-dashboard .cv-pg-dots i.no {
+    background: #dc3545;
+}
+#stake-pool-dashboard .cv-pg-checks ul {
+    margin: 10px 0 0;
+    padding: 0;
+    list-style: none;
+}
+#stake-pool-dashboard .cv-pg-checks li {
+    display: grid;
+    grid-template-columns: 14px minmax(0, 1fr) auto 84px;
+    align-items: baseline;
+    gap: 8px;
+    padding: 6px 0;
+    border-top: 1px solid var(--border-color);
+    font-size: 13px;
+}
+#stake-pool-dashboard .cv-pg-checks li .fas {
+    font-size: 11px;
+    color: var(--cv-in);
+}
+#stake-pool-dashboard .cv-pg-checks li.no .fas,
+#stake-pool-dashboard .cv-pg-checks li.no b {
+    color: #dc3545;
+}
+#stake-pool-dashboard .cv-pg-checks li.near .fas {
+    color: #d08a00;
+}
+#stake-pool-dashboard .cv-pg-checks li em {
+    display: block;
+    font-size: 11.5px;
+    font-style: normal;
+    color: #b87400;
+}
+body.dark-theme-body #stake-pool-dashboard .cv-pg-checks li em {
+    color: #f0b34a;
+}
+#stake-pool-dashboard .cv-pg-checks li small {
+    text-align: right;
+}
+/* the verdicts, epoch by epoch */
+#stake-pool-dashboard .cv-pg-strip {
+    margin-top: auto;
+}
+#stake-pool-dashboard .cv-pg-strip svg {
+    display: block;
+    width: 100%;
+    height: 8px;
+    margin-bottom: 5px;
+    border-radius: 4px;
+    background: var(--chart-bg-color);
+}
+#stake-pool-dashboard .cv-pg-strip .good { fill: var(--header-color); }
+#stake-pool-dashboard .cv-pg-strip .soft { fill: #63c2b3; }
+#stake-pool-dashboard .cv-pg-strip .none { fill: color-mix(in srgb, #dc3545 55%, var(--card-bg)); }
+@media (max-width: 560px) {
+    #stake-pool-dashboard .cv-pg-lead {
+        display: none;
+    }
+    #stake-pool-dashboard .cv-pg-rail-text .seats {
+        transform: translateX(-100%);
+    }
+    #stake-pool-dashboard .cv-ahead {
+        flex-basis: 100%;
+    }
+    #stake-pool-dashboard .cv-pg-card {
+        padding: 14px;
+    }
+    #stake-pool-dashboard .cv-pg-checks li {
+        grid-template-columns: 14px minmax(0, 1fr) auto 72px;
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    #stake-pool-dashboard .cv-ahead,
+    #stake-pool-dashboard .cv-pg-checks summary > .fas {
+        transition: none;
+    }
+}
+/* ---------- the page of a program: what comes next for everybody in it ---------- */
+#stake-pool-dashboard #pool-ahead-line {
+    margin-top: 8px;
+}
+#stake-pool-dashboard #pool-ahead-line .cv-ahead {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 9px 14px 9px 10px;
+}
+#stake-pool-dashboard #pool-ahead-line .cv-lastmove-ico {
+    flex: none;
+}
+#stake-pool-dashboard #pool-ahead-line .cv-ahead > .cv-lastmove-go {
+    flex: none;
+}
+#stake-pool-dashboard .cv-pg-lead.is-kept {
+    display: inline;
+}
+#stake-pool-dashboard .cv-pa-top {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-top: 14px;
+    padding: 14px 16px;
+    border-radius: 14px;
+    background: var(--chart-bg-color);
+    font-size: 15px;
+    line-height: 1.5;
+}
+#stake-pool-dashboard .cv-pa-top p {
+    margin: 0;
+}
+#stake-pool-dashboard .cv-pa-top small {
+    font-size: 12.5px;
+    color: var(--secondary-text-color);
+}
+#stake-pool-dashboard .cv-pg-ladder.is-wide .cv-pg-rail {
+    height: 14px;
+}
+#stake-pool-dashboard .cv-pg-ladder.is-wide .cv-pg-rail-text {
+    font-size: 13px;
+}
+#stake-pool-dashboard .cv-pa-tools {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin: 14px 0 6px;
+}
+#stake-pool-dashboard .cv-pa-find {
+    display: flex;
+    flex: 1 1 220px;
+    align-items: center;
+    gap: 8px;
+    max-width: 360px;
+    padding: 0 12px;
+    border: 1px solid var(--border-color);
+    border-radius: 999px;
+    color: var(--secondary-text-color);
+    font-size: 14px;
+}
+#stake-pool-dashboard .cv-pa-find:focus-within {
+    border-color: var(--header-color);
+}
+#stake-pool-dashboard .cv-pa-find input {
+    flex: 1;
+    min-width: 0;
+    padding: 9px 0;
+    border: 0;
+    outline: 0;
+    background: none;
+    color: var(--text-color);
+    font: inherit;
+}
+#stake-pool-dashboard .cv-pa-list {
+    max-height: 560px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+#stake-pool-dashboard .cv-pa-row {
+    --pg: var(--cv-in);
+    display: grid;
+    grid-template-columns: 76px minmax(0, 1fr) 140px 110px 160px;
+    align-items: center;
+    gap: 10px;
+    padding: 7px 10px;
+    border-top: 1px solid var(--border-color);
+    color: var(--text-color);
+    font-size: 14px;
+    text-decoration: none;
+}
+#stake-pool-dashboard .cv-pa-row.is-no {
+    --pg: #dc3545;
+}
+#stake-pool-dashboard .cv-pa-list.is-plain .cv-pa-row {
+    grid-template-columns: 20px minmax(0, 1fr) 140px 110px 160px;
+}
+#stake-pool-dashboard a.cv-pa-row:hover,
+#stake-pool-dashboard a.cv-pa-row:focus-visible {
+    background: var(--chart-bg-color);
+}
+#stake-pool-dashboard .cv-pa-row.is-head {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    border-top: 0;
+    background: var(--card-bg);
+    color: var(--secondary-text-color);
+    font-size: 12.5px;
+    font-weight: 600;
+}
+#stake-pool-dashboard .cv-pa-row .no {
+    color: var(--pg);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+#stake-pool-dashboard .cv-pa-row.is-head .no {
+    color: inherit;
+}
+/* how many places up or down since the last choice */
+#stake-pool-dashboard .cv-pa-row .no small {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    margin-left: 6px;
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--secondary-text-color);
+}
+#stake-pool-dashboard .cv-pa-row .no small.up {
+    color: var(--cv-in);
+}
+#stake-pool-dashboard .cv-pa-row .no small.down {
+    color: #dc3545;
+}
+/* those that are left out: the reasons take the middle */
+#stake-pool-dashboard .cv-pa-list .cv-pa-row.is-why {
+    grid-template-columns: minmax(0, 260px) minmax(0, 1fr) 150px;
+}
+#stake-pool-dashboard .cv-pa-row .why {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px 6px;
+    min-width: 0;
+}
+#stake-pool-dashboard .cv-pa-row .why em {
+    padding: 2px 9px;
+    border-radius: 999px;
+    background: color-mix(in srgb, #dc3545 10%, var(--card-bg));
+    font-size: 12.5px;
+    font-style: normal;
+    line-height: 1.45;
+    color: var(--text-color);
+}
+#stake-pool-dashboard .cv-pa-row .why em.seat {
+    background: color-mix(in srgb, #dc3545 82%, var(--card-bg));
+    font-weight: 600;
+    color: #fff;
+}
+#stake-pool-dashboard .cv-pa-row.is-why.is-head .why {
+    display: block;
+}
+#stake-pool-dashboard .cv-pa-reasons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+    padding: 2px 10px 10px;
+}
+#stake-pool-dashboard .cv-pa-reasons button {
+    padding: 5px 11px;
+    border: 1px solid var(--border-color);
+    border-radius: 999px;
+    background: var(--card-bg);
+    color: var(--text-color);
+    font-family: inherit;
+    font-size: 12.5px;
+    line-height: 1.35;
+    text-align: left;
+    cursor: pointer;
+}
+#stake-pool-dashboard .cv-pa-reasons button b {
+    margin-left: 3px;
+    color: var(--secondary-text-color);
+}
+#stake-pool-dashboard .cv-pa-reasons button.active,
+#stake-pool-dashboard .cv-pa-reasons button:hover {
+    border-color: var(--header-color);
+    background: var(--chart-bg-color);
+}
+#stake-pool-dashboard .cv-pa-reasons button.active {
+    box-shadow: inset 0 0 0 1px var(--header-color);
+}
+#stake-pool-dashboard .cv-pa-row .who {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+}
+#stake-pool-dashboard .cv-pa-row .who .cv-flow-logo {
+    flex: none;
+    width: 28px;
+    height: 28px;
+}
+#stake-pool-dashboard .cv-pa-row .who b {
+    overflow: hidden;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+#stake-pool-dashboard .cv-pa-row .n {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+#stake-pool-dashboard .cv-pa-row.is-no .s {
+    color: var(--pg);
+}
+#stake-pool-dashboard .cv-pa-row.is-head .n {
+    white-space: normal;
+}
+#stake-pool-dashboard .cv-pa-cut {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 6px 10px;
+    color: var(--text-color);
+    font-size: 13px;
+    font-weight: 700;
+}
+#stake-pool-dashboard .cv-pa-cut::before,
+#stake-pool-dashboard .cv-pa-cut::after {
+    content: "";
+    flex: 1;
+    height: 2px;
+    background: var(--text-color);
+}
+#stake-pool-dashboard .cv-pa-none {
+    margin: 0;
+    padding: 18px 10px;
+    color: var(--secondary-text-color);
+    font-size: 14px;
+}
+@media (max-width: 640px) {
+    #stake-pool-dashboard .cv-pa-find {
+        max-width: none;
+        flex-basis: 100%;
+    }
+    #stake-pool-dashboard .cv-pa-tools .cv-vd-toggle {
+        flex-wrap: wrap;
+        width: 100%;
+    }
+    #stake-pool-dashboard .cv-pa-tools .cv-vd-toggle button {
+        flex: 1 1 40%;
+        justify-content: center;
+        text-align: center;
+        white-space: nowrap;
+    }
+    #stake-pool-dashboard .cv-pa-row {
+        grid-template-columns: 34px minmax(0, 1fr) 78px 44px;
+        gap: 8px;
+        padding: 8px 4px;
+        font-size: 13px;
+    }
+    #stake-pool-dashboard .cv-pa-row .no small {
+        display: flex;
+        margin: 1px 0 0;
+        font-size: 10.5px;
+    }
+    #stake-pool-dashboard .cv-pa-list .cv-pa-row.is-why {
+        grid-template-columns: minmax(0, 1fr) auto;
+    }
+    #stake-pool-dashboard .cv-pa-row.is-why .s {
+        grid-row: 1;
+        grid-column: 2;
+    }
+    #stake-pool-dashboard .cv-pa-row.is-why .why {
+        grid-column: 1 / -1;
+        padding-left: 36px;
+    }
+    #stake-pool-dashboard .cv-pa-row.is-why.is-head .why {
+        display: none;
+    }
+    #stake-pool-dashboard .cv-pa-row .why em {
+        font-size: 11.5px;
+    }
+    #stake-pool-dashboard .cv-pa-reasons {
+        gap: 6px;
+        padding: 2px 0 10px;
+    }
+    #stake-pool-dashboard .cv-pa-reasons button {
+        padding: 4px 9px;
+        font-size: 11.5px;
+    }
+    #stake-pool-dashboard .cv-pa-list.is-plain .cv-pa-row {
+        grid-template-columns: 16px minmax(0, 1fr) 54px 44px;
+    }
+    #stake-pool-dashboard .cv-pa-row .x {
+        display: none;
+    }
+    #stake-pool-dashboard .cv-pa-row.is-head .n {
+        max-width: 84px;
+    }
+}

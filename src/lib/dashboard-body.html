@@ -262,6 +262,7 @@
 				</div>
 				
 				<div id="pool-lastmove"></div>
+				<div id="pool-ahead-line" style="display:none;"></div>
 
 				<!-- Authority keys -->
 				<div class="pool-authority-keys">
@@ -326,6 +327,14 @@
 				</div>
 			</div>
 			
+			<!-- What comes next: seats of the next choice, the next client version -->
+			<div class="sp-block cv-vd-block" id="pool-ahead" data-block="next" style="display:none;">
+				<div class="cv-vd-section-head">
+					<h3><i class="fas fa-ranking-star"></i> <span id="pool-ahead-title"></span><button type="button" class="cv-copy-btn cv-block-link" data-block-link="next" data-cv-copy="" data-cv-copied="Link copied" data-cv-tip="Copy the link to this block" aria-label="Copy the link to this block"><i class="fas fa-link cv-link-icon" aria-hidden="true"></i><i class="fas fa-check cv-copied-icon" aria-hidden="true"></i></button></h3>
+				</div>
+				<div id="pool-ahead-body"></div>
+			</div>
+
 			<!-- Validators table -->
 			<div class="sp-block pool-validators-section">
 				<div class="pool-validators-info-notes" id="pool-validators-info-notes">
@@ -416,6 +425,7 @@
 
 				<div id="cv-vd-metrics" class="pool-metrics-grid cv-vd-metrics"></div>
 				<div id="cv-vd-lastmove"></div>
+				<div id="cv-vd-ahead" style="display:none;"></div>
 			</div>
 
 			<div class="pool-charts-section">
@@ -471,6 +481,13 @@
 				</div>
 				<div class="cv-sortbar cv-vd-sortbar" id="cv-vd-sortbar"></div>
 				<div id="cv-vd-sources-body"></div>
+			</div>
+
+			<div class="sp-block cv-vd-block" id="cv-vd-programs" data-block="programs" style="display:none;">
+				<div class="cv-vd-section-head">
+					<h3><i class="fas fa-list-check"></i> <span>Programs</span> <small class="cv-pg-lead">by which rules it gets stake, and what comes next</small><button type="button" class="cv-copy-btn cv-block-link" data-block-link="programs" data-cv-copy="" data-cv-copied="Link copied" data-cv-tip="Copy the link to the programs" aria-label="Copy the link to the programs"><i class="fas fa-link cv-link-icon" aria-hidden="true"></i><i class="fas fa-check cv-copied-icon" aria-hidden="true"></i></button></h3>
+				</div>
+				<div id="cv-vd-programs-body"></div>
 			</div>
 
 			<div class="sp-block cv-vd-block cv-vd-changes" data-block="timeline">
