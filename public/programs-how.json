@@ -165,5 +165,36 @@
         }
       }
     }
+  },
+  "ways": {
+    "native": {
+      "label": "Native stake in a wallet",
+      "how": "Choose {name} in a Solana wallet by its vote account. The stake stays with this one validator and with the staker's own keys.",
+      "link": "https://solana.com/staking"
+    },
+    "jpool": {
+      "label": "Direct stake in JPool",
+      "how": "Stake SOL in JPool and choose {name} as the validator. The pool adds stake of its own in proportion to direct stake, up to ten times. The sum it adds is shared by everybody, so the rate falls a little with every new staker.",
+      "cost": "The bond of the validator has to grow by 0.5 SOL for every 1,000 SOL that JPool stakes with it.",
+      "link": "https://docs.jpool.one/validator-docs/delegation-strategy/stake-distribution"
+    },
+    "vault": {
+      "label": "Directed stake in The Vault",
+      "how": "Stake SOL in The Vault and direct the vSOL to {name}. The 100 approved validators with the most directed stake share 40% of the undirected stake of the pool in equal parts.",
+      "cost": "The Vault takes 25% of what a validator earns on its stake.",
+      "link": "https://docs.thevault.finance/delegation/delegation-faqs"
+    },
+    "blaze": {
+      "label": "Liquid stake in BlazeStake",
+      "how": "Stake SOL in BlazeStake and choose {name} (Custom Liquid Staking). Stake that holders choose for a validator counts a little more than one for one.",
+      "link": "https://stake.solblaze.org/validators"
+    },
+    "duel": {
+      "label": "The seat in the Jito pool or the largest part of The Vault?",
+      "what": "The Jito pool asks for BAM. Elite performance, half of the undirected stake of The Vault, goes only to validators that build their own blocks. So a validator can have one of the two, and the second one gets smaller with everybody who joins it.",
+      "before": 48,
+      "before_words": "before 10 December",
+      "not_counted": "Elite performance also asks for 0% and 0% commission and for at least 95% of the average vote credits in each of the last 10 epochs. Not counted here: the half that the Foundation adds to both, what BAM and the block builders pay, and the 25% of the earnings that The Vault takes."
+    }
   }
 }
