@@ -80,10 +80,17 @@ import Layout from '../layouts/Layout.astro';
   .sm-page .keys-line code {
     color: var(--color-text);
   }
+  /* The way into the app. It waits for the reader: a dot like a live signal, a
+     quiet wave around the button, an arrow that takes a small step. */
   .sm-page .go {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
     flex: none;
     align-self: flex-start;
     padding: 11px 18px;
+    animation: go-wave 3.2s ease-out 1s infinite;
     border-radius: 10px;
     background: var(--brand-teal-2);
     color: #fff;
@@ -94,6 +101,44 @@ import Layout from '../layouts/Layout.astro';
   .sm-page .go:hover,
   .sm-page .go:focus-visible {
     background: var(--brand-teal);
+    animation: none;
+  }
+  .sm-page .go::before {
+    content: "";
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #7df0c8;
+    animation: go-dot 3.2s ease-out 1s infinite;
+  }
+  .sm-page .go::after {
+    content: "";
+    width: 7px;
+    height: 7px;
+    border: solid currentColor;
+    border-width: 2px 2px 0 0;
+    transform: rotate(45deg);
+    animation: go-step 3.2s ease-in-out 1s infinite;
+  }
+  @keyframes go-wave {
+    0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--brand-teal-2) 60%, transparent); }
+    50%, 100% { box-shadow: 0 0 0 16px transparent; }
+  }
+  @keyframes go-dot {
+    0%, 100% { opacity: 1; }
+    25% { opacity: 0.35; }
+    50% { opacity: 1; }
+  }
+  @keyframes go-step {
+    0%, 40%, 100% { transform: translateX(0) rotate(45deg); }
+    20% { transform: translateX(5px) rotate(45deg); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .sm-page .go,
+    .sm-page .go::before,
+    .sm-page .go::after {
+      animation: none;
+    }
   }
   .sm-page .lead {
     font-size: 17.5px;

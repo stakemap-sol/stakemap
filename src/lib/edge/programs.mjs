@@ -1,6 +1,6 @@
 // What the programs with published rules say about one validator, in sentences:
 // programs/by-validator/<vote>.json of the data API, written once per epoch.
-// A plan of a program is called a plan, stake on the chain is called stake.
+// What a program means to give is called its target, stake on the chain is called stake.
 
 import { HOME, fmtSol, stakerHere } from './kit.mjs';
 
@@ -22,14 +22,18 @@ const ISSUES = {
   performance: 'its performance was below the limit in one of the epochs',
 };
 const and = (xs) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs.at(-1)}`);
+// (a proper name of two words, "Frontier Score", keeps its capital)
+const low = (s) => (/^[A-Z][a-z]/.test(s) && !/^[A-Z][a-z]+ [A-Z][a-z]/.test(s) ? s[0].toLowerCase() + s.slice(1) : s);
 const why = (issues) => and((issues || []).map((i) => ISSUES[i.key] || String(i.label || i.key).toLowerCase().replace(/_/g, ' ')));
+/** The reasons as the pool writes them, for a sentence with a colon. */
+const reasons = (issues) => (issues || []).map((i) => low(String(i.label || i.key).replace(/^No slot: /, ''))).join('; ');
 const parts = (rec) => (rec.parts || []).filter((p) => p.lamports > 0);
 const planned = (rec) => {
   const list = parts(rec);
   return `${fmtSol(rec.target)} SOL${list.length > 1 ? `: ${and(list.map((p) => `${p.label.toLowerCase()} ${fmtSol(p.lamports)} SOL`))}` : ''}`;
 };
 const sol = (lamports) => Math.round(lamports / 1e7) / 100;
-/** The epoch in which a plan took its present size and the part that made it, in a sentence (the app: pgPlanTurn). */
+/** The epoch in which a target took its present size and the part that made it, in a sentence (the app: pgPlanTurn). */
 function turn(list) {
   const goal = list.at(-1)?.target || 0;
   const i = list.findLastIndex((r) => Math.abs((r.target || 0) - goal) > 0.2 * Math.max(r.target || 0, goal));
@@ -39,16 +43,17 @@ function turn(list) {
   const [part] = [...(was.parts || []), ...(is.parts || [])].map((p) => ({ label: p.label, was: of(was, p.key), is: of(is, p.key) })).sort((a, b) => Math.abs(b.is - b.was) - Math.abs(a.is - a.was));
   const whole = Math.abs((is.target || 0) - (was.target || 0));
   const because = part && Math.abs(part.is - part.was) > 0.5 * whole ? `, because ${part.label.toLowerCase()} went from ${fmtSol(part.was)} to ${fmtSol(part.is)} SOL` : '';
-  return ` In epoch ${is.epoch} the plan went from ${fmtSol(was.target || 0)} to ${fmtSol(is.target || 0)} SOL${because}.`;
+  return ` In epoch ${is.epoch} its target went from ${fmtSol(was.target || 0)} to ${fmtSol(is.target || 0)} SOL${because}.`;
 }
 
 const SAY = {
-  sfdp(p, rec, name) {
+  sfdp(p, rec) {
+    const name = 'delegation program of the Solana Foundation';
     const since = p.since_epoch ? ` since epoch ${p.since_epoch}` : '';
     const checks = rec.checks || [];
     const met = checks.filter((c) => c.ok).length;
     if (!(rec.target > 0)) return `It is in the ${name}${since} and gets nothing from it for epoch ${rec.epoch}${why(rec.issues) ? `, because ${why(rec.issues)}` : ''}.`;
-    return `It is in the ${name}${since}. For epoch ${rec.epoch} the verdict of the program is ${rec.label}, with a plan of ${planned(rec)}.${checks.length ? ` It meets ${met === checks.length ? `all ${met}` : `${met} of ${checks.length}`} rules that the program checks.` : ''}`;
+    return `It is in the ${name}${since}. For epoch ${rec.epoch} the verdict of the program is ${rec.label}, with a target of ${planned(rec)}.${checks.length ? ` It meets ${met === checks.length ? `all ${met}` : `${met} of ${checks.length}`} rules that the program checks.` : ''}`;
   },
   jito(p, rec, name) {
     const a = rec.ahead;
@@ -62,11 +67,30 @@ const SAY = {
     return reason || a?.place ? `It has no seat in the ${name}${reason ? `, because ${reason}` : ''}.${later}` : '';
   },
   vault(p, rec, name) {
-    return rec.state === 'in' && rec.target > 0 ? `It is in the plan of ${name} with ${planned(rec)}. It holds ${fmtSol(rec.actual || 0)} SOL of the pool, and stake may follow the plan many epochs later.${turn(p.epochs)}` : '';
+    return rec.state === 'in' && rec.target > 0 ? `${name} stakes with it, its target is ${planned(rec)}. It holds ${fmtSol(rec.actual || 0)} SOL of the pool, and the stake may follow the target many epochs later.${turn(p.epochs)}` : '';
+  },
+  jpool(p, rec, name) {
+    if (!(rec.target > 0)) return reasons(rec.issues) ? `${name} gives it no stake for epoch ${rec.epoch}: ${reasons(rec.issues)}.` : '';
+    const slot = / slot$/.test(rec.label) && !/^No /.test(rec.label) ? `has a ${rec.label} in ${name}${rec.rank ? `, place ${rec.rank} for ${rec.of} slots` : ''}` : `gets stake from ${name} (${low(rec.label)})`;
+    return `It ${slot}. The target of epoch ${rec.epoch} is ${planned(rec)}. It holds ${fmtSol(rec.actual || 0)} SOL of the pool.${turn(p.epochs)}`;
+  },
+  blaze(p, rec, name) {
+    if (rec.state !== 'in' || !((rec.actual || 0) > 1e10)) return '';
+    const real = parts(rec).filter((x) => x.kind === 'chain');
+    return `${name} stakes ${fmtSol(rec.actual)} SOL with it, its word for this validator is "${rec.label}".${rec.target > 0 ? ` The target of epoch ${rec.epoch} is ${fmtSol(rec.target)} SOL${real.length ? `, ${fmtSol(real.reduce((a, x) => a + x.lamports, 0))} SOL more come from ${low(real[0].label)}` : ''}.` : ''}`;
+  },
+  shinobi(p, rec, name) {
+    const last = (rec.checks || []).find((c) => c.key === 'last_seat');
+    const place = rec.rank && last ? ` It stands at place ${rec.rank} of ${rec.of} by its ${rec.rank_in || 'score'} with ${last.value} points, the last seat has ${last.limit}.` : '';
+    const say = reasons((rec.issues || []).filter((i) => i.key !== 'below' && i.key !== 'other'));
+    if (rec.state === 'in') {
+      return `${rec.label === 'Leaving' ? `It lost its seat in the ${name} in epoch ${rec.epoch}${say ? `: ${say}` : ''}.` : `It has a seat in the ${name}, the target of epoch ${rec.epoch} is ${fmtSol(rec.target)} SOL.`} It holds ${fmtSol(rec.actual || 0)} SOL of the pool.${place}`;
+    }
+    return say || place ? `It has no seat in the ${name}${say ? `: ${say}` : ''}.${place}` : '';
   },
 };
 
-const SHORT = { sfdp: 'SFDP', jito: 'the Jito pool', vault: 'The Vault' };
+const SHORT = { sfdp: 'SFDP', jito: 'the Jito pool', vault: 'The Vault', jpool: 'JPool', blaze: 'BlazeStake', shinobi: 'Shinobi' };
 
 /** "Is CryptoVik in SFDP, the Jito pool and The Vault": the heading says what the sentences answer. */
 export const programHeading = (name, facts) => `Is ${name} in ${and(facts.map((f) => f.short))}`;
@@ -86,10 +110,10 @@ export function programFacts(file, list, epoch) {
     return {
       group: p.group, name: s.name, short: SHORT[key], href: s.href, logo: s.logo, text,
       json: {
-        name: s.name, group: p.group, url: s.href ? HOME + s.href : null, epoch: rec.epoch, in: rec.state === 'in', verdict: rec.label, planned_sol: rec.target > 0 ? sol(rec.target) : 0,
-        plan: Object.fromEntries(parts(rec).map((x) => [x.key, sol(x.lamports)])), place: rec.rank || null, places: rec.of || null,
+        name: s.name, group: p.group, url: s.href ? HOME + s.href : null, epoch: rec.epoch, in: rec.state === 'in', verdict: rec.label, target_sol: rec.target > 0 ? sol(rec.target) : 0,
+        target_parts: Object.fromEntries(parts(rec).map((x) => [x.key, sol(x.lamports)])), place: rec.rank || null, places: rec.of || null,
         next_choice: a ? { place: a.place || null, places: a.of || null, seats: a.seats || null } : null,
-        rules_met: (rec.checks || []).filter((c) => c.ok).length, rules: (rec.checks || []).length, issues: (rec.issues || []).map((i) => i.key), text,
+        score: typeof rec.score === 'number' ? rec.score : null, rules_met: (rec.checks || []).filter((c) => c.ok).length, rules: (rec.checks || []).length, issues: (rec.issues || []).map((i) => i.key), text,
       },
     };
   }).filter(Boolean);
