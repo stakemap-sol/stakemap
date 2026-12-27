@@ -1,0 +1,3 @@
+# One validator, one staker: the address with one letter less leads to the page.
+/validator/* /validators/:splat 301
+/staker/* /stakers/:splat 301
