@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { cleanName, fmtShare, fmtShort, fmtSol, shortKey, stakerTexts, validatorTexts } from './page-texts.mjs';
+import { cleanName, fmtShare, fmtShort, fmtSol, listTexts, shortKey, stakerTexts, validatorTexts } from './page-texts.mjs';
 
 test('names lose pictographs and offers, not themselves', () => {
   const cases = {
@@ -68,4 +68,30 @@ test('a staker with many validators and with one', () => {
   const one = stakerTexts({ page: { ...page, name: 'Helius Staked SOL', token: 'hSOL', what: 'a liquid staking token of Helius' }, active: 1e15, network: 4e17, epoch: 1125, date: base.date, validators: 1, largest: { name: 'Helius', active: 1e15 } });
   assert.match(one.title, /its Solana validator and stake/);
   assert.match(one.lead[1], /with one Solana validator, Helius\./);
+});
+
+test('the whole vote account stands in the description', () => {
+  const stakers = [['SFDP', 69_501], ['Jito', 24_467], ['The Vault', 15_582]].map(([short, a]) => ({ short, active: a * 1e9 }));
+  const d = validatorTexts({ ...base, stakers }).description;
+  assert.equal(d, 'CryptoVik has 152,470 SOL of stake at epoch 1125. Largest stakers: SFDP 69.5K, Jito 24.5K. Vote account Fhks5gukimP6vxKYbRY4V1aw888EgHhpdDSscD9V6bub.');
+  assert.ok(d.length <= 160);
+  assert.match(validatorTexts({ ...base, name: null, stakers }).description, /^Solana validator Fhks5gukimP6vxKYbRY4V1aw888EgHhpdDSscD9V6bub has /);
+  assert.match(validatorTexts({ ...base, stakers: stakers.slice(1, 2) }).description, /Largest staker: Jito 24\.5K\./);
+});
+
+test('names that need an article get one inside sentences only', () => {
+  const page = { name: 'Solana Foundation', the: true, what: 'the organization that supports the Solana network' };
+  const t = stakerTexts({ page, active: 32e15, network: 416e15, epoch: 1126, date: base.date, validators: 327 });
+  assert.match(t.description, /^The Solana Foundation stakes 32\.00M SOL/);
+  assert.match(t.lead[0], /^The Solana Foundation is the organization/);
+  assert.equal(t.h1, 'Solana Foundation');
+  assert.equal(t.headings.rules, 'How the Solana Foundation chooses validators');
+});
+
+test('the list of delegation programs is optional', () => {
+  const common = { epoch: 1126, date: base.date, validators: 691, stakers: 64, network: 416e15 };
+  assert.equal(listTexts(common).programs, undefined);
+  const { programs } = listTexts({ ...common, programs: { count: 15, active: 45e15, largest: { name: 'the Solana Foundation Delegation Program', active: 23e15, validators: 315 }, checked: 'December 2026' } });
+  assert.ok(programs.title.length <= 62 && programs.description.length <= 160);
+  assert.match(programs.lead, /^15 programs and stake pools with published rules delegate 45,000,000 SOL/);
 });

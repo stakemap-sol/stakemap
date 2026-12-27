@@ -191,13 +191,14 @@ export function validatorTexts(v) {
   // A staker is worth a word from half a percent of the stake.
   const top = v.stakers.filter((x) => x.active >= v.active * 0.005).slice(0, 3);
 
-  const description = fit(
-    `${named} has ${fmtSol(v.active)} SOL of stake at epoch ${v.epoch}.`,
-    [
-      top.length ? `Largest stakers: ${top.map((x) => `${x.short} ${fmtShort(x.active)}`).join(', ')}.` : '',
-      'Every change since July 2025, epoch by epoch.',
-    ].filter(Boolean),
-  );
+  // People paste a vote account into a search field, so the whole key stands in
+  // the description; the list of stakers gets shorter when both do not fit.
+  const intro = `${clean || `Solana validator ${v.vote}`} has ${fmtSol(v.active)} SOL of stake at epoch ${v.epoch}.`;
+  const account = clean ? `Vote account ${v.vote}.` : '';
+  const say = (n) => (n ? `Largest staker${n > 1 ? 's' : ''}: ${top.slice(0, n).map((x) => `${x.short} ${fmtShort(x.active)}`).join(', ')}.` : '');
+  let shown = top.length;
+  while (shown > 1 && `${intro} ${say(shown)} ${account}`.length > DESC_MAX) shown -= 1;
+  const description = fit(intro, [say(shown), account, 'Every change since July 2025.'].filter(Boolean));
 
   const lead = [
     `${clean ? `${clean} is a Solana validator` : `This Solana validator has no public name. It is known by its vote account, ${v.vote}`}${
@@ -206,7 +207,9 @@ export function validatorTexts(v) {
   ];
   if (top.length) {
     const names = top.map((x) => `${x.inline || x.short} (${fmtSol(x.active)} SOL, ${fmtShare(x.active, v.active)})`);
-    lead.push(top.length === 1 ? `The largest known staker is ${names[0]}.` : `The largest known stakers are ${list(names)}.`);
+    // "large accounts that are still locked" are one row, but many accounts.
+    const single = top.length === 1 && !/\baccounts\b/.test(names[0]);
+    lead.push(single ? `The largest known staker is ${names[0]}.` : `The largest known stakers are ${list(names)}.`);
   }
   if (v.other?.active > 0) {
     const from = `${count(v.other.accounts, 'stake account')} without a known owner`;
@@ -252,6 +255,9 @@ export function stakerTexts(p) {
   const { page } = p;
   const { name, token } = page;
   const full = token ? `${name} (${token})` : name;
+  // "The Jito Stake Pool stakes ...", "stake from the Solana Foundation".
+  const The = page.the ? 'The ' : '';
+  const the = page.the ? 'the ' : '';
   const one = p.validators === 1;
   const fill = (text, amount) =>
     text.replace('{sol}', amount).replace('{n}', p.validators.toLocaleString('en-US')).replace('{s}', one ? '' : 's');
@@ -265,7 +271,7 @@ export function stakerTexts(p) {
   // "Stake ... stakes" would be silly for rows that are stake themselves.
   const says = page.says || (one ? '{who} stakes {sol} SOL with one Solana validator' : '{who} stakes {sol} SOL with {n} Solana validators');
 
-  const description = fit(`${fill(page.describe || says, fmtShort(p.active)).replace('{who}', full)} at epoch ${p.epoch}.`, [
+  const description = fit(`${fill(page.describe || says, fmtShort(p.active)).replace('{who}', `${The}${full}`)} at epoch ${p.epoch}.`, [
     page.describe
       ? 'See which ones and how it changed.'
       : one
@@ -274,7 +280,7 @@ export function stakerTexts(p) {
     `Every epoch since ${p.since || 'July 2025'}.`,
   ]);
 
-  const lead = [`${page.token && page.what.includes(page.token) ? name : full} is ${page.what}.`];
+  const lead = [`${The}${page.token && page.what.includes(page.token) ? name : full} is ${page.what}.`];
   let now = `At epoch ${p.epoch} (${fmtDate(p.date)}) ${fill(says, fmtSol(p.active)).replace('{who}', 'it')}`;
   if (one && p.largest) now += `, ${p.largest.name}`;
   lead.push(`${now}. That is ${fmtShare(p.active, p.network)} of all active stake on Solana.`);
@@ -300,16 +306,21 @@ export function stakerTexts(p) {
     description,
     lead,
     headings: {
-      validators: one ? `The validator behind ${name}` : `Validators with stake from ${name}`,
-      history: `Stake history of ${name}`,
-      rules: `How ${name} chooses validators`,
+      validators: one ? `The validator behind ${the}${name}` : `Validators with stake from ${the}${name}`,
+      history: `Stake history of ${the}${name}`,
+      rules: `How ${the}${name} chooses validators`,
     },
   };
 }
 
 // ---- lists ---------------------------------------------------------------
 
-export function listTexts({ epoch, date, validators, stakers, network }) {
+/**
+ * programs - the pools and programs with published rules for validators (the
+ * sections of the guide in the data repo), optional:
+ *   { count, active, largest: { name, active, validators }, checked: "December 2026" }
+ */
+export function listTexts({ epoch, date, validators, stakers, network, programs }) {
   return {
     validators: {
       path: '/validators/',
@@ -325,5 +336,15 @@ export function listTexts({ epoch, date, validators, stakers, network }) {
       description: `${stakers} stake pools, delegation programs, exchanges and known holders that stake on Solana, with the validators each one chooses. Epoch ${epoch}.`,
       lead: `StakeMap knows ${stakers} stakers by name: stake pools, delegation programs, exchanges and large holders. Each has a page with the validators it stakes with.`,
     },
+    // The question of a validator operator: where can I get stake, what do they ask for.
+    ...(programs && {
+      programs: {
+        path: '/delegation-programs/',
+        title: withBrand('Solana delegation programs: who gives stake, how to apply'),
+        h1: 'Solana delegation programs and stake pools for validators',
+        description: `${programs.count} programs and pools that delegate SOL to validators: what each one asks for, how much it gives and to how many. Stake at epoch ${epoch}.`,
+        lead: `${programs.count} programs and stake pools with published rules delegate ${fmtSol(programs.active)} SOL to Solana validators at epoch ${epoch} (${fmtDate(date)}). The largest is ${programs.largest.name}, with ${fmtSol(programs.largest.active)} SOL on ${programs.largest.validators} validators. The rules were checked in ${programs.checked}.`,
+      },
+    }),
   };
 }
