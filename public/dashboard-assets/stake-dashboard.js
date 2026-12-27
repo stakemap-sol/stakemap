@@ -9632,7 +9632,8 @@ document.addEventListener('DOMContentLoaded', function () {
         document.getElementById('groups-grid-container').innerHTML = '<div class="sp-groups-grid">' +
             Array(3).fill('<div class="sp-block sp-group-card"><div class="card-header"><div class="skeleton skeleton-img"></div><div style="flex:1;"><div class="skeleton skeleton-text"></div></div></div><div class="card-body"><div class="card-stats"><div class="stat-item"><div class="skeleton skeleton-text-small"></div><div class="skeleton skeleton-text"></div></div><div class="stat-item"><div class="skeleton skeleton-text-small"></div><div class="skeleton skeleton-text"></div></div></div></div></div>').join('') + '</div>';
         
-        applyTheme(safeStorage.getItem('siteTheme') || safeStorage.getItem('dashboardTheme') || 'light');
+        // (without a choice of his own a visitor gets the theme of his system, which the head of the page has set already)
+        applyTheme(safeStorage.getItem('siteTheme') || safeStorage.getItem('dashboardTheme') || document.documentElement.getAttribute('data-theme') || 'light');
 
         const urlState = getUrlState();
 		if (urlState.search) {
