@@ -625,7 +625,7 @@ document.addEventListener('DOMContentLoaded', function () {
         const info = v.info || {};
         const meta = v.meta || {};
         // Former names (validators index, once it has loaded) match as well.
-        const former = cvNamesFor(info.vote_pubkey);
+        const former = cvNamesFor(info.vote_pubkey).concat(cvFormerIds(cvIndexByVote ? cvIndexByVote.get(info.vote_pubkey) : null));
         const base = [info.name || '', info.identity_pubkey || '', info.vote_pubkey || ''].concat(former).join(' ').toLowerCase();
         const extra = [];
         const client = resolveClient(meta.client);
@@ -1118,13 +1118,15 @@ document.addEventListener('DOMContentLoaded', function () {
         const face = img.parentNode;
         if (face) face.innerHTML = '<span class="cv-bub-initials">' + escapeHtml(img.dataset.fb || '') + '</span>';
     }, true);
-    // (the small round logo of the search and of the tooltips: the same)
+    // (the small round logo of the search, of the tooltips and of a validator
+    // without stake: the same)
     document.addEventListener('error', (e) => {
         const img = e.target;
-        const logo = img && img.tagName === 'IMG' && img.dataset.mini !== undefined ? img.closest('.cv-vd-mini') : null;
-        if (!logo) return;
+        if (!img || img.tagName !== 'IMG' || img.dataset.mini === undefined) return;
         brokenImages.add(img.getAttribute('src'));
-        logo.outerHTML = '<span class="cv-flow-logo is-initials">' + escapeHtml(img.dataset.mini) + '</span>';
+        const logo = img.closest('.cv-vd-mini');
+        if (logo) logo.outerHTML = '<span class="cv-flow-logo is-initials">' + escapeHtml(img.dataset.mini) + '</span>';
+        else if (img.parentNode) img.parentNode.textContent = img.dataset.mini;
     }, true);
 
     // ============================================
@@ -3683,6 +3685,7 @@ document.addEventListener('DOMContentLoaded', function () {
         });
         return hits.sort((a, b) => (b.rate - a.rate) || (b.stake - a.stake));
     }
+    const findFormerId = (row, q) => cvFormerIds(row).find(k => findRateKey(k, q) > 0) || '';
     function findValidators(q) {
         const live = cvLiveSnapshot();
         const hits = [];
@@ -3698,15 +3701,19 @@ document.addEventListener('DOMContentLoaded', function () {
                 const x = findRate(findNorm(a), q) - 0.5;
                 if (x > rate && findNorm(a) !== findNorm(i.name)) { rate = x; former = a; }
             });
-            if (rate > 0) hits.push({ vote: i.vote_pubkey, identity: i.identity_pubkey, name: i.name, icon: i.icon_url, rate, former, stake: (v.totals || {}).total_active_lamports || 0 });
+            const oldId = rate > 0 ? '' : findFormerId(r, q);
+            if (oldId) rate = findRateKey(oldId, q) - 0.5;
+            if (rate > 0) hits.push({ vote: i.vote_pubkey, identity: i.identity_pubkey, name: i.name, icon: i.icon_url, rate, former, oldId, stake: (v.totals || {}).total_active_lamports || 0 });
         });
         if (index) index.forEach((r, vote) => {
             if (seen.has(vote)) return;
             let rate = Math.max(hasRealName(r.name) ? findRate(findNorm(r.name), q) : 0, findRateKey(vote, q), findRateKey(r.identity, q));
             let former = '';
             (r.aliases || []).forEach(a => { const x = findRate(findNorm(a), q) - 0.5; if (x > rate) { rate = x; former = a; } });
+            const oldId = rate > 0 ? '' : findFormerId(r, q);
+            if (oldId) rate = findRateKey(oldId, q) - 0.5;
             // (one that left stands under those that hold stake now)
-            if (rate > 0) hits.push({ vote, identity: r.identity, name: r.name, icon: r.icon_url || '', rate: rate - 0.75, former, stake: 0, gone: r.last_epoch });
+            if (rate > 0) hits.push({ vote, identity: r.identity, name: r.name, icon: r.icon_url || '', rate: rate - 0.75, former, oldId, stake: 0, gone: r.last_epoch });
         });
         return hits.sort((a, b) => (b.rate - a.rate) || (b.stake - a.stake) || ((b.gone || 0) - (a.gone || 0)));
     }
@@ -3748,7 +3755,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 const real = hasRealName(h.name);
                 const name = real ? h.name.trim() : shortenPubkey(h.vote);
                 const icon = isValidHttpUrl(h.icon) ? h.icon : '';
-                const note = h.former ? 'Formerly ' + findMark(h.former, q) : (findRateKey(h.identity, q) && !findRateKey(h.vote, q) ? 'Identity ' + escapeHtml(shortenPubkey(h.identity)) : escapeHtml(shortenPubkey(h.vote)));
+                const note = h.former ? 'Formerly ' + findMark(h.former, q) : h.oldId ? 'Earlier identity ' + escapeHtml(shortenPubkey(h.oldId)) : (findRateKey(h.identity, q) && !findRateKey(h.vote, q) ? 'Identity ' + escapeHtml(shortenPubkey(h.identity)) : escapeHtml(shortenPubkey(h.vote)));
                 return item(validatorHref(h.vote, h.gone ? null : epoch), cvMiniLogoHtml(icon, name, h.identity), findMark(name, q), note,
                     h.gone ? 'No stake' : cardSol(lamportsToSol(h.stake)).text + ' SOL', h.gone ? 'since epoch ' + (h.gone + 1) : '', h.gone ? 'is-gone' : '');
             }).join('');
@@ -3980,11 +3987,15 @@ document.addEventListener('DOMContentLoaded', function () {
         if (forced) el.textContent += ' [test view: status_debug is set in the address]';
     }
 
+    let firstStatus = null;     // the first answer of the status file: the loader of the light files reads it too
     async function checkDataStaleness(statusUrl) {
         try {
-            const resp = await fetchWithTimeout(statusUrl, { cache: 'no-store' }, 8000);
-            if (!resp.ok) throw new Error('status endpoint returned ' + resp.status);
-            const st = await resp.json();
+            const asked = fetchWithTimeout(statusUrl, { cache: 'no-store' }, 8000).then(resp => {
+                if (!resp.ok) throw new Error('status endpoint returned ' + resp.status);
+                return resp.json();
+            });
+            if (!firstStatus) firstStatus = asked.catch(() => null);
+            const st = await asked;
             const interval = (st && st.expected_interval_seconds > 0) ? st.expected_interval_seconds : 9000;
             const lastTs = (st && st.last_success_utc) ? Date.parse(st.last_success_utc) : NaN;
             const fails = (st && typeof st.consecutive_failures === 'number') ? st.consecutive_failures : 0;
@@ -4342,6 +4353,7 @@ document.addEventListener('DOMContentLoaded', function () {
     // 3 MB, and no pretend snapshots have to be made on every visit. When
     // the manifest has no such addresses or one of the two files cannot be
     // read, the documented files are taken as before.
+    const LIGHT_BEHIND_MAX_MS = 20 * 60 * 1000;
     let appHistory = null;
     function lightEpoch(h, i, defsByGroup) {
         const epoch = h.epochs[i];
@@ -4395,9 +4407,10 @@ document.addEventListener('DOMContentLoaded', function () {
     async function tryFetchFromApp(manifest) {
         if (!manifest.live_app_url || !manifest.history_app_url) return null;
         updateLoaderProgress(15, 'Loading stake data...');
-        const [h, latestData] = await Promise.all([
+        const [h, latestData, status] = await Promise.all([
             fetchJsonWithCache(dataApiUrl(manifest.history_app_url), 'history (columns)'),
-            fetchJsonWithCache(dataApiUrl(manifest.live_app_url), 'live (light)', LIVE_FETCH_TIMEOUT_MS)
+            fetchJsonWithCache(dataApiUrl(manifest.live_app_url), 'live (light)', LIVE_FETCH_TIMEOUT_MS),
+            Promise.race([firstStatus, new Promise(resolve => setTimeout(resolve, 4000, null))])
         ]);
         const n = h && Array.isArray(h.epochs) ? h.epochs.length : 0;
         const whole = n > 0 && h.groups && Array.isArray(h.ts) && h.ts.length === n && Array.isArray(h.total_active) && h.total_active.length === n &&
@@ -4405,6 +4418,9 @@ document.addEventListener('DOMContentLoaded', function () {
         if (!whole || !latestData || !latestData.metadata || !Array.isArray(latestData.validators) || !latestData.validators.length) {
             throw new Error('a light file has another shape');
         }
+        // The light copy is made after the documented file and can stop alone.
+        const behind = Date.parse((status || {}).last_success_utc) - Date.parse(latestData.metadata.timestamp_utc);
+        if (behind > LIGHT_BEHIND_MAX_MS) throw new Error('the light copy is ' + Math.round(behind / 60000) + ' minutes behind');
         updateLoaderProgress(75, 'Building the page...');
         validatorsBaseUrl = dataApiUrl(manifest.live_data_url || LIVE_DATA_URL_DEFAULT).replace(/[^/]*$/, 'validators/');
         buildCanonicalKeyGroup(latestData.pool_definitions);
@@ -5050,7 +5066,9 @@ document.addEventListener('DOMContentLoaded', function () {
     function cvBuildModel(vote, liveRow, shardRes, indexRow) {
         const shard = shardRes && shardRes.state === 'ok' ? shardRes.data : null;
         const snap = cvLiveSnapshot();
-        const info = liveRow ? (liveRow.info || {}) : (cvFindLoadedInfo(vote) || {});
+        const info = liveRow ? (liveRow.info || {}) : Object.assign({}, cvFindLoadedInfo(vote));
+        // (one without stake keeps the logo, the site and the words of its last epoch)
+        if (!liveRow && shard) ['icon_url', 'website', 'details'].forEach(k => { if (shard[k]) info[k] = shard[k]; });
         const epochs = [];
         if (shard && Array.isArray(shard.epochs)) {
             shard.epochs.forEach(e => {
@@ -5109,7 +5127,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 isMin: ageSrc.validator_age_is_min === true };
         }
         return {
-            vote, identity, rawName, realName,
+            vote, identity, rawName, realName, nameFromHistory: !!(liveRow && info.name_from_history),
             displayName: realName ? rawName : shortenPubkey(rawName || vote),
             iconUrl: isValidHttpUrl(info.icon_url) ? info.icon_url : '',
             website: isValidHttpUrl(info.website) ? info.website : '',
@@ -5567,7 +5585,7 @@ document.addEventListener('DOMContentLoaded', function () {
             const index = await loadValidatorsIndex();
             if (seq !== cvVdSeq) return;
             indexLoaded = !!index;
-            indexRow = index ? (index.validators.find(r => r.vote === key || r.identity === key) || null) : null;
+            indexRow = index ? (index.validators.find(r => r.vote === key || r.identity === key) || index.validators.find(r => cvFormerIds(r).includes(key)) || null) : null;
             if (indexLoaded && !indexRow) { cvVdMessage('notfound', key); return; }
             if (indexRow && indexRow.vote !== key) {
                 vote = indexRow.vote;
@@ -5737,12 +5755,15 @@ document.addEventListener('DOMContentLoaded', function () {
         m.shownIcon = shownIcon;
         m.shownIdentity = shownIdentity;
         cvVdSetName(shownName, hasRealName(shownRaw) ? shownRaw : '', m.vote);
-        // On a past epoch a yellow pill marks a name that is not the current one.
+        // A yellow pill marks a name of the past: the one of the epoch on the
+        // page, or the last one of a validator that publishes none now.
         const namePill = $('cv-vd-namepill');
         if (namePill) {
             namePill.innerHTML = nameDiffers
                 ? '<span class="cv-vd-asof" data-cv-tip="The name of this validator in epoch ' + E + '"><i class="fas fa-hourglass-half" aria-hidden="true"></i>name in epoch ' + E + '</span>'
-                : '';
+                : (m.nameFromHistory && E === m.lastEpoch
+                    ? '<span class="cv-vd-asof" data-cv-tip="This validator publishes no name now. This is the last one it had."><i class="fas fa-hourglass-half" aria-hidden="true"></i>last known name</span>'
+                    : '');
         }
         $('cv-vd-keys').innerHTML = validatorKeyChipsHtml(shownIdentity, m.vote);
         $('cv-vd-avatar').innerHTML = avatarHtml;
@@ -6660,7 +6681,7 @@ document.addEventListener('DOMContentLoaded', function () {
         const liveVotes = new Set(live ? live.validators.map(v => (v.info ? v.info.vote_pubkey : '')) : []);
         const hits = cvIndexData.validators.filter(r => {
             if (shown.has(r.vote) || liveVotes.has(r.vote)) return false;
-            const text = [r.name || '', r.vote || '', r.identity || ''].concat(r.aliases || []).join(' ').toLowerCase();
+            const text = [r.name || '', r.vote || '', r.identity || ''].concat(r.aliases || [], cvFormerIds(r)).join(' ').toLowerCase();
             return terms.some(t => text.includes(t));
         }).sort((a, b) => (b.last_epoch - a.last_epoch) || ((b.active_lamports || 0) - (a.active_lamports || 0)));
         if (!hits.length) return '';
@@ -6671,17 +6692,18 @@ document.addEventListener('DOMContentLoaded', function () {
             const hit = cvNameHit(r.vote, raw, true);
             const href = escapeHtml(validatorHref(r.vote, null));
             const info = cvFindLoadedInfo(r.vote);
-            const icon = info && isValidHttpUrl(info.icon_url) && !brokenImages.has(info.icon_url) ? info.icon_url : '';
+            const icon = [(info || {}).icon_url, r.icon_url].find(u => isValidHttpUrl(u) && !brokenImages.has(u)) || '';
+            const initials = escapeHtml(getInitials(name, r.identity));
             return '<div class="cv-inactive-row">' +
                 '<a class="cv-inactive-avatar" data-cv-nav href="' + href + '" tabindex="-1" aria-hidden="true">' +
-                (icon ? '<img src="' + escapeHtml(icon) + '" alt="">' : escapeHtml(getInitials(name, r.identity))) + '</a>' +
+                (icon ? '<img src="' + escapeHtml(icon) + '" data-mini="' + initials + '" alt="">' : initials) + '</a>' +
                 '<div class="cv-inactive-main"><a class="cv-inactive-name cv-vlink" data-cv-nav href="' + href + '">' + escapeHtml(name) +
                 CV_GO_SVG + '</a>' +
                 (hit ? '<span class="cv-formerly">' + hit.label + ' <b>' + escapeHtml(hit.name) + '</b></span>' : '') +
                 '<div class="cv-chipline">' + validatorKeySignsHtml(r.identity, r.vote) +
                 '<div class="cv-inactive-chips"' + (r.last_epoch >= META_FIRST_EPOCH ? ' data-vote="' + escapeHtml(r.vote) + '"' : '') + '></div></div></div>' +
                 '<span class="cv-inactive-meta">Inactive since epoch ' + (r.last_epoch + 1) + '</span>' +
-                '<span class="cv-inactive-stake">' + formatCompact(lamportsToSol(r.active_lamports || 0)) + ' SOL in epoch ' + r.last_epoch + '</span></div>';
+                (r.active_lamports > 0 ? '<span class="cv-inactive-stake">' + (r.active_lamports >= 5e8 ? formatCompact(lamportsToSol(r.active_lamports)) : '&lt;1') + ' SOL in epoch ' + r.last_epoch + '</span>' : '') + '</div>';
         }).join('');
         return '<div class="cv-inactive-block"><div class="cv-inactive-head"><i class="fas fa-power-off" aria-hidden="true"></i>Inactive validators (' +
             hits.length + ')<span>no stake in the current epoch; each page keeps the history</span></div>' + rows +
@@ -7090,6 +7112,8 @@ document.addEventListener('DOMContentLoaded', function () {
         const map = en.target;
         if (map.isConnected && Math.abs((map.__cvW || 0) - map.clientWidth) > 3) cvBubblesLayout(map);
     })) : null;
+    // Identity keys a validator had before (the index knows them).
+    const cvFormerIds = row => (row && Array.isArray(row.former_identities) ? row.former_identities.filter(k => typeof k === 'string') : []);
     // Names a validator can be found by: former names and, on a past epoch
     // where the list shows the old name, the current one.
     function cvNamesFor(vote) {
