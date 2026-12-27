@@ -19,6 +19,16 @@ async function data(path, base = DATA) {
   if (!r.ok) throw new Error(`${path}: ${r.status}`);
   return r.json();
 }
+/**
+ * The picture of a link: the server draws one per epoch for every validator
+ * with stake and for every staker, cards/index.json names them. Without that
+ * list, or when a page is not in it, the picture of the site stays.
+ */
+const cardList = () => data('cards/index.json').catch(() => null);
+export function withCard(page, cards, kind, id) {
+  if (cards?.[kind]?.includes(id)) page.card = { url: `${DATA}/cards/${kind}/${id}.jpg?e=${cards.epoch}`, alt: page.title };
+  return page;
+}
 const must = (x, what) => { if (!x) throw new Error(`${what} is missing`); return x; };
 
 const send = (body, type, extra = {}) => new Response(body, { headers: { 'Content-Type': `${type}; charset=utf-8`, 'Cache-Control': `public, max-age=300, s-maxage=${FRESH}`, 'X-Content-Type-Options': 'nosniff', ...extra } });
@@ -83,7 +93,7 @@ export const validators = (ctx) => answer(ctx, async (url) => {
   }
   if (!KEY.test(id)) throw new NotFound();
   // (what the programs say is an extra: a page never waits or fails for it)
-  const [shard, list, programs] = await Promise.all([data(`validators/${id}.json`), data('stakers/index.json'), data(`programs/by-validator/${id}.json`).catch(() => null)]);
+  const [shard, list, programs, cards] = await Promise.all([data(`validators/${id}.json`), data('stakers/index.json'), data(`programs/by-validator/${id}.json`).catch(() => null), form === 'html' ? cardList() : null]);
   if (!shard) {
     // Not a vote account: perhaps the identity of a validator.
     const index = must(await data('validators/index.json'), 'index');
@@ -92,7 +102,7 @@ export const validators = (ctx) => answer(ctx, async (url) => {
     return moved(`/validators/${v.vote}${form === 'html' ? '/' : `.${form}`}`);
   }
   if (form === 'html' && !slash) return moved(`/validators/${id}/${url.search}`);
-  return give(ctx, url, validatorPage({ shard, list: readStakerList(must(list, 'list')), duplicate: shard.same_name === true, programs }), form);
+  return give(ctx, url, withCard(validatorPage({ shard, list: readStakerList(must(list, 'list')), duplicate: shard.same_name === true, programs }), cards, 'validators', id), form);
 });
 
 export const stakers = (ctx) => answer(ctx, async (url) => {
@@ -108,9 +118,10 @@ export const stakers = (ctx) => answer(ctx, async (url) => {
     throw new NotFound();
   }
   if (form === 'html' && !slash) return moved(`/stakers/${id}/${url.search}`);
-  const parts = (await Promise.all((page.groups || [page.group]).map((g) => data(`stakers/${g}.json`)))).filter(Boolean);
+  const [cards, ...files] = await Promise.all([form === 'html' ? cardList() : null, ...(page.groups || [page.group]).map((g) => data(`stakers/${g}.json`))]);
+  const parts = files.filter(Boolean);
   if (!parts.length) throw new NotFound();
-  return give(ctx, url, stakerPage({ page, parts, list }), form);
+  return give(ctx, url, withCard(stakerPage({ page, parts, list }), cards, 'stakers', page.slug), form);
 });
 
 /** /delegation-programs/, and the same as .json and .md */
@@ -135,11 +146,32 @@ export const sitemapStakers = (ctx) => answer(ctx, async () => {
 });
 
 /**
+ * People share the address of the app (/?validator=..., /?pool=...). The apps
+ * that show such a link with a picture read the HTML and run no script, so
+ * they get the page of that validator or staker, with its title and picture.
+ */
+const READS_LINKS = /twitterbot|telegrambot|discordbot|slackbot|linkedinbot|whatsapp|facebookexternalhit|facebot|cardyb|embedly|iframely|redditbot|mastodon|skypeuripreview|viber|pinterest/i;
+async function linkPreview(ctx) {
+  if (!READS_LINKS.test(ctx.request.headers.get('User-Agent') || '')) return null;
+  const url = new URL(ctx.request.url);
+  const vote = url.searchParams.get('validator');
+  const group = url.searchParams.get('pool');
+  const page = group && (allPages().find((p) => p.group === group) || pageOfSlug(group.toLowerCase().replace(/_/g, '-').replace(/-dao$/, '')));
+  const path = vote && KEY.test(vote) ? `/validators/${vote}/` : page ? `/stakers/${page.slug}/` : '';
+  if (!path) return null;
+  const inner = { request: new Request(url.origin + path), env: ctx.env, waitUntil: (p) => ctx.waitUntil(p) };
+  const r = await (vote ? validators : stakers)(inner);
+  return r.status === 200 || r.status === 301 ? r : null;
+}
+
+/**
  * The home page is the app, and the app is drawn by a script. This puts the
  * same facts into the HTML as text and links. Whatever happens here, the app
  * goes out as it is.
  */
 export async function home(ctx) {
+  const shown = await linkPreview(ctx);
+  if (shown) return shown;
   const asset = await ctx.env.ASSETS.fetch(ctx.request);
   try {
     if (asset.status !== 200 || !(asset.headers.get('content-type') || '').includes('text/html')) return asset;

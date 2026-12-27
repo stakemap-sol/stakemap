@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import test from 'node:test';
 import { readStakerList, usePages } from '../src/lib/edge/kit.mjs';
+import { withCard } from '../src/lib/edge/handlers.mjs';
 import { homeFacts, programsList, stakerPage, stakersList, validatorPage, validatorsList } from '../src/lib/edge/pages.mjs';
 import { intoShell } from '../src/lib/edge/shell.mjs';
 import PAGES from '../src/lib/page-texts/staker-pages.json' with { type: 'json' };
@@ -46,6 +47,17 @@ test('a validator: text, head and twins', () => {
   assert.match(html, new RegExp(`<link rel="canonical" href="https://stakemap.info/validators/${VOTE}/">`));
   assert.equal(p.json.stakers.length, 2);
   assert.match(p.md, /\| \[Jito Stake Pool\]\(https:\/\/stakemap\.info\/stakers\/jito\/\) \| 20,000 \| 40% \|/);
+});
+
+test('a link shows the picture of its page, and the one of the site without a card', () => {
+  const page = () => validatorPage({ shard: { ...shard, name: BAD }, list });
+  const own = intoShell(shell, withCard(page(), { epoch: 1126, validators: [VOTE], stakers: [] }, 'validators', VOTE));
+  assert.equal((own.match(new RegExp(`https://data.stakemap.info/v1/mainnet-beta/cards/validators/${VOTE}.jpg\\?e=1126`, 'g')) || []).length, 2);
+  assert.doesNotMatch(own, /stakemap-og/);
+  assert.doesNotMatch(own, /<script>alert/);
+  for (const cards of [null, {}, { epoch: 1126, validators: ['other'], stakers: [] }]) {
+    assert.equal((intoShell(shell, withCard(page(), cards, 'validators', VOTE)).match(/\/og\/stakemap-og\.jpg/g) || []).length, 2);
+  }
 });
 
 test('why a stake moved stands next to the move', () => {

@@ -5,7 +5,7 @@ document.addEventListener('DOMContentLoaded', function () {
     // Dashboard release version, shown in the info line. The wrapper page
     // (src/pages/index.astro) parses this exact
     // line at build time for the JSON-LD softwareVersion: keep the format.
-    const DASHBOARD_VERSION = '3.15.0';
+    const DASHBOARD_VERSION = '3.16.0';
     const FALLBACK_JSON_URL = 'https://raw.githubusercontent.com/stakemap-sol/Solana-Stake-Pools-Research/main/stakepool-data/mainnet-beta/820/mainnet-beta-4.json';
     const MANIFEST_URL = 'https://raw.githubusercontent.com/stakemap-sol/Solana-Stake-Pools-Research/main/stakepool-data/mainnet-beta/manifest.json';
     // Phase 3: R2 live data endpoints. The manifest may carry live_data_url and
@@ -5320,6 +5320,7 @@ document.addEventListener('DOMContentLoaded', function () {
             const manifest = await fetchJsonWithCache(MANIFEST_URL, 'manifest', MANIFEST_TIMEOUT_MS);
             cvSetEventsUrl(manifest);
             cvSetProgramsUrl(manifest);
+            cvSetCardsUrl(manifest);
 
             // Phase 3: start the staleness monitor as soon as the manifest is
             // known (it may carry a custom status_url).
@@ -8961,6 +8962,88 @@ document.addEventListener('DOMContentLoaded', function () {
         directed_up: 'more directed stake',
         directed_down: 'less directed stake'
     };
+    // ---------- a picture for every link (v3.16.0) ----------
+    // After every epoch the server draws a picture for each validator with
+    // stake and for each staker; cards_url of the manifest names the folder,
+    // index.json in it says whose pictures there are. A link to a page is
+    // shown with it wherever links are shown. Without cards_url: no button.
+    let cvCardsUrl = null;
+    let cvCardsPromise = null;
+    function cvSetCardsUrl(manifest) {
+        cvCardsUrl = manifest && typeof manifest.cards_url === 'string' && manifest.cards_url ? dataApiUrl(manifest.cards_url).replace(/\/?$/, '/') : null;
+        document.querySelectorAll('#stake-pool-dashboard .cv-share-btn').forEach(b => { b.hidden = !cvCardsUrl; });
+    }
+    // What is shared: the name, the address of the app and of the page for search, the picture.
+    function cvShareOf(kind, cards) {
+        const pool = kind === 'pool';
+        const id = pool ? currentPoolGroup : (cvVd && cvVd.vote);
+        if (!id) return null;
+        const name = ((document.getElementById(pool ? 'pool-detail-name' : 'cv-vd-name') || {}).textContent || '').trim();
+        const slug = pool ? (cards && cards.groups && cards.groups[id]) || null : (cards && Array.isArray(cards.validators) && cards.validators.indexOf(id) >= 0 ? id : null);
+        const home = 'https://stakemap.info/';
+        return {
+            name,
+            link: home + '?' + new URLSearchParams(pool ? { pool: id } : { validator: id }).toString(),
+            page: slug ? home + (pool ? 'stakers/' : 'validators/') + slug + '/' : null,
+            image: slug ? cvCardsUrl + (pool ? 'stakers/' : 'validators/') + slug + '.jpg' : null,
+            epoch: cards && cards.epoch,
+            text: pool ? 'Where ' + name + ' stakes on Solana' : 'Who stakes with ' + name + ' on Solana'
+        };
+    }
+    function cvShareHtml(x) {
+        const copy = (icon, label, what) => '<button type="button" data-cv-copy="' + escapeHtml(what) + '"><i class="fas ' + icon + '" aria-hidden="true"></i><span>' + label + '</span><span class="is-done"><i class="fas fa-check" aria-hidden="true"></i> Copied</span></button>';
+        const post = 'https://x.com/intent/post?' + new URLSearchParams({ text: x.text, url: x.link }).toString();
+        const embed = x.page && x.image ? '<a href="' + x.page + '"><img src="' + x.image + '" alt="' + escapeHtml(x.text) + ' - StakeMap" width="600" height="315"></a>' : '';
+        return '<div class="cv-share-head"><b>Share ' + escapeHtml(x.name) + '</b><button type="button" class="cv-share-x" aria-label="Close"><i class="fas fa-xmark" aria-hidden="true"></i></button></div>' +
+            (x.image ? '<figure><img src="' + escapeHtml(x.image + '?e=' + x.epoch) + '" width="1200" height="630" alt="' + escapeHtml(x.name) + ' on StakeMap"><figcaption>Links to this page come with this picture, drawn anew after every epoch.</figcaption></figure>' : '') +
+            '<div class="cv-share-row"><a href="' + escapeHtml(post) + '" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg><span>Post</span></a>' +
+            copy('fa-link', 'Copy link', x.link) + (embed ? copy('fa-code', 'For a website', embed) : '') +
+            (x.image ? '<button type="button" data-share-save="' + escapeHtml(x.image + '?e=' + x.epoch) + '"><i class="fas fa-download" aria-hidden="true"></i><span>Picture</span></button>' : '') + '</div>';
+    }
+    function cvShareOpen(kind) {
+        if (!cvCardsUrl) return;
+        if (!cvCardsPromise) cvCardsPromise = cvFetchJsonState(cvCardsUrl + 'index.json').then(r => (r.state === 'ok' ? r.data : null)).catch(() => null).then(d => { if (!d) cvCardsPromise = null; return d; });
+        cvCardsPromise.then(cards => {
+            const x = cvShareOf(kind, cards);
+            const root = document.getElementById('stake-pool-dashboard');
+            if (!x || !root) return;
+            let box = document.getElementById('cv-share');
+            if (!box) {
+                box = document.createElement('dialog');
+                box.id = 'cv-share';
+                box.className = 'cv-share';
+                root.appendChild(box);
+                box.addEventListener('click', (e) => {
+                    const save = e.target.closest('[data-share-save]');
+                    if (e.target === box || e.target.closest('.cv-share-x')) { box.close(); return; }
+                    if (save) cvShareSave(save);
+                });
+            }
+            box.setAttribute('aria-label', 'Share ' + x.name);
+            box.innerHTML = cvShareHtml(x);
+            box.__name = x.name;
+            if (box.showModal) { if (!box.open) box.showModal(); } else box.setAttribute('open', '');
+        });
+    }
+    // The picture as a file; when the browser does not allow it, it opens in a tab.
+    function cvShareSave(button) {
+        const url = button.getAttribute('data-share-save');
+        const name = 'stakemap-' + (((document.getElementById('cv-share') || {}).__name || 'picture').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'picture') + '.jpg';
+        fetch(url).then(r => { if (!r.ok) throw new Error(String(r.status)); return r.blob(); }).then(blob => {
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = name;
+            a.click();
+            setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+        }).catch(() => window.open(url, '_blank', 'noopener'));
+    }
+    document.addEventListener('click', (e) => {
+        const b = e.target && e.target.closest ? e.target.closest('.cv-share-btn') : null;
+        if (b) cvShareOpen(b.getAttribute('data-share'));
+    });
+    // (the page behind it changes: what was to be shared is not there any more)
+    window.addEventListener('popstate', () => { const box = document.getElementById('cv-share'); if (box && box.open) box.close(); });
+
     function cvSetProgramsUrl(manifest) {
         const named = manifest && typeof manifest.programs_url === 'string' ? manifest.programs_url : '';
         // (the files of the programs lie next to the ones of the moves)
