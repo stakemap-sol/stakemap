@@ -5,7 +5,7 @@ document.addEventListener('DOMContentLoaded', function () {
     // Dashboard release version, shown in the info line. The wrapper page
     // (src/pages/index.astro) parses this exact
     // line at build time for the JSON-LD softwareVersion: keep the format.
-    const DASHBOARD_VERSION = '3.12.2';
+    const DASHBOARD_VERSION = '3.12.3';
     const FALLBACK_JSON_URL = 'https://raw.githubusercontent.com/stakemap-sol/Solana-Stake-Pools-Research/main/stakepool-data/mainnet-beta/820/mainnet-beta-4.json';
     const MANIFEST_URL = 'https://raw.githubusercontent.com/stakemap-sol/Solana-Stake-Pools-Research/main/stakepool-data/mainnet-beta/manifest.json';
     // Phase 3: R2 live data endpoints. The manifest may carry live_data_url and
@@ -1129,7 +1129,12 @@ document.addEventListener('DOMContentLoaded', function () {
             box.addEventListener('click', (e) => {
                 const pick = e.target.closest('[data-tile-season]');
                 if (pick) show(pick.getAttribute('data-tile-season'));
-                else if (e.target === box || e.target.closest('.cv-tile-x')) box.close();
+                else {
+                    // (the picture lets the pointer through to the window under it)
+                    const r = box.getBoundingClientRect();
+                    const out = e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+                    if ((e.target === box && out) || e.target.closest('.cv-tile-x')) box.close();
+                }
             });
         }
         const show = season => {
@@ -1148,7 +1153,7 @@ document.addEventListener('DOMContentLoaded', function () {
         box.dataset.season = now;
         box.setAttribute('aria-label', 'The tile of ' + name);
         box.innerHTML = '<div class="cv-tile-head"><span><b>' + escapeHtml(name) + '</b><small></small></span><button type="button" class="cv-tile-x" aria-label="Close"><i class="fas fa-xmark" aria-hidden="true"></i></button></div>' +
-            '<img src="' + plotTileUrl(group, now, 672) + '" width="672" height="504" alt="The tile of ' + escapeHtml(name) + ' on the map of Solana stake">' +
+            '<img src="' + plotTileUrl(group, now, 672) + '" width="672" height="504" alt="The tile of ' + escapeHtml(name) + ' on the map of Solana stake"><small class="cv-tile-sign" aria-hidden="true">stakemap.info</small>' +
             '<div class="cv-tile-seasons">' + TILE_SEASONS.map(x => '<button type="button" data-tile-season="' + x[0] + '" aria-pressed="' + (x[0] === now) + '"><i class="fas ' + x[2] + '" aria-hidden="true"></i>' + x[1] + '</button>').join('') + '</div>' +
             '<p class="cv-tile-story"></p>';
         if (box.showModal) box.showModal(); else box.setAttribute('open', '');
@@ -1580,8 +1585,17 @@ document.addEventListener('DOMContentLoaded', function () {
     // The pieces of the map kit that stand for the tabs (the same ones as on
     // the navigation bar). A piece with two files has a day and a night look.
     const KIT_BASE = '/brand/decor/';
+    // They stand in the season of the epoch on the page, like the lands of the
+    // pools (v3.12.3); before the data is there it is the season of today.
+    const kitImg = (name, attrs) => '<img src="' + KIT_BASE + (document.documentElement.dataset.cvSeason || 'winter') + '/' + name + '.webp" data-kit="' + name + '"' + (attrs || '') + ' alt="">';
+    function siteSeason(epoch) {
+        const season = seasonOf(epoch);
+        if (document.documentElement.dataset.cvSeason === season) return;
+        document.documentElement.dataset.cvSeason = season;
+        if (window.cvKit) window.cvKit();
+    }
     function kitLogoHtml(files) {
-        const img = (name, cls) => '<img src="' + KIT_BASE + name + '.webp"' + (cls ? ' class="' + cls + '"' : '') + ' alt="">';
+        const img = (name, cls) => kitImg(name, cls ? ' class="' + cls + '"' : '');
         return '<span class="cv-flow-logo is-kit">' +
             (files.length > 1 ? img(files[0], 'cv-only-light') + img(files[1], 'cv-only-dark') : img(files[0], '')) + '</span>';
     }
@@ -1644,6 +1658,7 @@ document.addEventListener('DOMContentLoaded', function () {
         const num = box.querySelector('.cv-ep-num');
         const epoch = Number(sel.value);
         box.querySelector('.cv-ep-val').textContent = isFinite(epoch) ? String(epoch) : sel.value;
+        if (isFinite(epoch)) siteSeason(epoch);
         // Green for the latest epoch, yellow for a historical one.
         const isLatest = epoch === Number(latestEpochNumber);
         num.classList.toggle('is-latest', isLatest);
@@ -3016,7 +3031,7 @@ document.addEventListener('DOMContentLoaded', function () {
         const s = cvSummit;
         if (!s) return;
         const count = n => formatNumber(n) + (n === 1 ? ' validator' : ' validators');
-        let html = '<div class="pool-tooltip-title cv-tip-pool"><img class="cv-tip-ico cv-tip-summit" src="/brand/decor/alpine-tile.webp" alt="" aria-hidden="true">' +
+        let html = '<div class="pool-tooltip-title cv-tip-pool">' + kitImg('alpine-tile', ' class="cv-tip-ico cv-tip-summit" aria-hidden="true"') +
             '<span>View from the top</span></div>' +
             (s.isPast && s.epoch !== null ? '<div class="pool-tooltip-epoch">Epoch ' + escapeHtml(String(s.epoch)) + '</div>' : '');
         if (s.third > 0) {
@@ -3067,7 +3082,7 @@ document.addEventListener('DOMContentLoaded', function () {
         const cardTip = (label, lamports) => shortTipAttr(label, lamportsToSol(lamports));
         document.getElementById('summary-container').innerHTML = `
             <div class="sp-summary-card total-stake-card">
-                <span class="title"><span class="cv-hero-mark" data-cv-summit="1"><img class="cv-hero-tile" src="/brand/decor/alpine-tile.webp" alt="" width="320" height="263" decoding="async" draggable="false"></span>Solana Mainnet Stake</span>
+                <span class="title"><span class="cv-hero-mark" data-cv-summit="1">${kitImg('alpine-tile', ' class="cv-hero-tile" width="320" height="263" decoding="async" draggable="false"')}</span>Solana Mainnet Stake</span>
                 ${summaryChartHtml}
                 <div class="total-stake-grid">
                     <div class="total-stake-item"${cardTip('Total active stake', totalStake)}>
@@ -4487,9 +4502,12 @@ document.addEventListener('DOMContentLoaded', function () {
             const resp = await fetchWithTimeout(liveFileUrl, { cache: 'no-cache' }, LIVE_FETCH_TIMEOUT_MS);
             const live = resp.ok ? await resp.json() : null;
             if (!live || !live.metadata || !Array.isArray(live.validators) || !live.validators.length || !Array.isArray(live.pool_definitions) || !(liveTime(live) > liveTime(mine))) return;
-            if (Number(live.metadata.epoch) !== Number(latestEpochNumber)) {
-                cvEpochTurned(Number(live.metadata.epoch), away);
-                return;
+            const E = Number(live.metadata.epoch);
+            const turned = E !== Number(latestEpochNumber);
+            // (a page opened in the minutes between the two files waits for the ended epoch)
+            if (turned || (!epochMap.has(E - 1) && safeStorage.getItem(EPOCH_TURNED_KEY, 'session') !== String(E))) {
+                if (await cvHistoryReady(E)) cvEpochTurned(E, away, turned);
+                if (turned) return;
             }
             if (!away) await cvQuietMoment();
             cvApplyLive(live);
@@ -4575,20 +4593,31 @@ document.addEventListener('DOMContentLoaded', function () {
         subheaderSyncEpoch();
         document.dispatchEvent(new CustomEvent('stakemap:fresh', { detail: { epoch: E, ts: live.metadata.timestamp_utc } }));
     }
-    function cvEpochTurned(epoch, away) {
-        const key = 'stakemap:epoch-turned';
-        if (away && safeStorage.getItem(key, 'session') !== String(epoch)) {
-            safeStorage.setItem(key, String(epoch), 'session');
-            window.location.reload();
-            return;
-        }
+    // The live file turns first. The history with the epoch that has ended, and
+    // the manifest that names it, follow some minutes later: a page waits for
+    // both, so the new epoch never stands next to a gap.
+    const EPOCH_TURNED_KEY = 'stakemap:epoch-turned';
+    async function cvHistoryReady(epoch) {
+        const resp = await fetchWithMirror(MANIFEST_URL, { cache: 'no-cache' }, MANIFEST_TIMEOUT_MS);
+        if (!resp.ok) return false;
+        const text = await resp.text();
+        const named = /history-(\d+)/.exec(JSON.parse(text).history_app_url || '');
+        if (named && Number(named[1]) < epoch - 1) return false;
+        // (the page that loads again reads this manifest, not an older copy)
+        safeStorage.setItem(CACHE_PREFIX + MANIFEST_URL, '{"ts":' + Date.now() + ',"data":' + text + '}', 'session');
+        return true;
+    }
+    function cvEpochTurned(epoch, away, turned) {
+        const reload = () => { safeStorage.setItem(EPOCH_TURNED_KEY, String(epoch), 'session'); window.location.reload(); };
+        if (away && safeStorage.getItem(EPOCH_TURNED_KEY, 'session') !== String(epoch)) { reload(); return; }
         if (document.getElementById('cv-epoch-turned')) return;
         const note = document.createElement('div');
         note.id = 'cv-epoch-turned';
         note.className = 'cv-epoch-turned';
         note.setAttribute('role', 'status');
-        note.innerHTML = '<button type="button"><i class="fas fa-rotate" aria-hidden="true"></i>Epoch ' + epoch + ' has begun, show it</button>';
-        note.firstChild.addEventListener('click', () => window.location.reload());
+        note.innerHTML = '<button type="button"><i class="fas fa-rotate" aria-hidden="true"></i>Epoch ' +
+            (turned ? epoch + ' has begun' : (epoch - 1) + ' is complete') + ', show it</button>';
+        note.firstChild.addEventListener('click', reload);
         document.getElementById('stake-pool-dashboard').appendChild(note);
     }
     function initFreshness() {
@@ -6873,8 +6902,8 @@ document.addEventListener('DOMContentLoaded', function () {
                 (entry.deactivating > 0 ? cvTipRow(cvTipIco('deactivating'), 'Deactivating', '-' + exact(entry.deactivating), 'is-down') : '') +
                 (entry.accounts !== null && entry.accounts !== undefined ? cvTipRow(cvTipIco('stake-accounts'), 'Stake accounts', formatNumber(entry.accounts)) : '') +
                 (prevTotal ? tipChange(entry.active - prevTotal.active) : '')) + '>' +
-                '<span class="cv-st-c cv-st-source"><span class="cv-st-total-ico"><img class="cv-total-tile" src="/brand/decor/alpine-tile.webp" alt="" ' +
-                'width="320" height="263" loading="lazy" decoding="async"></span><span class="cv-vd-src-text">' +
+                '<span class="cv-st-c cv-st-source"><span class="cv-st-total-ico">' + kitImg('alpine-tile', ' class="cv-total-tile" width="320" height="263" loading="lazy" decoding="async"') +
+                '</span><span class="cv-vd-src-text">' +
                 '<span class="cv-vd-src-name">Total stake</span><span class="cv-vd-src-cat">' + cvEntries(src.shown.length) + '</span></span></span>' +
                 stakeCell(entry.active) +
                 '<span class="cv-st-c cv-st-share cv-st-x" data-label="Share of validator"><span class="cv-st-bar"><i style="width:100%"></i></span>' +
@@ -7845,7 +7874,8 @@ document.addEventListener('DOMContentLoaded', function () {
         if (html) cvShowTipHtml(el, html);
     }
     function cvMiniLogoHtml(iconUrl, name, key) {
-        return (iconUrl && !brokenImages.has(iconUrl))
+        // (some validators write a sentence where the address of the logo belongs)
+        return (iconUrl && /^(https?:)?\//.test(iconUrl) && !brokenImages.has(iconUrl))
             ? '<span class="cv-flow-logo cv-vd-mini"><img src="' + escapeHtml(iconUrl) + '" data-mini="' + escapeHtml(getInitials(name, key || '')) + '" alt=""></span>'
             : '<span class="cv-flow-logo is-initials">' + escapeHtml(getInitials(name, key || '')) + '</span>';
     }

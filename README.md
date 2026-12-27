@@ -62,6 +62,11 @@ Code: MIT, see [LICENSE](LICENSE). Copyright (c) 2026 CryptoVik.
 Data: CC BY 4.0. Cite as "Data: StakeMap by CryptoVik, as of epoch N" with a
 link to https://stakemap.info/.
 
+Pictures: the lands, the map, the signs with depth and the marks of StakeMap
+and CryptoVik (`public/brand/`, `public/pool-logos/`) are (c) 2026 CryptoVik,
+all rights reserved. They are here so that the site can be built, and neither
+the license of the code nor that of the data covers them.
+
 Pool and program logos belong to their owners. They are shown to identify
 the pools and programs.
 

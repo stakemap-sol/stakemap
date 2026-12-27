@@ -12835,3 +12835,38 @@ body.dark-theme-body #stake-pool-dashboard .cv-map-scroll .cv-map[data-season="s
 body.dark-theme-body #stake-pool-dashboard .cv-map-scroll .cv-map[data-season="summer"] > .cv-map-plot.cv-plot:not(.has-tile) { background: url("/brand/tiles/plain/summer-dark.webp") center bottom / 100% auto no-repeat; }
 #stake-pool-dashboard .cv-map-scroll .cv-map[data-season="autumn"] > .cv-map-plot.cv-plot:not(.has-tile) { background: url("/brand/tiles/plain/autumn-light.webp") center bottom / 100% auto no-repeat; }
 body.dark-theme-body #stake-pool-dashboard .cv-map-scroll .cv-map[data-season="autumn"] > .cv-map-plot.cv-plot:not(.has-tile) { background: url("/brand/tiles/plain/autumn-dark.webp") center bottom / 100% auto no-repeat; }
+
+/* ============================================================
+   PICTURES ARE FOR LOOKING (v3.12.3): the lands, the signs and the map
+   cannot be dragged away or saved with a click; what lies under them
+   (a card, a plot, the page) gets the pointer
+   ============================================================ */
+#stake-pool-dashboard .cv-plot,
+#stake-pool-dashboard .cv-map,
+#cv-tile-view {
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+}
+#cv-tile-view .cv-tile-text,
+#cv-tile-view p {
+    -webkit-user-select: text;
+    user-select: text;
+}
+#stake-pool-dashboard .cv-plot > img,
+#cv-tile-view img,
+.cv-hero-tile,
+.cv-total-tile,
+.cv-nav-ico {
+    -webkit-user-drag: none;
+    pointer-events: none;
+}
+/* (a screenshot of a land says where it stands) */
+#cv-tile-view .cv-tile-sign {
+    display: block;
+    margin: -32px 2px 16px;
+    color: var(--secondary-text-color);
+    font-size: 12px;
+    line-height: 16px;
+    text-align: right;
+}
