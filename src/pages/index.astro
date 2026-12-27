@@ -167,6 +167,10 @@ const pageJsonLd: object[] = [
   <!-- The isometric pool sprites this build ships -->
   <script is:inline set:html={`window.CV_ISO_LOGOS=${isoConfig};window.CV_POOL_NAMES=${poolNamesConfig};`}></script>
 
+  <Fragment slot="bar">
+    {/* The bar under the header: stake-dashboard.js fills it, its place is here from the first paint. */}
+    <div id="cv-subheader" class="cv-subheader"><div class="cv-subheader-inner"></div></div>
+  </Fragment>
   <Fragment set:html={dashboardBody} />
 
   <!-- Dashboard application script. Loaded after the dashboard body so

@@ -5,7 +5,7 @@ document.addEventListener('DOMContentLoaded', function () {
     // Dashboard release version, shown in the info line. The wrapper page
     // (src/pages/index.astro) parses this exact
     // line at build time for the JSON-LD softwareVersion: keep the format.
-    const DASHBOARD_VERSION = '3.5.0';
+    const DASHBOARD_VERSION = '3.6.0';
     const FALLBACK_JSON_URL = 'https://raw.githubusercontent.com/stakemap-sol/Solana-Stake-Pools-Research/main/stakepool-data/mainnet-beta/820/mainnet-beta-4.json';
     const MANIFEST_URL = 'https://raw.githubusercontent.com/stakemap-sol/Solana-Stake-Pools-Research/main/stakepool-data/mainnet-beta/manifest.json';
     // Phase 3: R2 live data endpoints. The manifest may carry live_data_url and
@@ -1544,7 +1544,9 @@ document.addEventListener('DOMContentLoaded', function () {
 
     function subheaderEnsure() {
         if (subheaderEl) return subheaderEl;
-        subheaderEl = document.createElement('div');
+        // Its empty place stands in the page from the first paint (index.astro).
+        const placed = document.getElementById('cv-subheader');
+        subheaderEl = placed || document.createElement('div');
         subheaderEl.id = 'cv-subheader';
         subheaderEl.className = 'cv-subheader';
         subheaderEl.innerHTML = '<div class="cv-subheader-inner">' +
@@ -1611,7 +1613,8 @@ document.addEventListener('DOMContentLoaded', function () {
         // "updated N min ago" keeps counting while the page stays open.
         setInterval(() => { if (subheaderEpochSelect) subheaderSyncEpoch(); }, 30000);
         const anchor = document.getElementById('cv-staleness-banner') || document.querySelector('header');
-        if (anchor && anchor.parentNode) anchor.insertAdjacentElement('afterend', subheaderEl);
+        if (placed) { /* it stands where it belongs */ }
+        else if (anchor && anchor.parentNode) anchor.insertAdjacentElement('afterend', subheaderEl);
         else document.body.insertBefore(subheaderEl, document.body.firstChild);
         window.addEventListener('resize', subheaderPlace);
         requestAnimationFrame(subheaderPlace);
@@ -7718,8 +7721,10 @@ document.addEventListener('DOMContentLoaded', function () {
         const box = document.getElementById('cv-vd-lastmove');
         if (!box) return;
         const r = m.historyState === 'ok' ? cvTlRows(m).find(x => x.move && x.move.until <= E && (!x.move.now || E === m.lastEpoch)) : null;
-        box.style.display = r ? '' : 'none';
-        if (!r) { box.innerHTML = ''; return; }
+        // While the record is on its way the line keeps its place, so the charts do not jump.
+        const waits = m.historyState === 'loading';
+        box.style.display = r || waits ? '' : 'none';
+        if (!r) { box.innerHTML = waits ? '<div class="cv-lastmove is-waiting" aria-hidden="true"></div>' : ''; return; }
         const mv = r.move;
         const g = cvTlSource(mv.name);
         const sum = '<b class="' + (mv.up === null ? '' : (mv.up ? 'cv-vd-pos' : 'cv-vd-neg')) + '">' + (mv.up === null ? '' : (mv.up ? '+' : '-')) + shortSol(lamportsToSol(mv.change)) + ' SOL</b>';

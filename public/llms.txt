@@ -13,6 +13,10 @@
 ## Links
 
 - App: https://stakemap.info/
+- All validators with stake, each with a page of its own: https://stakemap.info/validators/
+- All stake pools, delegation programs, exchanges and large holders: https://stakemap.info/stakers/
+- Who stakes with one validator, as text: https://stakemap.info/validators/VOTE_ACCOUNT/ (add .json or .md to the key instead of the slash for JSON or Markdown; an identity key leads to the same page)
+- Which validators one pool or program stakes with: https://stakemap.info/stakers/jito/, https://stakemap.info/stakers/sfdp/ and so on, also as .json and .md
 - A pool or a program: https://stakemap.info/?pool=GROUP (GROUP is the "group" column of the registry, for example JITO_POOL)
 - A validator: https://stakemap.info/?validator=VOTE_ACCOUNT (an identity key works too)
 - A past epoch: add &epoch=N to either link

@@ -212,7 +212,7 @@ export function validatorTexts(v) {
     lead.push(single ? `The largest known staker is ${names[0]}.` : `The largest known stakers are ${list(names)}.`);
   }
   if (v.other?.active > 0) {
-    const from = `${count(v.other.accounts, 'stake account')} without a known owner`;
+    const from = `${Number.isFinite(v.other.accounts) ? count(v.other.accounts, 'stake account') : 'stake accounts'} without a known owner`;
     lead.push(
       top.length
         ? `Another ${fmtSol(v.other.active)} SOL (${fmtShare(v.other.active, v.active)}) comes from ${from}.`

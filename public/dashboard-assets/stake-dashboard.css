@@ -10960,3 +10960,38 @@ body.dark-theme-body #stake-pool-dashboard .cv-find-panel {
     #stake-pool-dashboard #pool-tl-filter .cv-vd-count,
     #stake-pool-dashboard #cv-net-filter .cv-vd-count { margin-left: 1px; padding: 0 4px; font-size: 10px; }
 }
+
+/* ==========================================================================
+   v3.6.0: the page keeps its place while it loads
+   The block of the network is as tall empty as it is filled (measured at every
+   width from 320 to 1920 px), so the tabs and the list do not jump.
+   ========================================================================== */
+#stake-pool-dashboard.is-loading #summary-container {
+    box-sizing: border-box;
+    min-height: 384px;
+}
+@media (max-width: 936px) {
+    #stake-pool-dashboard.is-loading #summary-container {
+        min-height: 481px;
+    }
+}
+@media (max-width: 900px) {
+    #stake-pool-dashboard.is-loading #summary-container {
+        min-height: 670px;
+    }
+}
+@media (max-width: 560px) {
+    #stake-pool-dashboard.is-loading #summary-container {
+        min-height: 497px;
+    }
+}
+#stake-pool-dashboard .cv-lastmove.is-waiting {
+    min-height: 52px;
+    box-sizing: border-box;
+    cursor: default;
+}
+@media (max-width: 560px) {
+    #stake-pool-dashboard .cv-lastmove.is-waiting {
+        min-height: 96px;
+    }
+}
