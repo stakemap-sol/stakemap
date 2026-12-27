@@ -274,8 +274,15 @@
 				</div>
 			</div>
 			
+			<div class="sp-block cv-vd-block cv-land-block" id="pool-land-block" data-block="stake">
+				<div class="cv-vd-section-head">
+					<h3><i class="fas fa-mountain-sun"></i> <span id="pool-land-title">Stake over time</span><button type="button" class="cv-copy-btn cv-block-link" data-block-link="stake" data-cv-copy="" data-cv-copied="Link copied" data-cv-tip="Copy the link to this block" aria-label="Copy the link to this block"><i class="fas fa-link cv-link-icon" aria-hidden="true"></i><i class="fas fa-check cv-copied-icon" aria-hidden="true"></i></button></h3>
+				</div>
+				<div class="cv-ly-box" id="pool-land"></div>
+			</div>
+
 			<!-- Charts section -->
-			<div class="pool-charts-section">
+			<div class="pool-charts-section" hidden>
 				<div class="pool-charts-grid">
 					<div class="sp-block pool-chart-block">
 						<h3 id="pool-stake-history-title"><i class="fas fa-chart-line"></i> <span>Stake History</span></h3>
@@ -347,7 +354,11 @@
 			</div>
 
 			<!-- Validators table -->
-			<div class="sp-block pool-validators-section">
+			<div class="sp-block pool-validators-section" data-block="validators">
+				<div class="cv-vd-section-head">
+					<h3><i class="fas fa-server"></i> <span id="pool-validators-title">Validators</span><button type="button" class="cv-copy-btn cv-block-link" data-block-link="validators" data-cv-copy="" data-cv-copied="Link copied" data-cv-tip="Copy the link to the validators" aria-label="Copy the link to the validators"><i class="fas fa-link cv-link-icon" aria-hidden="true"></i><i class="fas fa-check cv-copied-icon" aria-hidden="true"></i></button></h3>
+				</div>
+				<div id="pool-plots"></div>
 				<div class="pool-validators-info-notes" id="pool-validators-info-notes">
 				</div>
 				
@@ -440,7 +451,14 @@
 				<div id="cv-vd-ahead" style="display:none;"></div>
 			</div>
 
-			<div class="pool-charts-section">
+			<div class="sp-block cv-vd-block cv-land-block" id="cv-tl-chart-block" data-block="stake">
+				<div class="cv-vd-section-head">
+					<h3><i class="fas fa-mountain-sun"></i> <span id="cv-vd-land-title">Stake over time</span><button type="button" class="cv-copy-btn cv-block-link" data-block-link="stake" data-cv-copy="" data-cv-copied="Link copied" data-cv-tip="Copy the link to this block" aria-label="Copy the link to this block"><i class="fas fa-link cv-link-icon" aria-hidden="true"></i><i class="fas fa-check cv-copied-icon" aria-hidden="true"></i></button></h3>
+				</div>
+				<div class="cv-ly-box" id="cv-tl-chart"></div>
+			</div>
+
+			<div class="pool-charts-section" hidden>
 				<div class="pool-charts-grid">
 					<div class="sp-block pool-chart-block">
 						<h3><i class="fas fa-chart-line"></i> <span id="cv-vd-stake-title">Stake History</span></h3>
@@ -514,7 +532,6 @@
 					<h3><i class="fas fa-timeline"></i> <span id="cv-vd-changes-title">Timeline</span><button type="button" class="cv-copy-btn cv-block-link" data-block-link="timeline" data-cv-copy="" data-cv-copied="Link copied" data-cv-tip="Copy the link to the timeline" aria-label="Copy the link to the timeline"><i class="fas fa-link cv-link-icon" aria-hidden="true"></i><i class="fas fa-check cv-copied-icon" aria-hidden="true"></i></button></h3>
 					<div class="cv-vd-toggle" id="cv-tl-filter" role="group" aria-label="What the timeline shows"></div>
 				</div>
-				<div class="cv-ly-box" id="cv-tl-chart"></div>
 				<div id="cv-vd-changes-body"></div>
 			</div>
 
