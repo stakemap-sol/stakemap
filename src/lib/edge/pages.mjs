@@ -183,7 +183,8 @@ ${sourceBlock({ epoch, date, live, files })}`;
 /** parts - stakers/<GROUP>.json of the page: one, or several for an owner with programs. */
 export function stakerPage({ page, parts, list }) {
   const { epoch, ts: date, network } = parts[0];
-  const live = page.group ? `/?pool=${page.group}` : '/';
+  // (an owner with several programs has a page of its own in the live map)
+  const live = page.group || page.entity ? `/?pool=${page.group || page.entity}` : '/';
   const path = `/stakers/${page.slug}/`;
   const byVote = new Map();
   parts.forEach((p) => p.validators.forEach(([vote, name, active, activating, deactivating, was]) => {

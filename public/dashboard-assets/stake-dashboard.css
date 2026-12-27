@@ -13646,3 +13646,215 @@ body.dark-theme-body #stake-pool-dashboard .cv-map-scroll .cv-map[data-season="a
         transition: none;
     }
 }
+
+/* ============================================================
+   OWNERS (v3.15.0): one card, one row, one page for an owner with
+   several programs; the programs are the parts inside, in full
+   colours, because each has stake accounts of its own.
+   ============================================================ */
+#stake-pool-dashboard .cv-ow,
+#stake-pool-dashboard .cv-st-row.is-part {
+    --c: var(--header-color);
+}
+#stake-pool-dashboard .cv-ow .p1,
+#stake-pool-dashboard .cv-st-row.is-part.p1 { --c: #63c2b3; }
+#stake-pool-dashboard .cv-ow .p2,
+#stake-pool-dashboard .cv-st-row.is-part.p2 { --c: #e2a63b; }
+#stake-pool-dashboard .cv-ow .p3,
+#stake-pool-dashboard .cv-st-row.is-part.p3 { --c: #8a6fd1; }
+#stake-pool-dashboard .cv-ow {
+    padding: 10px 12px 9px;
+    border-radius: 12px;
+    background: var(--chart-bg-color);
+}
+#stake-pool-dashboard .cv-ow-bar {
+    display: flex;
+    gap: 2px;
+    height: 9px;
+    margin-bottom: 8px;
+    border-radius: 999px;
+    overflow: hidden;
+}
+#stake-pool-dashboard .cv-ow-bar i {
+    min-width: 4px;
+    background: var(--c);
+}
+#stake-pool-dashboard .cv-ow-keys {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 3px 14px;
+}
+#stake-pool-dashboard .cv-ow-keys a {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 5px;
+    font-size: 12.5px;
+    line-height: 1.5;
+    color: var(--secondary-text-color);
+    text-decoration: none;
+}
+#stake-pool-dashboard .cv-ow-keys a b {
+    color: var(--text-color);
+}
+#stake-pool-dashboard .cv-ow-keys a i {
+    flex: none;
+    width: 9px;
+    height: 9px;
+    border-radius: 3px;
+    background: var(--c);
+}
+#stake-pool-dashboard .cv-ow-keys a:hover,
+#stake-pool-dashboard .cv-ow-keys a:focus-visible {
+    color: var(--header-color);
+    text-decoration: underline;
+}
+/* The table: a button unfolds the programs under the row of the owner. */
+#stake-pool-dashboard .cv-ow-fold {
+    align-self: flex-start;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    margin-top: 2px;
+    padding: 1px 9px;
+    border: 1px solid var(--border-color);
+    border-radius: 999px;
+    background: none;
+    color: var(--header-color);
+    font-family: inherit;
+    font-size: 11.5px;
+    font-weight: 600;
+    line-height: 1.6;
+    white-space: nowrap;
+    cursor: pointer;
+}
+#stake-pool-dashboard .cv-ow-fold i {
+    font-size: 9px;
+}
+#stake-pool-dashboard .cv-ow-fold:hover {
+    border-color: var(--header-color);
+}
+#stake-pool-dashboard .cv-st-row.is-part > .cv-st-source {
+    padding-left: 26px;
+    box-shadow: inset 4px 0 0 var(--c);
+}
+#stake-pool-dashboard .cv-st-row.is-part .cv-st-bar i {
+    background: var(--c);
+}
+/* The page: the programs above the charts; the line and the count of the
+   owner as a whole would say the same twice. */
+#stake-pool-dashboard #pool-detail-view.is-owner .pool-chart-block:has(#pool-stake-history-chart),
+#stake-pool-dashboard #pool-detail-view.is-owner .pool-chart-block:has(#pool-validators-history-chart) {
+    display: none;
+}
+#stake-pool-dashboard .cv-pw.is-owner .cv-pw-bar a {
+    flex: 1 1 0;
+    min-width: 12px;
+    border-radius: 4px;
+    background: var(--c);
+    transition: opacity 0.16s ease;
+}
+#stake-pool-dashboard .cv-pw.is-owner .cv-pw-bar a:first-child {
+    border-radius: 13px 4px 4px 13px;
+}
+#stake-pool-dashboard .cv-pw.is-owner .cv-pw-bar a:last-child {
+    border-radius: 4px 13px 13px 4px;
+}
+#stake-pool-dashboard .cv-pw.is-owner a.cv-pw-key {
+    text-decoration: none;
+}
+#stake-pool-dashboard .cv-pw.is-owner .cv-ly-box {
+    margin-top: 16px;
+}
+#stake-pool-dashboard .cv-pw.is-owner .cv-ly-legend {
+    display: none;
+}
+#stake-pool-dashboard a.cv-ow-tag {
+    color: var(--header-color);
+    text-decoration: none;
+}
+#stake-pool-dashboard a.cv-ow-tag:hover {
+    text-decoration: underline;
+}
+/* The stake of a row by program: a thin line at the foot of its cell. */
+#stake-pool-dashboard .cv-vrow-in {
+    position: relative;
+}
+#stake-pool-dashboard .cv-vrow-parts {
+    position: absolute;
+    right: 10px;
+    bottom: 6px;
+    left: 10px;
+    display: flex;
+    gap: 2px;
+    height: 4px;
+    border-radius: 999px;
+    overflow: hidden;
+}
+#stake-pool-dashboard .cv-vrow-parts i {
+    min-width: 3px;
+    background: var(--c, var(--header-color));
+}
+#stake-pool-dashboard .cv-vrow-parts .p1 { --c: #63c2b3; }
+#stake-pool-dashboard .cv-vrow-parts .p2 { --c: #e2a63b; }
+#stake-pool-dashboard .cv-vrow-parts .p3 { --c: #8a6fd1; }
+/* The page of a validator: an owner as one row, one card, one bubble. */
+#stake-pool-dashboard .cv-st-bar.has-parts {
+    display: flex;
+    gap: 1px;
+}
+#stake-pool-dashboard .cv-st-bar.has-parts i {
+    flex: none;
+    border-radius: 0;
+}
+#stake-pool-dashboard .cv-st-bar.has-parts .p1 { background: #63c2b3; }
+#stake-pool-dashboard .cv-st-bar.has-parts .p2 { background: #e2a63b; }
+#stake-pool-dashboard .cv-st-bar.has-parts .p3 { background: #8a6fd1; }
+#stake-pool-dashboard .cv-vd-src-sub .cv-ow-fold,
+#stake-pool-dashboard .cv-vd-src-text > .cv-ow-fold {
+    margin-top: 0;
+}
+#stake-pool-dashboard .cv-src-card .cv-ow {
+    margin-top: 0;
+}
+#stake-pool-dashboard .cv-bub.has-rim > .cv-bub-face {
+    position: relative;
+    z-index: 1;
+}
+#stake-pool-dashboard .cv-bub.has-rim::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    background: var(--ring);
+    -webkit-mask: radial-gradient(closest-side, transparent calc(100% - max(4px, var(--d, 60px) * .034)), #000 calc(100% - max(4px, var(--d, 60px) * .034) + .5px));
+    mask: radial-gradient(closest-side, transparent calc(100% - max(4px, var(--d, 60px) * .034)), #000 calc(100% - max(4px, var(--d, 60px) * .034) + .5px));
+    pointer-events: none;
+}
+@media (max-width: 768px) {
+    #stake-pool-dashboard .cv-st-row.is-part > .cv-st-source {
+        padding-left: 13px;
+    }
+    #stake-pool-dashboard .cv-st-row.is-part .cv-st-source .cv-flow-logo {
+        width: 23px;
+        height: 23px;
+    }
+    #stake-pool-dashboard .cv-st-row.is-part .cv-vd-src-name {
+        font-size: 12px;
+        overflow-wrap: normal;
+        word-break: normal;
+    }
+}
+@media (max-width: 380px) {
+    #stake-pool-dashboard .cv-st-row.is-part > .cv-st-source {
+        gap: 5px;
+        padding-left: 8px;
+    }
+    #stake-pool-dashboard .cv-st-row.is-part .cv-st-source .cv-flow-logo {
+        width: 20px;
+        height: 20px;
+    }
+    #stake-pool-dashboard .cv-st-row.is-part .cv-st-source .cv-vd-src-text .cv-vd-src-name {
+        font-size: 11px;
+        letter-spacing: -.1px;
+    }
+}
