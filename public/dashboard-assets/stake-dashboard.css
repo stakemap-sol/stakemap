@@ -12919,3 +12919,41 @@ body.dark-theme-body #stake-pool-dashboard .cv-map-scroll .cv-map[data-season="a
         grid-template-columns: 20px minmax(0, 1fr) 100px 100px 84px;
     }
 }
+/* On a narrow window the list of results is as wide as the whole row, so the
+   cross goes with the field and not with the row; the hint "/" steps aside. */
+@media (max-width: 560px) {
+    #stake-pool-dashboard .cv-find {
+        display: flex;
+        align-items: center;
+    }
+    #stake-pool-dashboard .cv-find-input {
+        flex: 1 1 0;
+        min-width: 0;
+    }
+    #stake-pool-dashboard .cv-find-clear {
+        position: static;
+        flex: none;
+        margin: 0 4px 0 -38px;
+        transform: none;
+    }
+    #stake-pool-dashboard .cv-find-key {
+        display: none;
+    }
+}
+@media (max-width: 352px) {
+    #stake-pool-dashboard .cv-net-charts .chart-range-labels > span {
+        gap: 2px;
+    }
+    #stake-pool-dashboard .cv-net-charts .chart-range-labels > span > .value {
+        font-size: 12px;
+    }
+    #stake-pool-dashboard .cv-net-charts .chart-range-labels .cv-chart-ep {
+        padding: 0 4px;
+    }
+}
+@media (max-width: 330px) {
+    #stake-pool-dashboard .cv-net-charts .chart-range-labels .cv-chart-ep {
+        padding: 0 2px;
+        border-color: transparent;
+    }
+}
