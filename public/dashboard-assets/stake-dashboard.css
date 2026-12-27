@@ -1,5 +1,5 @@
     .sofzp-dashboard-section {
-        --bg-color: #f8f9fa; --card-bg: #ffffff; --text-color: #212529; --secondary-text-color: #6c757d;
+        --bg-color: #f8f9fa; --card-bg: #ffffff; --text-color: #212529; --secondary-text-color: #59626b;
         --header-color: #007bff; --border-color: #dee2e6; --shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
         --sparkline-color: #007bff; --sparkline-gradient-start: rgba(0, 123, 255, 0.3); --sparkline-gradient-end: rgba(0, 123, 255, 0);
         --chart-bg-color: rgba(0, 86, 179, 0.04);
@@ -154,7 +154,7 @@
     .total-stake-item .icon { font-size: 26px; line-height: 1; color: var(--header-color); }
     .total-stake-item .stake-info .value { font-size: 20px; font-weight: 700; }
     .total-stake-item .stake-info .label { font-size: 13px; color: var(--secondary-text-color); }
-    #total-stake-icon { color: #9945FF; } #total-validators-icon { color: #0d6efd; } #activating-stake-icon { color: var(--cv-in, #28a745); } #deactivating-stake-icon { color: #dc3545; }
+    #total-stake-icon { color: #9945FF; } #total-validators-icon { color: #0d6efd; } #activating-stake-icon { color: var(--cv-in, #28a745); } #deactivating-stake-icon { color: var(--cv-out, #dc3545); }
 
 	@media (max-width: 560px) { .total-stake-grid { grid-template-columns: 1fr; } }
 
@@ -442,7 +442,7 @@
     .breakdown-item .label { display: flex; align-items: center; gap: 8px; }
     .breakdown-item .value { font-weight: 500; }
     .breakdown-item .icon-activating { color: var(--cv-in, #28a745); }
-    .breakdown-item .icon-deactivating { color: #dc3545; }
+    .breakdown-item .icon-deactivating { color: var(--cv-out, #dc3545); }
     .breakdown-item .icon-total-validators { color: #8a63d2; }
     .pool-details{ font-size:14px; color:var(--secondary-text-color); margin-top:0; }
     .pool-details p { margin: 0 0 10px 0; }
@@ -898,8 +898,8 @@
 .stake-stat.active i { color: #9945FF; }
 .stake-stat.activating { color: var(--cv-in, #28a745); }
 .stake-stat.activating i { color: var(--cv-in, #28a745); }
-.stake-stat.deactivating { color: #dc3545; }
-.stake-stat.deactivating i { color: #dc3545; }
+.stake-stat.deactivating { color: var(--cv-out, #dc3545); }
+.stake-stat.deactivating i { color: var(--cv-out, #dc3545); }
 
 .validator-pools {
     display: flex;
@@ -1067,7 +1067,7 @@ body.dark-theme-body .pool-tooltip-stat .label {
 
 .pool-tooltip-stat.active .label i { color: #9945FF; }
 .pool-tooltip-stat.activating .label i { color: var(--cv-in, #28a745); }
-.pool-tooltip-stat.deactivating .label i { color: #dc3545; }
+.pool-tooltip-stat.deactivating .label i { color: var(--cv-out, #dc3545); }
 
 /* No results message */
 .validators-no-results {
@@ -1815,7 +1815,7 @@ body:not(.dark-theme) .pool-epoch-loader {
 }
 
 #stake-pool-dashboard .pool-metric-icon.deactivating {
-	color: #dc3545 !important;
+	color: var(--cv-out, #dc3545) !important;
 }
 
 #stake-pool-dashboard .pool-metric-info {
@@ -1837,7 +1837,7 @@ body:not(.dark-theme) .pool-epoch-loader {
 }
 
 #stake-pool-dashboard .pool-metric-value.negative {
-	color: #dc3545 !important;
+	color: var(--cv-out, #dc3545) !important;
 }
 
 #stake-pool-dashboard .pool-metric-label {
@@ -2488,7 +2488,7 @@ body:not(.dark-theme) .pool-epoch-loader {
 }
 
 .pv-arrow-down {
-	color: #dc3545;
+	color: var(--cv-out, #dc3545);
 }
 
 /* Trend icons (fa-arrow-trend-up/down) */
@@ -2502,7 +2502,7 @@ body:not(.dark-theme) .pool-epoch-loader {
 }
 
 .pv-trend-down {
-	color: #dc3545;
+	color: var(--cv-out, #dc3545);
 }
 
 .pv-value-row .pv-icon {
@@ -2557,7 +2557,7 @@ body:not(.dark-theme) .pool-epoch-loader {
 }
 
 .pv-value.pv-negative {
-	color: #dc3545;
+	color: var(--cv-out, #dc3545);
 }
 
 /* Mobile responsiveness for validators list */
@@ -3069,7 +3069,7 @@ select#pool-epoch-select option {
 }
 #stake-pool-dashboard .is-copy-failed .cv-copy-icon {
     opacity: 1;
-    color: #dc3545;
+    color: var(--cv-out, #dc3545);
 }
 @media (hover: none) {
     #stake-pool-dashboard .cv-copy-icon {
@@ -3102,7 +3102,7 @@ select#pool-epoch-select option {
     font-size: 10px;
     font-weight: 600;
     letter-spacing: 0.02em;
-    opacity: 0.7;
+    opacity: 0.9;
 }
 
 /* Meta chips: [delinquent] [commission | MEV] [client version]. */
@@ -3190,7 +3190,7 @@ body:not(.dark-theme-body) #stake-pool-dashboard .cv-client-mark.inv-light img {
 #stake-pool-dashboard .cv-chip-delinquent {
     border-color: rgba(220, 53, 69, 0.45);
     background: rgba(220, 53, 69, 0.08);
-    color: #dc3545;
+    color: var(--cv-out, #dc3545);
 }
 #stake-pool-dashboard .cv-chip-delinquent .cv-seg {
     gap: 5px;
@@ -3237,7 +3237,7 @@ body:not(.dark-theme-body) #stake-pool-dashboard .cv-client-mark.inv-light img {
     color: var(--cv-in, #28a745) !important;
 }
 #stake-pool-dashboard .pool-badge-wrapper.is-exiting .pool-badge-stake {
-    color: #dc3545 !important;
+    color: var(--cv-out, #dc3545) !important;
 }
 
 /* Desktop and tablet: the name column is as wide as the keys line plus a
@@ -3363,7 +3363,7 @@ body:not(.dark-theme-body) #stake-pool-dashboard .cv-client-mark.inv-light img {
     color: var(--cv-in, #28a745);
 }
 .cv-flow-val.is-down {
-    color: #dc3545;
+    color: var(--cv-out, #dc3545);
 }
 .cv-flow-more {
     padding-top: 4px;
@@ -3451,7 +3451,7 @@ body.dark-theme-body .cv-subheader {
     height: 26px;
 }
 .cv-flow-logo.is-icon {
-    color: #6c757d;
+    color: var(--secondary-text-color);
     font-size: 12px;
 }
 body.dark-theme-body .cv-flow-logo.is-icon {
@@ -3470,7 +3470,7 @@ body.dark-theme-body .cv-flow-logo.is-icon {
     font-weight: 700;
     letter-spacing: 0.08em;
     text-transform: uppercase;
-    color: #6c757d;
+    color: var(--secondary-text-color);
 }
 .cv-subheader-kind[hidden] {
     display: none;
@@ -3550,7 +3550,7 @@ body.dark-theme-body .cv-subheader-title {
     border: 0;
     border-radius: 8px;
     background: transparent;
-    color: #6c757d;
+    color: var(--secondary-text-color);
     font-size: 12px;
     cursor: pointer;
     -webkit-tap-highlight-color: transparent;
@@ -3579,7 +3579,7 @@ body.dark-theme-body .cv-ep-btn {
     background: rgba(40, 167, 69, 0.14);
 }
 .cv-ep-num.is-past {
-    color: #b45309;
+    color: #a34a07;
     background: rgba(245, 158, 11, 0.18);
 }
 body.dark-theme-body .cv-ep-num.is-past {
@@ -3635,7 +3635,7 @@ body.dark-theme-body .cv-ep-num.is-past {
     display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px;
     font-size: 12px; font-weight: 600; white-space: nowrap;
 }
-#stake-pool-dashboard .cv-vd-badge.is-inactive { color: #dc3545; background: rgba(220, 53, 69, 0.12); border: 1px solid rgba(220, 53, 69, 0.35); }
+#stake-pool-dashboard .cv-vd-badge.is-inactive { color: var(--cv-out, #dc3545); background: rgba(220, 53, 69, 0.12); border: 1px solid rgba(220, 53, 69, 0.35); }
 #stake-pool-dashboard .cv-vd-badge.is-new { color: var(--cv-in, #28a745); background: rgba(40, 167, 69, 0.12); border: 1px solid rgba(40, 167, 69, 0.35); }
 #stake-pool-dashboard .cv-vd-keys { display: flex; flex-wrap: wrap; gap: 6px 8px; }
 #stake-pool-dashboard .cv-vd-then { display: flex; flex-wrap: wrap; gap: 6px 10px; }
@@ -3657,7 +3657,7 @@ body.dark-theme-body #stake-pool-dashboard .cv-vd-asof { border-color: #5c4a10; 
 #stake-pool-dashboard .cv-vd-nodata { font-size: 12px; font-style: italic; color: var(--secondary-text-color); }
 #stake-pool-dashboard .pool-metrics-grid.cv-vd-metrics { grid-template-columns: repeat(3, 1fr) !important; }
 #stake-pool-dashboard .cv-vd-now { font-size: 12px; font-weight: 500; color: var(--secondary-text-color); white-space: nowrap; }
-#stake-pool-dashboard .cv-vd-of { margin-left: 4px; font-size: 12px; font-weight: 400; opacity: 0.6; }
+#stake-pool-dashboard .cv-vd-of { margin-left: 4px; font-size: 12px; font-weight: 400; opacity: 0.7; }
 
 /* Charts */
 #stake-pool-dashboard #validator-detail-view .chart-no-data { min-height: 96px; }
@@ -3691,7 +3691,7 @@ body.dark-theme-body #stake-pool-dashboard .cv-vd-asof { border-color: #5c4a10; 
 #stake-pool-dashboard .cv-vd-src-cat { font-size: 11px; color: var(--secondary-text-color); }
 #stake-pool-dashboard .cv-vd-muted { color: var(--secondary-text-color); }
 #stake-pool-dashboard .cv-vd-pos { color: var(--cv-in, #28a745); }
-#stake-pool-dashboard .cv-vd-neg { color: #dc3545; }
+#stake-pool-dashboard .cv-vd-neg { color: var(--cv-out, #dc3545); }
 #stake-pool-dashboard .cv-vd-changes-list { display: flex; flex-direction: column; margin-top: 14px; }
 #stake-pool-dashboard .cv-vd-change {
     display: grid; grid-template-columns: 110px 130px minmax(0, 1fr); align-items: center; gap: 10px;
@@ -3794,7 +3794,7 @@ body.dark-theme-body #stake-pool-dashboard .cv-vd-asof { border-color: #5c4a10; 
 #stake-pool-dashboard .validators-no-results.cv-no-active { padding: 22px 16px 4px; }
 #stake-pool-dashboard .cv-inactive-block { margin-top: 18px; padding: 12px; border: 1px dashed var(--border-color); border-radius: 14px; }
 #stake-pool-dashboard .cv-inactive-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 8px; margin: 2px 4px 10px; font-size: 15px; font-weight: 700; color: var(--text-color); }
-#stake-pool-dashboard .cv-inactive-head i { font-size: 13px; color: #dc3545; }
+#stake-pool-dashboard .cv-inactive-head i { font-size: 13px; color: var(--cv-out, #dc3545); }
 #stake-pool-dashboard .cv-inactive-head span { font-size: 12px; font-weight: 400; color: var(--secondary-text-color); }
 #stake-pool-dashboard .cv-inactive-row {
     display: grid; grid-template-columns: 40px minmax(0, 1fr) auto auto; align-items: center; gap: 12px; padding: 8px 10px;
@@ -3809,7 +3809,7 @@ body.dark-theme-body #stake-pool-dashboard .cv-vd-asof { border-color: #5c4a10; 
 }
 #stake-pool-dashboard .cv-inactive-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 #stake-pool-dashboard .cv-inactive-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
-#stake-pool-dashboard .cv-inactive-meta { font-size: 12px; font-weight: 600; color: #dc3545; white-space: nowrap; }
+#stake-pool-dashboard .cv-inactive-meta { font-size: 12px; font-weight: 600; color: var(--cv-out, #dc3545); white-space: nowrap; }
 #stake-pool-dashboard .cv-inactive-stake { font-size: 12px; color: var(--secondary-text-color); text-align: right; white-space: nowrap; }
 #stake-pool-dashboard .cv-inactive-more { margin: 8px 10px 2px; font-size: 12px; color: var(--secondary-text-color); }
 #stake-pool-dashboard .cv-chip-age i { margin-right: 4px; font-size: 10px; }
@@ -3928,7 +3928,8 @@ body.dark-theme-body .pool-tooltip.is-pinned { background-color: rgba(30, 30, 30
 /* Which pools to show (next to Table / Cards). */
 #stake-pool-dashboard .cv-vd-head-tools { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 10px; }
 #stake-pool-dashboard .cv-vd-count { margin-left: 6px; padding: 0 6px; border-radius: 999px; background: rgba(128, 128, 128, 0.22); font-size: 11px; font-weight: 600; }
-#stake-pool-dashboard .cv-vd-toggle button.active .cv-vd-count { background: rgba(255, 255, 255, 0.28); }
+#stake-pool-dashboard .cv-vd-toggle button.active .cv-vd-count { background: rgba(0, 0, 0, 0.18); }
+.dark-theme-body #stake-pool-dashboard .cv-vd-toggle button.active .cv-vd-count { background: rgba(255, 255, 255, 0.28); }
 #stake-pool-dashboard .cv-vd-kept { font-size: 12px; font-style: italic; color: var(--secondary-text-color); cursor: help; }
 /* Donut legend: pool logos next to the colour dots. */
 
@@ -3936,7 +3937,7 @@ body.dark-theme-body .pool-tooltip.is-pinned { background-color: rgba(30, 30, 30
 #stake-pool-dashboard .cv-gone-line { margin: 1px 0 2px; }
 #stake-pool-dashboard .cv-gone-badge {
     display: inline-flex; align-items: center; gap: 5px; padding: 1px 8px; border: 1px solid rgba(220, 53, 69, 0.35); border-radius: 999px;
-    background: rgba(220, 53, 69, 0.1); color: #dc3545; font-size: 11px; font-weight: 600;
+    background: rgba(220, 53, 69, 0.1); color: var(--cv-out, #dc3545); font-size: 11px; font-weight: 600;
 }
 #stake-pool-dashboard .stake-stat.active[data-cv-flow] { cursor: default; }
 /* Tooltip pieces (tooltips live in body, so no dashboard scope). */
@@ -4116,8 +4117,8 @@ body.dark-theme-body #stake-pool-dashboard { --iso-side: #93a8ab; }
    ============================================ */
 .sofzp-dashboard-section {
     --bg-color: #faf6ea; --card-bg: #ffffff; --border-color: #e7e0cc; --logo-bg: #f3efe2;
-    --header-color: #0c7c73;
-    --sparkline-color: #0c7c73; --sparkline-gradient-start: rgba(12, 124, 115, 0.28); --sparkline-gradient-end: rgba(12, 124, 115, 0);
+    --header-color: #0b756c;
+    --sparkline-color: #0b756c; --sparkline-gradient-start: rgba(12, 124, 115, 0.28); --sparkline-gradient-end: rgba(12, 124, 115, 0);
     --chart-bg-color: rgba(12, 124, 115, 0.05);
 }
 .sofzp-dashboard-section.dark-theme {
@@ -4320,14 +4321,14 @@ body.dark-theme-body #stake-pool-dashboard .cv-vd-toggle button.active {
 /* Support buttons of the Documentation tab: the brand teal in place of the
    bright one, on which white text was hard to read in the light theme. */
 .support-banner .support-links a {
-    background-color: #0c7c73 !important;
+    background-color: #0b756c !important;
 }
 .support-banner .support-links a:hover {
     background-color: #0a675f !important;
     box-shadow: 0 8px 18px rgba(12, 124, 115, 0.3);
 }
 .dark-theme .support-banner .support-links a {
-    background-color: #0f8f84 !important;
+    background-color: #0d7f75 !important;
 }
 .dark-theme .support-banner .support-links a:hover {
     background-color: #12a195 !important;
@@ -4467,7 +4468,7 @@ body.dark-theme-body .cv-ep-select {
     filter: brightness(0.95);
 }
 .cv-ep-num:focus-within {
-    outline: 2px solid #0c7c73;
+    outline: 2px solid #0b756c;
     outline-offset: 1px;
 }
 body.dark-theme-body .cv-ep-num:focus-within {
@@ -4476,7 +4477,7 @@ body.dark-theme-body .cv-ep-num:focus-within {
 .cv-ep-meta {
     margin-left: 6px;
     font-size: 12.5px;
-    color: #6c757d;
+    color: var(--secondary-text-color);
     white-space: nowrap;
     font-variant-numeric: tabular-nums;
     cursor: default;
@@ -4489,7 +4490,7 @@ body.dark-theme-body .cv-ep-meta {
 }
 .cv-ep-past {
     font-weight: 600;
-    color: #b45309;
+    color: #a34a07;
 }
 body.dark-theme-body .cv-ep-past {
     color: #f59e0b;
@@ -5291,7 +5292,7 @@ body.dark-theme-body #stake-pool-dashboard .cv-plot:has(> img[data-logo-iso][src
     color: var(--cv-in, #28a745);
 }
 #stake-pool-dashboard .cv-cell-text b.cv-vd-neg {
-    color: #dc3545;
+    color: var(--cv-out, #dc3545);
 }
 #stake-pool-dashboard .cv-cell-text small {
     overflow: hidden;
@@ -6953,7 +6954,7 @@ body.dark-theme-body #stake-pool-dashboard .validator-stake-stats .stake-stat {
     color: var(--cv-in, #28a745);
 }
 #stake-pool-dashboard .cv-bubble-chip.is-down b {
-    color: #dc3545;
+    color: var(--cv-out, #dc3545);
 }
 @media (max-width: 899px) {
     /* (the unit is left out here; the whole amount is in the tooltip) */
@@ -7288,7 +7289,7 @@ body.dark-theme-body #stake-pool-dashboard .cv-bub-val {
     border-top: 1px solid rgba(128, 128, 128, 0.3);
     font-size: 12.5px;
     font-weight: 600;
-    color: var(--header-color, #0c7c73);
+    color: var(--header-color, #0b756c);
     text-decoration: none;
 }
 body.dark-theme-body .pool-tooltip .cv-tip-go {
@@ -7754,11 +7755,11 @@ body.dark-theme-body #stake-pool-dashboard {
 }
 .cv-flow-val.is-up.is-soft {
     font-weight: 500;
-    color: #4d9562;
+    color: #35744a;
 }
 .cv-flow-val.is-down.is-soft {
     font-weight: 500;
-    color: #bd6870;
+    color: #a34f58;
 }
 body.dark-theme-body .cv-flow-val.is-up.is-soft {
     color: #86bd92;
@@ -7896,7 +7897,7 @@ body.dark-theme-body .cv-flow-val.is-down.is-soft {
 }
 #stake-pool-dashboard .cv-state.is-leaving,
 .pool-tooltip .cv-state.is-leaving {
-    color: #dc3545;
+    color: var(--cv-out, #dc3545);
     background: rgba(220, 53, 69, 0.08);
 }
 /* (in a tooltip the word opens a line that spells the state out) */
@@ -8170,11 +8171,11 @@ body.dark-theme-body .cv-flow-val.is-down.is-soft {
    and red of its tooltip row (the bright ones belong to stake that moves now). */
 #stake-pool-dashboard .cv-vd-pos.is-soft,
 #stake-pool-dashboard .cv-cell-text b.cv-vd-pos.is-soft {
-    color: #4d9562;
+    color: #35744a;
 }
 #stake-pool-dashboard .cv-vd-neg.is-soft,
 #stake-pool-dashboard .cv-cell-text b.cv-vd-neg.is-soft {
-    color: #bd6870;
+    color: #a34f58;
 }
 body.dark-theme-body #stake-pool-dashboard .cv-vd-pos.is-soft,
 body.dark-theme-body #stake-pool-dashboard .cv-cell-text b.cv-vd-pos.is-soft {
@@ -8378,12 +8379,17 @@ body.dark-theme-body #stake-pool-dashboard .cv-cell-text b.cv-vd-neg.is-soft {
    v3.2.1
    ========================================================================== */
 /* Stake that arrives, as text: on the light tiles the green needs to be
-   darker to be read as easily as the red next to it (4.6 : 1). */
+   darker to be read as easily as the red next to it. Both reach 4.5 : 1 on
+   every ground of the site, in the dark theme as well. */
 body {
-    --cv-in: #17803a;
+    --cv-in: #137333;
+    --cv-out: #c22333;
+    --cv-warn: #8a5200;
 }
 body.dark-theme-body {
-    --cv-in: #28a745;
+    --cv-in: #34b655;
+    --cv-out: #f26d78;
+    --cv-warn: #f7b955;
 }
 /* The four stat cards of the main page: where a card is too narrow for a
    number with its decimals the short number stands, as on phones (the whole
@@ -9486,7 +9492,7 @@ body.dark-theme-body #stake-pool-dashboard .cv-find-panel {
     --tl: var(--cv-in);
 }
 #stake-pool-dashboard .cv-tl-row.is-out {
-    --tl: #dc3545;
+    --tl: var(--cv-out);
 }
 #stake-pool-dashboard .cv-tl-row.is-same {
     --tl: var(--header-color);
@@ -9762,7 +9768,7 @@ body.dark-theme-body #stake-pool-dashboard .cv-find-panel {
     white-space: nowrap;
 }
 #stake-pool-dashboard .cv-mv-epoch .cv-mv-net.cv-vd-pos { color: var(--cv-in); }
-#stake-pool-dashboard .cv-mv-epoch .cv-mv-net.cv-vd-neg { color: #dc3545; }
+#stake-pool-dashboard .cv-mv-epoch .cv-mv-net.cv-vd-neg { color: var(--cv-out, #dc3545); }
 #stake-pool-dashboard .cv-tl-row.is-mv {
     grid-template-columns: 30px 40px minmax(0, 1fr) auto 128px;
 }
@@ -9922,7 +9928,7 @@ body.dark-theme-body #stake-pool-dashboard .cv-find-panel {
     transition: border-color 0.18s ease;
 }
 #stake-pool-dashboard .cv-ahead.is-no {
-    --pg: #dc3545;
+    --pg: var(--cv-out);
     border-color: color-mix(in srgb, #dc3545 45%, var(--border-color));
 }
 #stake-pool-dashboard .cv-ahead:hover,
@@ -10023,7 +10029,7 @@ body.dark-theme-body #stake-pool-dashboard .cv-find-panel {
     --pg: var(--cv-in);
 }
 #stake-pool-dashboard .cv-pg-pill.is-bad {
-    --pg: #dc3545;
+    --pg: var(--cv-out);
 }
 #stake-pool-dashboard .cv-pg-sum {
     display: flex;
@@ -10041,7 +10047,7 @@ body.dark-theme-body #stake-pool-dashboard .cv-find-panel {
     color: var(--secondary-text-color);
 }
 #stake-pool-dashboard .cv-pg-why {
-    color: #dc3545;
+    color: var(--cv-out, #dc3545);
 }
 /* shares: full colour = on the chain, hatched = a plan */
 #stake-pool-dashboard .cv-pg-bar {
@@ -10093,7 +10099,7 @@ body.dark-theme-body #stake-pool-dashboard .cv-find-panel {
     background: color-mix(in srgb, var(--pg) 9%, var(--card-bg));
 }
 #stake-pool-dashboard .cv-pg-expect.is-down {
-    --pg: #dc3545;
+    --pg: var(--cv-out);
 }
 #stake-pool-dashboard .cv-pg-expect.is-cond {
     border-style: dashed;
@@ -10127,7 +10133,7 @@ body.dark-theme-body #stake-pool-dashboard .cv-find-panel {
     background: var(--chart-bg-color);
 }
 #stake-pool-dashboard .cv-pg-total.is-down {
-    --pg: #dc3545;
+    --pg: var(--cv-out);
 }
 #stake-pool-dashboard .cv-pg-total .then {
     display: flex;
@@ -10201,7 +10207,7 @@ body.dark-theme-body #stake-pool-dashboard .cv-find-panel {
     color: var(--cv-in);
 }
 #stake-pool-dashboard .cv-pg-places .is-down b {
-    color: #dc3545;
+    color: var(--cv-out, #dc3545);
 }
 #stake-pool-dashboard .cv-pg-places .is-next {
     background: var(--chart-bg-color);
@@ -10222,7 +10228,7 @@ body.dark-theme-body #stake-pool-dashboard .cv-find-panel {
     gap: 10px;
 }
 #stake-pool-dashboard .cv-pg-rule.is-no {
-    --pg: #dc3545;
+    --pg: var(--cv-out);
 }
 /* the places of a pool: seats in full colour, the rest behind the line, a pin where the validator stands */
 #stake-pool-dashboard .cv-pg-ladder {
@@ -10230,7 +10236,7 @@ body.dark-theme-body #stake-pool-dashboard .cv-find-panel {
     padding-top: 12px;
 }
 #stake-pool-dashboard .cv-pg-ladder.is-no {
-    --pg: #dc3545;
+    --pg: var(--cv-out);
 }
 #stake-pool-dashboard .cv-pg-rail {
     position: relative;
@@ -10333,7 +10339,7 @@ body.dark-theme-body #stake-pool-dashboard .cv-find-panel {
 }
 #stake-pool-dashboard .cv-pg-checks li.no .fas,
 #stake-pool-dashboard .cv-pg-checks li.no b {
-    color: #dc3545;
+    color: var(--cv-out, #dc3545);
 }
 #stake-pool-dashboard .cv-pg-checks li.near .fas {
     color: #d08a00;
@@ -10482,7 +10488,7 @@ body.dark-theme-body #stake-pool-dashboard .cv-pg-checks li em {
     text-decoration: none;
 }
 #stake-pool-dashboard .cv-pa-row.is-no {
-    --pg: #dc3545;
+    --pg: var(--cv-out);
 }
 #stake-pool-dashboard .cv-pa-list.is-plain .cv-pa-row {
     grid-template-columns: 20px minmax(0, 1fr) 140px 110px 160px;
@@ -10523,7 +10529,7 @@ body.dark-theme-body #stake-pool-dashboard .cv-pg-checks li em {
     color: var(--cv-in);
 }
 #stake-pool-dashboard .cv-pa-row .no small.down {
-    color: #dc3545;
+    color: var(--cv-out, #dc3545);
 }
 /* those that are left out: the reasons take the middle */
 #stake-pool-dashboard .cv-pa-list .cv-pa-row.is-why {
@@ -11861,7 +11867,7 @@ body.dark-theme-body #stake-pool-dashboard .cv-map-scroll .cv-map[data-season="a
     gap: 14px;
 }
 #stake-pool-dashboard .cv-wy-cols section {
-    --tl: #dc3545;
+    --tl: var(--cv-out);
     min-width: 0;
     padding: 12px 14px 10px;
     border-radius: 14px;
@@ -11959,7 +11965,7 @@ body.dark-theme-body #stake-pool-dashboard .cv-map-scroll .cv-map[data-season="a
     padding: 2px 0 8px;
 }
 #stake-pool-dashboard .cv-wy-chips button {
-    --tl: #dc3545;
+    --tl: var(--cv-out);
     padding: 4px 11px 4px 5px;
     border: 0;
     border-radius: 14px;
@@ -13009,11 +13015,11 @@ body.dark-theme-body #stake-pool-dashboard .cv-share-row > a:hover {
     color: var(--text-color);
 }
 #stake-pool-dashboard .cv-strip .is-in { fill: var(--cv-in); color: var(--cv-in); }
-#stake-pool-dashboard .cv-strip .is-out { fill: #dc3545; color: #dc3545; }
+#stake-pool-dashboard .cv-strip .is-out { fill: #dc3545; color: var(--cv-out, #dc3545); }
 #stake-pool-dashboard .cv-strip-head small b.is-in,
 #stake-pool-dashboard .cv-ly-tip .cv-flow-val.is-in { color: var(--cv-in); }
 #stake-pool-dashboard .cv-strip-head small b.is-out,
-#stake-pool-dashboard .cv-ly-tip .cv-flow-val.is-out { color: #dc3545; }
+#stake-pool-dashboard .cv-ly-tip .cv-flow-val.is-out { color: var(--cv-out, #dc3545); }
 #stake-pool-dashboard .cv-strip > svg {
     display: block;
     width: 100%;
@@ -13138,7 +13144,7 @@ body.dark-theme-body #stake-pool-dashboard .cv-share-row > a:hover {
     color: var(--text-color);
 }
 #stake-pool-dashboard .cv-pg-later b.no {
-    color: #dc3545;
+    color: var(--cv-out, #dc3545);
 }
 #stake-pool-dashboard .cv-pa-later {
     margin-top: 16px;
