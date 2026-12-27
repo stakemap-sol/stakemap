@@ -5,7 +5,7 @@ document.addEventListener('DOMContentLoaded', function () {
     // Dashboard release version, shown in the info line. The wrapper page
     // (src/pages/index.astro) parses this exact
     // line at build time for the JSON-LD softwareVersion: keep the format.
-    const DASHBOARD_VERSION = '3.7.0';
+    const DASHBOARD_VERSION = '3.8.0';
     const FALLBACK_JSON_URL = 'https://raw.githubusercontent.com/stakemap-sol/Solana-Stake-Pools-Research/main/stakepool-data/mainnet-beta/820/mainnet-beta-4.json';
     const MANIFEST_URL = 'https://raw.githubusercontent.com/stakemap-sol/Solana-Stake-Pools-Research/main/stakepool-data/mainnet-beta/manifest.json';
     // Phase 3: R2 live data endpoints. The manifest may carry live_data_url and
@@ -3252,8 +3252,10 @@ document.addEventListener('DOMContentLoaded', function () {
     // tile; a pool of the registry without stake in the epoch waits behind
     // one line at the end. The same list as a table is one click away and the
     // choice is kept.
-    const POOLS_VIEWS = ['cards', 'table'];
-    let poolsView = POOLS_VIEWS.indexOf(safeStorage.getItem('poolsView')) >= 0 ? safeStorage.getItem('poolsView') : 'cards';
+    const POOLS_VIEWS = ['cards', 'table', 'map'];
+    // (an address can ask for a view: /?view=map)
+    const poolsViewAsked = new URLSearchParams(window.location.search).get('view');
+    let poolsView = [poolsViewAsked, safeStorage.getItem('poolsView')].find(v => POOLS_VIEWS.indexOf(v) >= 0) || 'cards';
     const SMALL_POOL_SOL = 1000;
     const DECK_ROWS = 2;            // rows of a page when the cards are sorted by a measure
     let poolsLast = null;           // what the list on screen was made of
@@ -3575,6 +3577,126 @@ document.addEventListener('DOMContentLoaded', function () {
             rows + '</div>' + scrollArrowsHtml('x') + '</div>';
     }
 
+    // ---------- the map (v3.8.0): a third view of the same list ----------
+    // Islands are categories, plots are pools. A picture of 1536 x 1024, one
+    // for every season and all with the same plots, lies under the logos. A
+    // pool takes a plot of its island by its stake, the largest plot first;
+    // how many found none stands on the sign of the island, which opens the
+    // category as cards. The land under the clouds is the stake without a
+    // known owner. The season is the one of the epoch on the page.
+    const MAP_W = 1536;
+    const MAP_H = 1024;
+    // sign: where the name of the island stands (middle of its lower edge);
+    // plots: middle of the top face and width of the tile.
+    const MAP_ISLANDS = {
+        DELEGATION_PROGRAMS: { sign: [332, 180], plots: [[332, 284, 226], [233, 392, 110], [198, 331, 80], [348, 429, 72], [446, 366, 62]] },
+        PERFORMANCE_POOLS: { sign: [608, 60], plots: [[608, 134, 148], [668, 211, 80], [569, 234, 64]] },
+        PRIVATE_STAKEPOOLS: { sign: [1256, 160], plots: [[1340, 345, 108], [1264, 285, 86], [1191, 328, 66], [1156, 288, 48], [1246, 365, 44], [1195, 253, 42], [1321, 253, 42], [1362, 280, 40], [1262, 231, 38]] },
+        PAID_STAKEPOOLS: { sign: [172, 642], plots: [[181, 527, 106]] },
+        DEX_POOL: { sign: [388, 528], plots: [[389, 612, 150], [453, 694, 88], [321, 693, 84]] },
+        MINOR_POOLS: { sign: [600, 640], plots: [[599, 662, 34]] },
+        OWN_STAKES: { sign: [442, 798], plots: [[442, 841, 78], [484, 890, 30]] },
+        CEX_POOL: { sign: [718, 712], plots: [[719, 772, 148], [793, 843, 80], [621, 821, 62], [679, 864, 58]] },
+        COMMUNITY_POOLS: { sign: [1096, 666], plots: [[1190, 804, 112], [1037, 817, 88], [1101, 757, 76], [1165, 719, 70], [1040, 714, 70], [977, 765, 68]] },
+        BIG_OLD_LOCK_STAKES: { sign: [1262, 456], plots: [[1261, 519, 150], [1344, 603, 88]] },
+        OTHER: { sign: [812, 384], plots: [[812, 478, 200]] }
+    };
+    const MAP_SEASONS = [['winter', 'fa-snowflake'], ['spring', 'fa-seedling'], ['summer', 'fa-sun'], ['autumn', 'fa-leaf']];
+    let mapSeason = null;           // chosen by the visitor; without it the epoch decides
+    function mapSeasonOf(epoch) {
+        const ts = Date.parse((((epochMap && epochMap.get(Number(epoch))) || {}).metadata || {}).timestamp_utc);
+        const month = (isFinite(ts) ? new Date(ts) : new Date()).getUTCMonth();
+        return ['winter', 'spring', 'summer', 'autumn'][Math.floor(((month + 1) % 12) / 3)];
+    }
+    // The name on a plot: without the words that every pool has.
+    const mapName = g => (poolTitle(g).replace(/^Solana Foundation (?=\S)/, '').replace(/ (liquid staking|stake ?pool|staked sol|wrapped sol|staked|delegation program|delegation pool|performance pool|discretionary stake|stake|pool)$/i, '') || poolTitle(g));
+    function poolsMapHtml(p) {
+        const dark = document.body.classList.contains('dark-theme-body');
+        const season = mapSeason || mapSeasonOf(p.epoch);
+        const x = v => (v / MAP_W * 100).toFixed(3) + '%';
+        const y = v => (v / MAP_H * 100).toFixed(3) + '%';
+        const plot = (g, [cx, cy, w]) => {
+            const sum = cardSol(lamportsToSol(g.total_active_lamports)).text;
+            const n = g.active_validator_count;
+            const img = g.name === 'OTHER' ? otherIsoImg(256)
+                : '<img src="' + escapeHtml(resolveLogoUrlSync((g.definition || {}).image || '', dark, 256)) + '" data-logo-default="' + escapeHtml((g.definition || {}).image || '') + '" data-logo-iso="256" alt="" decoding="async">';
+            // (the middle of the top face stands at 0.5325 of the width of a plot below its top)
+            return '<a class="cv-map-plot cv-plot' + (w < 66 ? ' is-small' : '') + '" data-at="' + [cx, cy, w].join(' ') + '" data-cv-nav href="' + escapeHtml(poolHref(g.name, p.epoch)) + '" style="left:' + x(cx - w / 2) + ';top:' + y(cy - 0.5325 * w) + ';--w:' + (w / MAP_W * 100).toFixed(3) + 'cqw"' +
+                ' data-cv-tip="' + escapeHtml(poolTitle(g) + '\n' + sum + ' SOL, ' + formatNumber(n) + (n === 1 ? ' validator' : ' validators')) + '" aria-label="' + escapeHtml(poolTitle(g) + ', ' + sum + ' SOL') + '">' + img +
+                // (the sign says it for the land under the clouds; a tiny plot has a tooltip)
+                (g.name !== 'OTHER' && w > 56 ? '<span class="cv-map-name"><b>' + escapeHtml(mapName(g)) + '</b><small>' + sum + '</small></span>' : '') + '</a>';
+        };
+        let html = '';
+        let homeless = 0;
+        p.categories.concat(p.categories.indexOf('OTHER') < 0 ? ['OTHER'] : []).forEach(cat => {
+            const list = p.list.filter(g => (g.category || 'OTHER') === cat).sort((a, b) => b.total_active_lamports - a.total_active_lamports);
+            const isle = MAP_ISLANDS[cat];
+            if (!list.length) return;
+            if (!isle) { homeless += list.length; return; }
+            const rest = Math.max(0, list.length - isle.plots.length);
+            const sum = list.reduce((a, g) => a + g.total_active_lamports, 0);
+            html += list.slice(0, isle.plots.length).map((g, i) => plot(g, isle.plots[i])).join('') +
+                '<button type="button" class="cv-map-sign' + (cat === 'OTHER' ? ' is-other' : '') + '" data-map-cat="' + escapeHtml(cat) + '" style="left:' + x(isle.sign[0]) + ';top:' + y(isle.sign[1]) + '">' +
+                escapeHtml(cat === 'OTHER' ? 'Stake without a known owner' : categoryTitle(cat)) + ' <b>' + cardSol(lamportsToSol(sum)).text + '</b>' + (rest ? '<em>+' + rest + '</em>' : '') + '</button>';
+        });
+        return '<div class="cv-map-box"><div class="cv-map-scroll" data-cv-scroll="x"><div class="cv-map" data-season="' + season + '">' + html + '</div></div>' +
+            '<div class="cv-map-seasons" role="group" aria-label="Season of the map">' + MAP_SEASONS.map(([key, icon]) => '<button type="button" data-map-season="' + key + '" class="' + (key === season ? 'active' : '') + '" aria-pressed="' + (key === season) + '" aria-label="' +
+                key.charAt(0).toUpperCase() + key.slice(1) + '" data-cv-tip="' + key.charAt(0).toUpperCase() + key.slice(1) + '"><i class="fas ' + icon + '" aria-hidden="true"></i></button>').join('') + '</div></div>' +
+            '<p class="cv-map-note">Islands are categories, plots are pools: the more stake, the larger the plot. A sign opens the whole category.' +
+            (homeless ? ' ' + homeless + (homeless === 1 ? ' more pool stands' : ' more pools stand') + ' in the cards and in the table.' : '') + '</p>';
+    }
+
+    // The names stand under their plots where there is room. A name moves a
+    // little to the side before it touches a logo, a sign or another name,
+    // then it gives up its amount, then it stays away (the tooltip has it).
+    // Counted in the units of the picture, the largest plots first.
+    function mapNamesPlace() {
+        const map = document.querySelector('#groups-grid-container .cv-map');
+        if (!map || !map.clientWidth) return;
+        const unit = MAP_W / map.clientWidth;
+        const plots = Array.from(map.querySelectorAll('.cv-map-plot')).map(el => {
+            const [cx, cy, w] = el.getAttribute('data-at').split(' ').map(Number);
+            const half = w * (w < 66 ? 0.36 : 0.3);
+            return { cx, cy, w, name: el.querySelector('.cv-map-name'), logo: [cx - half, cy - w * (w < 66 ? 0.46 : 0.36), cx + half, cy + w * 0.16] };
+        }).sort((a, b) => b.w - a.w);
+        const signs = Array.from(map.querySelectorAll('.cv-map-sign')).map(el => {
+            const [cx, bottom] = MAP_ISLANDS[el.getAttribute('data-map-cat')].sign;
+            const half = el.offsetWidth * unit / 2;
+            return [cx - half, bottom - el.offsetHeight * unit, cx + half, bottom];
+        });
+        const names = [];
+        // The part of a name that would lie on something else (0 to 1).
+        const covered = (box, own) => {
+            if (box[0] < 4 || box[2] > MAP_W - 4 || box[3] > MAP_H - 4) return 1;
+            const on = o => Math.max(0, Math.min(box[2], o[2]) - Math.max(box[0], o[0])) * Math.max(0, Math.min(box[3], o[3]) - Math.max(box[1], o[1]));
+            const sum = list => list.reduce((a, o) => a + on(o), 0);
+            return (sum(plots.filter(p => p !== own).map(p => p.logo)) + 2 * sum(signs.concat(names))) / ((box[2] - box[0]) * (box[3] - box[1]));
+        };
+        plots.forEach(p => {
+            if (!p.name) return;
+            p.name.classList.remove('is-short', 'is-away');
+            const top = p.cy + 0.2595 * p.w;
+            const reach = Math.max(42, 6 * Math.round(p.w / 15));
+            for (const short of [false, true]) {
+                p.name.classList.toggle('is-short', short);
+                const half = p.name.offsetWidth * unit / 2;
+                const tall = p.name.offsetHeight * unit;
+                const box = dx => [p.cx + dx - half, top, p.cx + dx + half, top + tall];
+                let best = null;
+                for (let dx = -reach; dx <= reach; dx += 6) {
+                    const cost = covered(box(dx), p);
+                    const rank = cost + Math.abs(dx) / reach * 0.04;
+                    if (cost <= 0.14 && (!best || rank < best.rank)) best = { dx, rank };
+                }
+                if (!best) continue;
+                p.name.style.marginLeft = (best.dx / MAP_W * 100).toFixed(3) + 'cqw';
+                names.push(box(best.dx));
+                return;
+            }
+            p.name.classList.add('is-away');
+        });
+    }
+
     function poolsEmptyHtml(p) {
         if (!p.empty.length) return '';
         const n = p.empty.length;
@@ -3624,7 +3746,12 @@ document.addEventListener('DOMContentLoaded', function () {
         const width = container.clientWidth || 1150;
         const columns = poolsColumns(width);
         container.dataset.columns = String(columns);
-        container.innerHTML = (poolsView === 'table' ? poolsTableHtml(p) : poolsCardsHtml(p, columns, width)) + poolsEmptyHtml(p);
+        const slid = (container.querySelector('.cv-map-scroll') || {}).scrollLeft;
+        container.innerHTML = (poolsView === 'table' ? poolsTableHtml(p) : (poolsView === 'map' ? poolsMapHtml(p) : poolsCardsHtml(p, columns, width))) + poolsEmptyHtml(p);
+        if (slid && container.querySelector('.cv-map-scroll')) container.querySelector('.cv-map-scroll').scrollLeft = slid;
+        // (a picture from the cache may be there before anybody listens)
+        container.querySelectorAll('.cv-map-plot > img').forEach(img => { if (img.complete) plotPlaceSprite(img); });
+        mapNamesPlace();
         deckRestore(container, places);
         scrollHint(container.querySelector('.cv-pools-table .cv-st'));
         markShortDescriptions(container);
@@ -3645,11 +3772,22 @@ document.addEventListener('DOMContentLoaded', function () {
         requestAnimationFrame(() => drawAllChartsNow());
     }
     function poolsViewSync() {
+        const bar = document.getElementById('sorting-bar');
+        if (bar) bar.classList.toggle('is-off', poolsView === 'map');       // (a map has no order)
         document.querySelectorAll('#pools-view-toggle button').forEach(b => {
             const on = b.getAttribute('data-view') === poolsView;
             b.classList.toggle('active', on);
             b.setAttribute('aria-pressed', on ? 'true' : 'false');
         });
+    }
+    function setPoolsView(next) {
+        if (POOLS_VIEWS.indexOf(next) < 0 || next === poolsView) return;
+        poolsView = next;
+        safeStorage.setItem('poolsView', poolsView);
+        const url = new URL(window.location);
+        if (next === 'map') url.searchParams.set('view', 'map'); else url.searchParams.delete('view');
+        window.history.replaceState(window.history.state, '', url);
+        rerenderPools();
     }
     // A new order of the list (sort bar or a header of the table). A second
     // click on a measure flips its direction.
@@ -3680,11 +3818,32 @@ document.addEventListener('DOMContentLoaded', function () {
         const at = sel => (e.target && e.target.closest ? e.target.closest(sel) : null);
         const view = at('#pools-view-toggle button[data-view]');
         if (view) {
-            const next = view.getAttribute('data-view') === 'table' ? 'table' : 'cards';
-            if (next === poolsView) return;
-            poolsView = next;
-            safeStorage.setItem('poolsView', poolsView);
-            rerenderPools();
+            setPoolsView(view.getAttribute('data-view'));
+            return;
+        }
+        const season = at('#groups-grid-container [data-map-season]');
+        if (season) {
+            mapSeason = season.getAttribute('data-map-season');
+            // (the picture first, then the change: no empty sea between two seasons)
+            const picture = new Image();
+            const turn = () => {
+                const map = document.querySelector('#groups-grid-container .cv-map');
+                if (map && mapSeason === season.getAttribute('data-map-season')) map.setAttribute('data-season', mapSeason);
+            };
+            picture.src = '/brand/map/' + mapSeason + '.webp';
+            picture.decode().then(turn, turn);
+            season.parentNode.querySelectorAll('button').forEach(b => { b.classList.toggle('active', b === season); b.setAttribute('aria-pressed', String(b === season)); });
+            return;
+        }
+        // The sign of an island: its category as cards, all of them.
+        const sign = at('#groups-grid-container [data-map-cat]');
+        if (sign) {
+            const cat = sign.getAttribute('data-map-cat');
+            poolsDecksOpen.add(cat);
+            if (currentSortMode !== 'category') setPoolsSort('category');
+            setPoolsView('cards');
+            const box = document.querySelector('#groups-grid-container [data-cat="' + cat + '"]');
+            if (box) box.scrollIntoView({ block: 'start', behavior: calmMotion() ? 'auto' : 'smooth' });
             return;
         }
         const th = at('[data-pools-sort]');
@@ -11385,6 +11544,8 @@ document.addEventListener('DOMContentLoaded', function () {
         
         
         window.addEventListener('resize', refreshDescCollapsers);
+        window.addEventListener('resize', debounce(mapNamesPlace, 150));
+        if (document.fonts && document.fonts.ready) document.fonts.ready.then(mapNamesPlace);     // (widths of the real font)
         window.addEventListener('resize', redrawAllChartsDebounced);
         window.addEventListener('scroll', window.hidePoolTooltip, { passive: true });
     }

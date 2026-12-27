@@ -11792,3 +11792,208 @@ body.dark-theme-body #stake-pool-dashboard .cv-pg-checks li em {
         max-width: 84px;
     }
 }
+
+/* ============================================================
+   THE MAP (v3.8.0): a third view of the pools
+   Islands are categories, plots are pools. One picture per season,
+   the logos stand on it in percent of its size.
+   ============================================================ */
+#stake-pool-dashboard #sorting-bar.is-off {
+    display: none;
+}
+#stake-pool-dashboard .cv-map-box {
+    position: relative;
+}
+#stake-pool-dashboard .cv-map-scroll {
+    overflow-x: auto;
+    overflow-y: hidden;
+    border: 1px solid var(--border-color);
+    border-radius: 18px;
+    background: #0fc3dc;
+    scrollbar-width: none;
+    overscroll-behavior-x: contain;
+}
+#stake-pool-dashboard .cv-map-scroll::-webkit-scrollbar {
+    display: none;
+}
+#stake-pool-dashboard .cv-map {
+    container-type: inline-size;
+    position: relative;
+    width: 100%;
+    min-width: 880px;
+    height: auto;
+    aspect-ratio: 1536 / 1024;
+    overflow: hidden;
+    background: center / 100% 100% no-repeat;
+    transition: background-image 0.6s ease;
+}
+@media (prefers-reduced-motion: reduce) {
+    #stake-pool-dashboard .cv-map {
+        transition: none;
+    }
+}
+#stake-pool-dashboard .cv-map[data-season="winter"] { background-image: url("/brand/map/winter.webp"); }
+#stake-pool-dashboard .cv-map[data-season="spring"] { background-image: url("/brand/map/spring.webp"); }
+#stake-pool-dashboard .cv-map[data-season="summer"] { background-image: url("/brand/map/summer.webp"); }
+#stake-pool-dashboard .cv-map[data-season="autumn"] { background-image: url("/brand/map/autumn.webp"); }
+/* Night on the dark theme: the land goes dark, the logos stay lit. */
+body.dark-theme-body #stake-pool-dashboard .cv-map-scroll {
+    background: #06303f;
+}
+body.dark-theme-body #stake-pool-dashboard .cv-map::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(160deg, #1d3f6e, #14305a 45%, #10264a);
+    mix-blend-mode: multiply;
+}
+#stake-pool-dashboard .cv-map-scroll .cv-map > .cv-map-plot.cv-plot {
+    --plot-w: var(--w);
+    position: absolute;
+    display: block;
+    flex: none;
+    width: var(--w);
+    height: calc(var(--w) * 0.9);
+    background: none;
+    border: 0;
+    color: #12303a;
+    text-decoration: none;
+    transition: transform 0.18s ease;
+}
+/* (the tile is in the picture) */
+body.dark-theme-body #stake-pool-dashboard .cv-map-scroll .cv-map > .cv-map-plot.cv-plot {
+    background: none;
+}
+/* (small plots: the logo takes more of the tile, or nobody could tell it) */
+#stake-pool-dashboard .cv-map-scroll .cv-map > .cv-map-plot.is-small > img {
+    transform: scale(1.28);
+    transform-origin: 50% 62%;
+}
+#stake-pool-dashboard .cv-map-scroll .cv-map > .cv-map-plot > img:not([src^="/pool-logos/"]) {
+    position: absolute;
+    left: 27%;
+    top: 14%;
+    width: 46%;
+    height: auto;
+}
+#stake-pool-dashboard .cv-map-name {
+    position: absolute;
+    top: 88%;
+    left: 50%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    transform: translateX(-50%);
+    font-size: clamp(11px, 1.06cqw, 15.5px);
+    line-height: 1.15;
+    text-align: center;
+    white-space: nowrap;
+    pointer-events: none;
+    text-shadow: 0 0 3px #fff, 0 0 3px #fff, 0 0 3px #fff, 0 0 5px #fff, 0 1px 2px #fff;
+}
+#stake-pool-dashboard .cv-map-name b {
+    font-weight: 700;
+}
+#stake-pool-dashboard .cv-map-name small {
+    font-size: 0.94em;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+#stake-pool-dashboard .cv-map-name.is-short small {
+    display: none;
+}
+#stake-pool-dashboard .cv-map-name.is-away {
+    visibility: hidden;
+}
+body.dark-theme-body #stake-pool-dashboard .cv-map-name {
+    color: #f3fbff;
+    text-shadow: 0 0 3px #06202c, 0 0 3px #06202c, 0 0 3px #06202c, 0 0 5px #06202c, 0 1px 2px #06202c;
+}
+#stake-pool-dashboard .cv-map-sign {
+    position: absolute;
+    z-index: 2;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5em;
+    padding: 0.38em 0.8em;
+    transform: translate(-50%, -100%);
+    border: 0;
+    border-radius: 0.6em;
+    background: #0d5c5c;
+    box-shadow: 0 2px 0 rgba(6, 45, 52, 0.55), 0 6px 14px rgba(6, 45, 52, 0.22);
+    color: #fff;
+    font-family: inherit;
+    font-size: clamp(11px, 1.12cqw, 16px);
+    font-weight: 600;
+    line-height: 1.2;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background 0.15s ease;
+}
+#stake-pool-dashboard .cv-map-sign b {
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+    color: #bfeee4;
+}
+#stake-pool-dashboard .cv-map-sign em {
+    padding: 0.05em 0.5em;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.18);
+    font-size: 0.88em;
+    font-style: normal;
+}
+@media (hover: hover) {
+    #stake-pool-dashboard .cv-map-sign:hover {
+        background: #0a4a4b;
+    }
+    #stake-pool-dashboard .cv-map-scroll .cv-map > .cv-map-plot:hover {
+        z-index: 3;
+        transform: translateY(-4%);
+    }
+}
+}
+#stake-pool-dashboard .cv-map-scroll .cv-map > .cv-map-plot:focus-visible,
+#stake-pool-dashboard .cv-map-sign:focus-visible {
+    outline: 3px solid #ffd166;
+    outline-offset: 2px;
+    border-radius: 10px;
+}
+#stake-pool-dashboard .cv-map-seasons {
+    position: absolute;
+    z-index: 3;
+    bottom: 12px;
+    left: 12px;
+    display: flex;
+    gap: 2px;
+    padding: 3px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--card-bg) 88%, transparent);
+    box-shadow: 0 2px 10px rgba(6, 45, 52, 0.25);
+}
+#stake-pool-dashboard .cv-map-seasons button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: none;
+    color: var(--secondary-text-color);
+    font-size: 14px;
+    cursor: pointer;
+}
+#stake-pool-dashboard .cv-map-seasons button.active {
+    background: var(--header-color);
+    color: #fff;
+}
+body.dark-theme-body #stake-pool-dashboard .cv-map-seasons button.active {
+    color: #0c2b28;
+}
+#stake-pool-dashboard .cv-map-note {
+    margin: 12px 4px 16px;
+    font-size: 13px;
+    line-height: 1.5;
+    color: var(--secondary-text-color);
+}
