@@ -13443,3 +13443,35 @@ body.dark-theme-body #stake-pool-dashboard .cv-share-row > a:hover {
         font-size: 17px;
     }
 }
+
+/* ==========================================================================
+   THE SHARES OF A POOL OVER TIME (v3.19.0)
+   ========================================================================== */
+#stake-pool-dashboard #pool-why-past {
+    margin-top: 22px;
+}
+#stake-pool-dashboard #pool-why-past[hidden] {
+    display: none;
+}
+#stake-pool-dashboard .cv-pw-past-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 2px 10px;
+    margin-bottom: 8px;
+    font-size: 14px;
+}
+#stake-pool-dashboard .cv-pw-past-head small {
+    color: var(--secondary-text-color);
+    font-size: 12.5px;
+}
+/* What a pool counts and the chain does not show: the same lines as in the bar. */
+#stake-pool-dashboard .cv-ly-hatch {
+    position: absolute;
+    inset: 0;
+    background-image: repeating-linear-gradient(-45deg, rgba(255, 255, 255, .17) 0 2px, transparent 2px 9px);
+    pointer-events: none;
+}
+#stake-pool-dashboard #pool-why-past .cv-ly-tag {
+    padding-left: 10px;
+}
