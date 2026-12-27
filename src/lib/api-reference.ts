@@ -19,7 +19,7 @@ export const API_PAGE = {
 
 export interface ApiFile {
   id: string;
-  part: 'stake' | 'moves' | 'help';
+  part: 'stake' | 'moves' | 'programs' | 'help';
   path: string;
   title: string;
   what: string;
@@ -32,7 +32,8 @@ export interface ApiFile {
 
 export const PARTS: { id: ApiFile['part']; title: string }[] = [
   { id: 'stake', title: 'The stake, now and epoch by epoch' },
-  { id: 'moves', title: 'Who came, who left and why' },
+  { id: 'moves', title: 'Who came and who left' },
+  { id: 'programs', title: 'Why a validator gets stake, and what it can get' },
   { id: 'help', title: 'Addresses, names and freshness' },
 ];
 
@@ -75,6 +76,24 @@ export const FILES: ApiFile[] = [
     maxAge: 300,
   },
   {
+    id: 'getAllPools',
+    part: 'stake',
+    path: `/${NET}/app/pools.json`,
+    title: 'Every stake pool of Solana',
+    what: 'All pools of the three stake pool programs that hold 1 SOL or more: address, token, name, stake and number of validators.',
+    changes: 'once per epoch',
+    maxAge: 300,
+  },
+  {
+    id: 'getUnlocks',
+    part: 'stake',
+    path: `/${NET}/unlocks.json`,
+    title: 'When locked stake opens',
+    what: 'Stake accounts with a lockup that still runs, by day and by month of its end, and the validators that hold them.',
+    changes: 'once per epoch',
+    maxAge: 300,
+  },
+  {
     id: 'getStakers',
     part: 'moves',
     path: `/${NET}/stakers/index.json`,
@@ -98,7 +117,7 @@ export const FILES: ApiFile[] = [
     part: 'moves',
     path: `/${NET}/events/latest.json`,
     title: 'Who came and who left',
-    what: 'Every move of 1,000 SOL or more between a staker and a validator in the last ten finished epochs, with its kind and the stake before and after. Where the owner of the stake is not known, from 10,000 SOL.',
+    what: 'Every move of 1,000 SOL or more between a staker and a validator in the last ten finished epochs, with its kind, the stake before and after and the reason where the program gives one. Where the owner of the stake is not known, from 10,000 SOL.',
     changes: 'once per epoch',
     maxAge: 300,
   },
@@ -114,7 +133,7 @@ export const FILES: ApiFile[] = [
   },
   {
     id: 'getReasons',
-    part: 'moves',
+    part: 'programs',
     path: `/${NET}/programs/by-validator/{vote}.json`,
     title: 'Why a validator gets stake',
     what: 'What the programs say about one validator in up to 60 epochs: its seat or verdict, the target, the parts of it by reason, and the rules it meets or misses.',
@@ -124,7 +143,7 @@ export const FILES: ApiFile[] = [
   },
   {
     id: 'getPrograms',
-    part: 'moves',
+    part: 'programs',
     path: `/${NET}/programs/index.json`,
     title: 'The programs that say why',
     what: 'The pools and programs whose reasons are covered, each with its source and its first and last epoch.',
@@ -133,7 +152,7 @@ export const FILES: ApiFile[] = [
   },
   {
     id: 'getProgram',
-    part: 'moves',
+    part: 'programs',
     path: `/${NET}/programs/{program}/latest.json`,
     title: 'One program, every validator',
     what: 'For each validator the verdict, the target, the stake it has from the program and what keeps it out, with the limits of that epoch where the program publishes them.',
@@ -142,8 +161,36 @@ export const FILES: ApiFile[] = [
     param: { name: 'program', description: 'Key from programs/index.json', example: 'sfdp', missing: 'No program with this key' },
   },
   {
+    id: 'getOffers',
+    part: 'programs',
+    path: `/${NET}/programs/offers.json`,
+    title: 'What every program gives, and for what',
+    what: 'The limits a validator has to meet, the seats that are taken, and what one SOL or one seat brings by the numbers of the last epoch, also in words.',
+    changes: 'once per epoch',
+    maxAge: 300,
+  },
+  {
+    id: 'getParts',
+    part: 'programs',
+    path: `/${NET}/programs/{program}/parts.json`,
+    title: 'What a program gives its stake for',
+    what: 'The stake of one program split by reason, epoch by epoch, so one file shows how its rules have moved the stake.',
+    changes: 'once per epoch',
+    maxAge: 300,
+    param: { name: 'program', description: 'Key from programs/index.json', example: 'vault', missing: 'No program with this key, or one that keeps no past yet' },
+  },
+  {
+    id: 'getJitoRules',
+    part: 'programs',
+    path: `/${NET}/programs/jito/rules.json`,
+    title: 'The settings of the Jito pool',
+    what: 'The settings that decide who gets a seat, read from the chain, and every change of them since July 2026 with its transaction.',
+    changes: 'when a setting changes',
+    maxAge: 300,
+  },
+  {
     id: 'getVersions',
-    part: 'moves',
+    part: 'programs',
     path: `/${NET}/programs/sfdp/versions.json`,
     title: 'Client versions for the Foundation program',
     what: 'The oldest Agave and Firedancer that the delegation program of the Solana Foundation accepts, from the current epoch as far ahead as it has announced.',
@@ -167,6 +214,15 @@ export const FILES: ApiFile[] = [
     what: 'The address of the newest snapshot and of one full snapshot per past epoch. Archived files never change.',
     changes: 'several times per epoch',
     maxAge: 60,
+  },
+  {
+    id: 'getLogos',
+    part: 'help',
+    path: `/${NET}/logos/index.json`,
+    title: 'Logos of validators',
+    what: 'The validators that have a working logo. The picture is logos/{vote}.webp, square, 128 pixels.',
+    changes: 'when a logo changes',
+    maxAge: 300,
   },
   {
     id: 'getStatus',
@@ -222,6 +278,12 @@ for row in data["events"][:20]:
     print(move["epoch"], move["type"], name, round((move["after"] - move["before"]) / 1e9))`,
   },
   {
+    title: 'What every program gives, in words',
+    lang: 'bash',
+    code: `curl -s ${API_BASE}/${NET}/programs/offers.json \\
+  | jq -r '.programs[] | .name as $program | .offers[] | [$program, .label, .how] | @tsv'`,
+  },
+  {
     title: 'The latest finished epoch of one validator',
     lang: 'javascript',
     code: `const vote = '${EXAMPLE_VOTE}';
@@ -244,6 +306,7 @@ export const NOTES = [
       'A group is one pool, program or holder in the registry, for example JITO_POOL, SFDP_STAKE for the delegation program of the Solana Foundation, or MARINADE. OTHER is stake whose owner nobody has named yet.',
       'In the files of moves and stakers a row is a list of values, and fields names its columns. The validators of a staker have the columns vote account, name, active, activating, deactivating and active one epoch earlier.',
       'A target is what a program means to give, actual is what the validator has from it. Many programs move their stake in steps, so the two can differ for a while.',
+      'In offers.json a rate is what one SOL of the input brings, an equal share is the same for everybody inside, and next says what changes at a coming selection.',
     ],
   },
   {
@@ -256,7 +319,7 @@ export const NOTES = [
   {
     title: 'For AI assistants and agents',
     text: [
-      'For a question about one validator take its file under validators/, for a pool or program its file under stakers/, for the latest changes events/latest.json, for the reason behind them programs/by-validator/, and for the state of this minute live.json. Name the epoch next to every number you quote.',
+      'For a question about one validator take its file under validators/, for a pool or program its file under stakers/, for the latest changes events/latest.json, for the reason behind them programs/by-validator/, for the ways to get stake programs/offers.json, and for the state of this minute live.json. Name the epoch next to every number you quote.',
       'Send a User-Agent header of your own: the defaults of urllib in Python and of libwww in Perl are turned away, the other common clients pass.',
     ],
   },
@@ -391,12 +454,48 @@ export function openApi(version: string) {
       validators: rows('vote account, name, active, activating, deactivating, active one epoch earlier'),
       history: object({ epochs: array(integer), active: array(integer), validators: array(integer) }),
     }),
-    getEvents: object({ last_epoch: integer, names, fields: array(text), events: rows('epoch, until, vote, group, type, before, after, other') }),
-    getStakerEvents: object({ group: text, last_epoch: integer, names, fields: array(text), events: rows('epoch, until, vote, type, before, after, other') }),
+    getEvents: object({ last_epoch: integer, names, fields: array(text), events: rows('epoch, until, vote, group, type, before, after, other, why') }),
+    getStakerEvents: object({ group: text, last_epoch: integer, names, fields: array(text), events: rows('epoch, until, vote, type, before, after, other, why') }),
     getReasons: object({
       vote: text,
       programs: { type: 'object', description: 'Key of the program -> what it says', additionalProperties: object({ group: text, name: text, source: text, state: text, label: text, last_epoch: integer, epochs: array(record) }) },
     }),
+    getAllPools: object({
+      epoch: integer,
+      pools_exist: { type: 'integer', description: 'All pools of the three programs, the empty ones included' },
+      pools: array(object({ pool: text, authority: text, mint: text, name: text, symbol: text, program: text, lamports, active: lamports, validators: integer })),
+    }),
+    getUnlocks: object({
+      epoch: integer,
+      total: object({ lamports, accounts: integer, validators: integer }),
+      days: array(object({ date: { type: 'string', format: 'date' }, lamports, accounts: integer, validators: integer })),
+      months: array(object({ month: text, lamports, accounts: integer, validators: integer })),
+    }),
+    getOffers: object({
+      programs: { type: 'object', description: 'Key of the program -> what it asks for and what it gives', additionalProperties: object({
+        group: text,
+        name: text,
+        source: text,
+        epoch: integer,
+        asks: array(object({ key: text, label: text, limit: { type: ['number', 'string'] }, rule: { type: 'string', enum: ['min', 'max'] }, unit: text })),
+        slots: array(object({ key: text, label: text, seats: integer, taken: integer })),
+        offers: array(object({ key: text, label: text, kind: { type: 'string', enum: ['rate', 'equal', 'steps', 'range'] }, total: lamports, validators: integer, how: text })),
+      }) },
+    }),
+    getParts: object({
+      program: text,
+      group: text,
+      epochs: array(integer),
+      validators: array(integer),
+      target: array(integer),
+      actual: array(integer),
+      parts: array(object({ key: text, label: text, lamports: array(integer), validators: array(integer) })),
+    }),
+    getJitoRules: object({
+      now: array(object({ key: text, label: text, value: number, unit: text })),
+      changes: array(object({ epoch: integer, time: { type: 'string', format: 'date-time' }, tx: text, changes: array(object({ key: text, label: text, from: { type: ['number', 'null'], description: 'Null when the value before is not known' }, to: number })) })),
+    }),
+    getLogos: object({ size: integer, format: text, count: integer, logos: { type: 'object', description: 'Vote account -> the first 8 characters of the checksum of its logo', additionalProperties: text } }),
     getPrograms: object({ programs: array(object({ key: text, group: text, name: text, source: text, first_epoch: integer, last_epoch: integer })) }),
     getProgram: object({
       program: text,
