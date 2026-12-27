@@ -13656,12 +13656,6 @@ body.dark-theme-body #stake-pool-dashboard .cv-map-scroll .cv-map[data-season="a
 #stake-pool-dashboard .cv-st-row.is-part {
     --c: var(--header-color);
 }
-#stake-pool-dashboard .cv-ow .p1,
-#stake-pool-dashboard .cv-st-row.is-part.p1 { --c: #63c2b3; }
-#stake-pool-dashboard .cv-ow .p2,
-#stake-pool-dashboard .cv-st-row.is-part.p2 { --c: #e2a63b; }
-#stake-pool-dashboard .cv-ow .p3,
-#stake-pool-dashboard .cv-st-row.is-part.p3 { --c: #8a6fd1; }
 #stake-pool-dashboard .cv-ow {
     padding: 10px 12px 9px;
     border-radius: 12px;
@@ -13762,12 +13756,6 @@ body.dark-theme-body #stake-pool-dashboard .cv-map-scroll .cv-map[data-season="a
 #stake-pool-dashboard .cv-pw.is-owner a.cv-pw-key {
     text-decoration: none;
 }
-#stake-pool-dashboard .cv-pw.is-owner .cv-ly-box {
-    margin-top: 16px;
-}
-#stake-pool-dashboard .cv-pw.is-owner .cv-ly-legend {
-    display: none;
-}
 #stake-pool-dashboard a.cv-ow-tag {
     color: var(--header-color);
     text-decoration: none;
@@ -13794,9 +13782,6 @@ body.dark-theme-body #stake-pool-dashboard .cv-map-scroll .cv-map[data-season="a
     min-width: 3px;
     background: var(--c, var(--header-color));
 }
-#stake-pool-dashboard .cv-vrow-parts .p1 { --c: #63c2b3; }
-#stake-pool-dashboard .cv-vrow-parts .p2 { --c: #e2a63b; }
-#stake-pool-dashboard .cv-vrow-parts .p3 { --c: #8a6fd1; }
 /* The page of a validator: an owner as one row, one card, one bubble. */
 #stake-pool-dashboard .cv-st-bar.has-parts {
     display: flex;
@@ -13806,9 +13791,7 @@ body.dark-theme-body #stake-pool-dashboard .cv-map-scroll .cv-map[data-season="a
     flex: none;
     border-radius: 0;
 }
-#stake-pool-dashboard .cv-st-bar.has-parts .p1 { background: #63c2b3; }
-#stake-pool-dashboard .cv-st-bar.has-parts .p2 { background: #e2a63b; }
-#stake-pool-dashboard .cv-st-bar.has-parts .p3 { background: #8a6fd1; }
+#stake-pool-dashboard .cv-st-bar.has-parts i { background: var(--c, var(--header-color)); }
 #stake-pool-dashboard .cv-vd-src-sub .cv-ow-fold,
 #stake-pool-dashboard .cv-vd-src-text > .cv-ow-fold {
     margin-top: 0;
@@ -14309,3 +14292,30 @@ body.dark-theme-body #stake-pool-dashboard .cv-share-row > a:hover {
 }
 #stake-pool-dashboard .cv-ly-plot.is-bars .is-in { fill: var(--cv-in); }
 #stake-pool-dashboard .cv-ly-plot.is-bars .is-out { fill: #dc3545; }
+#stake-pool-dashboard #net-plots {
+    margin: 0 0 20px;
+    padding: 16px 20px 14px;
+    border: 1px solid var(--border-color);
+    border-radius: 14px;
+    background: var(--card-bg);
+}
+@media (max-width: 600px) {
+    #stake-pool-dashboard #net-plots {
+        padding: 12px 12px 12px;
+    }
+}
+/* The small chart of a card as a hill. */
+#stake-pool-dashboard .is-hill > svg {
+    position: relative;
+}
+#stake-pool-dashboard .is-hill > canvas.cv-hill {
+    position: absolute;
+    width: 100%;
+    height: 68px;
+    margin-top: -8px;
+    pointer-events: none;
+}
+#stake-pool-dashboard .is-hill .chart-path-fill,
+#stake-pool-dashboard .is-hill .chart-path-line {
+    opacity: 0;
+}
