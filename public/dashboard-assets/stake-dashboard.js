@@ -5,7 +5,7 @@ document.addEventListener('DOMContentLoaded', function () {
     // Dashboard release version, shown in the info line. The wrapper page
     // (src/pages/index.astro) parses this exact
     // line at build time for the JSON-LD softwareVersion: keep the format.
-    const DASHBOARD_VERSION = '3.4.0';
+    const DASHBOARD_VERSION = '3.5.0';
     const FALLBACK_JSON_URL = 'https://raw.githubusercontent.com/stakemap-sol/Solana-Stake-Pools-Research/main/stakepool-data/mainnet-beta/820/mainnet-beta-4.json';
     const MANIFEST_URL = 'https://raw.githubusercontent.com/stakemap-sol/Solana-Stake-Pools-Research/main/stakepool-data/mainnet-beta/manifest.json';
     // Phase 3: R2 live data endpoints. The manifest may carry live_data_url and
@@ -1415,6 +1415,7 @@ document.addEventListener('DOMContentLoaded', function () {
     const SUBHEADER_TABS = {
         pools: { title: 'Pools', icon: 'fa-layer-group', kit: ['nav-pools'], epochSelectId: 'epoch-select' },
         validators: { title: 'Validators', icon: 'fa-users', kit: ['building-day', 'building-night'], epochSelectId: 'epoch-select' },
+        timeline: { title: 'Timeline', icon: 'fa-timeline', kit: ['nav-timeline'], epochSelectId: null },
         docs: { title: 'Docs', icon: 'fa-book', kit: ['nav-docs'], epochSelectId: null }
     };
     // The pieces of the map kit that stand for the tabs (the same ones as on
@@ -4697,6 +4698,7 @@ document.addEventListener('DOMContentLoaded', function () {
         try {
             console.log('[stake-dashboard] Fetching manifest from: ' + MANIFEST_URL);
             const manifest = await fetchJsonWithCache(MANIFEST_URL, 'manifest', MANIFEST_TIMEOUT_MS);
+            cvSetEventsUrl(manifest);
 
             // Phase 3: start the staleness monitor as soon as the manifest is
             // known (it may carry a custom status_url).
@@ -4882,6 +4884,7 @@ document.addEventListener('DOMContentLoaded', function () {
     const tabToBreadcrumb = {
         'pools': 'Pools',
         'validators': 'Validators', 
+        'timeline': 'Timeline',
         'docs': 'Documentation'
     };
     
@@ -4939,6 +4942,7 @@ document.addEventListener('DOMContentLoaded', function () {
         	search: searchQuery || null 
 		});
 		
+		if (targetTab === 'timeline') requestAnimationFrame(cvNetTimeline);
 		if (targetTab === 'pools') {
 			requestAnimationFrame(() => drawAllChartsNow());
 			setTimeout(drawAllChartsNow, 0);
@@ -5616,7 +5620,7 @@ document.addEventListener('DOMContentLoaded', function () {
         view.querySelectorAll('.interactive-chart-container').forEach(c => {
             if (c.__cvChart) cvRenderEpochChart(c, c.__cvChart.points, c.__cvChart.opts);
         });
-        if (cvVd && cvVd.historyState === 'ok') cvRenderLayers(document.getElementById('cv-tl-chart'), cvVd);
+        if (cvVd && cvVd.historyState === 'ok') cvRenderLayers(document.getElementById('cv-tl-chart'), cvVd, { pick: cvTl.pick, onEpoch: cvVdSelectEpoch });
     }
     window.addEventListener('resize', debounce(cvRedrawCharts, 200));
 
@@ -6629,7 +6633,9 @@ document.addEventListener('DOMContentLoaded', function () {
         SFDP_STAKE: '#9945FF', SF_INCENTIVE: '#6D5DF6', SF_DISCRETIONARY: '#C58CFF', JITO_POOL: '#14C99B',
         MARINADE: '#0E9AA7', MAR_SELECT: '#6CCFD6', BLAZESTAKE: '#22B8FF', VAULT_POOL: '#FF6A1F', JPOOL_POOL: '#F7C81E',
         PHASE_POOL: '#5B8CFF', STKE_POOL: '#FF5C8A', JAG_POOL: '#C98A1B', DYNO_POOL: '#8C5A3C', SHINOBI_POOL: '#D64545',
-        DEFIN_POOL: '#E055C8', FIREDANCER: '#7BC043', DOUBLEZERO: '#4A5FA5', EDGEVANA: '#1F5FBF', SELF_STAKE: '#9A8F3C', BOND_STAKE: '#6B8E9F'
+        DEFIN_POOL: '#E055C8', FIREDANCER: '#7BC043', DOUBLEZERO: '#4A5FA5', EDGEVANA: '#1F5FBF', SELF_STAKE: '#9A8F3C', BOND_STAKE: '#6B8E9F',
+        BINANCE_POOL: '#F0B90B', JUPITER_POOL: '#8BC34A', BIG_CURRENT_LOCKED: '#5D7183', BIG_OLD_ONCE_LOCKED: '#A9B7C2', DFDVSOL_POOL: '#D97757', SANCTUM_POOL: '#FF5A5A',
+        PHANTOM_POOL: '#AB9FF2', BYBIT_POOL: '#F79A3E', HELIUS_POOL: '#FF7A45', MEXC_POOL: '#3355CC', BITGET_POOL: '#3FD0D8'
     };
     const CV_PALETTE = ['#FF8A4C', '#2FA37C', '#EC5F8A', '#8BC34A', '#B07AA1', '#5AA9A1', '#A3714F', '#7C6CF2', '#C2B23A', '#F28E9C',
         '#86BCB6', '#D9534F', '#6C8EF5', '#D4A6C8', '#9C755F', '#A3A948'];
@@ -7663,7 +7669,7 @@ document.addEventListener('DOMContentLoaded', function () {
             body.innerHTML = '<div class="chart-no-data">' + escapeHtml(cvHistoryStateText(m)) + '</div>';
             return;
         }
-        cvRenderLayers(chart, m);
+        cvRenderLayers(chart, m, { pick: cvTl.pick, onEpoch: cvVdSelectEpoch });
         const all = cvTlRows(m).filter(r => !cvTl.pick || (r.move && (r.move.name === cvTl.pick || r.move.to === cvTl.pick)));
         const test = key => TL_FILTERS.find(f => f[0] === key)[2];
         const inFilter = key => all.filter(r => test(key)(r) && (key !== 'all' || !r.quiet));
@@ -7750,8 +7756,10 @@ document.addEventListener('DOMContentLoaded', function () {
         m.layers = { e0, n, list, by };
         return m.layers;
     }
-    function cvRenderLayers(box, m) {
+    // opts: { pick: the staker shown alone, onEpoch: what a click on the chart does }
+    function cvRenderLayers(box, m, opts) {
         if (!box) return;
+        const pick = opts && opts.pick;
         const many = m.epochs.length > 2 && m.epochs.some(e => e.active > 0);
         box.style.display = many ? 'block' : 'none';
         if (!many) { box.innerHTML = ''; return; }
@@ -7759,7 +7767,6 @@ document.addEventListener('DOMContentLoaded', function () {
         if (!W) return;
         const H = W < 600 ? 180 : 250;
         const { e0, n, list, by } = cvLayersData(m);
-        const pick = cvTl.pick;
         // One staker chosen: its band alone, on a scale of its own.
         const lone = pick ? list.find(l => l.name === pick) || null : null;
         const drawn = lone ? [lone] : list;
@@ -7809,6 +7816,7 @@ document.addEventListener('DOMContentLoaded', function () {
         const slid = legend ? legend.scrollLeft : 0;
         box.__cvLayers = m;
         box.__cvLayersLone = lone;
+        box.__cvLayersPick = opts && opts.onEpoch;
         box.innerHTML = cvLayersLegendHtml(list, E !== null && E >= e0 && E < e0 + n ? E - e0 : n - 1, lone) + '<div class="cv-ly-plot" style="height:' + H + 'px"><svg viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" aria-hidden="true">' + paths + mark +
             '<line class="tracker-line-svg" x1="-999" x2="-999" y1="0" y2="' + H + '"></line></svg>' + tags + '<div class="pool-tooltip cv-flow-tip cv-ly-tip" aria-hidden="true"></div></div>' +
             '<div class="chart-range-labels">' + end(0) + end(n - 1) + '</div>';
@@ -7899,7 +7907,7 @@ document.addEventListener('DOMContentLoaded', function () {
             if (ev.target.closest('.cv-ly-tag')) return;
             const m = box.__cvLayers;
             const e = m.layers.by[at(ev)];
-            if (e) cvVdSelectEpoch(e.epoch);
+            if (e && box.__cvLayersPick) box.__cvLayersPick(e.epoch);
         });
     }
 
@@ -7908,7 +7916,8 @@ document.addEventListener('DOMContentLoaded', function () {
     // address shows that block; the blocks above it arrive one after another,
     // so its place is taken again for a moment, until the visitor moves.
     function cvBlockUrl(el) {
-        return window.location.origin + window.location.pathname + window.location.search + '#' + el.getAttribute('data-block-link');
+        const key = el.getAttribute('data-block-link');
+        return window.location.origin + window.location.pathname + window.location.search + (key ? '#' + key : '');
     }
     let cvBlockWanted = /^#[a-z-]{3,24}$/.test(window.location.hash) ? window.location.hash.slice(1) : '';
     function cvOpenBlock(view) {
@@ -7927,6 +7936,221 @@ document.addEventListener('DOMContentLoaded', function () {
             if (left > 0) setTimeout(take, 150); else stop();
         };
         take();
+    }
+
+    // ============================================================
+    // MOVES OF STAKE (v3.5.0): who came to a pool and who left it,
+    // and the largest moves of the network, epoch by epoch. The
+    // files are written by the server once per epoch with the rule
+    // of cvStakeMoves; the manifest names their folder (events_url),
+    // without it the blocks and the tab stay away.
+    // ============================================================
+    let cvEventsUrl = null;
+    let cvHistoric = null;                  // { overall, byPool }: the series behind the charts of the pools
+    const cvMovesCache = new Map();
+    function cvSetEventsUrl(manifest) {
+        cvEventsUrl = manifest && typeof manifest.events_url === 'string' && manifest.events_url ? dataApiUrl(manifest.events_url).replace(/\/?$/, '/') : null;
+        const tab = document.querySelector('.sp-tab-link[data-tab="timeline"]');
+        if (tab) tab.hidden = !cvEventsUrl;
+        const nav = document.querySelector('.sp-tabs-nav');
+        if (nav) nav.classList.toggle('has-four', !!cvEventsUrl);
+    }
+    // name: "latest" or "by-group/<GROUP>". Resolves to { names, moves } or null.
+    function cvLoadMoves(name) {
+        if (!cvEventsUrl) return Promise.resolve(null);
+        if (!cvMovesCache.has(name)) {
+            const p = cvFetchJsonState(cvEventsUrl + name + '.json').then(r => {
+                const d = r.data;
+                if (r.state !== 'ok' || !d || !Array.isArray(d.fields) || !Array.isArray(d.events)) return null;
+                const at = {};
+                d.fields.forEach((f, i) => { at[f] = i; });
+                const moves = d.events.map(e => ({ epoch: e[at.epoch], until: e[at.until] || e[at.epoch], vote: e[at.vote], type: e[at.type], before: e[at.before] || 0,
+                    after: e[at.after] || 0, other: at.other === undefined ? null : e[at.other], group: at.group === undefined ? d.group : e[at.group] }));
+                return { names: d.names || {}, moves };
+            }).catch(err => {
+                console.warn('[stake-dashboard] moves unavailable:', err && err.message);
+                cvMovesCache.delete(name);
+                return null;
+            });
+            cvMovesCache.set(name, p);
+        }
+        return cvMovesCache.get(name);
+    }
+    // On the page of a pool the row is about the validator, so the words are its own.
+    const MV_WORDS = { came: 'joined', back: 'joined again', left: 'left', more: 'got more', less: 'got less' };
+    const cvMoveKind = mv => (mv.type === 'passed' ? 'passed' : (mv.type === 'came' || mv.type === 'back' ? 'came' : mv.type));
+    const cvSnapshotDate = epoch => { const d = epochMap && epochMap.get(Number(epoch)); return d && d.metadata ? cvEpochDate(d.metadata.timestamp_utc) : ''; };
+    // "18 left, 2 came": the counts of an epoch in words, the largest group first.
+    function cvMoveCounts(list, net) {
+        const n = { came: 0, left: 0, more: 0, less: 0, passed: 0 };
+        list.forEach(mv => { n[cvMoveKind(mv)]++; });
+        const words = net ? { came: 'came', left: 'left', more: 'added', less: 'took back', passed: 'changed hands' }
+            : { came: 'joined', left: 'left', more: 'got more', less: 'got less', passed: 'changed hands' };
+        return Object.keys(n).filter(k => n[k] > 0).sort((a, b) => n[b] - n[a]).map(k => n[k] + ' ' + words[k]).join(', ');
+    }
+    const cvMoveNet = list => list.reduce((s, mv) => s + (mv.after - mv.before), 0);
+    const cvSignedShort = lamports => (lamports > 0 ? '+' : (lamports < 0 ? '-' : '')) + shortSol(Math.abs(lamportsToSol(lamports))) + ' SOL';
+    function cvMoveRowHtml(mv, names, net) {
+        const info = cvFindLoadedInfo(mv.vote) || {};
+        const raw = String(info.name || names[mv.vote] || '').trim();
+        const name = hasRealName(raw) ? raw : shortenPubkey(mv.vote);
+        const up = mv.after > mv.before;
+        const passed = mv.type === 'passed';
+        const tone = passed ? 'is-same' : (up ? 'is-in' : 'is-out');
+        const avatar = cvMiniLogoHtml(info.icon_url, name, info.identity_pubkey || mv.vote);
+        const validator = '<a class="cv-tl-name" data-cv-nav href="' + escapeHtml(validatorHref(mv.vote)) + '">' + cvLinkLabelHtml(name) + '</a>';
+        let what;
+        if (net) {
+            const g = cvTlSource(mv.group);
+            what = '<a class="cv-tl-name" data-cv-nav href="' + escapeHtml(poolHref(mv.group, null, mv.vote)) + '">' + cvLinkLabelHtml(g.title) + '</a><small>' +
+                (passed ? 'changed hands at ' : (mv.type === 'less' ? 'took back from ' : (mv.type === 'left' ? 'left ' : (mv.type === 'back' ? 'came back to ' : (mv.type === 'came' ? 'came to ' : 'added to '))))) +
+                '<a class="cv-mv-at" data-cv-nav href="' + escapeHtml(validatorHref(mv.vote)) + '">' + escapeHtml(name) + '</a></small>';
+        } else {
+            what = validator + '<small>' + (passed ? 'changed hands, ' + (up ? 'was ' : 'now ') + escapeHtml(mv.other ? cvTlSource(mv.other).title : 'another owner') : MV_WORDS[mv.type]) + '</small>';
+        }
+        return '<div class="cv-tl-row is-mv ' + tone + '"><span class="cv-tl-dot"><i class="fas ' + (passed ? 'fa-right-left' : (up ? 'fa-arrow-trend-up' : 'fa-arrow-trend-down')) + '" aria-hidden="true"></i></span>' +
+            '<span class="cv-tl-logo' + (net ? ' is-pair' : '') + '">' + (net ? cvSourceLogoMini(cvTlSource(mv.group), 96) : '') + '<span class="cv-mv-face" data-initials="' + escapeHtml(getInitials(name, mv.vote)) + '">' + avatar + '</span></span><span class="cv-tl-what">' + what + '</span>' +
+            '<span class="cv-tl-sum">' + (passed ? '' : (up ? '+' : '-')) + cvTlSol(Math.abs(mv.after - mv.before)) + '<small> SOL</small></span>' +
+            '<span class="cv-tl-then">' + cvTlShort(mv.before) + '<i class="fas fa-arrow-right" aria-hidden="true"></i>' + cvTlShort(mv.after) + '</span></div>';
+    }
+    // The list of a pool or of the network. st: { filter, pick, epochs, open }.
+    const MV_ROWS = 6;
+    function cvMovesListHtml(data, st, net) {
+        const list = data.moves.filter(mv => (!st.pick || mv.group === st.pick) && (st.filter === 'all' || cvMoveKind(mv) === st.filter));
+        const by = new Map();
+        list.forEach(mv => { if (!by.has(mv.until)) by.set(mv.until, []); by.get(mv.until).push(mv); });
+        const epochs = Array.from(by.keys()).sort((a, b) => b - a);
+        const picked = st.pick ? '<div class="cv-vd-filter">Showing only <b>' + escapeHtml(cvTlSource(st.pick).title) + '</b> <a class="cv-vd-linkbtn" data-cv-nav href="' + escapeHtml(poolHref(st.pick)) +
+            '">Open its page</a> <button type="button" class="cv-vd-linkbtn" data-tl-pick="">Show all</button></div>' : '';
+        if (!epochs.length) return picked + '<div class="cv-vd-changes-empty">No moves recorded.</div>';
+        return picked + '<div class="cv-tl-list">' + epochs.slice(0, st.epochs).map(e => {
+            const rows = by.get(e).sort((a, b) => Math.abs(b.after - b.before) - Math.abs(a.after - a.before));
+            const whole = st.open.has(e) || rows.length <= MV_ROWS + 1;
+            const sum = cvMoveNet(rows.filter(mv => mv.type !== 'passed' || !net));
+            const date = cvSnapshotDate(e);
+            return '<div class="cv-tl-month cv-mv-epoch"><b>Epoch ' + e + '</b>' + (date ? '<small>' + escapeHtml(date) + '</small>' : '') + '<span>' + cvMoveCounts(rows, net) + '</span><b class="cv-mv-net ' +
+                (sum > 0 ? 'cv-vd-pos' : (sum < 0 ? 'cv-vd-neg' : '')) + '">' + cvSignedShort(sum) + '</b></div>' +
+                (whole ? rows : rows.slice(0, MV_ROWS)).map(mv => cvMoveRowHtml(mv, data.names, net)).join('') +
+                (whole ? '' : '<button type="button" class="cv-mv-rest" data-mv-open="' + e + '">and ' + (rows.length - MV_ROWS) + ' more in this epoch</button>');
+        }).join('') + '</div>' + (epochs.length > st.epochs ? '<button type="button" class="cv-vd-more" data-mv-more="1">Show earlier epochs</button>' : '');
+    }
+    function cvMovesFilterHtml(data, st, net) {
+        const list = data.moves.filter(mv => !st.pick || mv.group === st.pick);
+        const n = k => (k === 'all' ? list.length : list.filter(mv => cvMoveKind(mv) === k).length);
+        return [['all', 'All'], ['came', net ? 'Came' : 'Joined'], ['left', 'Left']].filter(f => f[0] === 'all' || n(f[0]) > 0).map(f => '<button type="button" data-tl-filter="' + f[0] + '"' + (st.filter === f[0] ? ' class="active"' : '') +
+            ' aria-pressed="' + (st.filter === f[0]) + '">' + f[1] + '<span class="cv-vd-count">' + formatNumber(n(f[0])) + '</span></button>').join('');
+    }
+    // One click handler for both lists; true = the state changed.
+    function cvMovesClick(t, st) {
+        const f = t.closest('[data-tl-filter]');
+        const p = t.closest('[data-tl-pick]');
+        const o = t.closest('[data-mv-open]');
+        if (f) { st.filter = f.getAttribute('data-tl-filter'); st.epochs = st.first; st.open.clear(); }
+        else if (p) { const v = p.getAttribute('data-tl-pick'); st.pick = v && v !== st.pick ? v : null; st.filter = 'all'; st.epochs = st.first; st.open.clear(); }
+        else if (o) st.open.add(Number(o.getAttribute('data-mv-open')));
+        else if (t.closest('[data-mv-more]')) st.epochs += 10;
+        else return false;
+        return true;
+    }
+    const cvMovesState = first => ({ filter: 'all', pick: null, epochs: first, first, open: new Set() });
+
+    // ---------- the page of a pool ----------
+    let cvPoolMoves = null;                 // { group, data, st }
+    function cvPoolMovesRender() {
+        const P = cvPoolMoves;
+        const block = document.getElementById('pool-timeline');
+        if (!P || !P.data || !block) return;
+        document.getElementById('pool-tl-filter').innerHTML = cvMovesFilterHtml(P.data, P.st, false);
+        document.getElementById('pool-tl-body').innerHTML = cvMovesListHtml(P.data, P.st, false) +
+            '<p class="cv-vd-changes-foot">Moves since epoch ' + DATASET_FIRST_EPOCH + ', the small ones left out. An epoch is the one in which the stake was ordered to move; the new amount is active from the next one.</p>';
+    }
+    function cvPoolTimeline(group) {
+        const block = document.getElementById('pool-timeline');
+        const line = document.getElementById('pool-lastmove');
+        if (!block || !line) return;
+        if (cvPoolMoves && cvPoolMoves.group === group && cvPoolMoves.data) return;
+        block.style.display = 'none';
+        line.innerHTML = '';
+        cvPoolMoves = { group, data: null, st: cvMovesState(4) };
+        if (group === 'OTHER') return;
+        const mine = cvPoolMoves;
+        cvLoadMoves('by-group/' + encodeURIComponent(group)).then(data => {
+            if (cvPoolMoves !== mine || !data || !data.moves.length) return;
+            mine.data = data;
+            block.style.display = '';
+            cvPoolMovesRender();
+            cvOpenBlock(document.getElementById('pool-detail-view'));
+            const last = data.moves.reduce((a, mv) => Math.max(a, mv.until), 0);
+            const rows = data.moves.filter(mv => mv.until === last);
+            const net = cvMoveNet(rows);
+            line.innerHTML = '<button type="button" class="cv-lastmove" data-mv-go="1"><span class="cv-lastmove-ico">' + cardIco(net < 0 ? 'deactivating' : 'activating') + '</span><span class="cv-lastmove-text"><b class="' + (net > 0 ? 'cv-vd-pos' : (net < 0 ? 'cv-vd-neg' : '')) +
+                '">' + cvSignedShort(net) + '</b><span>' + cvMoveCounts(rows) + '</span><small>epoch ' + last + (cvSnapshotDate(last) ? ', ' + escapeHtml(cvSnapshotDate(last)) : '') +
+                '</small></span><span class="cv-lastmove-go">Timeline<i class="fas fa-arrow-down" aria-hidden="true"></i></span></button>';
+        });
+    }
+
+    // ---------- the tab of the network ----------
+    // The largest holders (the locked stakes, two exchanges) have names in the
+    // record from epoch 832 on: before it the sum grew by names, not by stake.
+    const NET_NAMED_FROM = 832;
+    let cvNetModelMemo = null;
+    const cvNetSt = cvMovesState(3);
+    // All stake that has a name, in the shape the chart of layers reads.
+    function cvNetModel() {
+        if (!cvHistoric || !cvHistoric.byPool) return null;
+        if (cvNetModelMemo && cvNetModelMemo.src === cvHistoric) return cvNetModelMemo;
+        const by = new Map();
+        const sums = [];
+        Object.keys(cvHistoric.byPool).forEach(name => {
+            if (name === 'OTHER') return;
+            let sum = 0;
+            cvHistoric.byPool[name].forEach(p => {
+                const epoch = Number(p.epoch);
+                if (epoch < NET_NAMED_FROM) return;
+                if (!by.has(epoch)) by.set(epoch, { epoch, ts: ((epochMap.get(epoch) || {}).metadata || {}).timestamp_utc || null, active: 0, groups: [] });
+                const e = by.get(epoch);
+                e.active += p.value * 1e9;
+                e.groups.push({ name, active: p.value * 1e9 });
+                sum += p.value;
+            });
+            sums.push([name, sum]);
+        });
+        let free = 0;
+        const poolColors = new Map(sums.sort((a, b) => b[1] - a[1]).map(x => [x[0], STAKER_COLORS[x[0]] || cvPaletteColor(free++)]));
+        cvNetModelMemo = { src: cvHistoric, epochs: Array.from(by.values()).sort((a, b) => a.epoch - b.epoch), poolColors, selectedEpoch: null };
+        return cvNetModelMemo;
+    }
+    function cvNetDraw() {
+        const m = cvNetModel();
+        const box = document.getElementById('cv-net-layers');
+        if (m && m.epochs.length && box) cvRenderLayers(box, m, { pick: cvNetSt.pick, onEpoch: null });
+    }
+    function cvNetTimeline() {
+        const body = document.getElementById('cv-net-moves');
+        if (!body || !cvEventsUrl) return;
+        cvNetDraw();
+        if (!body.innerHTML) body.innerHTML = '<div class="chart-no-data">Loading the latest moves...</div>';
+        cvLoadMoves('latest').then(data => {
+            if (!data) { body.innerHTML = '<div class="chart-no-data">The latest moves are unavailable right now</div>'; return; }
+            document.getElementById('cv-net-filter').innerHTML = cvMovesFilterHtml(data, cvNetSt, true);
+            body.innerHTML = cvMovesListHtml(data, cvNetSt, true) + '<p class="cv-vd-changes-foot">The last ten epochs, moves of 1,000 SOL and more. Older ones stand on the pages of the pools and of the validators.</p>';
+        });
+    }
+    function cvMovesInit() {
+        const go = el => { if (el) el.scrollIntoView({ block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); };
+        const pool = document.getElementById('pool-detail-view');
+        if (pool) pool.addEventListener('click', (e) => {
+            if (!e.target.closest || !cvPoolMoves) return;
+            if (e.target.closest('[data-mv-go]')) { go(document.getElementById('pool-timeline')); return; }
+            if (e.target.closest('#pool-timeline') && cvMovesClick(e.target, cvPoolMoves.st)) cvPoolMovesRender();
+        });
+        const tab = document.getElementById('tab-content-timeline');
+        if (tab) tab.addEventListener('click', (e) => { if (e.target.closest && cvMovesClick(e.target, cvNetSt)) cvNetTimeline(); });
+        document.addEventListener('error', (e) => {
+            const face = e.target && e.target.tagName === 'IMG' && e.target.closest ? e.target.closest('.cv-mv-face') : null;
+            if (face) face.innerHTML = '<span class="cv-flow-logo is-initials">' + escapeHtml(face.getAttribute('data-initials')) + '</span>';
+        }, true);
+        window.addEventListener('resize', debounce(() => { if (tab && tab.classList.contains('active') && tab.offsetParent) cvNetDraw(); }, 200));
     }
 
     // ---------- wiring (called once from main) ----------
@@ -8221,6 +8445,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
         // Ремапінг історичних даних
         const historicByPool = fetched.historicData.byPool;
+        cvHistoric = fetched.historicData;
         for (const [oldName, newName] of nameRemap.entries()) {
             if (historicByPool[oldName]) {
                 if (!historicByPool[newName]) {
@@ -8249,7 +8474,7 @@ document.addEventListener('DOMContentLoaded', function () {
         }
         epochSelect.value = initialEpoch;
 
-        const initialTab = urlState.tab && ['pools', 'validators', 'docs'].includes(urlState.tab) 
+        const initialTab = urlState.tab && ['pools', 'validators', 'docs'].concat(cvEventsUrl ? ['timeline'] : []).includes(urlState.tab) 
             ? urlState.tab 
             : 'pools';
         
@@ -8445,6 +8670,7 @@ document.addEventListener('DOMContentLoaded', function () {
             
             document.getElementById('pool-detail-name').textContent = poolDef.long_name || poolDef.short_name;
             poolSubheaderSet(poolDef);
+            cvPoolTimeline(poolGroup);
             document.getElementById('pool-detail-description').textContent = cleanText(poolDef.description);
             
             // Categories
@@ -10625,6 +10851,7 @@ document.addEventListener('DOMContentLoaded', function () {
         const poolParam = urlParams.get('pool');
         cvShowPool = showPoolDetail;
         cvShowMain = showMainDashboard;
+        cvMovesInit();
         cvVdInit();
         if (searchQuery) cvEnsureIndexForSearch(searchQuery);
         if (urlState.validator) {

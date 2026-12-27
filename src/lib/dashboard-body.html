@@ -52,6 +52,7 @@
 				<div class="sp-tabs-nav">
 					<a class="sp-tab-link active" data-tab="pools" href="/" aria-current="page"><img class="cv-nav-ico" src="/brand/decor/nav-pools.webp" alt="" width="44" height="44"><span class="cv-nav-full">Pools Analytics</span><span class="cv-nav-short">Pools</span></a>
 					<a class="sp-tab-link" data-tab="validators" href="/?tab=validators"><img class="cv-nav-ico cv-only-light" src="/brand/decor/building-day.webp" alt="" width="44" height="44"><img class="cv-nav-ico cv-only-dark" src="/brand/decor/building-night.webp" alt="" width="44" height="44"><span class="cv-nav-full">Validators List</span><span class="cv-nav-short">Validators</span></a>
+					<a class="sp-tab-link" data-tab="timeline" href="/?tab=timeline" hidden><img class="cv-nav-ico" src="/brand/decor/nav-timeline.webp" alt="" width="44" height="44"><span class="cv-nav-full">Timeline</span><span class="cv-nav-short">Timeline</span></a>
 					<a class="sp-tab-link" data-tab="docs" href="/?tab=docs"><img class="cv-nav-ico" src="/brand/decor/nav-docs.webp" alt="" width="44" height="44"><span class="cv-nav-full">Documentation</span><span class="cv-nav-short">Docs</span></a>
 				</div>
 
@@ -77,6 +78,17 @@
 					<div id="validators-table-container"></div>
 				</div>
 				
+				<div id="tab-content-timeline" class="sp-tab-content">
+					<div class="sp-block cv-vd-block cv-net-timeline">
+						<div class="cv-vd-section-head">
+							<h3><i class="fas fa-timeline"></i> <span>Timeline <small class="cv-vd-of">all stake that has a name</small></span><button type="button" class="cv-copy-btn cv-block-link" data-block-link="" data-cv-copy="" data-cv-copied="Link copied" data-cv-tip="Copy the link to the timeline" aria-label="Copy the link to the timeline"><i class="fas fa-link cv-link-icon" aria-hidden="true"></i><i class="fas fa-check cv-copied-icon" aria-hidden="true"></i></button></h3>
+							<div class="cv-vd-toggle" id="cv-net-filter" role="group" aria-label="What the timeline shows"></div>
+						</div>
+						<div class="cv-ly-box" id="cv-net-layers"></div>
+						<div id="cv-net-moves"></div>
+					</div>
+				</div>
+
 				<div id="tab-content-docs" class="sp-tab-content">
 					<h2 class="sp-block-header cv-docs-title">Documentation & Resources<img class="cv-decor-sign" src="/brand/decor/signpost.webp" alt="" aria-hidden="true" width="46" height="50" loading="lazy"></h2>
 					<div class="doc-card support-banner">
@@ -122,6 +134,7 @@
 							  <li><b>Sorting:</b> Rank validators by their total active stake, by the amount of activating/deactivating stake, or by vote account age.</li>
 							  <li><b>Pool Overview:</b> Quickly see which major pools a validator participates in and the stake amount from each.</li>
 							  <li><b>Keys:</b> The two round signs of a validator - a key and a ballot box - copy its identity key and its vote account key. On a computer, hover a sign to see the key first. The page of a validator shows both keys in full.</li>
+							  <li><b>Timeline:</b> The moves of stake in the last epochs: who came to a validator, who left it, who added and who took back. Every pool and every validator has a timeline of its own on its page.</li>
 							  <li><b>Validator pages:</b> Click a validator's name or avatar to open its page: stake history, its stakers, and a timeline of who came, who left, who added and who took back, together with the changes of name, identity, commission and client.</li>
 							</ul>
 							<p class="small-note"><b>Vote account age</b> counts the epochs in which a vote account voted. It is a property of the vote account: a validator that moves to a new vote account starts again from zero. The numbers come from the Jito validator history where it covers the account and from this project's own records otherwise; "&ge; N" means the account is older than those records reach.</p>
@@ -248,6 +261,8 @@
 					</div>
 				</div>
 				
+				<div id="pool-lastmove"></div>
+
 				<!-- Authority keys -->
 				<div class="pool-authority-keys">
 					<h3><i class="fas fa-key"></i> Authority Keys</h3>
@@ -342,6 +357,14 @@
 				<div id="pool-validators-table" class="pool-validators-table"></div>
 			</div>
 			
+			<div class="sp-block cv-vd-block" id="pool-timeline" data-block="timeline" style="display:none;">
+				<div class="cv-vd-section-head">
+					<h3><i class="fas fa-timeline"></i> <span>Timeline</span><button type="button" class="cv-copy-btn cv-block-link" data-block-link="timeline" data-cv-copy="" data-cv-copied="Link copied" data-cv-tip="Copy the link to the timeline" aria-label="Copy the link to the timeline"><i class="fas fa-link cv-link-icon" aria-hidden="true"></i><i class="fas fa-check cv-copied-icon" aria-hidden="true"></i></button></h3>
+					<div class="cv-vd-toggle" id="pool-tl-filter" role="group" aria-label="What the timeline shows"></div>
+				</div>
+				<div id="pool-tl-body"></div>
+			</div>
+
 			<div class="sp-block pool-extended-info" id="pool-extended-info" style="display:none;">
 				<h3><i class="fas fa-info-circle"></i> Pool Requirements & Rules</h3>
 				<div id="pool-extended-content" class="pool-extended-content">

@@ -10838,3 +10838,125 @@ body.dark-theme-body #stake-pool-dashboard .cv-find-panel {
     #stake-pool-dashboard .cv-ly-tag,
     #stake-pool-dashboard .cv-lastmove { transition: none; }
 }
+
+/* ============================================================
+   MOVES OF STAKE (v3.5.0)
+   The timeline of a pool and of the network: epochs, and under
+   each of them who came, who left, who added, who took back.
+   ============================================================ */
+#stake-pool-dashboard .sp-tab-link[hidden] {
+    display: none;
+}
+#stake-pool-dashboard .sp-tabs-nav.has-four {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+#stake-pool-dashboard .cv-net-timeline {
+    margin-top: 0;
+}
+#stake-pool-dashboard .cv-mv-epoch {
+    justify-content: flex-start;
+    align-items: baseline;
+    padding-top: 20px;
+}
+#stake-pool-dashboard .cv-mv-epoch small {
+    font-size: 12.5px;
+}
+#stake-pool-dashboard .cv-mv-epoch span {
+    margin-left: auto;
+    text-align: right;
+}
+#stake-pool-dashboard .cv-mv-epoch .cv-mv-net {
+    white-space: nowrap;
+}
+#stake-pool-dashboard .cv-mv-epoch .cv-mv-net.cv-vd-pos { color: var(--cv-in); }
+#stake-pool-dashboard .cv-mv-epoch .cv-mv-net.cv-vd-neg { color: #dc3545; }
+#stake-pool-dashboard .cv-tl-row.is-mv {
+    grid-template-columns: 30px 40px minmax(0, 1fr) auto 128px;
+}
+/* The rail ends with the last row of the epoch, whatever follows it. */
+#stake-pool-dashboard .cv-tl-row.is-mv:has(+ .cv-mv-rest)::before { bottom: 50%; }
+#stake-pool-dashboard .cv-tl-logo.is-pair {
+    position: relative;
+    width: 40px;
+}
+#stake-pool-dashboard .cv-mv-face {
+    display: inline-flex;
+}
+#stake-pool-dashboard .cv-tl-logo.is-pair .cv-mv-face {
+    position: absolute;
+    right: -1px;
+    bottom: -3px;
+}
+#stake-pool-dashboard .cv-tl-logo.is-pair .cv-mv-face .cv-flow-logo {
+    width: 19px;
+    height: 19px;
+    box-shadow: 0 0 0 2px var(--card-bg);
+}
+#stake-pool-dashboard .cv-mv-at {
+    color: var(--text-color);
+    font-weight: 500;
+    text-decoration: none;
+}
+#stake-pool-dashboard .cv-mv-at:hover,
+#stake-pool-dashboard .cv-mv-at:focus-visible {
+    color: var(--header-color);
+}
+#stake-pool-dashboard .cv-mv-rest {
+    display: block;
+    margin: 2px 0 0 82px;
+    padding: 4px 0;
+    border: 0;
+    background: none;
+    color: var(--header-color);
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+}
+#stake-pool-dashboard .cv-mv-rest:hover { text-decoration: underline; }
+#stake-pool-dashboard .cv-lastmove .cv-lastmove-ico .cv-ico {
+    display: block;
+    width: 34px !important;
+    height: 34px !important;
+}
+#stake-pool-dashboard a.cv-vd-linkbtn { margin-right: 6px; }
+@container cvtl (max-width: 760px) {
+    #stake-pool-dashboard .cv-tl-row.is-mv {
+        grid-template-columns: 30px 40px minmax(0, 1fr) auto;
+    }
+    #stake-pool-dashboard .cv-mv-epoch { flex-wrap: wrap; row-gap: 2px; }
+    #stake-pool-dashboard .cv-mv-epoch .cv-mv-net { order: 1; margin-left: auto; }
+    #stake-pool-dashboard .cv-mv-epoch span { order: 2; flex: 0 0 100%; margin-left: 0; text-align: left; }
+}
+@media (max-width: 1080px) and (min-width: 769px) {
+    #stake-pool-dashboard .sp-tabs-nav.has-four .cv-nav-full { display: none; }
+    #stake-pool-dashboard .sp-tabs-nav.has-four .cv-nav-short { display: inline; }
+}
+@media (max-width: 768px) {
+    #stake-pool-dashboard .sp-tabs-nav.has-four { gap: 5px; }
+    #stake-pool-dashboard .sp-tabs-nav.has-four .sp-tab-link { padding: 8px 2px 9px; font-size: 12.5px; }
+}
+@media (max-width: 350px) {
+    #stake-pool-dashboard .sp-tabs-nav.has-four .sp-tab-link { font-size: 11px; }
+}
+@media (max-width: 480px) {
+    #stake-pool-dashboard #pool-tl-filter,
+    #stake-pool-dashboard #cv-net-filter { display: flex; width: 100%; }
+    #stake-pool-dashboard #pool-tl-filter button,
+    #stake-pool-dashboard #cv-net-filter button { flex: 1 1 auto; justify-content: center; padding: 7px 6px; }
+}
+@container cvtl (max-width: 325px) {
+    #stake-pool-dashboard .cv-tl-row.is-mv {
+        grid-template-columns: 22px 34px minmax(0, 1fr) auto;
+    }
+    #stake-pool-dashboard .cv-tl-row.is-mv .cv-tl-what { font-size: 12.5px; }
+    #stake-pool-dashboard .cv-tl-row.is-mv .cv-tl-then { font-size: 11px; gap: 4px; }
+    #stake-pool-dashboard .cv-tl-logo.is-pair { width: 34px; }
+    #stake-pool-dashboard .cv-mv-rest { margin-left: 72px; }
+}
+@media (max-width: 360px) {
+    #stake-pool-dashboard #pool-tl-filter button,
+    #stake-pool-dashboard #cv-net-filter button { padding: 7px 2px; gap: 3px; font-size: 12px; }
+    #stake-pool-dashboard #pool-tl-filter .cv-vd-count,
+    #stake-pool-dashboard #cv-net-filter .cv-vd-count { margin-left: 1px; padding: 0 4px; font-size: 10px; }
+}
