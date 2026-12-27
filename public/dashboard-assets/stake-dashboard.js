@@ -2479,14 +2479,7 @@ document.addEventListener('DOMContentLoaded', function () {
     // ============================================
     // CHART FUNCTIONS
     // ============================================
-    // opts (all optional) fit the chart to another measure without changing
-    // how it looks or behaves:
-    //   variant   - data-chart-variant on the container (its colours are in the CSS)
-    //   gradId    - id of this chart's own fill gradient (a variant needs its own)
-    //   fmt       - formatter of the values in the two labels under the chart
-    //   tip       - (point) => text of the hover tooltip after "Epoch N:"
-    //   labels    - (data) => [leftHtml, rightHtml] instead of the first and last epoch
-    //   butterfly - two series on one scale: value rises from the middle line, down falls from it
+    // The small chart of a card: opts.hill = the pool whose land it is.
     function renderInteractiveChart(container, data, title = 'Active Stake', highlightEpoch = null, opts = null) {
         if (!container || !data || data.length === 0) {
             if (container) container.style.display = 'none';
@@ -2494,16 +2487,9 @@ document.addEventListener('DOMContentLoaded', function () {
         }
 
         container.style.display = 'block';
-        const o = opts || {};
-        const formatValue = o.fmt || ((val) => {
-            if (val >= 1_000_000) return `${(val/1_000_000).toFixed(2)}M`;
-            if (val >= 1_000) return `${(val/1_000).toFixed(1)}K`;
-            return val.toFixed(0);
-        });
-        const tipText = o.tip || ((p) => `${new Intl.NumberFormat('en-US').format(p.value)} SOL`);
-        const gradId = o.gradId || 'sparkline-gradient';
-        if (o.variant) container.setAttribute('data-chart-variant', o.variant);
-        else container.removeAttribute('data-chart-variant');
+        const hill = (opts || {}).hill;
+        const formatValue = cvFormatSol;
+        const tipText = (p) => `${new Intl.NumberFormat('en-US').format(p.value)} SOL`;
 
         // What this container shows. While it is out of sight (no width) a
         // single observer waits and draws the latest plan once it appears.
@@ -2526,20 +2512,8 @@ document.addEventListener('DOMContentLoaded', function () {
         container.__cvDrawnWidth = width;
 
         const height = 60, PADDING = 5;
-        const butterfly = !!o.butterfly && data.length > 1;
-        const FLOW_UP = '#14F195', FLOW_DOWN = '#FF6B6B';
         // Positions of the points on the chart.
         const toPoints = () => {
-            if (butterfly) {
-                const mid = height / 2;
-                const top = Math.max(1e-9, ...data.map(d => Math.max(d.value || 0, d.down || 0)));
-                return data.map((d, i) => ({
-                    x: (i / (data.length - 1 || 1)) * width,
-                    y: mid - ((d.value || 0) / top) * (mid - PADDING),
-                    y2: mid + ((d.down || 0) / top) * (mid - PADDING),
-                    epoch: d.epoch, value: d.value, down: d.down
-                }));
-            }
             const values = data.map(d => d.value);
             const minVal = Math.min(...values);
             const maxVal = Math.max(...values);
@@ -2602,55 +2576,30 @@ document.addEventListener('DOMContentLoaded', function () {
                 marker = points[idx];
             }
 
-            const lineOf = (key) => points.map(p => `${p.x.toFixed(2)},${p[key].toFixed(2)}`).join(' L ');
-            const x0 = points[0].x.toFixed(2), x1 = points[points.length - 1].x.toFixed(2);
-            const pathLineData = lineOf('y');
-            const baseY = butterfly ? height / 2 : height;
-            const pathFillData = `M ${x0},${baseY} L ${pathLineData} L ${x1},${baseY} Z`;
-            const labels = o.labels ? o.labels(data) : [
-                `${data[0].epoch}: <span class="value">${formatValue(data[0].value)}</span>`,
-                `${data[data.length - 1].epoch}: <span class="value">${formatValue(data[data.length - 1].value)}</span>`
-            ];
-            const defs = butterfly
-                ? `<linearGradient id="${gradId}-up" x1="0" y1="0" x2="0" y2="1">
-                            <stop offset="0%" stop-color="rgba(20, 241, 149, 0.35)" />
-                            <stop offset="100%" stop-color="rgba(20, 241, 149, 0)" />
-                        </linearGradient>
-                        <linearGradient id="${gradId}-down" x1="0" y1="1" x2="0" y2="0">
-                            <stop offset="0%" stop-color="rgba(255, 107, 107, 0.35)" />
-                            <stop offset="100%" stop-color="rgba(255, 107, 107, 0)" />
-                        </linearGradient>`
-                : `<linearGradient id="${gradId}" x1="0" y1="0" x2="0" y2="1">
-                            <stop offset="0%" stop-color="var(--sparkline-gradient-start)" />
-                            <stop offset="100%" stop-color="var(--sparkline-gradient-end)" />
-                        </linearGradient>`;
-            const fillStyle = gradId === 'sparkline-gradient' ? '' : ` style="fill: url(#${gradId});"`;
-            const paths = butterfly
-                ? `<path d="${pathFillData}" class="chart-path-fill" style="fill: url(#${gradId}-up);" />
-                    <path d="M ${x0},${baseY} L ${lineOf('y2')} L ${x1},${baseY} Z" class="chart-path-fill" style="fill: url(#${gradId}-down);" />
-                    <path d="M ${pathLineData}" class="chart-path-line" style="stroke: ${FLOW_UP};" />
-                    <path d="M ${lineOf('y2')}" class="chart-path-line" style="stroke: ${FLOW_DOWN};" />`
-                : `<path d="${pathFillData}" class="chart-path-fill"${fillStyle} />
-                    <path d="M ${pathLineData}" class="chart-path-line" />`;
+            const pathLineData = points.map(p => `${p.x.toFixed(2)},${p.y.toFixed(2)}`).join(' L ');
+            const pathFillData = `M ${points[0].x.toFixed(2)},${height} L ${pathLineData} L ${points[points.length - 1].x.toFixed(2)},${height} Z`;
+            const edge = d => `${d.epoch}: <span class="value">${formatValue(d.value)}</span>`;
 
             container.innerHTML = `
                 ${title ? `<div class="chart-title">${title}</div>` : ''}
                 <div class="chart-tooltip" style="display: none;"></div>
                 <svg viewBox="0 0 ${width} ${height}" style="overflow: visible; cursor: pointer;">
                     <defs>
-                        ${defs}
+                        <linearGradient id="sparkline-gradient" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="0%" stop-color="var(--sparkline-gradient-start)" />
+                            <stop offset="100%" stop-color="var(--sparkline-gradient-end)" />
+                        </linearGradient>
                     </defs>
-                    ${paths}
+                    <path d="${pathFillData}" class="chart-path-fill" />
+                    <path d="M ${pathLineData}" class="chart-path-line" />
                     ${marker ? `<line class="selected-epoch-line" x1="${marker.x}" x2="${marker.x}" y1="0" y2="${height}"></line>` : ''}
                     ${marker ? `<circle class="selected-epoch-dot" cx="${marker.x}" cy="${marker.y}" r="4.5"></circle>`: ''}
-                    ${marker && butterfly ? `<circle class="selected-epoch-dot" cx="${marker.x}" cy="${marker.y2}" r="4.5"></circle>`: ''}
                     <line class="tracker-line-svg" x1="-999" x2="-999" y1="0" y2="${height}"></line>
-                    <circle class="tracker-dot-svg" cx="-999" cy="-999" r="4.5"${butterfly ? ` style="fill: ${FLOW_UP};"` : ''}></circle>
-                    ${butterfly ? `<circle class="tracker-dot-svg" cx="-999" cy="-999" r="4.5" style="fill: ${FLOW_DOWN};"></circle>` : ''}
+                    <circle class="tracker-dot-svg" cx="-999" cy="-999" r="4.5"></circle>
                 </svg>
                 <div class="chart-range-labels">
-                    <span>${labels[0]}</span>
-                    <span>${labels[1]}</span>
+                    <span>${edge(data[0])}</span>
+                    <span>${edge(data[data.length - 1])}</span>
                 </div>`;
 
             if (marker) {
@@ -2691,7 +2640,7 @@ document.addEventListener('DOMContentLoaded', function () {
             }
 
             container.classList.remove('is-hill');
-            if (o.hill) landMini(container, points, width, height, o.hill);
+            if (hill) landMini(container, points, width, height, hill);
 
             container.querySelectorAll('.chart-path-line').forEach((line) => {
                 const length = line.getTotalLength();
@@ -2734,10 +2683,6 @@ document.addEventListener('DOMContentLoaded', function () {
                 trackerLine.setAttribute('x2', point.x);
                 trackerDots[0].setAttribute('cx', point.x);
                 trackerDots[0].setAttribute('cy', point.y);
-                if (trackerDots[1]) {
-                    trackerDots[1].setAttribute('cx', point.x);
-                    trackerDots[1].setAttribute('cy', point.y2);
-                }
             }
         });
 
@@ -5950,7 +5895,7 @@ document.addEventListener('DOMContentLoaded', function () {
     function cvFormatSol(v) {
         if (v >= 1_000_000) return (v / 1_000_000).toFixed(2) + 'M';
         if (v >= 1_000) return (v / 1_000).toFixed(1) + 'K';
-        return v.toFixed(0);
+        return v.toFixed(v > 0 && v < 1 ? 2 : 0);
     }
     function cvEpochDate(ts) {
         if (!ts) return '';
@@ -5960,15 +5905,15 @@ document.addEventListener('DOMContentLoaded', function () {
     }
     // Chart over epochs. x follows the epoch number, so an epoch missing from
     // the history shows as a break in the line instead of a silent jump.
-    // points: [{ epoch, ts, value, down }] ascending (down = second series of
-    // the butterfly chart). opts: { height, butterfly, scaleMode,
-    // highlightEpoch, onPick, emptyText }.
+    // points: [{ epoch, ts, value }] ascending. opts: { height, grid,
+    // zeroBreak, highlightEpoch, onPick, hill (the staker whose land it is) }.
+    // Under it stand the smallest and the largest value with their epochs.
     function cvRenderEpochChart(container, points, opts) {
         if (!container) return;
         opts = opts || {};
         container.__cvChart = { points, opts };
         if (!points || points.length === 0) {
-            container.innerHTML = '<div class="chart-no-data">' + escapeHtml(opts.emptyText || 'No data') + '</div>';
+            container.innerHTML = '<div class="chart-no-data">No data</div>';
             return;
         }
         const width = container.clientWidth;
@@ -5989,23 +5934,23 @@ document.addEventListener('DOMContentLoaded', function () {
         }
         const H = opts.height || 90;
         const PAD = opts.grid ? 13 : 5;
-        const fmt = opts.fmt || cvFormatSol;
+        const fmt = cvFormatSol;
         const id = 'cv-chart-' + (++cvChartSeq);
         const e0 = points[0].epoch;
         const e1 = points[points.length - 1].epoch;
         const xOf = ep => (e1 === e0 ? width / 2 : ((ep - e0) / (e1 - e0)) * width);
         // Runs of consecutive epochs; a missing epoch starts a new run. With
         // zeroBreak the epochs without stake form runs of their own (drawn grey).
-        const isZero = p => !!opts.zeroBreak && !(p.value > 0);
+        const isZero = p => !!opts.zeroBreak && !(p.value >= lamportsToSol(MIN_ACTIVE_STAKE));
         const runs = [];
         points.forEach((p, i) => {
             if (i === 0 || p.epoch - points[i - 1].epoch > 1 || isZero(p) !== isZero(points[i - 1])) runs.push([]);
             runs[runs.length - 1].push(p);
         });
         const xy = (p, y) => xOf(p.epoch).toFixed(2) + ',' + y.toFixed(2);
-        const linePath = (run, yOf) => 'M ' + run.map(p => xy(p, yOf(p))).join(' L ');
-        const fillPath = (run, yOf, base) => 'M ' + xOf(run[0].epoch).toFixed(2) + ',' + base + ' L ' +
-            run.map(p => xy(p, yOf(p))).join(' L ') + ' L ' + xOf(run[run.length - 1].epoch).toFixed(2) + ',' + base + ' Z';
+        const linePath = run => 'M ' + run.map(p => xy(p, yUp(p))).join(' L ');
+        const fillPath = run => 'M ' + xOf(run[0].epoch).toFixed(2) + ',' + H + ' L ' +
+            run.map(p => xy(p, yUp(p))).join(' L ') + ' L ' + xOf(run[run.length - 1].epoch).toFixed(2) + ',' + H + ' Z';
         // Light horizontal grid: the top and bottom lines carry the largest
         // and the smallest value on the chart.
         const gridLine = (y, label) => '<line class="cv-grid-line" x1="0" x2="' + width + '" y1="' + y.toFixed(1) + '" y2="' + y.toFixed(1) + '"></line>' +
@@ -6014,83 +5959,40 @@ document.addEventListener('DOMContentLoaded', function () {
         const epochBtn = ep => '<button type="button" class="cv-chart-ep" data-cv-epoch="' + ep + '" data-cv-stay="1" data-cv-tip="Open epoch ' + ep + '">' + ep + '</button>';
         const stat = (label, valueText, ep) => '<span>' + label + ': <span class="value">' + valueText + '</span> ' + epochBtn(ep) + '</span>';
         const maxBy = (get) => points.reduce((a, p) => (get(p) > get(a) ? p : a), points[0]);
-        let defs = '';
         let grid = '';
         let body = '';
-        let stats = '';
-        let yUp;
-        let yDown = null;
-        const UP = '#14F195';
-        const DOWN = '#FF6B6B';
-        if (opts.butterfly) {
-            const mid = H / 2;
-            const maxUp = Math.max.apply(null, points.map(p => p.value));
-            const maxDown = Math.max.apply(null, points.map(p => p.down || 0));
-            const unified = opts.scaleMode !== 'separate';
-            const sUp = (unified ? Math.max(maxUp, maxDown) : maxUp) || 1;
-            const sDown = (unified ? Math.max(maxUp, maxDown) : maxDown) || 1;
-            yUp = p => mid - (p.value / sUp) * (mid - PAD);
-            yDown = p => mid + ((p.down || 0) / sDown) * (mid - PAD);
-            defs = '<defs>' +
-                '<linearGradient id="' + id + '-up" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="rgba(20,241,149,0.35)"/><stop offset="100%" stop-color="rgba(20,241,149,0.03)"/></linearGradient>' +
-                '<linearGradient id="' + id + '-down" x1="0" y1="1" x2="0" y2="0"><stop offset="0%" stop-color="rgba(255,107,107,0.35)"/><stop offset="100%" stop-color="rgba(255,107,107,0.03)"/></linearGradient>' +
-                '</defs><line class="epoch-center-line" x1="0" y1="' + mid + '" x2="' + width + '" y2="' + mid + '"></line>';
-            if (opts.grid) grid = gridLine(PAD, '+' + fmt(sUp)) + gridLine(H - PAD, '-' + fmt(sDown));
-            if (opts.stats) {
-                const pUp = maxBy(p => p.value);
-                const pDown = maxBy(p => p.down || 0);
-                stats = stat('Peak in', '+' + fmt(pUp.value), pUp.epoch) + stat('Peak out', '-' + fmt(pDown.down || 0), pDown.epoch);
-            }
-            runs.forEach(run => {
-                if (run.length > 1) {
-                    body += '<path d="' + fillPath(run, yUp, mid) + '" class="chart-path-fill" style="fill:url(#' + id + '-up);"/>' +
-                        '<path d="' + linePath(run, yUp) + '" class="chart-path-line" style="stroke:' + UP + ';"/>' +
-                        '<path d="' + fillPath(run, yDown, mid) + '" class="chart-path-fill" style="fill:url(#' + id + '-down);"/>' +
-                        '<path d="' + linePath(run, yDown) + '" class="chart-path-line" style="stroke:' + DOWN + ';"/>';
-                } else {
-                    body += '<circle cx="' + xOf(run[0].epoch).toFixed(2) + '" cy="' + yUp(run[0]).toFixed(2) + '" r="2.5" style="fill:' + UP + ';"/>' +
-                        '<circle cx="' + xOf(run[0].epoch).toFixed(2) + '" cy="' + yDown(run[0]).toFixed(2) + '" r="2.5" style="fill:' + DOWN + ';"/>';
-                }
-            });
-        } else {
-            const vals = points.map(p => p.value);
-            const minV = Math.min.apply(null, vals);
-            const maxV = Math.max.apply(null, vals);
-            const flat = maxV === minV;
-            const frac = v => (flat ? 0.5 : (v - minV) / (maxV - minV));
-            // invert: smaller is better (rank), so the smallest value sits on top.
-            yUp = p => (opts.invert ? PAD + frac(p.value) * (H - 2 * PAD) : H - PAD - frac(p.value) * (H - 2 * PAD));
-            defs = '<defs><linearGradient id="' + id + '-fill" x1="0" y1="0" x2="0" y2="1">' +
-                '<stop offset="0%" stop-color="var(--sparkline-gradient-start)"/><stop offset="100%" stop-color="var(--sparkline-gradient-end)"/>' +
-                '</linearGradient></defs>';
-            if (opts.grid) {
-                grid = flat ? gridLine(H / 2, fmt(minV))
-                    : gridLine(PAD, fmt(opts.invert ? minV : maxV)) + gridLine(H / 2, fmt((minV + maxV) / 2)) +
-                      gridLine(H - PAD, fmt(opts.invert ? maxV : minV));
-            }
-            if (opts.stats) {
-                const held = opts.zeroBreak && points.some(p => p.value > 0) ? points.filter(p => p.value > 0) : points;
-                const lo = held.reduce((a, p) => (p.value < a.value ? p : a), held[0]);
-                const hi = maxBy(p => p.value);
-                const labels = opts.statLabels || ['Min', 'Max'];
-                stats = stat(labels[0], fmt(lo.value), lo.epoch) + stat(labels[1], fmt(hi.value), hi.epoch);
-            }
-            runs.forEach(run => {
-                if (isZero(run[0])) {
-                    if (run.length > 1) {
-                        body += '<line class="cv-zero-run" x1="' + xOf(run[0].epoch).toFixed(2) + '" x2="' + xOf(run[run.length - 1].epoch).toFixed(2) +
-                            '" y1="' + yUp(run[0]).toFixed(2) + '" y2="' + yUp(run[0]).toFixed(2) + '"></line>';
-                    }
-                    return;
-                }
-                if (run.length > 1) {
-                    body += '<path d="' + fillPath(run, yUp, H) + '" class="chart-path-fill" style="fill:url(#' + id + '-fill);"/>' +
-                        '<path d="' + linePath(run, yUp) + '" class="chart-path-line"/>';
-                } else {
-                    body += '<circle class="cv-chart-point" cx="' + xOf(run[0].epoch).toFixed(2) + '" cy="' + yUp(run[0]).toFixed(2) + '" r="2.5"/>';
-                }
-            });
+        const vals = points.map(p => p.value);
+        const minV = Math.min.apply(null, vals);
+        const maxV = Math.max.apply(null, vals);
+        const flat = maxV === minV;
+        const frac = v => (flat ? 0.5 : (v - minV) / (maxV - minV));
+        const yUp = p => H - PAD - frac(p.value) * (H - 2 * PAD);
+        const defs = '<defs><linearGradient id="' + id + '-fill" x1="0" y1="0" x2="0" y2="1">' +
+            '<stop offset="0%" stop-color="var(--sparkline-gradient-start)"/><stop offset="100%" stop-color="var(--sparkline-gradient-end)"/>' +
+            '</linearGradient></defs>';
+        if (opts.grid) {
+            grid = flat ? gridLine(H / 2, fmt(minV))
+                : gridLine(PAD, fmt(maxV)) + gridLine(H / 2, fmt((minV + maxV) / 2)) + gridLine(H - PAD, fmt(minV));
         }
+        const held = points.some(p => !isZero(p)) ? points.filter(p => !isZero(p)) : points;
+        const lowest = held.reduce((a, p) => (p.value < a.value ? p : a), held[0]);
+        const highest = points.reduce((a, p) => (p.value > a.value ? p : a), points[0]);
+        const stats = stat('Min', fmt(lowest.value), lowest.epoch) + stat('Max', fmt(highest.value), highest.epoch);
+        runs.forEach(run => {
+            if (isZero(run[0])) {
+                if (run.length > 1) {
+                    body += '<line class="cv-zero-run" x1="' + xOf(run[0].epoch).toFixed(2) + '" x2="' + xOf(run[run.length - 1].epoch).toFixed(2) +
+                        '" y1="' + yUp(run[0]).toFixed(2) + '" y2="' + yUp(run[0]).toFixed(2) + '"></line>';
+                }
+                return;
+            }
+            if (run.length > 1) {
+                body += '<path d="' + fillPath(run) + '" class="chart-path-fill" style="fill:url(#' + id + '-fill);"/>' +
+                    '<path d="' + linePath(run) + '" class="chart-path-line"/>';
+            } else {
+                body += '<circle class="cv-chart-point" cx="' + xOf(run[0].epoch).toFixed(2) + '" cy="' + yUp(run[0]).toFixed(2) + '" r="2.5"/>';
+            }
+        });
         // Marker of the selected epoch (not on the last point: the line ends there anyway).
         const hi = opts.highlightEpoch;
         const marker = (hi !== null && hi !== undefined && Number(hi) !== e1)
@@ -6099,29 +6001,21 @@ document.addEventListener('DOMContentLoaded', function () {
         if (marker) {
             const mx = xOf(marker.epoch).toFixed(2);
             marks = '<line class="selected-epoch-line" x1="' + mx + '" x2="' + mx + '" y1="0" y2="' + H + '"></line>' +
-                '<circle class="selected-epoch-dot" cx="' + mx + '" cy="' + yUp(marker).toFixed(2) + '" r="4.5"' +
-                (opts.butterfly ? ' style="fill:' + UP + ';"' : '') + '></circle>' +
-                (yDown ? '<circle class="selected-epoch-dot" cx="' + mx + '" cy="' + yDown(marker).toFixed(2) + '" r="4.5" style="fill:' + DOWN + ';"></circle>' : '');
+                '<circle class="selected-epoch-dot" cx="' + mx + '" cy="' + yUp(marker).toFixed(2) + '" r="4.5"></circle>';
         }
         marks += '<line class="tracker-line-svg" x1="-999" x2="-999" y1="0" y2="' + H + '"></line>' +
-            '<circle class="tracker-dot-svg" cx="-999" cy="-999" r="4.5"' + (opts.butterfly ? ' style="fill:' + UP + ';"' : '') + '></circle>' +
-            (yDown ? '<circle class="tracker-dot-svg cv-tracker-down" cx="-999" cy="-999" r="4.5" style="fill:' + DOWN + ';"></circle>' : '');
-        const first = points[0];
-        const last = points[points.length - 1];
-        const label = p => (opts.butterfly
-            ? p.epoch + ': <span class="value">+' + fmt(p.value) + ' / -' + fmt(p.down || 0) + '</span>'
-            : p.epoch + ': <span class="value">' + fmt(p.value) + '</span>');
+            '<circle class="tracker-dot-svg" cx="-999" cy="-999" r="4.5"></circle>';
         container.style.display = 'block';
-        container.innerHTML = '<div class="chart-tooltip' + (opts.butterfly ? ' epoch-dynamics-tooltip' : '') + '"></div>' +
+        container.innerHTML = '<div class="chart-tooltip"></div>' +
             '<svg viewBox="0 0 ' + width + ' ' + H + '" preserveAspectRatio="none" style="height:' + H + 'px;overflow:visible;' +
             (opts.onPick ? 'cursor:pointer;' : '') + '">' + defs + grid + body + marks + '</svg>' +
-            (stats ? '<div class="chart-range-labels cv-chart-stats">' + stats + '</div>'
-                : '<div class="chart-range-labels"><span>' + label(first) + '</span>' +
-                  (points.length > 1 ? '<span>' + label(last) + '</span>' : '') + '</div>');
+            '<div class="chart-range-labels cv-chart-stats">' + stats + '</div>';
+        container.classList.remove('is-hill');
+        if (opts.hill) landMini(container, points.map(p => ({ x: xOf(p.epoch), y: yUp(p), epoch: p.epoch, none: isZero(p) })), width, H, opts.hill);
         const svg = container.querySelector('svg');
         const tooltip = container.querySelector('.chart-tooltip');
         const line = svg.querySelector('.tracker-line-svg');
-        const dots = svg.querySelectorAll('.tracker-dot-svg');
+        const dot = svg.querySelector('.tracker-dot-svg');
         const nearest = (clientX) => {
             const rect = svg.getBoundingClientRect();
             const x = ((clientX - rect.left) / (rect.width || 1)) * width;
@@ -6137,29 +6031,24 @@ document.addEventListener('DOMContentLoaded', function () {
             const p = nearest(clientX);
             const px = xOf(p.epoch);
             line.setAttribute('x1', px); line.setAttribute('x2', px);
-            dots[0].setAttribute('cx', px); dots[0].setAttribute('cy', yUp(p));
-            if (dots[1] && yDown) { dots[1].setAttribute('cx', px); dots[1].setAttribute('cy', yDown(p)); }
+            dot.setAttribute('cx', px); dot.setAttribute('cy', yUp(p));
             const date = cvEpochDate(p.ts);
             const head = '<span class="epoch">Epoch ' + p.epoch + '</span>' + (date ? ' <span class="cv-tip-date">' + escapeHtml(date) + '</span>' : '');
-            tooltip.innerHTML = opts.butterfly
-                ? '<div>' + head + '</div>' +
-                  '<div class="activating-line"><span class="dot" style="background:' + UP + ';"></span> Activating: ' + cvFormatSol(p.value) + ' SOL</div>' +
-                  '<div class="deactivating-line"><span class="dot" style="background:' + DOWN + ';"></span> Deactivating: ' + cvFormatSol(p.down || 0) + ' SOL</div>'
-                : head + ': ' + escapeHtml(opts.tip ? opts.tip(p) : formatNumber(p.value, p.value < 1000 ? 2 : 0) + ' SOL');
+            tooltip.innerHTML = head + ': ' + formatNumber(p.value, p.value < 1000 ? 2 : 0) + ' SOL';
             const half = (tooltip.offsetWidth || 120) / 2 + 4;
             tooltip.style.left = Math.max(half, Math.min(width - half, px)) + 'px';
-            tooltip.style.top = (opts.butterfly ? 8 : Math.max(8, yUp(p))) + 'px';
+            tooltip.style.top = Math.max(8, yUp(p)) + 'px';
             tooltip.style.opacity = '1';
             line.style.opacity = '1';
-            dots.forEach(d => { d.style.opacity = '1'; });
+            dot.style.opacity = '1';
         };
         const hide = () => {
             tooltip.style.opacity = '';
             tooltip.innerHTML = '';
             line.style.opacity = '';
-            dots.forEach(d => { d.style.opacity = ''; });
+            dot.style.opacity = '';
             line.setAttribute('x1', -999); line.setAttribute('x2', -999);
-            dots.forEach(d => { d.setAttribute('cx', -999); });
+            dot.setAttribute('cx', -999);
         };
         svg.addEventListener('mousemove', e => show(e.clientX));
         svg.addEventListener('mouseleave', hide);
@@ -6994,7 +6883,7 @@ document.addEventListener('DOMContentLoaded', function () {
         const chartHtml = name => {
             if (m.historyState !== 'ok') return '';
             const id = 'cv-src-chart-' + (++cvChartSeq);
-            charts.push({ id, points: series(name) });
+            charts.push({ id, points: series(name), group: name });
             return '<div class="interactive-chart-container" id="' + id + '"></div>';
         };
         // Head cells: the stake of this staker here and its share of the validator.
@@ -7055,7 +6944,7 @@ document.addEventListener('DOMContentLoaded', function () {
         body.innerHTML = filterHtml + html + smallHtml + countsNote;
         plotsReady(body);
         charts.forEach(c => cvRenderEpochChart(document.getElementById(c.id), c.points,
-            { height: 76, grid: CV_GRID_LINES, stats: true, zeroBreak: true, highlightEpoch: E, onPick: cvVdSelectEpoch }));
+            { height: 76, grid: CV_GRID_LINES, zeroBreak: true, highlightEpoch: E, onPick: cvVdSelectEpoch, hill: c.group }));
     }
 
     // ---------- shared pieces of the page ----------
@@ -8967,12 +8856,14 @@ document.addEventListener('DOMContentLoaded', function () {
         const top = 8;              // (room for the snow over the highest point)
         cv.width = Math.round(W * k);
         cv.height = Math.round((H + top) * k);
+        cv.style.height = (H + top) + 'px';
         const c = cv.getContext('2d');
         c.scale(k, k);
         c.translate(0, top);
         const N = Math.ceil(W) + 1;
         const y = new Float64Array(N);
         const when = new Array(N);
+        const dry = new Array(N);   // (an epoch without stake is water)
         let j = 0;
         for (let x = 0; x < N; x++) {
             while (j < points.length - 2 && points[j + 1].x < x) j++;
@@ -8981,34 +8872,45 @@ document.addEventListener('DOMContentLoaded', function () {
             const t = Math.max(0, Math.min(1, (x - a.x) / ((b.x - a.x) || 1)));
             y[x] = a.y + (b.y - a.y) * t;
             when[x] = t < 0.5 ? a.epoch : b.epoch;
+            dry[x] = !(a.none && b.none);
         }
         const seasons = new Map();
-        const season = when.map(e => { if (!seasons.has(e)) seasons.set(e, seasonOf(e)); return seasons.get(e); });
+        const season = when.map((e, x) => {
+            if (!dry[x]) return 'sea';
+            if (!seasons.has(e)) seasons.set(e, seasonOf(e));
+            return seasons.get(e);
+        });
         const shape = (up, down, from, to) => {
             c.beginPath();
             for (let x = from; x <= to; x++) c.lineTo(x, up(x));
             for (let x = to; x >= from; x--) c.lineTo(x, down(x));
             c.fill();
         };
-        c.fillStyle = landColor(group);
-        shape(x => y[x], () => H, 0, N - 1);
+        const night = document.body.classList.contains('dark-theme-body');
         const deep = c.createLinearGradient(0, 0, 0, H);
         deep.addColorStop(0, 'rgba(8,22,38,0)');
         deep.addColorStop(1, 'rgba(8,22,38,.3)');
-        c.fillStyle = deep;
-        shape(x => y[x], () => H, 0, N - 1);
         const cover = Array.from(y, (v, x) => 3.4 / (1 + Math.abs(y[Math.min(N - 1, x + 1)] - y[Math.max(0, x - 1)]) * 0.5));
+        c.lineWidth = 1.3;
+        c.lineJoin = 'round';
         landSeasons(season, (from, to, name) => {
+            if (name === 'sea') {
+                c.fillStyle = night ? '#1c6f86' : '#7fd8e2';
+                shape(() => H - 4, () => H, from, to);
+                return;
+            }
+            c.fillStyle = landColor(group);
+            shape(x => y[x], () => H, from, to);
+            c.fillStyle = deep;
+            shape(x => y[x], () => H, from, to);
             c.fillStyle = LAND_SKIN[name][0];
             shape(x => y[x] - cover[x], x => y[x], from, to);
             c.fillStyle = LAND_SKIN[name][1];
             shape(x => y[x] - cover[x] * 0.3, x => y[x] + 0.9, from, to);
         });
-        c.strokeStyle = document.body.classList.contains('dark-theme-body') ? 'rgba(2,20,24,.85)' : LAND_INK;
-        c.lineWidth = 1.3;
-        c.lineJoin = 'round';
+        c.strokeStyle = night ? 'rgba(2,20,24,.85)' : LAND_INK;
         c.beginPath();
-        y.forEach((v, x) => c.lineTo(x, v - cover[x]));
+        y.forEach((v, x) => (dry[x] ? c.lineTo(x, v - cover[x]) : c.moveTo(x, v)));
         c.stroke();
     }
     // Who is who, above the layers: the ring of a logo has the colour of its
