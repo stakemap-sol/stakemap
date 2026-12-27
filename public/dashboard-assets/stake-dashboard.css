@@ -11789,7 +11789,7 @@ body.dark-theme-body #stake-pool-dashboard .cv-pg-checks li em {
         padding: 4px 9px;
         font-size: 11.5px;
     }
-    #stake-pool-dashboard .cv-pa-list.is-plain .cv-pa-row {
+    #stake-pool-dashboard .cv-pa-list.is-plain .cv-pa-row:not(.is-why) {
         grid-template-columns: 16px minmax(0, 1fr) 54px 44px;
     }
     #stake-pool-dashboard .cv-pa-row .x {
