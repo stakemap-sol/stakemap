@@ -5,7 +5,7 @@ document.addEventListener('DOMContentLoaded', function () {
     // Dashboard release version, shown in the info line. The wrapper page
     // (src/pages/index.astro) parses this exact
     // line at build time for the JSON-LD softwareVersion: keep the format.
-    const DASHBOARD_VERSION = '3.12.0';
+    const DASHBOARD_VERSION = '3.13.0';
     const FALLBACK_JSON_URL = 'https://raw.githubusercontent.com/stakemap-sol/Solana-Stake-Pools-Research/main/stakepool-data/mainnet-beta/820/mainnet-beta-4.json';
     const MANIFEST_URL = 'https://raw.githubusercontent.com/stakemap-sol/Solana-Stake-Pools-Research/main/stakepool-data/mainnet-beta/manifest.json';
     // Phase 3: R2 live data endpoints. The manifest may carry live_data_url and
@@ -7843,7 +7843,7 @@ document.addEventListener('DOMContentLoaded', function () {
             '<span class="cv-tl-date">' + (mv.now ? 'now' : escapeHtml(cvTlDay(r.ts))) + '</span>' +
             '<span class="cv-tl-logo">' + cvSourceLogoMini(g, 96) + '</span>' +
             '<span class="cv-tl-what">' + link(g) + (to ? '<i class="fas fa-arrow-right cv-vd-arrow" aria-hidden="true"></i>' + link(to) : '') +
-            '<small>' + escapeHtml((mv.now ? TL_NOW : TL_WORDS)[mv.type]) + (mv.now ? '' : '<span class="cv-tl-on">' + escapeHtml(cvTlDay(r.ts)) + '</span>') + '</small></span>' +
+            '<small>' + escapeHtml((mv.now ? TL_NOW : TL_WORDS)[mv.type]) + (mv.now ? '' : '<span class="cv-tl-on">' + escapeHtml(cvTlDay(r.ts)) + '</span>') + cvWhyHtml(cvWhyOf(m.vote, mv)) + '</small></span>' +
             '<span class="cv-tl-sum">' + (mv.up === null ? '' : (mv.up ? '+' : '-')) + cvTlSol(mv.change) + '<small> SOL</small></span>' +
             '<span class="cv-tl-then">' + cvTlShort(mv.before) + '<i class="fas fa-arrow-right" aria-hidden="true"></i>' + cvTlShort(mv.after) + '</span>' +
             '<button type="button" class="cv-vd-change-epoch" data-cv-epoch="' + mv.until + '" data-cv-tip="Open epoch ' + mv.until + '">' + when + '</button></div>';
@@ -7921,8 +7921,10 @@ document.addEventListener('DOMContentLoaded', function () {
         const mv = r.move;
         const g = cvTlSource(mv.name);
         const sum = '<b class="' + (mv.up === null ? '' : (mv.up ? 'cv-vd-pos' : 'cv-vd-neg')) + '">' + (mv.up === null ? '' : (mv.up ? '+' : '-')) + shortSol(lamportsToSol(mv.change)) + ' SOL</b>';
+        const why = cvWhyOf(m.vote, mv);
         box.innerHTML = '<button type="button" class="cv-lastmove" data-tl-go="1">' + cvSourceLogoMini(g, 96) + '<span class="cv-lastmove-text">' + sum + '<span>' + escapeHtml(g.title) + ' ' +
-            escapeHtml((mv.now ? TL_NOW : TL_WORDS)[mv.type]) + '</span><small>' + (mv.now ? 'active from epoch ' + (mv.epoch + 1) : escapeHtml(cvEpochDate(r.ts))) + '</small></span>' +
+            escapeHtml((mv.now ? TL_NOW : TL_WORDS)[mv.type]) + '</span><small>' + (mv.now ? 'active from epoch ' + (mv.epoch + 1) : escapeHtml(cvEpochDate(r.ts))) + '</small>' +
+            (why ? '<small class="cv-lastmove-why">' + escapeHtml(why) + '</small>' : '') + '</span>' +
             '<span class="cv-lastmove-go">Timeline<i class="fas fa-arrow-down" aria-hidden="true"></i></span></button>';
     }
 
@@ -8163,7 +8165,8 @@ document.addEventListener('DOMContentLoaded', function () {
                 const at = {};
                 d.fields.forEach((f, i) => { at[f] = i; });
                 const moves = d.events.map(e => ({ epoch: e[at.epoch], until: e[at.until] || e[at.epoch], vote: e[at.vote], type: e[at.type], before: e[at.before] || 0,
-                    after: e[at.after] || 0, other: at.other === undefined ? null : e[at.other], group: at.group === undefined ? d.group : e[at.group] }));
+                    after: e[at.after] || 0, other: at.other === undefined ? null : e[at.other], group: at.group === undefined ? d.group : e[at.group],
+                    why: (at.why === undefined ? null : e[at.why]) || null }));
                 return { names: d.names || {}, moves };
             }).catch(err => {
                 console.warn('[stake-dashboard] moves unavailable:', err && err.message);
@@ -8174,6 +8177,83 @@ document.addEventListener('DOMContentLoaded', function () {
         }
         return cvMovesCache.get(name);
     }
+    // ---------- why a move happened (v3.13.0) ----------
+    // The record of the program behind the stake says it; where it does not,
+    // there is no word. Counted together, a reason leaves out the epoch it names.
+    const cvWhyKey = w => String(w || '').replace(/ \(epoch \d+\)/g, '').replace(/^(meets the rules again), before that: .*$/, '$1');
+    const cvWhyHtml = w => (w ? '<span class="cv-tl-why">' + escapeHtml(w) + '</span>' : '');
+    // The reason of a move on the page of a validator: its file names the stakers by group.
+    function cvWhyOf(vote, mv) {
+        const slot = cvProgramsCache.get(vote);
+        const list = slot && slot.why && !mv.now ? slot.why[mv.name] : null;
+        const hit = Array.isArray(list) ? list.find(w => w[1] === mv.until && w[2] === mv.type) || list.find(w => w[1] === mv.until) : null;
+        return hit ? hit[3] || null : null;
+    }
+    // The moves of a pool or of the network by reason, the largest sum first.
+    function cvWhySums(list, net) {
+        const by = new Map();
+        list.forEach(mv => {
+            if (mv.type === 'passed') return;
+            const up = mv.after > mv.before;
+            const why = mv.why ? cvWhyKey(mv.why) : '';
+            const k = [up ? 'in' : 'out', net ? mv.group : '', why].join('|');
+            if (!by.has(k)) by.set(k, { k, up, why, group: mv.group, votes: new Set(), sum: 0 });
+            const x = by.get(k);
+            x.votes.add(mv.vote);
+            x.sum += mv.after - mv.before;
+        });
+        return Array.from(by.values()).sort((a, b) => Math.abs(b.sum) - Math.abs(a.sum));
+    }
+    const WY_ROWS = 5;
+    const WY_LAST = 10;                     // epochs of the short view
+    const cvWhyTest = (k, net) => mv => mv.type !== 'passed' && k === [mv.after > mv.before ? 'in' : 'out', net ? mv.group : '', mv.why ? cvWhyKey(mv.why) : ''].join('|');
+    // Two columns: why stake left and why it came. A row is a filter for the list below.
+    function cvWhyBlockHtml(data, st, net) {
+        const told = data.moves.filter(mv => mv.why);
+        if (told.length < 6) return '';
+        const first = told.reduce((a, mv) => Math.min(a, mv.until), Infinity);
+        const last = data.moves.reduce((a, mv) => Math.max(a, mv.until), 0);
+        const short = Math.max(first, last - WY_LAST + 1);
+        const both = !net && short > first + 2;
+        if (both && st.span === undefined) st.span = told.filter(mv => mv.until >= short).length >= 3 ? 'last' : 'all';
+        const from = both && st.span !== 'all' ? short : first;
+        // (in the network only the programs that give reasons are counted)
+        const known = new Set(told.map(mv => mv.group));
+        const sums = cvWhySums(data.moves.filter(mv => mv.until >= from && known.has(mv.group)), net);
+        // (a phone starts with three)
+        const few = window.matchMedia('(max-width: 700px)').matches ? 3 : WY_ROWS;
+        const col = up => {
+            const named = sums.filter(x => x.up === up && x.why);
+            if (!named.length) return '';
+            const rows = net ? named : sums.filter(x => x.up === up);
+            const all = rows.reduce((a, x) => a + x.sum, 0);
+            const top = Math.max.apply(null, rows.map(x => Math.abs(x.sum)));
+            const open = st.whyAll === (up ? 'in' : 'out');
+            const list = (open ? named : named.slice(0, few)).concat(rows.filter(x => !x.why));
+            return '<section class="' + (up ? 'is-in' : 'is-out') + '"><h4>' + (up ? 'Why stake came' : 'Why stake left') + '<b>' + cvSignedShort(all) + '</b></h4>' + list.map(x =>
+                '<button type="button" class="cv-wy-row' + (x.why ? '' : ' is-mute') + '" data-wy="' + escapeHtml(x.k) + '" aria-pressed="' + (st.why === x.k) + '">' + (net ? cvSourceLogoMini(cvTlSource(x.group), 96) : '') +
+                '<span class="t">' + escapeHtml(x.why ? x.why.charAt(0).toUpperCase() + x.why.slice(1) : 'No reason in the record') + '</span><span class="n">' + formatNumber(x.votes.size, 0) + (x.votes.size === 1 ? ' validator' : ' validators') + '</span>' +
+                '<b>' + (x.sum < 0 ? '-' : '+') + cvTlShort(Math.abs(x.sum)) + '</b><i aria-hidden="true"><i style="width:' + Math.max(1.5, Math.abs(x.sum) / top * 100).toFixed(1) + '%"></i></i></button>').join('') +
+                (named.length > few ? '<button type="button" class="cv-vd-linkbtn" data-wy-all="' + (open ? '' : (up ? 'in' : 'out')) + '">' + (open ? 'Show less' : (named.length - few === 1 ? 'One more reason' : (named.length - few) + ' more reasons')) + '</button>' : '') + '</section>';
+        };
+        const cols = col(false) + col(true);
+        const span = both ? '<div class="cv-vd-toggle" role="group" aria-label="From when the reasons are counted">' + [['last', 'Last ' + WY_LAST + ' epochs'], ['all', 'Since epoch ' + first]].map(x =>
+            '<button type="button" data-wy-span="' + x[0] + '" class="' + (st.span === x[0] ? 'active' : '') + '" aria-pressed="' + (st.span === x[0]) + '">' + x[1] + '</button>').join('') + '</div>' : '';
+        return cols ? '<div class="cv-wy">' + span + '<div class="cv-wy-cols">' + cols + '</div></div>' : '';
+    }
+    function cvWhyPickedHtml(k) {
+        const [way, group, why] = k.split('|');
+        return '<div class="cv-vd-filter">Showing only ' + (group ? escapeHtml(cvTlSource(group).title) + ', ' : '') + (way === 'in' ? 'more' : 'less') + ' stake: <b>' + escapeHtml(why || 'no reason in the record') +
+            '</b> <button type="button" class="cv-vd-linkbtn" data-wy="">Show all</button></div>';
+    }
+    // The reasons of one epoch under its heading, when a part of its rows is folded.
+    function cvWhyChips(rows, st, net) {
+        if (st.why || rows.length <= MV_ROWS + 1) return '';
+        const list = cvWhySums(rows, net).filter(x => x.why && x.votes.size > 1).sort((a, b) => b.votes.size - a.votes.size).slice(0, 4);
+        return list.length ? '<div class="cv-wy-chips">' + list.map(x => '<button type="button" class="' + (x.up ? 'is-in' : 'is-out') + '" data-wy="' + escapeHtml(x.k) + '"><b>' + x.votes.size + '</b>' +
+            (net ? escapeHtml(cvTlSource(x.group).title) + ': ' : '') + escapeHtml(x.why) + '</button>').join('') + '</div>' : '';
+    }
+
     // On the page of a pool the row is about the validator, so the words are its own.
     const MV_WORDS = { came: 'joined', back: 'joined again', left: 'left', more: 'got more', less: 'got less' };
     const cvMoveKind = mv => (mv.type === 'passed' ? 'passed' : (mv.type === 'came' || mv.type === 'back' ? 'came' : mv.type));
@@ -8202,9 +8282,9 @@ document.addEventListener('DOMContentLoaded', function () {
             const g = cvTlSource(mv.group);
             what = '<a class="cv-tl-name" data-cv-nav href="' + escapeHtml(poolHref(mv.group, null, mv.vote)) + '">' + cvLinkLabelHtml(g.title) + '</a><small>' +
                 (passed ? 'changed hands at ' : (mv.type === 'less' ? 'took back from ' : (mv.type === 'left' ? 'left ' : (mv.type === 'back' ? 'came back to ' : (mv.type === 'came' ? 'came to ' : 'added to '))))) +
-                '<a class="cv-mv-at" data-cv-nav href="' + escapeHtml(validatorHref(mv.vote)) + '">' + escapeHtml(name) + '</a></small>';
+                '<a class="cv-mv-at" data-cv-nav href="' + escapeHtml(validatorHref(mv.vote)) + '">' + escapeHtml(name) + '</a>' + cvWhyHtml(mv.why) + '</small>';
         } else {
-            what = validator + '<small>' + (passed ? 'changed hands, ' + (up ? 'was ' : 'now ') + escapeHtml(mv.other ? cvTlSource(mv.other).title : 'another owner') : MV_WORDS[mv.type]) + '</small>';
+            what = validator + '<small>' + (passed ? 'changed hands, ' + (up ? 'was ' : 'now ') + escapeHtml(mv.other ? cvTlSource(mv.other).title : 'another owner') : MV_WORDS[mv.type] + cvWhyHtml(mv.why)) + '</small>';
         }
         return '<div class="cv-tl-row is-mv ' + tone + '"><span class="cv-tl-dot"><i class="fas ' + (passed ? 'fa-right-left' : (up ? 'fa-arrow-trend-up' : 'fa-arrow-trend-down')) + '" aria-hidden="true"></i></span>' +
             '<span class="cv-tl-logo' + (net ? ' is-pair' : '') + '">' + (net ? cvSourceLogoMini(cvTlSource(mv.group), 96) : '') + '<span class="cv-mv-face" data-initials="' + escapeHtml(getInitials(name, mv.vote)) + '">' + avatar + '</span></span><span class="cv-tl-what">' + what + '</span>' +
@@ -8214,12 +8294,13 @@ document.addEventListener('DOMContentLoaded', function () {
     // The list of a pool or of the network. st: { filter, pick, epochs, open }.
     const MV_ROWS = 6;
     function cvMovesListHtml(data, st, net) {
-        const list = data.moves.filter(mv => (!st.pick || mv.group === st.pick) && (st.filter === 'all' || cvMoveKind(mv) === st.filter));
+        const fits = st.why ? cvWhyTest(st.why, net) : null;
+        const list = data.moves.filter(mv => (!st.pick || mv.group === st.pick) && (!fits || fits(mv)) && (st.filter === 'all' || cvMoveKind(mv) === st.filter));
         const by = new Map();
         list.forEach(mv => { if (!by.has(mv.until)) by.set(mv.until, []); by.get(mv.until).push(mv); });
         const epochs = Array.from(by.keys()).sort((a, b) => b - a);
         const picked = st.pick ? '<div class="cv-vd-filter">Showing only <b>' + escapeHtml(cvTlSource(st.pick).title) + '</b> <a class="cv-vd-linkbtn" data-cv-nav href="' + escapeHtml(poolHref(st.pick)) +
-            '">Open its page</a> <button type="button" class="cv-vd-linkbtn" data-tl-pick="">Show all</button></div>' : '';
+            '">Open its page</a> <button type="button" class="cv-vd-linkbtn" data-tl-pick="">Show all</button></div>' : (st.why ? cvWhyPickedHtml(st.why) : '');
         if (!epochs.length) return picked + '<div class="cv-vd-changes-empty">No moves recorded.</div>';
         return picked + '<div class="cv-tl-list">' + epochs.slice(0, st.epochs).map(e => {
             const rows = by.get(e).sort((a, b) => Math.abs(b.after - b.before) - Math.abs(a.after - a.before));
@@ -8227,7 +8308,7 @@ document.addEventListener('DOMContentLoaded', function () {
             const sum = cvMoveNet(rows.filter(mv => mv.type !== 'passed' || !net));
             const date = cvSnapshotDate(e);
             return '<div class="cv-tl-month cv-mv-epoch"><b>Epoch ' + e + '</b>' + (date ? '<small>' + escapeHtml(date) + '</small>' : '') + '<span>' + cvMoveCounts(rows, net) + '</span><b class="cv-mv-net ' +
-                (sum > 0 ? 'cv-vd-pos' : (sum < 0 ? 'cv-vd-neg' : '')) + '">' + cvSignedShort(sum) + '</b></div>' +
+                (sum > 0 ? 'cv-vd-pos' : (sum < 0 ? 'cv-vd-neg' : '')) + '">' + cvSignedShort(sum) + '</b></div>' + cvWhyChips(rows, st, net) +
                 (whole ? rows : rows.slice(0, MV_ROWS)).map(mv => cvMoveRowHtml(mv, data.names, net)).join('') +
                 (whole ? '' : '<button type="button" class="cv-mv-rest" data-mv-open="' + e + '">and ' + (rows.length - MV_ROWS) + ' more in this epoch</button>');
         }).join('') + '</div>' + (epochs.length > st.epochs ? '<button type="button" class="cv-vd-more" data-mv-more="1">Show earlier epochs</button>' : '');
@@ -8243,14 +8324,20 @@ document.addEventListener('DOMContentLoaded', function () {
         const f = t.closest('[data-tl-filter]');
         const p = t.closest('[data-tl-pick]');
         const o = t.closest('[data-mv-open]');
-        if (f) { st.filter = f.getAttribute('data-tl-filter'); st.epochs = st.first; st.open.clear(); }
-        else if (p) { const v = p.getAttribute('data-tl-pick'); st.pick = v && v !== st.pick ? v : null; st.filter = 'all'; st.epochs = st.first; st.open.clear(); }
+        const w = t.closest('[data-wy]');
+        const span = t.closest('[data-wy-span]');
+        const more = t.closest('[data-wy-all]');
+        if (f) { st.filter = f.getAttribute('data-tl-filter'); st.why = null; st.epochs = st.first; st.open.clear(); }
+        else if (p) { const v = p.getAttribute('data-tl-pick'); st.pick = v && v !== st.pick ? v : null; st.why = null; st.filter = 'all'; st.epochs = st.first; st.open.clear(); }
+        else if (w) { const v = w.getAttribute('data-wy'); st.why = v && v !== st.why ? v : null; st.pick = null; st.filter = 'all'; st.epochs = st.first; st.open.clear(); }
+        else if (span) { st.span = span.getAttribute('data-wy-span'); st.why = null; }
+        else if (more) st.whyAll = more.getAttribute('data-wy-all');
         else if (o) st.open.add(Number(o.getAttribute('data-mv-open')));
         else if (t.closest('[data-mv-more]')) st.epochs += 10;
         else return false;
         return true;
     }
-    const cvMovesState = first => ({ filter: 'all', pick: null, epochs: first, first, open: new Set() });
+    const cvMovesState = first => ({ filter: 'all', pick: null, why: null, whyAll: '', epochs: first, first, open: new Set() });
 
     // ---------- the page of a pool ----------
     let cvPoolMoves = null;                 // { group, data, st }
@@ -8259,7 +8346,7 @@ document.addEventListener('DOMContentLoaded', function () {
         const block = document.getElementById('pool-timeline');
         if (!P || !P.data || !block) return;
         document.getElementById('pool-tl-filter').innerHTML = cvMovesFilterHtml(P.data, P.st, false);
-        document.getElementById('pool-tl-body').innerHTML = cvMovesListHtml(P.data, P.st, false) +
+        document.getElementById('pool-tl-body').innerHTML = cvWhyBlockHtml(P.data, P.st, false) + cvMovesListHtml(P.data, P.st, false) +
             '<p class="cv-vd-changes-foot">Moves since epoch ' + DATASET_FIRST_EPOCH + ', the small ones left out. An epoch is the one in which the stake was ordered to move; the new amount is active from the next one.</p>';
     }
     function cvPoolTimeline(group) {
@@ -8281,9 +8368,11 @@ document.addEventListener('DOMContentLoaded', function () {
             const last = data.moves.reduce((a, mv) => Math.max(a, mv.until), 0);
             const rows = data.moves.filter(mv => mv.until === last);
             const net = cvMoveNet(rows);
+            const main = cvWhySums(rows, false).filter(x => x.why).sort((a, b) => b.votes.size - a.votes.size)[0];
+            const why = main && main.votes.size > 1 && main.votes.size >= rows.length / 2 ? main.votes.size + ' of ' + rows.length + ': ' + main.why : (rows.length === 1 && rows[0].why ? rows[0].why : '');
             line.innerHTML = '<button type="button" class="cv-lastmove" data-mv-go="1"><span class="cv-lastmove-ico">' + cardIco(net < 0 ? 'deactivating' : 'activating') + '</span><span class="cv-lastmove-text"><b class="' + (net > 0 ? 'cv-vd-pos' : (net < 0 ? 'cv-vd-neg' : '')) +
                 '">' + cvSignedShort(net) + '</b><span>' + cvMoveCounts(rows) + '</span><small>epoch ' + last + (cvSnapshotDate(last) ? ', ' + escapeHtml(cvSnapshotDate(last)) : '') +
-                '</small></span><span class="cv-lastmove-go">Timeline<i class="fas fa-arrow-down" aria-hidden="true"></i></span></button>';
+                '</small>' + (why ? '<small class="cv-lastmove-why">' + escapeHtml(why) + '</small>' : '') + '</span><span class="cv-lastmove-go">Timeline<i class="fas fa-arrow-down" aria-hidden="true"></i></span></button>';
         });
     }
 
@@ -8331,7 +8420,8 @@ document.addEventListener('DOMContentLoaded', function () {
         cvLoadMoves('latest').then(data => {
             if (!data) { body.innerHTML = '<div class="chart-no-data">The latest moves are unavailable right now</div>'; return; }
             document.getElementById('cv-net-filter').innerHTML = cvMovesFilterHtml(data, cvNetSt, true);
-            body.innerHTML = cvMovesListHtml(data, cvNetSt, true) + '<p class="cv-vd-changes-foot">The last ten epochs, moves of 1,000 SOL and more. Older ones stand on the pages of the pools and of the validators.</p>';
+            body.innerHTML = cvWhyBlockHtml(data, cvNetSt, true) + cvMovesListHtml(data, cvNetSt, true) + '<p class="cv-vd-changes-foot">The last ten epochs, moves of 1,000 SOL and more. Older ones stand on the pages of the pools and of the validators.' +
+                (data.moves.some(mv => mv.why) ? ' Reasons come from the records of the programs that publish them.' : '') + '</p>';
         });
     }
     function cvMovesInit() {
@@ -8418,11 +8508,17 @@ document.addEventListener('DOMContentLoaded', function () {
                 const ok = r.state === 'ok' && r.data && r.data.programs && typeof r.data.programs === 'object';
                 slot.state = ok ? 'ok' : 'none';
                 slot.programs = ok ? r.data.programs : null;
+                slot.why = ok && r.data.why && typeof r.data.why === 'object' ? r.data.why : null;
                 if (r.state === 'error') cvProgramsCache.delete(vote);
             }).catch(() => {
                 slot.state = 'none';
                 cvProgramsCache.delete(vote);
-            }).then(() => { if (cvVd && cvVd.vote === vote && cvVd.selectedEpoch !== null) cvVdRenderPrograms(cvVd, cvVd.selectedEpoch); });
+            }).then(() => {
+                if (!cvVd || cvVd.vote !== vote || cvVd.selectedEpoch === null) return;
+                cvVdRenderPrograms(cvVd, cvVd.selectedEpoch);
+                // (the same file says why its stakers moved)
+                if (slot.why && cvVd.historyState === 'ok') { cvVdRenderChanges(cvVd); cvVdRenderLastMove(cvVd, cvVd.selectedEpoch); }
+            });
         }
         return cvProgramsCache.get(vote);
     }
@@ -8900,6 +8996,11 @@ document.addEventListener('DOMContentLoaded', function () {
                 '</span><span class="cv-lastmove-go">' + escapeHtml(mine.model.title) + '<i class="fas fa-arrow-down" aria-hidden="true"></i></span></button>';
             cvPoolAheadRender();
             cvOpenBlock(document.getElementById('pool-detail-view'));
+            if (d.rules_url) cvFetchJsonState(cvProgramsUrl + key + '/' + d.rules_url).then(r => {
+                if (cvPa !== mine || r.state !== 'ok') return;
+                mine.rules = r.data;
+                cvPoolAheadRender();
+            }).catch(() => {});
         });
     }
     function cvPoolAheadRender() {
@@ -8953,8 +9054,41 @@ document.addEventListener('DOMContentLoaded', function () {
             body.querySelectorAll('[data-pa-view]').forEach(b => b.classList.toggle('active', !found && b.getAttribute('data-pa-view') === p.view));
             return;
         }
-        body.innerHTML = html + listHtml;
+        const rulesOpen = !!body.querySelector('.cv-pa-rules[open]');
+        body.innerHTML = html + listHtml + paRulesHtml(p.rules, rulesOpen);
     }
+    // ---------- the rules of a pool and how they changed (v3.13.0) ----------
+    // Read from the settings of the pool on the chain: every rule with its value
+    // of today, the values it had before and the transaction that changed it.
+    const paRuleValue = (v, unit, past) => (v === null || v === undefined ? 'not set' : formatNumber(Number(v), Number(v) % 1 ? 2 : 0).replace(/(\.\d*?)0+$/, '$1') +
+        (/^%/.test(unit || '') ? (past ? '%' : unit) : (unit === 'SOL' ? ' SOL' : (unit === 'epochs' ? (Number(v) === 1 ? ' epoch' : ' epochs') : ''))));
+    const paRuleDay = (t, year) => new Intl.DateTimeFormat('en-GB', year ? { day: 'numeric', month: 'short', year: 'numeric' } : { day: 'numeric', month: 'short' }).format(new Date(t));
+    function paRulesHtml(R, open) {
+        if (!R || !Array.isArray(R.now) || !Array.isArray(R.changes) || !R.changes.length) return '';
+        const by = new Map();
+        R.changes.forEach(c => (c.changes || []).forEach(x => { if (!by.has(x.key)) by.set(x.key, []); by.get(x.key).push({ ...x, time: c.time, tx: c.tx, proposal: c.proposal }); }));
+        by.forEach(list => list.sort((a, b) => Date.parse(b.time) - Date.parse(a.time)));
+        const at = k => (by.has(k) ? Date.parse(by.get(k)[0].time) : 0);
+        const link = (c, year) => '<a href="https://solscan.io/tx/' + encodeURIComponent(c.tx) + '" target="_blank" rel="noopener noreferrer" data-cv-tip="The transaction that changed it' + (c.proposal ? ', ' + escapeHtml(c.proposal) : '') + '">' + paRuleDay(c.time, year) + '</a>';
+        const rows = R.now.slice().sort((a, b) => at(b.key) - at(a.key)).map(r => {
+            const list = by.get(r.key) || [];
+            // (the value before a change, with the time it held)
+            const past = list.map((c, i) => {
+                const older = list[i + 1];
+                // (the first day of a rule stands in the line above it already)
+                if (c.from === null || c.from === undefined) return i ? '' : '<span>new since ' + link(c, true) + '</span>';
+                return '<span><b>' + escapeHtml(paRuleValue(c.from, r.unit, true)) + '</b> ' + (older ? 'from ' + link(older, false) + ' to ' : 'until ') + link(c, true) + '</span>';
+            }).join('');
+            return '<li' + (list.length ? '' : ' class="is-same"') + '><span class="t">' + escapeHtml(r.label) + '</span><b class="v">' + escapeHtml(paRuleValue(r.value, r.unit)) + '</b><span class="p">' + (past || 'no change seen') + '</span></li>';
+        }).join('');
+        const newest = R.changes.slice().sort((a, b) => Date.parse(b.time) - Date.parse(a.time))[0];
+        const main = (newest.changes || []).find(x => x.from !== null && x.from !== undefined) || (newest.changes || [])[0];
+        const unit = main ? (R.now.find(r => r.key === main.key) || {}).unit : '';
+        return '<details class="cv-pa-rules"' + (open ? ' open' : '') + '><summary><i class="fas fa-scale-balanced" aria-hidden="true"></i><span><b>The rules of the pool and how they changed</b><small>' + (main ? 'Last on ' + paRuleDay(newest.time, true) + ': ' + escapeHtml(pgLow(main.label)) + ' ' +
+            (main.from === null || main.from === undefined ? '' : 'from ' + escapeHtml(paRuleValue(main.from, unit)) + ' ') + 'to ' + escapeHtml(paRuleValue(main.to, unit)) : '') + '</small></span><i class="fas fa-chevron-down" aria-hidden="true"></i></summary>' +
+            '<div class="cv-pa-rules-body"><div class="is-head" aria-hidden="true"><span class="t">Rule</span><b class="v">Now</b><span class="p">Before</span></div><ul>' + rows + '</ul><small>Read from the settings of the pool on the chain, <a href="https://solscan.io/account/' + encodeURIComponent(R.account || '') + '" target="_blank" rel="noopener noreferrer">their account</a>.</small></div></details>';
+    }
+
     // ---------- what the stake of a pool is for (v3.12.0) ----------
     // The shares of a pool by reason, by its own count. A pointer over a share
     // lights it up, a click keeps it alone: who gets it, how much, and how a
