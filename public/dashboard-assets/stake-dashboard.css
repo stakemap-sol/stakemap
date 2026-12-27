@@ -12110,3 +12110,37 @@ body.dark-theme-body #stake-pool-dashboard .cv-map-seasons button.active {
         display: none;
     }
 }
+
+/* ============================================================
+   THE TILES OF THE LARGE POOLS (v3.10.0)
+   A tile of its own under the logo, in four seasons. It has the shape
+   of the plain tile and some room above it for trees and towers.
+   ============================================================ */
+#stake-pool-dashboard .cv-plot > img.cv-plot-tile {
+    position: absolute !important;
+    left: 0 !important;
+    top: auto !important;
+    bottom: 0 !important;
+    width: 100% !important;
+    height: auto !important;
+    max-width: none !important;
+    max-height: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: none !important;
+    object-fit: contain;
+    pointer-events: none;
+}
+#stake-pool-dashboard .cv-plot.has-tile.has-tile:has(> img[data-logo-iso][src^="/pool-logos/"]) {
+    background-image: none;
+}
+/* (night over the islands: the tiles go dark with the land) */
+body.dark-theme-body #stake-pool-dashboard .cv-map .cv-plot-tile {
+    filter: brightness(0.55) saturate(0.9);
+}
+/* (a flat logo that stands in for a missing sprite needs no landscape) */
+#stake-pool-dashboard .cv-plot:not(:has(> img[data-logo-iso][src^="/pool-logos/"])) > .cv-plot-tile {
+    display: none;
+}

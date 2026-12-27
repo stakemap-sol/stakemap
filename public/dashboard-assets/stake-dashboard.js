@@ -5,7 +5,7 @@ document.addEventListener('DOMContentLoaded', function () {
     // Dashboard release version, shown in the info line. The wrapper page
     // (src/pages/index.astro) parses this exact
     // line at build time for the JSON-LD softwareVersion: keep the format.
-    const DASHBOARD_VERSION = '3.9.0';
+    const DASHBOARD_VERSION = '3.10.0';
     const FALLBACK_JSON_URL = 'https://raw.githubusercontent.com/stakemap-sol/Solana-Stake-Pools-Research/main/stakepool-data/mainnet-beta/820/mainnet-beta-4.json';
     const MANIFEST_URL = 'https://raw.githubusercontent.com/stakemap-sol/Solana-Stake-Pools-Research/main/stakepool-data/mainnet-beta/manifest.json';
     // Phase 3: R2 live data endpoints. The manifest may carry live_data_url and
@@ -1018,7 +1018,42 @@ document.addEventListener('DOMContentLoaded', function () {
         const img = e.target;
         if (img && img.tagName === 'IMG' && img.dataset && img.dataset.logoIso && img.parentElement &&
             img.parentElement.classList.contains('cv-plot')) plotPlaceSprite(img);
+        // (a tile of its own is there: the plain one under it steps aside)
+        else if (img && img.classList && img.classList.contains('cv-plot-tile') && img.parentElement) img.parentElement.classList.add('has-tile');
     }, true);
+
+    // ---------- the tiles of the large pools (v3.10.0) ----------
+    // A large pool stands on a tile of its own, in the season of the epoch on
+    // the page: public/brand/tiles/pools/<group>/<season>-<width>.webp. Below
+    // POOL_TILE_MIN it stands on the plain tile (again), like all the others.
+    const POOL_TILES = ['VAULT_POOL', 'JAG_POOL', 'BLAZESTAKE'];
+    const POOL_TILE_MIN = 5e5;      // SOL
+    const plotTileUrl = (group, season, width) => '/brand/tiles/pools/' + group + '/' + season + '-' + width + '.webp';
+    function seasonOf(epoch) {
+        const ts = Date.parse((((epochMap && epochMap.get(Number(epoch))) || {}).metadata || {}).timestamp_utc);
+        const month = (isFinite(ts) ? new Date(ts) : new Date()).getUTCMonth();
+        return ['winter', 'spring', 'summer', 'autumn'][Math.floor(((month + 1) % 12) / 3)];
+    }
+    // The header of the page of a pool: its tile follows the epoch.
+    function plotTileSync(group, epoch) {
+        const plot = document.getElementById('pool-detail-plot');
+        const old = plot && plot.querySelector(':scope > .cv-plot-tile');
+        if (!plot) return;
+        const html = plotTileHtml(group, epoch, 480);
+        if (old && html.indexOf('"' + old.getAttribute('src') + '"') > 0) return;
+        if (old) old.remove();
+        plot.classList.remove('has-tile');
+        plot.insertAdjacentHTML('afterbegin', html);
+    }
+    // sol: the stake of the whole pool in that epoch, looked up when it is not given.
+    function plotTileHtml(group, epoch, width, sol, season) {
+        if (POOL_TILES.indexOf(group) < 0) return '';
+        if (sol === undefined) {
+            const rows = cvHistoric && cvHistoric.byPool ? cvHistoric.byPool[group] : null;
+            sol = ((rows || []).find(p => Number(p.epoch) === Number(epoch)) || {}).value;
+        }
+        return sol >= POOL_TILE_MIN ? '<img class="cv-plot-tile" src="' + plotTileUrl(group, season || seasonOf(epoch), width) + '" alt="" loading="lazy" decoding="async">' : '';
+    }
 
     // A sprite that fails to load gives its place back to the flat logo.
     document.addEventListener('error', (e) => {
@@ -3149,7 +3184,7 @@ document.addEventListener('DOMContentLoaded', function () {
         const isDarkTheme = document.body.classList.contains('dark-theme-body');
         const logoHtml = (g.name === 'OTHER' || !g.definition.image)
             ? `<div class="card-header-logo card-header-logo-svg cv-plot">${g.name === 'OTHER' ? otherIsoImg(256) : ''}${OTHER_GROUP_SVG}</div>`
-            : `<div class="card-header-logo cv-plot"><img src="${resolveLogoUrlSync(g.definition.image, isDarkTheme, 256)}" data-logo-default="${g.definition.image}" data-logo-iso="256" alt="" loading="lazy" decoding="async"></div>`;
+            : `<div class="card-header-logo cv-plot">${plotTileHtml(g.name, epoch, 256, lamportsToSol(g.total_active_lamports))}<img src="${resolveLogoUrlSync(g.definition.image, isDarkTheme, 256)}" data-logo-default="${g.definition.image}" data-logo-iso="256" alt="" loading="lazy" decoding="async"></div>`;
 
         // Change of the active stake since the epoch before (the history of the pool has it).
         const before = hasChart ? sparklineData.find(d => Number(d.epoch) === epoch - 1) : null;
@@ -3603,16 +3638,11 @@ document.addEventListener('DOMContentLoaded', function () {
     };
     const MAP_SEASONS = [['winter', 'fa-snowflake'], ['spring', 'fa-seedling'], ['summer', 'fa-sun'], ['autumn', 'fa-leaf']];
     let mapSeason = null;           // chosen by the visitor; without it the epoch decides
-    function mapSeasonOf(epoch) {
-        const ts = Date.parse((((epochMap && epochMap.get(Number(epoch))) || {}).metadata || {}).timestamp_utc);
-        const month = (isFinite(ts) ? new Date(ts) : new Date()).getUTCMonth();
-        return ['winter', 'spring', 'summer', 'autumn'][Math.floor(((month + 1) % 12) / 3)];
-    }
     // The name on a plot: without the words that every pool has.
     const mapName = g => (poolTitle(g).replace(/^Solana Foundation (?=\S)/, '').replace(/ (liquid staking|stake ?pool|staked sol|wrapped sol|staked|delegation program|delegation pool|performance pool|discretionary stake|stake|pool)$/i, '') || poolTitle(g));
     function poolsMapHtml(p) {
         const dark = document.body.classList.contains('dark-theme-body');
-        const season = mapSeason || mapSeasonOf(p.epoch);
+        const season = mapSeason || seasonOf(p.epoch);
         const x = v => (v / MAP_W * 100).toFixed(3) + '%';
         const y = v => (v / MAP_H * 100).toFixed(3) + '%';
         const plot = (g, [cx, cy, w]) => {
@@ -3622,7 +3652,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 : '<img src="' + escapeHtml(resolveLogoUrlSync((g.definition || {}).image || '', dark, 256)) + '" data-logo-default="' + escapeHtml((g.definition || {}).image || '') + '" data-logo-iso="256" alt="" decoding="async">';
             // (the middle of the top face stands at 0.5325 of the width of a plot below its top)
             return '<a class="cv-map-plot cv-plot' + (w < 66 ? ' is-small' : '') + '" data-at="' + [cx, cy, w].join(' ') + '" data-cv-nav href="' + escapeHtml(poolHref(g.name, p.epoch)) + '" style="left:' + x(cx - w / 2) + ';top:' + y(cy - 0.5325 * w) + ';--w:' + (w / MAP_W * 100).toFixed(3) + 'cqw"' +
-                ' data-cv-tip="' + escapeHtml(poolTitle(g) + '\n' + sum + ' SOL, ' + formatNumber(n) + (n === 1 ? ' validator' : ' validators')) + '" aria-label="' + escapeHtml(poolTitle(g) + ', ' + sum + ' SOL') + '">' + img +
+                ' data-cv-tip="' + escapeHtml(poolTitle(g) + '\n' + sum + ' SOL, ' + formatNumber(n) + (n === 1 ? ' validator' : ' validators')) + '" aria-label="' + escapeHtml(poolTitle(g) + ', ' + sum + ' SOL') + '">' + plotTileHtml(g.name, p.epoch, w > 160 ? 480 : 256, lamportsToSol(g.total_active_lamports), season) + img +
                 // (the sign says it for the land under the clouds; a tiny plot has a tooltip)
                 (g.name !== 'OTHER' && w > 56 ? '<span class="cv-map-name"><b>' + escapeHtml(mapName(g)) + '</b><small>' + sum + '</small></span>' : '') + '</a>';
         };
@@ -3750,7 +3780,7 @@ document.addEventListener('DOMContentLoaded', function () {
         container.innerHTML = (poolsView === 'table' ? poolsTableHtml(p) : (poolsView === 'map' ? poolsMapHtml(p) : poolsCardsHtml(p, columns, width))) + poolsEmptyHtml(p);
         if (slid && container.querySelector('.cv-map-scroll')) container.querySelector('.cv-map-scroll').scrollLeft = slid;
         // (a picture from the cache may be there before anybody listens)
-        container.querySelectorAll('.cv-map-plot > img').forEach(img => { if (img.complete) plotPlaceSprite(img); });
+        container.querySelectorAll('.cv-map-plot > img[data-logo-iso]').forEach(img => { if (img.complete) plotPlaceSprite(img); });
         mapNamesPlace();
         deckRestore(container, places);
         scrollHint(container.querySelector('.cv-pools-table .cv-st'));
@@ -3828,7 +3858,9 @@ document.addEventListener('DOMContentLoaded', function () {
             const picture = new Image();
             const turn = () => {
                 const map = document.querySelector('#groups-grid-container .cv-map');
-                if (map && mapSeason === season.getAttribute('data-map-season')) map.setAttribute('data-season', mapSeason);
+                if (!map || mapSeason !== season.getAttribute('data-map-season')) return;
+                map.setAttribute('data-season', mapSeason);
+                map.querySelectorAll('.cv-plot-tile').forEach(t => { t.src = t.getAttribute('src').replace(/[a-z]+(-\d+\.webp)$/, mapSeason + '$1'); });
             };
             picture.src = '/brand/map/' + mapSeason + '.webp';
             picture.decode().then(turn, turn);
@@ -6627,7 +6659,7 @@ document.addEventListener('DOMContentLoaded', function () {
         const logoHtml = g => ((g.name === 'OTHER' || !isValidHttpUrl(g.def.image))
             ? '<div class="card-header-logo card-header-logo-svg cv-plot">' + (g.name === 'OTHER' ? otherIsoImg(256) + OTHER_GROUP_SVG
                 : '<span class="cv-src-initials">' + escapeHtml(getInitials(g.title)) + '</span>') + '</div>'
-            : '<div class="card-header-logo cv-plot"><img src="' + escapeHtml(resolveLogoUrlSync(g.def.image,
+            : '<div class="card-header-logo cv-plot">' + plotTileHtml(g.name, E, 256) + '<img src="' + escapeHtml(resolveLogoUrlSync(g.def.image,
                 document.body.classList.contains('dark-theme-body'), 256)) + '" data-logo-default="' + escapeHtml(g.def.image) + '" data-logo-iso="256" alt=""></div>');
         const chartHtml = name => {
             if (m.historyState !== 'ok') return '';
@@ -9668,6 +9700,7 @@ document.addEventListener('DOMContentLoaded', function () {
             }
             
             cvPoolAhead(poolGroup, Number(currentEpochNumber));
+            plotTileSync(poolGroup, Number(currentEpochNumber));
             console.log('Requested epoch:', currentEpochNumber);
             console.log('Latest epoch number:', latestEpochNumber);
             
