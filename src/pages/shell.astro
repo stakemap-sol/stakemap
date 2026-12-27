@@ -245,6 +245,10 @@ import Layout from '../layouts/Layout.astro';
     text-underline-offset: 3px;
     overflow-wrap: break-word;
   }
+  /* (what a column says on a wide page and a line under the name on a phone) */
+  .sm-page .on-phone {
+    display: none;
+  }
   .sm-page details {
     margin-top: 12px;
   }
@@ -512,7 +516,8 @@ import Layout from '../layouts/Layout.astro';
       padding-left: 10px;
     }
     .sm-page th:last-child,
-    .sm-page td:last-child {
+    .sm-page td:last-child,
+    .sm-page .end {
       padding-right: 10px;
     }
     .sm-page .aside:first-child + * {
@@ -530,6 +535,11 @@ import Layout from '../layouts/Layout.astro';
     .sm-page .aside {
       display: none;
     }
+    .sm-page .on-phone {
+      display: block;
+      font-size: 12.5px;
+      color: var(--color-text-muted);
+    }
     .sm-page .who {
       gap: 8px;
       min-width: 118px;
@@ -544,6 +554,49 @@ import Layout from '../layouts/Layout.astro';
     .sm-page .moves li {
       grid-template-columns: minmax(0, 1fr);
       gap: 0;
+    }
+  }
+  /* Narrow phones: a little less air, then a little smaller, then without the logos. */
+  @media (max-width: 400px) {
+    .sm-page th,
+    .sm-page td {
+      padding-right: 4px;
+      padding-left: 4px;
+    }
+    .sm-page th:first-child,
+    .sm-page td:first-child,
+    .sm-page .aside:first-child + * {
+      padding-left: 8px;
+    }
+    .sm-page th:last-child,
+    .sm-page td:last-child,
+    .sm-page .end {
+      padding-right: 8px;
+    }
+  }
+  @media (max-width: 380px) {
+    .sm-page table {
+      font-size: 13px;
+    }
+    .sm-page th,
+    .sm-page th.num {
+      font-size: 11.5px;
+    }
+    .sm-page td .who {
+      gap: 6px;
+      min-width: 96px;
+    }
+    .sm-page td .who .face {
+      width: 20px;
+      height: 20px;
+    }
+  }
+  @media (max-width: 345px) {
+    .sm-page td .who {
+      min-width: 84px;
+    }
+    .sm-page td .who .face {
+      display: none;
     }
   }
 </style>

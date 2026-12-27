@@ -115,9 +115,11 @@ export const link = (href, text) => (href ? `<a href="${esc(href)}">${esc(text)}
 
 /** rows: arrays of cells; a cell is text (escaped by the caller) or { html, cls }. */
 export function table(caption, heads, rows, cls = '') {
+  // (on a phone the columns that step aside leave this one at the edge)
+  const end = heads.findLastIndex((h) => !h.aside);
   const cell = (tag, c, i) => {
     const x = typeof c === 'object' && c ? c : { html: c };
-    const k = [x.cls, heads[i]?.num ? 'num' : '', heads[i]?.aside ? 'aside' : ''].filter(Boolean).join(' ');
+    const k = [x.cls, heads[i]?.num ? 'num' : '', heads[i]?.aside ? 'aside' : '', i === end && end < heads.length - 1 ? 'end' : ''].filter(Boolean).join(' ');
     return `<${tag}${k ? ` class="${k}"` : ''}${tag === 'th' ? ' scope="col"' : ''}>${x.html}</${tag}>`;
   };
   return `<div class="scroll"><table class="${cls}"><caption>${esc(caption)}</caption><thead><tr>${heads.map((h, i) => cell('th', { html: esc(h.text) }, i)).join('')}</tr></thead><tbody>${rows
