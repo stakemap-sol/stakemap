@@ -7842,22 +7842,35 @@ body.dark-theme-body #stake-pool-dashboard {
 }
 
 /* "Validator not found" is a state of the whole page, as the 404 page is:
-   empty plots of the map (a day and a night version of one picture) fill
-   the page from the bar under the header down to the footer, from edge to
-   edge of the window, and the message stands on a card. The backdrop is
-   painted on the root of the page, which already spans the window. */
+   empty plots of the map in the season of the page fill it from the bar under
+   the header down to the footer, from edge to edge of the window, and the
+   message stands on a card. The backdrop is painted on the root of the page,
+   which already spans the window; the night is one layer over the day. */
 #stake-pool-dashboard.cv-is-notfound {
+    --cv-plots: url("/brand/decor/summer/plots.webp");
     display: flex;
     flex: 1 1 auto;
     flex-direction: column;
     justify-content: center;
     /* (covers the top margin of the footer, as the sea of the 404 page does) */
     margin-bottom: -40px;
-    background: #79c676 url("/brand/decor/plots-day.webp") center / cover no-repeat;
+    background: #79c676 var(--cv-plots) center / cover no-repeat;
 }
-body.dark-theme-body #stake-pool-dashboard.cv-is-notfound {
-    background-color: #1f3d37;
-    background-image: url("/brand/decor/plots-night.webp");
+:root[data-cv-season="winter"] #stake-pool-dashboard.cv-is-notfound {
+    --cv-plots: url("/brand/decor/winter/plots.webp");
+    background-color: #cfdcf0;
+}
+:root[data-cv-season="spring"] #stake-pool-dashboard.cv-is-notfound {
+    --cv-plots: url("/brand/decor/spring/plots.webp");
+}
+:root[data-cv-season="autumn"] #stake-pool-dashboard.cv-is-notfound {
+    --cv-plots: url("/brand/decor/autumn/plots.webp");
+    background-color: #dfae64;
+}
+:root[data-cv-season] body.dark-theme-body #stake-pool-dashboard.cv-is-notfound {
+    background-color: #1b3a5e;
+    background-image: linear-gradient(160deg, #3d6391, #2c4f7c 45%, #234069), var(--cv-plots);
+    background-blend-mode: multiply, normal;
 }
 #stake-pool-dashboard .cv-vd-msg.is-plots {
     display: flex;
