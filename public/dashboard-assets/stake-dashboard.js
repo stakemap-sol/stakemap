@@ -440,10 +440,29 @@ document.addEventListener('DOMContentLoaded', function () {
     const NO_POOLS = new Set(['COINBASE', 'KRAKEN', 'UPBIT', 'OKX', 'BINANCE_STAKING', 'ROBINHOOD', 'BITHUMB', 'COINSPOT', 'GEMINI', 'JUPITER_PERPS', 'LARGEST_STAKER']);
     // How many of a kind: among the exchanges not every one has a pool.
     const poolsCount = (n, cat) => n + (cat === 'CEX_POOL' || cat === 'OTHER' ? ' staker' : ' pool') + (n === 1 ? '' : 's');
-    const toTitleCaseKey = (key, one) => {
-        if (key === 'CEX_POOL') return one ? 'Exchange' : 'Exchanges';
-        return (key || '').replace(/_/g,' ').toLowerCase().replace(/\b\w/g, c => c.toUpperCase());
+    // The kinds of stakers by name: several of them, and one of them (the same
+    // names as on the pages for search, src/lib/edge/kit.mjs).
+    const CATEGORY_NAMES = {
+        DELEGATION_PROGRAMS: ['Delegation programs', 'Delegation program'],
+        PERFORMANCE_POOLS: ['Performance pools', 'Performance pool'],
+        COMMUNITY_POOLS: ['Community pools', 'Community pool'],
+        PAID_STAKEPOOLS: ['Paid stake pools', 'Paid stake pool'],
+        PRIVATE_STAKEPOOLS: ['Private stake pools', 'Private stake pool'],
+        CEX_POOL: ['Exchanges', 'Exchange'],
+        DEX_POOL: ['DeFi protocols', 'DeFi protocol'],
+        MINOR_POOLS: ['Small pools', 'Small pools'],
+        OWN_STAKES: ['Own stakes of validators', 'Own stakes of validators'],
+        BIG_OLD_LOCK_STAKES: ['Large holders', 'Large holders'],
+        OTHER: ['Other', 'Other']
     };
+    const categoryName = (key, one) => {
+        const known = CATEGORY_NAMES[key || 'OTHER'];
+        if (known) return known[one ? 1 : 0];
+        const words = String(key).replace(/_/g, ' ').toLowerCase();
+        return words.charAt(0).toUpperCase() + words.slice(1);
+    };
+    // (an owner of several programs or pools gets the plural)
+    const categoryOf = g => categoryName(g.category, !cvOwners.has(g.name));
     
     // Перевірка валідності HTTP/HTTPS URL
     const isValidHttpUrl = (string) => {
@@ -3089,14 +3108,7 @@ document.addEventListener('DOMContentLoaded', function () {
         // validators or the stake in motion (the switch is that chart's title).
         const net2 = historicStakeData ? cvNetSeries() : [];
         const summaryChartHtml = historicStakeData ?
-            `<div class="cv-net-charts${net2.length > 1 ? '' : ' is-single'}">
-                <div class="summary-chart-wrapper">
-                    <div class="interactive-chart-container" id="summary-chart-container"></div>
-                </div>
-                ${net2.length > 1 ? `<div class="summary-chart-wrapper">
-                    <div class="interactive-chart-container" id="${NET2_ID}"></div>
-                </div>` : ''}
-            </div>` : '';
+            '<div class="cv-main-land"><div class="cv-ly-box" id="cv-main-land"></div></div>' : '';
         
         const cardValue = (lamports) => numPairHtml(lamportsToSol(lamports), 2);
         const cardTip = (label, lamports) => shortTipAttr(label, lamportsToSol(lamports));
@@ -3136,24 +3148,41 @@ document.addEventListener('DOMContentLoaded', function () {
                 </div>
             </div>`;
             
-        if (historicStakeData) {
-            // The first chart looks like the one next to it: its title is a
-            // chip (one option, always on) and its labels name the two extremes.
-            const low = historicStakeData.reduce((a, p) => (p.value < a.value ? p : a), historicStakeData[0]);
-            const high = historicStakeData.reduce((a, p) => (p.value > a.value ? p : a), historicStakeData[0]);
-            chartsToRedraw.push({
-                id: 'summary-chart-container',
-                data: historicStakeData,
-                title: '<span class="cv-vd-toggle cv-vd-toggle-sm"><span class="cv-vd-chip">Total active stake</span></span>',
-                highlightEpoch,
-                opts: { labels: () => cvChartInOrder([low.epoch, cvChartSide('Min', shortSol(low.value), low.epoch)], [high.epoch, cvChartSide('Max', shortSol(high.value), high.epoch)]) }
-            });
-            if (net2.length > 1) {
-                cvNet2Last = { points: net2, highlightEpoch };
-                chartsToRedraw.push(cvNet2Entry());
-            }
-        }
+        if (historicStakeData) cvMainLand(net2, highlightEpoch);
     }
+
+    // ---------- main page: the land of all stake (v3.17.0) ----------
+    // One picture for the whole network: its stake since the first epoch, or
+    // the number of validators (their buildings stand on it), or the stake in motion.
+    const MAIN_LAND = [['stake', 'All stake'], ['validators', 'Validators'], ['flow', 'In motion']];
+    let mainLand = null;
+    let mainLandMode = 'stake';
+    function cvMainLand(points, highlightEpoch) {
+        const box = document.getElementById('cv-main-land');
+        mainLand = { points, highlightEpoch, width: box ? box.clientWidth : 0 };
+        if (!box) return;
+        const whole = v => formatNumber(Math.round(v), 0);
+        const mode = mainLandMode;
+        const all = new Map((cvHistoric ? cvHistoric.overall : []).map(p => [Number(p.epoch), p.value * 1e9]));
+        const epochs = points.map(p => ({ epoch: p.epoch, ts: p.ts, active: mode === 'validators' ? p.validators : (all.get(p.epoch) || 0), stake: all.get(p.epoch) || 0, activating: p.value * 1e9, deactivating: p.down * 1e9, validators: p.validators }));
+        epochs.forEach(e => { e.groups = [{ name: 'SOLANA', active: e.active }]; });
+        const m = { epochs, poolColors: new Map([['SOLANA', mode === 'validators' ? '#6f62b5' : '#0f8f83']]), titleOf: () => 'Solana', selectedEpoch: highlightEpoch === null ? null : Number(highlightEpoch) };
+        const pick = epoch => { const sel = document.getElementById('epoch-select'); if (sel && Array.from(sel.options).some(o => Number(o.value) === epoch)) { sel.value = String(epoch); sel.dispatchEvent(new Event('change')); } };
+        const switcher = '<div class="cv-vd-toggle cv-vd-toggle-sm" id="cv-main-land-mode" role="group" aria-label="What the land shows">' + MAIN_LAND.map(x => '<button type="button" data-land="' + x[0] + '"' + (x[0] === mode ? ' class="active"' : '') + ' aria-pressed="' + (x[0] === mode) + '">' + x[1] + '</button>').join('') + '</div>';
+        cvRenderLayers(box, m, { seed: 'mainnet', onEpoch: pick, bars: mode === 'flow' ? landMoves : null, floor: 0.42, air: 50, height: w => (w < 600 ? 150 : 178), houses: mode === 'validators', fmt: mode === 'validators' ? whole : cvTlShort, amount: mode === 'validators' ? v => whole(v) + ' validators' : null, strips: (e0, n, by) => [
+            mode === 'validators' ? { quiet: true, name: 'Stake', fmt: cvTlShort, v: by.map(e => (e ? e.stake : null)) } : { quiet: true, name: 'Validators', fmt: whole, v: by.map(e => (e ? e.validators : null)) },
+            { quiet: true, ...landMoves(n, by) }
+        ] });
+        if (!document.getElementById('cv-main-land-mode')) box.insertAdjacentHTML('beforebegin', switcher);
+        else document.getElementById('cv-main-land-mode').outerHTML = switcher;
+    }
+    document.addEventListener('click', (e) => {
+        const b = e.target.closest ? e.target.closest('#cv-main-land-mode button') : null;
+        if (!b || !mainLand) return;
+        mainLandMode = b.getAttribute('data-land');
+        cvMainLand(mainLand.points, mainLand.highlightEpoch);
+    });
+    window.addEventListener('resize', debounce(() => { const box = document.getElementById('cv-main-land'); if (mainLand && box && box.offsetParent && box.clientWidth !== mainLand.width) cvMainLand(mainLand.points, mainLand.highlightEpoch); }, 180));
 
     // ---------- main page: the second chart ----------
     // Per epoch: the number of validators, and the stake activating and
@@ -3284,6 +3313,9 @@ document.addEventListener('DOMContentLoaded', function () {
     // A program keeps its colour everywhere: its place in the list of the owner.
     const OWNER_COLORS = ['var(--header-color)', '#63c2b3', '#e2a63b', '#8a6fd1'];
     const cvPartNo = name => { const o = cvOwners.get(cvOwnerByGroup.get(name)); return o ? o.groups.findIndex(p => p.group === name) % 4 : 0; };
+    // The parts of an owner are programs or pools where they choose validators by
+    // rules of their own; an exchange, or a holder without a name, has parts.
+    const cvPartWord = key => (/^(DELEGATION_PROGRAMS|PAID_STAKEPOOLS)$/.test((cvOwners.get(key) || {}).category || '') ? 'programs' : 'parts');
     const cvPartLabel = name => { const o = cvOwners.get(cvOwnerByGroup.get(name)); return o ? (o.groups.find(p => p.group === name) || {}).label || name : name; };
     // "Stake in this pool", "Stake from this owner": the words of the page that is open.
     const cvByOwner = () => cvOwners.has(currentPoolGroup) || NO_POOLS.has(currentPoolGroup);
@@ -3546,7 +3578,6 @@ document.addEventListener('DOMContentLoaded', function () {
     const poolsTilesOpen = new Set();   // places whose tiles are all shown
 
     const poolTitle = g => (g.name === 'OTHER' ? 'Other Stakes' : (cleanText((g.definition || {}).long_name) || g.name));
-    const categoryTitle = (cat, one) => (cat === 'OTHER' ? 'Other' : toTitleCaseKey(cat, one));
     const isSmallPool = g => g.name !== 'OTHER' && g.total_active_lamports + g.total_activating_lamports < SMALL_POOL_SOL * 1e9;
     // (a pool without a picture shows the letters of its name)
     const poolLogoMini = (g, size) => (g.name !== 'OTHER' && !isValidHttpUrl((g.definition || {}).image)
@@ -3766,7 +3797,7 @@ document.addEventListener('DOMContentLoaded', function () {
             const tiles = small.filter(g => (g.category || 'OTHER') === cat);
             const n = cards.length + tiles.length;
             if (!n) return;
-            const title = categoryTitle(cat);
+            const title = categoryName(cat);
             const size = cards.length ? ' cv-cat-n' + Math.min(3, cards.length) : ' cv-cat-tiles';
             html += '<div class="category-section cv-cat' + size + '" data-deck-box data-cat="' + escapeHtml(cat) + '">' +
                 '<div class="category-header"><div class="title">' + escapeHtml(title) + '</div><div class="cv-cat-tools">' +
@@ -3823,10 +3854,10 @@ document.addEventListener('DOMContentLoaded', function () {
             const title = part === undefined ? poolTitle(g) : cvPartLabel(g.name);
             const open = g.parts && ownersOpen.has(g.name);
             // (the programs of an owner unfold under its row)
-            const fold = g.parts ? '<button type="button" class="cv-ow-fold" data-owner-fold="' + escapeHtml(g.name) + '" aria-expanded="' + (open ? 'true' : 'false') + '">' + g.parts.length + ' programs<i class="fas fa-chevron-' + (open ? 'up' : 'down') + '" aria-hidden="true"></i></button>' : '';
+            const fold = g.parts ? '<button type="button" class="cv-ow-fold" data-owner-fold="' + escapeHtml(g.name) + '" aria-expanded="' + (open ? 'true' : 'false') + '">' + g.parts.length + ' ' + cvPartWord(g.name) + '<i class="fas fa-chevron-' + (open ? 'up' : 'down') + '" aria-hidden="true"></i></button>' : '';
             return '<div class="cv-st-row' + (part === undefined ? '' : ' is-part p' + cvPartNo(g.name)) + '"><span class="cv-st-c cv-st-source"><a class="cv-st-logo" data-cv-nav href="' + href + '" tabindex="-1" aria-hidden="true">' +
                 poolLogoMini(g) + '</a><span class="cv-vd-src-text"><a class="cv-vd-src-name" data-cv-nav href="' + href + '">' + cvLinkLabelHtml(title) + '</a>' +
-                (mode === 'category' || part !== undefined ? '' : '<span class="cv-vd-src-cat">' + escapeHtml(categoryTitle(g.category || 'OTHER', true)) + '</span>') + fold + '</span></span>' +
+                (mode === 'category' || part !== undefined ? '' : '<span class="cv-vd-src-cat">' + escapeHtml(categoryOf(g)) + '</span>') + fold + '</span></span>' +
                 stake(g.total_active_lamports) + share(g) +
                 '<span class="cv-st-c" data-label="Validators">' + (g.active_validator_count ? formatNumber(g.active_validator_count) : NONE) + '</span>' +
                 flow('Activating', g.total_activating_lamports, true) + flow('Deactivating', g.total_deactivating_lamports, false) + change(g.delta) +
@@ -3846,7 +3877,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 const list = p.list.filter(g => (g.category || 'OTHER') === cat);
                 if (!list.length) return;
                 const sum = list.reduce((a, g) => a + g.total_active_lamports, 0);
-                rows += '<div class="cv-st-group"><span>' + escapeHtml(categoryTitle(cat)) + '</span><span class="cv-st-group-meta">' + poolsCount(list.length, cat) + ', ' + cardSol(lamportsToSol(sum)).text + ' SOL, ' +
+                rows += '<div class="cv-st-group"><span>' + escapeHtml(categoryName(cat)) + '</span><span class="cv-st-group-meta">' + poolsCount(list.length, cat) + ', ' + cardSol(lamportsToSol(sum)).text + ' SOL, ' +
                     shareText(cvNetworkActive > 0 ? sum / cvNetworkActive * 100 : 0) + '</span></div>' + part(list, cat);
             });
         } else {
@@ -3917,7 +3948,7 @@ document.addEventListener('DOMContentLoaded', function () {
             const sum = list.reduce((a, g) => a + g.total_active_lamports, 0);
             html += list.slice(0, isle.plots.length).map((g, i) => plot(g, isle.plots[i])).join('') +
                 '<button type="button" class="cv-map-sign' + (cat === 'OTHER' ? ' is-other' : '') + '" data-map-cat="' + escapeHtml(cat) + '" style="left:' + x(isle.sign[0]) + ';top:' + y(isle.sign[1]) + '">' +
-                escapeHtml(cat === 'OTHER' ? 'Stake without a known owner' : categoryTitle(cat)) + ' <b>' + cardSol(lamportsToSol(sum)).text + '</b>' + (rest ? '<em>+' + rest + '</em>' : '') + '</button>';
+                escapeHtml(cat === 'OTHER' ? 'Stake without a known owner' : categoryName(cat)) + ' <b>' + cardSol(lamportsToSol(sum)).text + '</b>' + (rest ? '<em>+' + rest + '</em>' : '') + '</button>';
         });
         return '<div class="cv-map-box"><div class="cv-map-scroll" data-cv-scroll="x"><div class="cv-map" data-season="' + season + '">' + html + '</div></div>' +
             '<div class="cv-map-seasons" role="group" aria-label="Season of the map">' + MAP_SEASONS.map(([key, icon]) => '<button type="button" data-map-season="' + key + '" class="' + (key === season ? 'active' : '') + '" aria-pressed="' + (key === season) + '" aria-label="' +
@@ -4316,7 +4347,7 @@ document.addEventListener('DOMContentLoaded', function () {
             html += '<div class="cv-find-group">Pools<span>' + pools.length + '</span></div>' + pools.slice(0, FIND_SHOWN).map(h => {
                 const title = cleanText(h.g.definition.long_name) || h.g.name;
                 const token = h.token && findNorm(h.token) !== findNorm(title) ? findMark(h.token, q) + ', ' : '';
-                return item(poolHref(h.g.name, h.stake > 0 ? epoch : null), poolLogoMini(h.g), findMark(title, q), token + escapeHtml(categoryTitle(h.g.category || 'OTHER', true)),
+                return item(poolHref(h.g.name, h.stake > 0 ? epoch : null), poolLogoMini(h.g), findMark(title, q), token + escapeHtml(categoryOf(h.g)),
                     h.stake > 0 ? cardSol(lamportsToSol(h.stake)).text + ' SOL' : 'No stake', h.stake > 0 ? h.count + (h.count === 1 ? ' validator' : ' validators') : 'now', h.stake > 0 ? '' : 'is-gone');
             }).join('');
         }
@@ -6789,7 +6820,6 @@ document.addEventListener('DOMContentLoaded', function () {
         const goTip = g => escapeHtml(isPast
             ? 'Opens the ' + g.title + ' page for epoch ' + E + ' with this validator selected. A past epoch takes a moment to load.'
             : 'Opens the ' + g.title + ' page with this validator selected');
-        const catTitle = (c, one) => (c === 'OTHER' ? 'Other' : toTitleCaseKey(c, one));
         const sortedBy = (arr, key, dir) => arr.slice().sort((a, b) => {
             const x = cvSourceValue(a, key);
             const y = cvSourceValue(b, key);
@@ -7002,8 +7032,8 @@ document.addEventListener('DOMContentLoaded', function () {
                 const state = stateOf(g);
                 const inside = typeof part === 'string';
                 const open = g.parts && ownersOpen.has(g.name);
-                const cat = (inside ? '' : '<span class="cv-vd-src-cat">' + escapeHtml(catTitle(g.category, true)) + '</span>') +
-                    (g.parts ? '<button type="button" class="cv-ow-fold" data-owner-fold="' + escapeHtml(g.name) + '" aria-expanded="' + (open ? 'true' : 'false') + '">' + g.parts.length + ' programs<i class="fas fa-chevron-' + (open ? 'up' : 'down') + '" aria-hidden="true"></i></button>' : '');
+                const cat = (inside ? '' : '<span class="cv-vd-src-cat">' + escapeHtml(categoryOf(g)) + '</span>') +
+                    (g.parts ? '<button type="button" class="cv-ow-fold" data-owner-fold="' + escapeHtml(g.name) + '" aria-expanded="' + (open ? 'true' : 'false') + '">' + g.parts.length + ' ' + cvPartWord(g.name) + '<i class="fas fa-chevron-' + (open ? 'up' : 'down') + '" aria-hidden="true"></i></button>' : '');
                 return '<div class="cv-st-row' + (state ? ' is-' + state : '') + (inside ? ' is-part ' + part : '') + '"' + rowTip(tipHead(g) + tipDetails(g) + tipLink(g)) + '>' +
                     '<span class="cv-st-c cv-st-source"><a class="cv-st-logo" data-cv-nav href="' + href(g) + '" tabindex="-1" aria-hidden="true">' +
                     cvSourceLogoMini(g, 96) + '</a><span class="cv-vd-src-text"><a class="cv-vd-src-name" data-cv-nav href="' +
@@ -7020,7 +7050,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 return '<div class="cv-st-row is-past"' + rowTip(tipHead(p) + '<div class="cv-flow-more">' +
                     (p.before !== null ? 'No stake since epoch ' + (p.before + 1) : 'Stake from epoch ' + p.after) + '</div>' + tipChange(p.delta) + tipLink(p)) + '>' +
                     '<span class="cv-st-c cv-st-source">' + cvSourceLogoMini(p, 96) + '<span class="cv-vd-src-text"><span class="cv-vd-src-name">' +
-                    escapeHtml(p.title) + '</span><span class="cv-vd-src-cat">' + escapeHtml(catTitle(p.category, true)) + '</span><span class="cv-vd-past-line">' +
+                    escapeHtml(p.title) + '</span><span class="cv-vd-src-cat">' + escapeHtml(categoryOf(p)) + '</span><span class="cv-vd-past-line">' +
                     pastStatus(p) + '</span></span></span>' + none('Active stake, SOL') + shareCell(0, '') +
                     (hasCounts ? none('Stake accounts', 'cv-st-x') : '') + flowCell('Activating', 0, true) + flowCell('Deactivating', 0, false) + changeCell(d) +
                     '<span class="cv-st-c cv-st-trend" data-label="Stake over time">' + cvMiniSpark(seriesFull(p.name), E) + '</span></div>';
@@ -7057,7 +7087,7 @@ document.addEventListener('DOMContentLoaded', function () {
                     const pastCat = pastList.filter(p => p.category === cat);
                     if (!inCat.length && !pastCat.length) return;
                     const share = inCat.reduce((a, g) => a + g.share, 0);
-                    rows += '<div class="cv-st-group"><span>' + escapeHtml(catTitle(cat)) + '</span><span class="cv-st-group-meta">' +
+                    rows += '<div class="cv-st-group"><span>' + escapeHtml(categoryName(cat)) + '</span><span class="cv-st-group-meta">' +
                         (inCat.length ? cvEntries(inCat.length) + ', ' +
                             shareText(share) + ' of stake' : 'no stake in this epoch') +
                         '</span></div>' + inCat.map(g => rowHtml(g)).join('') + pastCat.map(pastRowHtml).join('');
@@ -7163,7 +7193,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 const inCat = ordered.filter(g => g.category === cat);
                 const n = inCat.length;
                 if (!n) return;
-                html += '<div class="category-section cv-cat-n' + Math.min(n, 3) + '"><div class="category-header"><div class="title">' + escapeHtml(catTitle(cat)) +
+                html += '<div class="category-section cv-cat-n' + Math.min(n, 3) + '"><div class="category-header"><div class="title">' + escapeHtml(categoryName(cat)) +
                     '</div><div class="meta">' + cvEntries(n) + '</div></div><div class="sp-groups-grid">' +
                     inCat.map(anyCard).join('') + '</div></div>';
             });
@@ -8521,6 +8551,19 @@ document.addEventListener('DOMContentLoaded', function () {
         const plots = document.getElementById('pool-plots');
         if (plots && plots.__cvPaint) plots.__cvPaint();
     }
+    // The building of a validator, as on the map: one picture per season, by day and by night.
+    const landHomes = new Map();
+    function landHouse(season, dark) {
+        const src = '/brand/decor/' + season + '/building-' + (dark ? 'night' : 'day') + '.webp';
+        if (!landHomes.has(src)) {
+            const img = new Image();
+            landHomes.set(src, img);
+            img.onload = landsPaint;
+            img.src = src;
+        }
+        const img = landHomes.get(src);
+        return img.complete && img.naturalWidth ? img : null;
+    }
     // The same key grows the same wood.
     function landRandom(key) {
         let h = 2166136261;
@@ -8560,11 +8603,11 @@ document.addEventListener('DOMContentLoaded', function () {
         const L = box && box.__cvLand;
         const cv = L && box.querySelector('canvas.cv-land');
         if (!cv) return;
-        const { W, H, lines, crown, when, seed, free } = L;
+        const { W, H, lines, crown, when, seed, free, sea, air } = L;
         const dark = document.body.classList.contains('dark-theme-body');
         const k = Math.min(2, window.devicePixelRatio || 1);
         const N = crown.length;
-        const foot = H - LAND_SEA;
+        const foot = H - sea;
         const sheet = landPlants();
         const paper = () => {
             const el = document.createElement('canvas');
@@ -8591,7 +8634,7 @@ document.addEventListener('DOMContentLoaded', function () {
         const top = crown.map((u, x) => u + thick[x]);
         // The soil: one layer per staker, a light seam between two of them.
         const g = paper();
-        const under = crown.map(u => (u > 0.4 ? -LAND_SEA : 0));
+        const under = crown.map(u => (u > 0.4 ? -sea : 0));
         lines.forEach((l, at) => { g.fillStyle = l.color; band(g, l.hi, at ? l.lo : under, 0, N - 1); });
         const soil = landRandom(seed + ':soil');
         if (lines.length === 1) {
@@ -8629,7 +8672,7 @@ document.addEventListener('DOMContentLoaded', function () {
         }
         // Deeper is darker.
         g.globalCompositeOperation = 'source-atop';
-        const deep = g.createLinearGradient(0, LAND_AIR, 0, H);
+        const deep = g.createLinearGradient(0, air, 0, H);
         deep.addColorStop(0, 'rgba(8,22,38,0)');
         deep.addColorStop(1, 'rgba(8,22,38,.3)');
         g.fillStyle = deep;
@@ -8652,6 +8695,11 @@ document.addEventListener('DOMContentLoaded', function () {
         // special thing of every season in front of it.
         const c = paper();
         const put = (name, x, w, sink) => {
+            if (name === 'house') {
+                const house = landHouse(when[x], dark);
+                if (house) c.drawImage(house, x - w / 2, foot - top[x] - w * 0.93 + sink, w, w);
+                return;
+            }
             const q = name === 'flag' ? LAND_PLANTS.flag : LAND_PLANTS[when[x]][name];
             const h = w * q[3] / q[2];
             c.drawImage(sheet, q[0], q[1], q[2], q[3], x - w / 2, foot - top[x] - h + sink, w, h);
@@ -8680,18 +8728,18 @@ document.addEventListener('DOMContentLoaded', function () {
                     break;
                 }
             });
-            const kinds = [['pine', 38, 5], ['tree', 36, 3], ['bush', 21, 3], ['shrub', 18, 3], ['stone', 28, 2]];
+            const kinds = L.houses ? [['house', 34, 7], ['tree', 30, 1], ['bush', 21, 2], ['shrub', 18, 2]] : [['pine', 38, 5], ['tree', 36, 3], ['bush', 21, 3], ['shrub', 18, 3], ['stone', 28, 2]];
             const sum = kinds.reduce((x, y) => x + y[2], 0);
             for (let tries = 0, count = 0, most = Math.round(W / 46) + 2; tries < 600 && count < most; tries++) {
                 const x = Math.floor(r() * N);
                 let at = r() * sum;
                 const kind = kinds.find(y => (at -= y[2]) < 0) || kinds[0];
                 const w = kind[1] * small * (0.82 + r() * 0.34);
-                const q = LAND_PLANTS[when[x]][kind[0]];
+                const q = kind[0] === 'house' ? [0, 0, 1, 0.93] : LAND_PLANTS[when[x]][kind[0]];
                 if (!fits(x, w, w * q[3] / q[2])) continue;
                 taken.push([x, w]);
                 count++;
-                if (kind[1] > 30) put(kind[0], x, w, 6); else front.push([kind[0], x, w]);
+                if (kind[1] > 29) put(kind[0], x, w, 6); else front.push([kind[0], x, w]);
             }
         }
         c.drawImage(g.canvas, 0, 0, W, H);
@@ -8705,6 +8753,7 @@ document.addEventListener('DOMContentLoaded', function () {
         if (sheet && L.peak !== null) put('flag', L.peak, 15, 2);
         // The water in front of everything, and stars at night.
         const wave = x => foot + 0.8 * Math.sin(x / 9);
+        if (sea) {
         c.fillStyle = dark ? '#0f6470' : '#56ced8';
         c.beginPath();
         c.moveTo(0, H);
@@ -8717,6 +8766,7 @@ document.addEventListener('DOMContentLoaded', function () {
         c.beginPath();
         for (let x = 0; x < N; x += 2) c.lineTo(x, wave(x));
         c.stroke();
+        }
         if (dark) {
             const sky = landRandom(seed + ':sky');
             c.globalCompositeOperation = 'destination-over';
@@ -8752,28 +8802,30 @@ document.addEventListener('DOMContentLoaded', function () {
     // { key, title, tools, fmt, v: [numbers or null], invert } or, with `down`,
     // what came (up) and what left (down) in every epoch.
     const STRIP_H = 40;
+    const landMost = list => { let i = 0; list.forEach((v, j) => { if (v > list[i]) i = j; }); return i; };
+    // (the height of a bar goes by the square root: the small moves stay in sight)
+    function landBars(s, W, H, X) {
+        const n = s.v.length;
+        const most = Math.max(...s.v, ...s.down) || 1;
+        const w = Math.max(1, Math.min(9, W / n - 0.8));
+        const mid = H / 2;
+        const bars = (list, up) => list.map((v, i) => {
+            if (!(v > 0)) return '';
+            const h = Math.max(1, Math.sqrt(v / most) * (mid - 1)).toFixed(1);
+            return 'M' + Math.max(0, Math.min(W - w, X(i) - w / 2)).toFixed(1) + ',' + mid + 'v' + (up ? '-' : '') + h + 'h' + w.toFixed(1) + 'v' + (up ? '' : '-') + h + 'z';
+        }).join('');
+        return '<path class="is-in" d="' + bars(s.v, true) + '"/><path class="is-out" d="' + bars(s.down, false) + '"/><line class="cv-strip-zero" x1="0" x2="' + W + '" y1="' + mid + '" y2="' + mid + '"/>';
+    }
     function landStripsHtml(strips, W, n, e0) {
         const X = i => (n > 1 ? i / (n - 1) * W : W / 2);
         return strips.map((s, at) => {
+            if (s.quiet) return '';
             let d = '';
             let note = '';
             if (s.down) {
-                const most = Math.max(...s.v, ...s.down) || 1;
-                const w = Math.max(1, Math.min(9, W / n - 0.8));
-                const bar = (v, up) => { const h = v > 0 ? Math.max(1, Math.sqrt(v / most) * (STRIP_H / 2 - 1)) : 0; return h; };
-                let ups = '';
-                let downs = '';
-                for (let i = 0; i < n; i++) {
-                    const x = Math.max(0, Math.min(W - w, X(i) - w / 2)).toFixed(1);
-                    const a = bar(s.v[i]);
-                    const b = bar(s.down[i]);
-                    if (a) ups += 'M' + x + ',' + (STRIP_H / 2) + 'v-' + a.toFixed(1) + 'h' + w.toFixed(1) + 'v' + a.toFixed(1) + 'z';
-                    if (b) downs += 'M' + x + ',' + (STRIP_H / 2) + 'v' + b.toFixed(1) + 'h' + w.toFixed(1) + 'v-' + b.toFixed(1) + 'z';
-                }
-                d = '<path class="is-in" d="' + ups + '"/><path class="is-out" d="' + downs + '"/><line class="cv-strip-zero" x1="0" x2="' + W + '" y1="' + STRIP_H / 2 + '" y2="' + STRIP_H / 2 + '"/>';
-                const big = list => { let i = 0; list.forEach((v, j) => { if (v > list[i]) i = j; }); return i; };
-                const u = big(s.v);
-                const o = big(s.down);
+                d = landBars(s, W, STRIP_H, X);
+                const u = landMost(s.v);
+                const o = landMost(s.down);
                 note = (W < 600 ? '' : 'The largest: ') + (s.v[u] > 0 ? '<b class="is-in">+' + s.fmt(s.v[u]) + '</b> in ' + (e0 + u) : '') + (s.v[u] > 0 && s.down[o] > 0 ? ', ' : '') + (s.down[o] > 0 ? '<b class="is-out">-' + s.fmt(s.down[o]) + '</b> in ' + (e0 + o) : '');
                 if (!(s.v[u] > 0) && !(s.down[o] > 0)) return '';
             } else {
@@ -8796,7 +8848,9 @@ document.addEventListener('DOMContentLoaded', function () {
                 '<svg viewBox="0 0 ' + W + ' ' + STRIP_H + '" height="' + STRIP_H + '" preserveAspectRatio="none" aria-hidden="true">' + d + '<line class="tracker-line-svg" x1="-999" x2="-999" y1="0" y2="' + STRIP_H + '"></line></svg></div>';
         }).join('');
     }
-    // opts: { pick: the staker shown alone, onEpoch: what a click on the chart does, seed, strips }
+    // opts: { pick: the staker shown alone, onEpoch: what a click on the chart does, seed, strips,
+    // height, air, fmt, amount, houses, floor: for one layer only, the part of the height
+    // that the lowest value has, the land is cut there and stands on no water }
     function cvRenderLayers(box, m, opts) {
         if (!box) return;
         opts = opts || {};
@@ -8806,7 +8860,10 @@ document.addEventListener('DOMContentLoaded', function () {
         if (!many) { box.innerHTML = ''; box.__cvLand = null; return; }
         const W = box.clientWidth;
         if (!W) return;
-        const H = W < 600 ? 238 : 330;
+        const H = opts.height ? opts.height(W) : (W < 600 ? 238 : 330);
+        const air = opts.air || LAND_AIR;
+        const sea = opts.floor ? 0 : LAND_SEA;
+        const fmt = opts.fmt || cvTlShort;
         const { e0, n, list, by } = cvLayersData(m);
         // One staker chosen: its band alone, on a scale of its own.
         const lone = pick ? list.find(l => l.name === pick) || null : null;
@@ -8814,8 +8871,10 @@ document.addEventListener('DOMContentLoaded', function () {
         const sums = new Float64Array(n);
         drawn.forEach(l => l.v.forEach((v, i) => { sums[i] += v; }));
         const max = Math.max(...sums) || 1;
-        const tall = H - LAND_AIR - LAND_SEA;
-        const foot = H - LAND_SEA;
+        const tall = H - air - sea;
+        const foot = H - sea;
+        const least = opts.floor ? Math.min(...sums.filter(v => v > 0)) : 0;
+        const rise = v => (opts.floor ? (v > 0 ? (opts.floor + (1 - opts.floor) * (v - least) / ((max - least) || 1)) * tall : 0) : v / max * tall);
         const X = i => (n > 1 ? i / (n - 1) * W : W / 2);
         const epochAt = x => Math.max(0, Math.min(n - 1, Math.round(Math.min(W, x) / W * (n - 1))));
         const lines = [];
@@ -8823,7 +8882,7 @@ document.addEventListener('DOMContentLoaded', function () {
         drawn.forEach(l => {
             const lo = base;
             const own = landLine(l.v, W);
-            base = lo.map((u, x) => u + own[x] / max * tall);
+            base = lo.map((u, x) => u + rise(own[x]));
             lines.push({ color: l.color, lo, hi: base });
         });
         const crown = base;
@@ -8876,25 +8935,43 @@ document.addEventListener('DOMContentLoaded', function () {
         let top = 0;
         sums.forEach((v, i) => { if (v > sums[top]) top = i; });
         const day = i => { const t = time(i); return t ? ', ' + cvEpochDate(t) : ''; };
-        const amount = i => formatNumber(lamportsToSol(sums[i]), 0) + ' SOL in epoch ' + (e0 + i) + day(i);
-        const high = i => foot - sums[i] / max * tall;
-        const peak = X(top) < W - 96 && sums[top] > sums[n - 1] * 1.02;
-        const numbers = (peak ? '<span class="cv-land-no" style="left:' + (Math.max(10, X(top)) + 12).toFixed(1) + 'px;top:' + (high(top) - 36).toFixed(1) + 'px" data-cv-tip="' + escapeHtml('The most: ' + amount(top)) + '">' + cvTlShort(sums[top]) + '</span>' : '') +
-            (sums[n - 1] > 0 ? '<span class="cv-land-no" style="right:4px;top:' + Math.max(2, high(n - 1) - 36).toFixed(1) + 'px" data-cv-tip="' + escapeHtml(amount(n - 1)) + '">' + cvTlShort(sums[n - 1]) + '</span>' : '');
-        const mark = E !== null && E >= e0 && E < e0 + n - 1 ? '<line class="selected-epoch-line" x1="' + X(E - e0).toFixed(1) + '" x2="' + X(E - e0).toFixed(1) + '" y1="0" y2="' + H + '"></line>' : '';
+        const amount = i => (opts.amount ? opts.amount(sums[i]) : formatNumber(lamportsToSol(sums[i]), 0) + ' SOL') + ' in epoch ' + (e0 + i) + day(i);
+        const high = i => foot - rise(sums[i]);
+        // (near the right edge the number of the peak stands on the other side of its flag)
+        const flip = X(top) + 72 > W - 58;
+        const peak = sums[top] > sums[n - 1] * 1.02 && (X(top) < W - 96 || (W - X(top) > 20 && high(n - 1) - high(top) > 20));
+        // (a land that is cut at its foot says how much the lowest point is)
+        let low = '';
+        if (opts.floor) {
+            let i = 0;
+            sums.forEach((v, j) => { if (v > 0 && !(sums[i] > 0 && sums[i] <= v)) i = j; });
+            const x = Math.max(34, Math.min(W - 34, X(i)));
+            low = '<span class="cv-land-no is-low" style="left:' + x.toFixed(1) + 'px;top:' + (high(i) + 12).toFixed(1) + 'px" data-cv-tip="' + escapeHtml('The least: ' + amount(i)) + '">' + fmt(sums[i]) + '</span>';
+        }
+        const numbers = (peak ? '<span class="cv-land-no" style="' + (flip ? 'right:' + (W - X(top) + 10).toFixed(1) : 'left:' + (Math.max(10, X(top)) + 12).toFixed(1)) + 'px;top:' + (high(top) - 36).toFixed(1) + 'px" data-cv-tip="' + escapeHtml('The most: ' + amount(top)) + '">' + fmt(sums[top]) + '</span>' : '') +
+            (sums[n - 1] > 0 ? '<span class="cv-land-no" style="right:4px;top:' + Math.max(2, high(n - 1) - 36).toFixed(1) + 'px" data-cv-tip="' + escapeHtml(amount(n - 1)) + '">' + fmt(sums[n - 1]) + '</span>' : '') + low;
+        const chosen = E !== null && E >= e0 && E < e0 + n - 1;
+        const mark = chosen ? '<line class="selected-epoch-line" x1="' + X(E - e0).toFixed(1) + '" x2="' + X(E - e0).toFixed(1) + '" y1="0" y2="' + H + '"></line>' : '';
         const legend = box.querySelector('.cv-ly-legend');
         const slid = legend ? legend.scrollLeft : 0;
         const fresh = !box.__cvLand;
         const strips = (!lone && opts.strips ? opts.strips(e0, n, by) : []).filter(Boolean);
+        box.__cvFmt = fmt;
         box.__cvLayers = m;
         box.__cvLayersLone = lone;
         box.__cvLayersPick = opts.onEpoch;
         box.__cvStrips = strips;
-        box.__cvLand = { W, H, lines, crown, when, seed: opts.seed || 'land', peak: peak ? Math.max(10, Math.round(X(top))) : null,
-            free: [[W - 62, W + 9]].concat(peak ? [[X(top) - 16, X(top) + 64]] : []) };
-        box.innerHTML = cvLayersLegendHtml(list, E !== null && E >= e0 && E < e0 + n ? E - e0 : n - 1, lone, m) + '<div class="cv-ly-plot' + (fresh ? ' is-new' : '') + '" style="height:' + H + 'px"><canvas class="cv-land" aria-hidden="true"></canvas>' +
+        box.__cvLand = { W, H, sea, air, houses: !!opts.houses, lines, crown, when, seed: opts.seed || 'land', peak: peak ? Math.max(10, Math.round(X(top))) : null,
+            free: [[W - 62, W + 9]].concat(peak ? [flip ? [X(top) - 68, X(top) + 14] : [X(top) - 16, X(top) + 68]] : []) };
+        const pin = chosen ? '<span class="cv-land-ep" style="left:' + Math.max(34, Math.min(W - 34, X(E - e0))).toFixed(1) + 'px">Epoch ' + E + '</span>' : '';
+        if (opts.bars) {
+            // (stake in motion: bars in the place of the land)
+            paths = landBars(opts.bars(n, by), W, H, X);
+            box.__cvLand = null;
+        }
+        box.innerHTML = cvLayersLegendHtml(list, E !== null && E >= e0 && E < e0 + n ? E - e0 : n - 1, lone, m) + '<div class="cv-ly-plot' + (fresh ? ' is-new' : '') + (opts.bars ? ' is-bars' : '') + '" style="height:' + H + 'px">' + (opts.bars ? '' : '<canvas class="cv-land" aria-hidden="true"></canvas>') +
             '<svg viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" aria-hidden="true">' + paths + mark +
-            '<line class="tracker-line-svg" x1="-999" x2="-999" y1="0" y2="' + H + '"></line></svg>' + tags + numbers + '<div class="pool-tooltip cv-flow-tip cv-ly-tip" aria-hidden="true"></div></div>' +
+            '<line class="tracker-line-svg" x1="-999" x2="-999" y1="0" y2="' + H + '"></line></svg>' + (opts.bars ? '' : tags + numbers) + pin + '<div class="pool-tooltip cv-flow-tip cv-ly-tip" aria-hidden="true"></div></div>' +
             landAxisHtml(when, W, x => time(epochAt(x))) + landStripsHtml(strips, W, n, e0);
         if (slid) box.querySelector('.cv-ly-legend').scrollLeft = slid;
         landPaint(box);
@@ -8905,16 +8982,6 @@ document.addEventListener('DOMContentLoaded', function () {
     // One strip of land for the whole stake, cut into plots by validator, the
     // largest first. A validator is a building, as on the map, and the building
     // is as large as its plot allows.
-    let landHouse = null;
-    function landHouses(season, dark, then) {
-        const src = '/brand/decor/' + season + '/building-' + (dark ? 'night' : 'day') + '.webp';
-        if (!landHouse || landHouse.getAttribute('src') !== src) {
-            landHouse = new Image();
-            landHouse.src = src;
-            landHouse.addEventListener('load', then);
-        }
-        return landHouse.complete && landHouse.naturalWidth ? landHouse : null;
-    }
     let poolPlots = null;           // { group, epoch, list, query }: what the strip shows
     function cvPoolPlots(group, epoch, validators, query) {
         poolPlots = { group, epoch, query, list: (validators || []).filter(v => v.poolStake && v.poolStake.active_lamports >= MIN_ACTIVE_STAKE).sort((a, b) => b.poolStake.active_lamports - a.poolStake.active_lamports) };
@@ -8959,7 +9026,7 @@ document.addEventListener('DOMContentLoaded', function () {
             if (!cv.isConnected) return;
             const dark = document.body.classList.contains('dark-theme-body');
             const season = seasonOf(epoch);
-            const house = landHouses(season, dark, paint);
+            const house = landHouse(season, dark);
             const k = Math.min(2, window.devicePixelRatio || 1);
             cv.width = Math.round(W * k);
             cv.height = Math.round(H * k);
@@ -9088,8 +9155,8 @@ document.addEventListener('DOMContentLoaded', function () {
         const lone = box.__cvLayersLone;
         const rows = list.map((l, k) => ({ l, k, v: l.v[i] })).filter(r => (!lone || r.l === lone) && r.v >= MIN_ACTIVE_STAKE).sort((a, b) => b.v - a.v);
         tip.innerHTML = '<div class="pool-tooltip-title">Epoch ' + (e0 + i) + (date ? '<span class="cv-tip-dim">' + escapeHtml(date) + '</span>' : '') +
-            (lone ? '' : '<b class="cv-ly-total">' + cvTlShort(e ? e.active : 0) + '</b>') + '</div>' +
-            (rows.length ? rows.slice(0, 8).map(r => '<div class="cv-flow-row' + (r.k === layer ? ' is-on' : '') + '"><i class="cv-ly-key" style="background:' + r.l.color + '"></i><span class="cv-flow-name">' +
+            (lone ? '' : '<b class="cv-ly-total">' + (box.__cvFmt || cvTlShort)(e ? e.active : 0) + '</b>') + '</div>' +
+            (list.length < 2 ? '' : rows.length ? rows.slice(0, 8).map(r => '<div class="cv-flow-row' + (r.k === layer ? ' is-on' : '') + '"><i class="cv-ly-key" style="background:' + r.l.color + '"></i><span class="cv-flow-name">' +
                 escapeHtml(r.l.name ? cvLayerTitle(m, r.l.name) : 'Smaller ones') + '</span><span class="cv-flow-val">' + cvTlShort(r.v) + '</span></div>').join('') +
                 (rows.length > 8 ? '<div class="cv-flow-more">and ' + (rows.length - 8) + ' more</div>' : '') : '<div class="cv-flow-more">No stake</div>') + landStripRows(box.__cvStrips, i);
         tip.classList.add('visible');
@@ -10318,7 +10385,7 @@ document.addEventListener('DOMContentLoaded', function () {
         const pct = p => { const x = p.sol / sum * 100; return formatNumber(x, x < 10 ? 1 : 0) + '%'; };
         const before = name => { const d = ((cvHistoric && cvHistoric.byPool && cvHistoric.byPool[name]) || []).find(x => Number(x.epoch) === epoch - 1); return d ? d.value * 1e9 : null; };
         const several = both[2] + both[3] + both[4];
-        document.getElementById('pool-why-title').innerHTML = 'Its programs <small class="cv-pg-lead is-kept">each with stake accounts of its own on chain, epoch ' + epoch + '</small>';
+        document.getElementById('pool-why-title').innerHTML = 'Its ' + cvPartWord(group) + ' <small class="cv-pg-lead is-kept">each with stake accounts of its own on chain, epoch ' + epoch + '</small>';
         document.getElementById('pool-why-body').innerHTML = '<div class="cv-pw is-owner"><div class="cv-pw-bar" aria-hidden="true">' + live.map(p => '<a class="p' + cvPartNo(p.group) + ' is-real" data-cv-nav tabindex="-1" href="' + escapeHtml(poolHref(p.group, epoch)) + '" data-op="' + escapeHtml(p.group) + '" style="flex-grow:' + Math.max(8, Math.round(p.sol / sum * 1000)) + '"></a>').join('') + '</div>' +
             '<div class="cv-pw-keys">' + live.map(p => {
                 const was = before(p.group);
@@ -11162,12 +11229,12 @@ document.addEventListener('DOMContentLoaded', function () {
                 categories.forEach(cat => {
                     const tag = document.createElement('span');
                     tag.className = 'pool-category-tag';
-                    tag.textContent = toTitleCaseKey(cat, true);
+                    tag.textContent = categoryName(cat, !cvOwners.has(poolGroup));
                     categoriesContainer.appendChild(tag);
                 });
             }
             const owner = cvOwners.get(cvOwnerByGroup.get(poolGroup));
-            if (owner) categoriesContainer.insertAdjacentHTML('beforeend', '<a class="pool-category-tag cv-ow-tag" data-cv-nav href="' + escapeHtml(poolHref(owner.key)) + '">' + cvLinkLabelHtml('One of the ' + owner.groups.length + ' programs of ' + owner.name) + '</a>');
+            if (owner) categoriesContainer.insertAdjacentHTML('beforeend', '<a class="pool-category-tag cv-ow-tag" data-cv-nav href="' + escapeHtml(poolHref(owner.key)) + '">' + cvLinkLabelHtml('One of the ' + owner.groups.length + ' ' + cvPartWord(owner.key) + ' of ' + owner.name) + '</a>');
             
             // Official link - змінюємо текст на "Learn More"
             const poolLink = document.getElementById('pool-detail-url');
