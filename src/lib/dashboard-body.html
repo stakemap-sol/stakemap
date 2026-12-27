@@ -122,7 +122,7 @@
 							  <li><b>Sorting:</b> Rank validators by their total active stake, by the amount of activating/deactivating stake, or by vote account age.</li>
 							  <li><b>Pool Overview:</b> Quickly see which major pools a validator participates in and the stake amount from each.</li>
 							  <li><b>Keys:</b> The two round signs of a validator - a key and a ballot box - copy its identity key and its vote account key. On a computer, hover a sign to see the key first. The page of a validator shows both keys in full.</li>
-							  <li><b>Validator pages:</b> Click a validator's name or avatar to open its page: stake history, its stakers, and a log of name, identity, commission and client changes.</li>
+							  <li><b>Validator pages:</b> Click a validator's name or avatar to open its page: stake history, its stakers, and a timeline of who came, who left, who added and who took back, together with the changes of name, identity, commission and client.</li>
 							</ul>
 							<p class="small-note"><b>Vote account age</b> counts the epochs in which a vote account voted. It is a property of the vote account: a validator that moves to a new vote account starts again from zero. The numbers come from the Jito validator history where it covers the account and from this project's own records otherwise; "&ge; N" means the account is older than those records reach.</p>
 						</div>
@@ -392,6 +392,7 @@
 				</div>
 
 				<div id="cv-vd-metrics" class="pool-metrics-grid cv-vd-metrics"></div>
+				<div id="cv-vd-lastmove"></div>
 			</div>
 
 			<div class="pool-charts-section">
@@ -449,8 +450,12 @@
 				<div id="cv-vd-sources-body"></div>
 			</div>
 
-			<div class="sp-block cv-vd-block cv-vd-changes">
-				<h3><i class="fas fa-clock-rotate-left"></i> <span id="cv-vd-changes-title">Changes</span></h3>
+			<div class="sp-block cv-vd-block cv-vd-changes" data-block="timeline">
+				<div class="cv-vd-section-head">
+					<h3><i class="fas fa-timeline"></i> <span id="cv-vd-changes-title">Timeline</span><button type="button" class="cv-copy-btn cv-block-link" data-block-link="timeline" data-cv-copy="" data-cv-copied="Link copied" data-cv-tip="Copy the link to the timeline" aria-label="Copy the link to the timeline"><i class="fas fa-link cv-link-icon" aria-hidden="true"></i><i class="fas fa-check cv-copied-icon" aria-hidden="true"></i></button></h3>
+					<div class="cv-vd-toggle" id="cv-tl-filter" role="group" aria-label="What the timeline shows"></div>
+				</div>
+				<div class="cv-ly-box" id="cv-tl-chart"></div>
 				<div id="cv-vd-changes-body"></div>
 			</div>
 

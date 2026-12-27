@@ -5,7 +5,7 @@ document.addEventListener('DOMContentLoaded', function () {
     // Dashboard release version, shown in the info line. The wrapper page
     // (src/pages/index.astro) parses this exact
     // line at build time for the JSON-LD softwareVersion: keep the format.
-    const DASHBOARD_VERSION = '3.3.0';
+    const DASHBOARD_VERSION = '3.4.0';
     const FALLBACK_JSON_URL = 'https://raw.githubusercontent.com/stakemap-sol/Solana-Stake-Pools-Research/main/stakepool-data/mainnet-beta/820/mainnet-beta-4.json';
     const MANIFEST_URL = 'https://raw.githubusercontent.com/stakemap-sol/Solana-Stake-Pools-Research/main/stakepool-data/mainnet-beta/manifest.json';
     // Phase 3: R2 live data endpoints. The manifest may carry live_data_url and
@@ -1870,7 +1870,7 @@ document.addEventListener('DOMContentLoaded', function () {
         if (!el) return;
         e.preventDefault();
         e.stopPropagation();
-        copyText(el.getAttribute('data-cv-copy') || '').then((ok) => {
+        copyText(el.hasAttribute('data-block-link') ? cvBlockUrl(el) : (el.getAttribute('data-cv-copy') || '')).then((ok) => {
             el.classList.remove('is-copied', 'is-copy-failed');
             void el.offsetWidth;
             el.classList.add(ok ? 'is-copied' : 'is-copy-failed');
@@ -5064,7 +5064,6 @@ document.addEventListener('DOMContentLoaded', function () {
     const META_FIRST_EPOCH = 1042;      // commission, version, delinquency are recorded from here
     const CREDITS_FIRST_EPOCH = 1044;   // vote credits per epoch are recorded from here
     const DATASET_FIRST_EPOCH = 820;
-    const CHANGES_VISIBLE = 15;
     let validatorsBaseUrl = LIVE_DATA_URL_DEFAULT.replace(/[^/]*$/, 'validators/');
     // Epoch the main view was last rendered for: returning to it re-renders
     // only when the URL asks for a different epoch.
@@ -5091,7 +5090,6 @@ document.addEventListener('DOMContentLoaded', function () {
     let cvAliasMap = null;      // vote -> former names
     let validatorsSortAsc = false;
     let validatorsHasAge = false;
-    let cvChangesExpanded = false;
     let cvChartSeq = 0;
     let cvIndexPromise = null;
     let cvLiveRanks = null;
@@ -5238,12 +5236,14 @@ document.addEventListener('DOMContentLoaded', function () {
             if (at >= 0) epochs[at] = liveEntry; else epochs.push(liveEntry);
         }
         epochs.sort((a, b) => a.epoch - b.epoch);
-        // One colour per staker, given in the order the stakers first appear
-        // in the history (by name inside an epoch): later epochs only add.
+        // One colour per staker; those without a colour of their own get one in
+        // the order they first appear in the history (by name inside an epoch):
+        // later epochs only add.
         const poolColors = new Map();
+        let free = 0;
         epochs.forEach(e => e.groups.slice().sort((a, b) => (a.name < b.name ? -1 : (a.name > b.name ? 1 : 0))).forEach(g => {
             if (g.name === 'OTHER' || poolColors.has(g.name) || !(g.active > 0 || g.activating > 0)) return;
-            poolColors.set(g.name, cvPaletteColor(poolColors.size));
+            poolColors.set(g.name, STAKER_COLORS[g.name] || cvPaletteColor(free++));
         }));
         const rawName = String((liveRow ? info.name : (shard ? shard.name : (indexRow ? indexRow.name : ''))) || '').trim();
         const realName = hasRealName(rawName);
@@ -5616,6 +5616,7 @@ document.addEventListener('DOMContentLoaded', function () {
         view.querySelectorAll('.interactive-chart-container').forEach(c => {
             if (c.__cvChart) cvRenderEpochChart(c, c.__cvChart.points, c.__cvChart.opts);
         });
+        if (cvVd && cvVd.historyState === 'ok') cvRenderLayers(document.getElementById('cv-tl-chart'), cvVd);
     }
     window.addEventListener('resize', debounce(cvRedrawCharts, 200));
 
@@ -5690,7 +5691,7 @@ document.addEventListener('DOMContentLoaded', function () {
     async function showValidatorDetail(key, fresh) {
         const seq = ++cvVdSeq;
         cvVd = null;
-        cvChangesExpanded = false;
+        cvTl = { filter: 'all', pick: null, shown: TL_FIRST };
         cvCardOrder = null;
         cvPoolFilter = null;
         cvVdShowView();
@@ -5812,7 +5813,7 @@ document.addEventListener('DOMContentLoaded', function () {
         $('cv-vd-dyn-title').innerHTML = 'Epoch Dynamics' + small;
         $('cv-vd-sources-title').innerHTML = 'Stakers' + small;
         $('cv-vd-donut-title').innerHTML = 'Stake Distribution' + small;
-        $('cv-vd-changes-title').innerHTML = 'Changes' + small;
+        $('cv-vd-changes-title').innerHTML = 'Timeline' + small;
         $('validator-detail-view').classList.toggle('is-inactive', !m.isActive);
     }
     // Value of a name_changes / identity_changes list as of an epoch.
@@ -5981,7 +5982,7 @@ document.addEventListener('DOMContentLoaded', function () {
         $('cv-vd-stake-title').innerHTML = 'Stake History' + small;
         $('cv-vd-dyn-title').innerHTML = 'Epoch Dynamics' + small;
         $('cv-vd-donut-title').innerHTML = 'Stake Distribution' + small;
-        $('cv-vd-changes-title').innerHTML = 'Changes' + small;
+        $('cv-vd-changes-title').innerHTML = 'Timeline' + small;
         $('cv-vd-aux-title').innerHTML = (rankMode ? 'Stake Rank' : 'Stake Accounts') + small;
         $('cv-vd-aux-icon').className = 'fas ' + (rankMode ? 'fa-ranking-star' : 'fa-wallet');
         if (m.historyState === 'ok') {
@@ -6011,6 +6012,8 @@ document.addEventListener('DOMContentLoaded', function () {
         cvRenderDonut(m, entry, avatarHtml);
         cvVdRenderSources(m, entry, idx);
         cvVdRenderChanges(m);
+        if (m.historyState === 'ok') cvOpenBlock(document.getElementById('validator-detail-view'));
+        cvVdRenderLastMove(m, E);
     }
     function cvHistoryStateText(m) {
         if (m.historyState === 'loading') return 'Loading history...';
@@ -6617,11 +6620,19 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     // ---------- donut: where the stake comes from ----------
-    // Colours of the stakers in the donut. Each staker of a validator gets
-    // one for the whole page (see poolColors in cvBuildModel), so a colour
-    // never changes from epoch to epoch.
-    const CV_PALETTE = ['#4C8DF6', '#F5A524', '#14C99B', '#EC5F8A', '#9945FF', '#8BC34A', '#22B8CF', '#FF8A4C', '#C9A227', '#E055C8',
-        '#7C6CF2', '#2FA37C', '#D9534F', '#A3A948', '#B07AA1', '#6B8E9F', '#F28E9C', '#86BCB6', '#9C755F', '#D4A6C8'];
+    // Colours of the stakers: the same staker has the same colour on the page
+    // of every validator, near to the colour of its logo and apart from the
+    // others it meets most often. A staker without a colour of its own takes
+    // the next free one of the palette, in the order the stakers first appear
+    // (see poolColors in cvBuildModel), so a colour never changes with the epoch.
+    const STAKER_COLORS = {
+        SFDP_STAKE: '#9945FF', SF_INCENTIVE: '#6D5DF6', SF_DISCRETIONARY: '#C58CFF', JITO_POOL: '#14C99B',
+        MARINADE: '#0E9AA7', MAR_SELECT: '#6CCFD6', BLAZESTAKE: '#22B8FF', VAULT_POOL: '#FF6A1F', JPOOL_POOL: '#F7C81E',
+        PHASE_POOL: '#5B8CFF', STKE_POOL: '#FF5C8A', JAG_POOL: '#C98A1B', DYNO_POOL: '#8C5A3C', SHINOBI_POOL: '#D64545',
+        DEFIN_POOL: '#E055C8', FIREDANCER: '#7BC043', DOUBLEZERO: '#4A5FA5', EDGEVANA: '#1F5FBF', SELF_STAKE: '#9A8F3C', BOND_STAKE: '#6B8E9F'
+    };
+    const CV_PALETTE = ['#FF8A4C', '#2FA37C', '#EC5F8A', '#8BC34A', '#B07AA1', '#5AA9A1', '#A3714F', '#7C6CF2', '#C2B23A', '#F28E9C',
+        '#86BCB6', '#D9534F', '#6C8EF5', '#D4A6C8', '#9C755F', '#A3A948'];
     function cvPaletteColor(i) {
         if (i < CV_PALETTE.length) return CV_PALETTE[i];
         return 'hsl(' + Math.round((i * 137.508) % 360) + ', 62%, ' + (i % 2 ? 58 : 46) + '%)';
@@ -7411,13 +7422,8 @@ document.addEventListener('DOMContentLoaded', function () {
         if (!meta.jito) return 'not running Jito';
         return typeof meta.jito.mev_commission_bps === 'number' ? formatBpsPercent(meta.jito.mev_commission_bps) : null;
     }
-    function cvVdRenderChanges(m) {
-        const body = document.getElementById('cv-vd-changes-body');
-        if (!body) return;
-        if (m.historyState !== 'ok') {
-            body.innerHTML = '<div class="chart-no-data">' + escapeHtml(cvHistoryStateText(m)) + '</div>';
-            return;
-        }
+    // Name, identity, commission, client and version: what the operator changed.
+    function cvSetupChanges(m) {
         const ORDER = { Name: 0, Identity: 1, Commission: 2, 'MEV commission': 3, Client: 4, Version: 5 };
         const arrow = '<i class="fas fa-arrow-right cv-vd-arrow" aria-hidden="true"></i>';
         const rows = [];
@@ -7461,20 +7467,466 @@ document.addEventListener('DOMContentLoaded', function () {
             prev = e;
         });
         rows.sort((a, b) => (b.epoch - a.epoch) || (ORDER[a.kind] - ORDER[b.kind]));
-        const firstEpoch = m.epochs.length ? m.epochs[0].epoch : DATASET_FIRST_EPOCH;
-        const foot = '<p class="cv-vd-changes-foot">Name and identity are tracked since epoch ' + firstEpoch +
-            '; commission, client and version since epoch ' + Math.max(META_FIRST_EPOCH, firstEpoch) + '.</p>';
-        if (rows.length === 0) {
-            body.innerHTML = '<div class="cv-vd-changes-empty">No changes recorded.</div>' + foot;
+        const at = new Map(m.epochs.map(e => [e.epoch, e.ts]));
+        rows.forEach(r => { r.ts = at.get(r.epoch) || null; });
+        return rows;
+    }
+
+    // ---------- the timeline of a validator ----------
+    // A move: the stake of one staker changed enough to matter.
+    //   here    from this amount on a staker counts as being with the validator:
+    //           0.1% of the largest stake the validator ever had, 10 to 100 SOL
+    //   change  more than 10% of what the staker had, and more than 1% of the
+    //           validator (never less than `here`, never more than 1,000 SOL)
+    // The epoch of a move is the one in which the stake was ordered to move:
+    // the active amount changes with the epoch after it. `until` is the last
+    // epoch of a move that took several in a row. `began`: the validator appeared
+    // after the record did, so nobody was there before its first epoch; `gone`: it
+    // is not in the current epoch any more, so its record ends with nobody left.
+    // Pure: epochs in, moves out.
+    const MOVE_HERE_MIN = 10e9;
+    const MOVE_HERE_MAX = 100e9;
+    const MOVE_CHANGE_MAX = 1000e9;
+    function cvStakeMoves(epochs, gone, began) {
+        const past = epochs.filter(e => e && Array.isArray(e.groups));
+        if (past.length < 1) return [];
+        const e0 = past[0].epoch - (began ? 1 : 0);
+        const n = past[past.length - 1].epoch - e0 + 1 + (gone ? 1 : 0);
+        const total = new Float64Array(n);     // (an epoch without the validator = no stake)
+        const known = new Array(n).fill(null);
+        const rows = new Map();
+        past.forEach(e => {
+            const i = e.epoch - e0;
+            known[i] = e;
+            total[i] = e.active;
+            e.groups.forEach(g => {
+                let r = rows.get(g.name);
+                if (!r) rows.set(g.name, r = { act: new Float64Array(n), coming: new Float64Array(n), going: new Float64Array(n) });
+                r.act[i] += g.active || 0;
+                r.coming[i] += g.activating || 0;
+                r.going[i] += g.deactivating || 0;
+            });
+        });
+        const here = Math.min(MOVE_HERE_MAX, Math.max(MOVE_HERE_MIN, total.reduce((a, b) => Math.max(a, b), 0) * 0.001));
+        const steps = Array.from({ length: n }, () => []);
+        rows.forEach((r, name) => {
+            const a = r.act;
+            // A hole of one or two epochs with about the same stake on both
+            // sides is a gap in the record or a redelegation, not a move.
+            for (let i = 1; i < n - 1; i++) {
+                if (!(a[i - 1] >= here && a[i] < 0.9 * a[i - 1])) continue;
+                for (let w = 1; w <= 2 && i + w < n; w++) {
+                    if (Math.abs(a[i + w] - a[i - 1]) > 0.1 * a[i - 1]) continue;
+                    for (let k = 0; k < w; k++) a[i + k] = a[i - 1];
+                    break;
+                }
+            }
+            let isHere = a[0] >= here;
+            let was = isHere;
+            for (let i = 1; i < n; i++) {
+                const b = a[i - 1];
+                const c = a[i];
+                let type = null;
+                if (!isHere && c >= here) { type = was ? 'back' : 'came'; isHere = true; was = true; }
+                else if (isHere && c < here / 2) { type = 'left'; isHere = false; }
+                else if (isHere && Math.abs(c - b) > 0.1 * b &&
+                    Math.abs(c - b) > Math.min(MOVE_CHANGE_MAX, Math.max(here, 0.01 * Math.max(total[i - 1], total[i])))) type = c > b ? 'more' : 'less';
+                if (type) steps[i].push({ type, name, before: b, after: c, up: c > b, ordered: c > b ? r.coming[i - 1] : r.going[i - 1] });
+            }
+        });
+        const moves = [];
+        const open = new Map();     // staker -> its last move, still open for the next epoch
+        steps.forEach((list, i) => {
+            // Stake that changed hands without being unstaked: one staker has
+            // less, another one more by the same amount, nothing was ordered.
+            const free = list.filter(s => s.ordered < 0.5 * Math.abs(s.after - s.before));
+            free.filter(s => !s.up).forEach(d => {
+                const x = d.before - d.after;
+                const u = free.find(s => s.up && !s.used && Math.abs((s.after - s.before) - x) <= 0.05 * x);
+                if (!u) return;
+                d.used = u.used = true;
+                moves.push({ type: 'passed', name: d.name, to: u.name, epoch: e0 + i - 1, until: e0 + i - 1, change: x,
+                    before: d.before, after: d.after, toBefore: u.before, toAfter: u.after, up: null });
+                open.delete(d.name);
+                open.delete(u.name);
+            });
+            list.forEach(s => {
+                if (s.used) return;
+                const last = open.get(s.name);
+                if (last && last.up === s.up && last.until === e0 + i - 2) {
+                    last.until = e0 + i - 1;
+                    last.after = s.after;
+                    last.change = Math.abs(last.after - last.before);
+                    if (s.type === 'left') last.type = 'left';
+                    return;
+                }
+                const mv = { type: s.type, name: s.name, epoch: e0 + i - 1, until: e0 + i - 1, before: s.before, after: s.after,
+                    change: Math.abs(s.after - s.before), up: s.up };
+                moves.push(mv);
+                open.set(s.name, mv);
+            });
+        });
+        // What was ordered in the current epoch is still on its way.
+        const now = known[n - 1];
+        if (now && now.isLive) rows.forEach((r, name) => {
+            const a = r.act[n - 1];
+            const limit = Math.max(0.1 * a, Math.min(MOVE_CHANGE_MAX, Math.max(here, 0.01 * total[n - 1])));
+            [[r.coming[n - 1], true], [r.going[n - 1], false]].forEach(([x, up]) => {
+                if (!(x > limit)) return;
+                const after = Math.max(0, up ? a + x : a - x);
+                const type = up ? (a >= here ? 'more' : (r.act.some(v => v >= here) ? 'back' : 'came')) : (after < here / 2 ? 'left' : 'less');
+                moves.push({ type, name, epoch: now.epoch, until: now.epoch, before: a, after, change: x, up, now: true });
+            });
+        });
+        const at = new Map(past.map(e => [e.epoch, e]));
+        moves.forEach(mv => { mv.ts = (at.get(mv.until) || at.get(mv.epoch) || {}).ts || null; });
+        return moves.sort((a, b) => (b.until - a.until) || (b.change - a.change));
+    }
+
+    const TL_WORDS = { came: 'came', back: 'came back', left: 'left', more: 'added', less: 'took back', passed: 'changed hands, stayed active' };
+    const TL_NOW = { came: 'is coming', back: 'is coming back', left: 'is leaving', more: 'is adding', less: 'is taking back' };
+    const TL_FILTERS = [
+        ['all', 'All', () => true],
+        ['came', 'Came', r => r.move && (r.move.type === 'came' || r.move.type === 'back')],
+        ['left', 'Left', r => r.move && r.move.type === 'left'],
+        ['setup', 'Setup', r => !r.move]
+    ];
+    const TL_SETUP_ICONS = { Name: 'fa-signature', Identity: 'fa-key', Commission: 'fa-percent', 'MEV commission': 'fa-percent', Client: 'fa-microchip', Version: 'fa-code-branch' };
+    const TL_FIRST = 12;
+    let cvTl = { filter: 'all', pick: null, shown: TL_FIRST };
+    // The moves and the setup changes of a validator in one list, newest first.
+    // It is worked out once per model: the epoch on screen does not change it.
+    function cvTlRows(m) {
+        if (m.timeline) return m.timeline;
+        const latest = Number(latestEpochNumber);
+        const moves = cvStakeMoves(m.epochs, !m.isActive && m.lastEpoch !== null && m.lastEpoch < latest, m.epochs.length > 0 && m.epochs[0].epoch > DATASET_FIRST_EPOCH);
+        // (the epoch before the first one of a validator is not in its own file)
+        moves.forEach(mv => { if (!mv.ts) mv.ts = ((epochMap.get(mv.until) || {}).metadata || {}).timestamp_utc || null; });
+        const rows = moves.map(mv => ({ epoch: mv.until, ts: mv.ts, move: mv }))
+            .concat(cvSetupChanges(m).map(c => ({ epoch: c.epoch, ts: c.ts, setup: c })));
+        // (a new version is routine: it stands under Setup, not among the moves of stake)
+        rows.forEach(r => { r.quiet = !!r.setup && (r.setup.kind === 'Version' || r.setup.kind === 'Client'); });
+        rows.sort((a, b) => (b.epoch - a.epoch) || ((b.move ? b.move.change : 0) - (a.move ? a.move.change : 0)));
+        m.timeline = rows;
+        return rows;
+    }
+    function cvTlSource(name) {
+        const def = cvSourceDef(name);
+        return { name, def, title: cvSourceTitle(name, def) };
+    }
+    function cvTlMonth(ts) {
+        const d = new Date(ts || NaN);
+        return isNaN(d.getTime()) ? null : { key: d.getFullYear() * 12 + d.getMonth(),
+            text: new Intl.DateTimeFormat('en-GB', { month: 'long', year: 'numeric' }).format(d) };
+    }
+    function cvTlDay(ts) {
+        const d = new Date(ts || NaN);
+        return isNaN(d.getTime()) ? '' : new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' }).format(d);
+    }
+    const cvTlSol = lamports => {
+        const sol = lamportsToSol(lamports);
+        return '<span class="cv-num-full">' + formatNumber(sol, sol < 1000 ? 2 : 0) + '</span><span class="cv-num-short">' + shortSol(sol) + '</span>';
+    };
+    const cvTlShort = lamports => { const sol = lamportsToSol(lamports); return sol < 0.005 ? '0' : (sol < 1000 ? formatNumber(sol, sol < 10 ? 1 : 0).replace(/\.0$/, '') : shortSol(sol)); };
+    function cvTlMoveHtml(m, r, i) {
+        const mv = r.move;
+        const g = cvTlSource(mv.name);
+        const to = mv.to ? cvTlSource(mv.to) : null;
+        const tone = mv.type === 'passed' ? 'is-same' : (mv.up ? 'is-in' : 'is-out');
+        const icon = mv.type === 'passed' ? 'fa-right-left' : (mv.up ? 'fa-arrow-trend-up' : 'fa-arrow-trend-down');
+        const link = x => '<a class="cv-tl-name" data-cv-nav href="' + escapeHtml(poolHref(x.name, null, m.vote)) + '">' + cvLinkLabelHtml(x.title) + '</a>';
+        const when = mv.until > mv.epoch ? 'Epochs ' + mv.epoch + '-' + mv.until : 'Epoch ' + mv.epoch;
+        return '<div class="cv-tl-row ' + tone + (mv.now ? ' is-now' : '') + '" data-tl-epoch="' + mv.until + '" data-tl-name="' + escapeHtml(mv.name) + '">' +
+            '<span class="cv-tl-dot"><i class="fas ' + icon + '" aria-hidden="true"></i></span>' +
+            '<span class="cv-tl-date">' + (mv.now ? 'now' : escapeHtml(cvTlDay(r.ts))) + '</span>' +
+            '<span class="cv-tl-logo">' + cvSourceLogoMini(g, 96) + '</span>' +
+            '<span class="cv-tl-what">' + link(g) + (to ? '<i class="fas fa-arrow-right cv-vd-arrow" aria-hidden="true"></i>' + link(to) : '') +
+            '<small>' + escapeHtml((mv.now ? TL_NOW : TL_WORDS)[mv.type]) + (mv.now ? '' : '<span class="cv-tl-on">' + escapeHtml(cvTlDay(r.ts)) + '</span>') + '</small></span>' +
+            '<span class="cv-tl-sum">' + (mv.up === null ? '' : (mv.up ? '+' : '-')) + cvTlSol(mv.change) + '<small> SOL</small></span>' +
+            '<span class="cv-tl-then">' + cvTlShort(mv.before) + '<i class="fas fa-arrow-right" aria-hidden="true"></i>' + cvTlShort(mv.after) + '</span>' +
+            '<button type="button" class="cv-vd-change-epoch" data-cv-epoch="' + mv.until + '" data-cv-tip="Open epoch ' + mv.until + '">' + when + '</button></div>';
+    }
+    function cvTlSetupHtml(r) {
+        const c = r.setup;
+        return '<div class="cv-tl-row is-setup" data-tl-epoch="' + c.epoch + '"><span class="cv-tl-dot"><i class="fas ' + (TL_SETUP_ICONS[c.kind] || 'fa-gear') +
+            '" aria-hidden="true"></i></span><span class="cv-tl-date">' + escapeHtml(cvTlDay(r.ts)) + '</span><span class="cv-tl-what"><b>' + c.kind + '</b><span class="cv-vd-change-text">' + c.html +
+            '</span></span><button type="button" class="cv-vd-change-epoch" data-cv-epoch="' + c.epoch + '" data-cv-tip="Open epoch ' + c.epoch + '">Epoch ' + c.epoch + '</button></div>';
+    }
+    function cvVdRenderChanges(m) {
+        const body = document.getElementById('cv-vd-changes-body');
+        const chart = document.getElementById('cv-tl-chart');
+        const tools = document.getElementById('cv-tl-filter');
+        if (!body) return;
+        if (m.historyState !== 'ok') {
+            if (chart) chart.style.display = 'none';
+            if (tools) tools.innerHTML = '';
+            body.innerHTML = '<div class="chart-no-data">' + escapeHtml(cvHistoryStateText(m)) + '</div>';
             return;
         }
-        const visible = cvChangesExpanded ? rows : rows.slice(0, CHANGES_VISIBLE);
-        body.innerHTML = '<div class="cv-vd-changes-list">' + visible.map(r =>
-            '<div class="cv-vd-change"><button type="button" class="cv-vd-change-epoch" data-cv-epoch="' + r.epoch +
-            '" data-cv-tip="Open epoch ' + r.epoch + '">Epoch ' + r.epoch + '</button><span class="cv-vd-change-kind">' + r.kind +
-            '</span><span class="cv-vd-change-text">' + r.html + '</span></div>').join('') + '</div>' +
-            (rows.length > visible.length ? '<button type="button" class="cv-vd-more" id="cv-vd-changes-more">Show all ' +
-                rows.length + ' changes</button>' : '') + foot;
+        cvRenderLayers(chart, m);
+        const all = cvTlRows(m).filter(r => !cvTl.pick || (r.move && (r.move.name === cvTl.pick || r.move.to === cvTl.pick)));
+        const test = key => TL_FILTERS.find(f => f[0] === key)[2];
+        const inFilter = key => all.filter(r => test(key)(r) && (key !== 'all' || !r.quiet));
+        if (cvTl.filter !== 'all' && !inFilter(cvTl.filter).length) cvTl.filter = 'all';
+        if (tools) {
+            tools.innerHTML = TL_FILTERS.map(f => [f, inFilter(f[0]).length]).filter(x => x[1] > 0 || x[0][0] === 'all').map(x =>
+                '<button type="button" data-tl-filter="' + x[0][0] + '"' + (cvTl.filter === x[0][0] ? ' class="active"' : '') + ' aria-pressed="' + (cvTl.filter === x[0][0]) + '">' +
+                x[0][1] + '<span class="cv-vd-count">' + x[1] + '</span></button>').join('');
+        }
+        const rows = inFilter(cvTl.filter);
+        const visible = rows.slice(0, cvTl.shown);
+        const firstEpoch = m.epochs.length ? m.epochs[0].epoch : DATASET_FIRST_EPOCH;
+        const foot = '<p class="cv-vd-changes-foot">' + (cvTl.filter === 'setup'
+            ? 'Name and identity are tracked since epoch ' + firstEpoch + '; commission, client and version since epoch ' + Math.max(META_FIRST_EPOCH, firstEpoch) + '.'
+            : 'Moves of stake since epoch ' + firstEpoch + ', the small ones left out. The date is the day the new amount became active.') + '</p>';
+        const picked = cvTl.pick ? '<div class="cv-vd-filter">Showing only <b>' + escapeHtml(cvTlSource(cvTl.pick).title) +
+            '</b> <button type="button" class="cv-vd-linkbtn" data-tl-pick="">Show all</button></div>' : '';
+        if (!rows.length) {
+            body.innerHTML = picked + '<div class="cv-vd-changes-empty">No changes recorded.</div>' + foot;
+            return;
+        }
+        // The stake at the end of every month stands in the heading of the
+        // month: that of the validator, or of the one staker that is shown.
+        const ends = new Map();
+        const held = e => (cvTl.pick ? (e.groups.find(g => g.name === cvTl.pick) || { active: 0 }).active : e.active);
+        m.epochs.forEach(e => { const k = cvTlMonth(e.ts); if (k) ends.set(k.key, held(e)); });
+        let month = null;
+        let html = '';
+        visible.forEach((r, i) => {
+            const k = r.move && r.move.now ? { key: 'now', text: 'On the way' } : cvTlMonth(r.ts);
+            if (k && k.key !== month) {
+                month = k.key;
+                html += '<div class="cv-tl-month"><b>' + k.text + '</b><span>' + (month === 'now' ? 'active from epoch ' + (Number(latestEpochNumber) + 1)
+                    : (ends.has(month) ? cvTlShort(ends.get(month)) + ' SOL' : '')) + '</span></div>';
+            }
+            html += r.move ? cvTlMoveHtml(m, r, i) : cvTlSetupHtml(r);
+        });
+        body.innerHTML = picked + '<div class="cv-tl-list">' + html + '</div>' +
+            (rows.length > visible.length ? '<button type="button" class="cv-vd-more" id="cv-vd-changes-more">Show ' +
+                (rows.length - visible.length > 40 ? '40 more' : 'the other ' + (rows.length - visible.length)) + '</button>' : '') + foot;
+    }
+
+    // The newest move up to the epoch on screen stands in the head of the page
+    // and leads to the timeline; stake that is on its way comes first.
+    function cvVdRenderLastMove(m, E) {
+        const box = document.getElementById('cv-vd-lastmove');
+        if (!box) return;
+        const r = m.historyState === 'ok' ? cvTlRows(m).find(x => x.move && x.move.until <= E && (!x.move.now || E === m.lastEpoch)) : null;
+        box.style.display = r ? '' : 'none';
+        if (!r) { box.innerHTML = ''; return; }
+        const mv = r.move;
+        const g = cvTlSource(mv.name);
+        const sum = '<b class="' + (mv.up === null ? '' : (mv.up ? 'cv-vd-pos' : 'cv-vd-neg')) + '">' + (mv.up === null ? '' : (mv.up ? '+' : '-')) + shortSol(lamportsToSol(mv.change)) + ' SOL</b>';
+        box.innerHTML = '<button type="button" class="cv-lastmove" data-tl-go="1">' + cvSourceLogoMini(g, 96) + '<span class="cv-lastmove-text">' + sum + '<span>' + escapeHtml(g.title) + ' ' +
+            escapeHtml((mv.now ? TL_NOW : TL_WORDS)[mv.type]) + '</span><small>' + (mv.now ? 'active from epoch ' + (mv.epoch + 1) : escapeHtml(cvEpochDate(r.ts))) + '</small></span>' +
+            '<span class="cv-lastmove-go">Timeline<i class="fas fa-arrow-down" aria-hidden="true"></i></span></button>';
+    }
+
+    // ---------- the stake of a validator, layer by layer ----------
+    // One band per staker over the whole record, in the colour it has in the
+    // donut; the name stands in the band where it is thickest. A click on a
+    // name keeps only the moves of that staker in the list below, a click on
+    // the chart opens the epoch, as on every other chart of the page.
+    const LAYERS_MAX = 9;
+    function cvLayersData(m) {
+        if (m.layers) return m.layers;
+        const e0 = m.epochs[0].epoch;
+        const n = m.epochs[m.epochs.length - 1].epoch - e0 + 1;
+        const sums = new Map();
+        m.epochs.forEach(e => e.groups.forEach(g => sums.set(g.name, (sums.get(g.name) || 0) + g.active)));
+        const whole = Array.from(sums.values()).reduce((a, b) => a + b, 0) || 1;
+        const ranked = Array.from(sums.keys()).filter(k => k !== 'OTHER').sort((a, b) => sums.get(b) - sums.get(a));
+        const named = ranked.filter((k, i) => i < LAYERS_MAX && sums.get(k) / whole > 0.003);
+        const few = new Set(ranked.filter(k => named.indexOf(k) < 0));
+        const list = named.map(name => ({ name, color: cvPoolColor(m, name), v: new Float64Array(n) }));
+        if (sums.has('OTHER')) list.push({ name: 'OTHER', color: cvPoolColor(m, 'OTHER'), v: new Float64Array(n) });
+        if (few.size) list.push({ name: null, color: '#B8C0CC', v: new Float64Array(n) });
+        const place = new Map(list.map((l, i) => [l.name, i]));
+        const by = new Array(n).fill(null);
+        m.epochs.forEach(e => {
+            by[e.epoch - e0] = e;
+            e.groups.forEach(g => { const at = place.has(g.name) ? place.get(g.name) : place.get(null); if (at !== undefined) list[at].v[e.epoch - e0] += g.active; });
+        });
+        m.layers = { e0, n, list, by };
+        return m.layers;
+    }
+    function cvRenderLayers(box, m) {
+        if (!box) return;
+        const many = m.epochs.length > 2 && m.epochs.some(e => e.active > 0);
+        box.style.display = many ? 'block' : 'none';
+        if (!many) { box.innerHTML = ''; return; }
+        const W = box.clientWidth;
+        if (!W) return;
+        const H = W < 600 ? 180 : 250;
+        const { e0, n, list, by } = cvLayersData(m);
+        const pick = cvTl.pick;
+        // One staker chosen: its band alone, on a scale of its own.
+        const lone = pick ? list.find(l => l.name === pick) || null : null;
+        const drawn = lone ? [lone] : list;
+        const top = new Float64Array(n);
+        let max = 0;
+        for (let i = 0; i < n; i++) { let t = 0; drawn.forEach(l => { t += l.v[i]; }); if (t > max) max = t; }
+        const X = i => (n > 1 ? i / (n - 1) * W : W / 2);
+        const Y = v => H - v / (max || 1) * (H - 8);
+        let paths = '';
+        let tags = '';
+        drawn.forEach(l => {
+            const k = list.indexOf(l);
+            const lo = new Float64Array(n);
+            const hi = new Float64Array(n);
+            for (let i = 0; i < n; i++) { lo[i] = Y(top[i]); top[i] += l.v[i]; hi[i] = Y(top[i]); }
+            let d = '';
+            for (let i = 0; i < n; i++) d += (i ? 'L' : 'M') + X(i).toFixed(1) + ',' + hi[i].toFixed(1);
+            for (let i = n - 1; i >= 0; i--) d += 'L' + X(i).toFixed(1) + ',' + lo[i].toFixed(1);
+            paths += '<path class="cv-ly" data-ly="' + k + '" fill="' + l.color + '" d="' + d + 'Z"/>';
+            if (!l.name || lone) return;
+            // The place of the name: the window of its width in which the band is thickest.
+            const g = cvTlSource(l.name);
+            const room = width => {
+                const w = Math.max(1, Math.ceil(width / (W / Math.max(1, n - 1))));
+                let best = null;
+                for (let i = 0; i + w < n; i++) {
+                    let a = -Infinity;
+                    let b = Infinity;
+                    for (let j = i; j <= i + w; j++) { if (hi[j] > a) a = hi[j]; if (lo[j] < b) b = lo[j]; }
+                    if (b - a > 0 && (!best || (b - a) * (1 + 0.2 * i / n) > best.score)) best = { score: (b - a) * (1 + 0.2 * i / n), h: b - a, x: X(i + w / 2), y: (a + b) / 2 };
+                }
+                return best;
+            };
+            const full = room(40 + g.title.length * 6.9);
+            const small = full && full.h >= 23 ? null : room(22);
+            const spot = full && full.h >= 23 ? full : (small && small.h >= 17 ? small : null);
+            if (spot) {
+                tags += '<button type="button" class="cv-ly-tag' + (spot === full ? '' : ' is-small') + '" data-tl-pick="' + escapeHtml(l.name) + '" data-ly="' + k +
+                    '" style="left:' + (spot.x / W * 100).toFixed(2) + '%;top:' + spot.y.toFixed(1) + 'px"' + (spot === full ? '' : ' data-cv-tip="' + escapeHtml(g.title) + '"') +
+                    ' aria-label="Only ' + escapeHtml(g.title) + '">' + cvSourceLogoMini(g, 96) + (spot === full ? '<span>' + escapeHtml(g.title) + '</span>' : '') + '</button>';
+            }
+        });
+        const E = m.selectedEpoch;
+        const mark = E !== null && E >= e0 && E < e0 + n - 1 ? '<line class="selected-epoch-line" x1="' + X(E - e0).toFixed(1) + '" x2="' + X(E - e0).toFixed(1) + '" y1="0" y2="' + H + '"></line>' : '';
+        const end = i => { const e = by[i]; return '<span>' + (e0 + i) + ': <span class="value">' + cvTlShort(lone ? lone.v[i] : (e ? e.active : 0)) + '</span></span>'; };
+        const legend = box.querySelector('.cv-ly-legend');
+        const slid = legend ? legend.scrollLeft : 0;
+        box.__cvLayers = m;
+        box.__cvLayersLone = lone;
+        box.innerHTML = cvLayersLegendHtml(list, E !== null && E >= e0 && E < e0 + n ? E - e0 : n - 1, lone) + '<div class="cv-ly-plot" style="height:' + H + 'px"><svg viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" aria-hidden="true">' + paths + mark +
+            '<line class="tracker-line-svg" x1="-999" x2="-999" y1="0" y2="' + H + '"></line></svg>' + tags + '<div class="pool-tooltip cv-flow-tip cv-ly-tip" aria-hidden="true"></div></div>' +
+            '<div class="chart-range-labels">' + end(0) + end(n - 1) + '</div>';
+        if (slid) box.querySelector('.cv-ly-legend').scrollLeft = slid;
+        cvLayersWire(box);
+    }
+    // Who is who, above the layers: the ring of a logo has the colour of its
+    // band. The largest first, by the epoch on the page, then what has no name;
+    // those without stake in that epoch stand at the end, paler. A click keeps
+    // one staker alone, in the layers and in the list of moves; a second click
+    // brings all back.
+    function cvLayersLegendHtml(list, at, lone) {
+        const known = l => (l.name === null ? 2 : (l.name === 'OTHER' ? 1 : 0));
+        const items = list.map((l, k) => ({ l, k, v: l.v[at] >= MIN_ACTIVE_STAKE ? l.v[at] : 0 }))
+            .sort((a, b) => ((b.v > 0) - (a.v > 0)) || (known(a.l) - known(b.l)) || (b.v - a.v) || (a.k - b.k));
+        return '<div class="cv-ly-legend' + (lone ? ' has-pick' : '') + '" role="group" aria-label="Stakers: choose one to see it alone">' + items.map(x => {
+            const gone = x.v > 0 ? '' : ' is-gone';
+            const value = '<b>' + cvTlShort(x.v) + '</b>';
+            if (!x.l.name) return '<span class="cv-ly-chip is-few' + gone + '" data-ly-chip="' + x.k + '" style="--c:' + x.l.color + '"><i></i><span>Smaller ones</span>' + value + '</span>';
+            const g = cvTlSource(x.l.name);
+            const on = lone === x.l;
+            return '<button type="button" class="cv-ly-chip' + (on ? ' is-on' : '') + gone + '" data-tl-pick="' + escapeHtml(x.l.name) + '" data-ly-chip="' + x.k + '" aria-pressed="' + on + '" style="--c:' + x.l.color + '">' +
+                cvSourceLogoMini(g, 96) + '<span>' + escapeHtml(g.title) + '</span>' + value + (on ? '<i class="fas fa-xmark" aria-hidden="true"></i>' : '') + '</button>';
+        }).join('') + '</div>';
+    }
+    // The epoch under the pointer: a line and the stakers of that epoch. A row of
+    // the list shows its epoch and its staker the same way, without the tooltip.
+    function cvLayersAt(box, i, layer, quiet) {
+        const m = box.__cvLayers;
+        const plot = box.querySelector('.cv-ly-plot');
+        if (!m || !plot) return;
+        const line = plot.querySelector('.tracker-line-svg');
+        const tip = plot.querySelector('.cv-ly-tip');
+        const { e0, n, list, by } = m.layers;
+        box.classList.toggle('has-hover', layer !== null && layer !== undefined && i !== null);
+        plot.querySelectorAll('.cv-ly').forEach(p => p.classList.toggle('is-hover', Number(p.getAttribute('data-ly')) === layer));
+        box.querySelectorAll('.cv-ly-chip').forEach(c => c.classList.toggle('is-lit', Number(c.getAttribute('data-ly-chip')) === layer));
+        if (i === null) {
+            line.setAttribute('x1', -999);
+            line.setAttribute('x2', -999);
+            line.style.opacity = '';
+            tip.classList.remove('visible');
+            return;
+        }
+        const W = plot.clientWidth;
+        const x = n > 1 ? i / (n - 1) * W : W / 2;
+        line.setAttribute('x1', x);
+        line.setAttribute('x2', x);
+        line.style.opacity = '1';
+        if (quiet) return;
+        const e = by[i];
+        const date = e ? cvEpochDate(e.ts) : '';
+        const lone = box.__cvLayersLone;
+        const rows = list.map((l, k) => ({ l, k, v: l.v[i] })).filter(r => (!lone || r.l === lone) && r.v >= MIN_ACTIVE_STAKE).sort((a, b) => b.v - a.v);
+        tip.innerHTML = '<div class="pool-tooltip-title">Epoch ' + (e0 + i) + (date ? '<span class="cv-tip-dim">' + escapeHtml(date) + '</span>' : '') +
+            (lone ? '' : '<b class="cv-ly-total">' + cvTlShort(e ? e.active : 0) + '</b>') + '</div>' +
+            (rows.length ? rows.slice(0, 8).map(r => '<div class="cv-flow-row' + (r.k === layer ? ' is-on' : '') + '"><i class="cv-ly-key" style="background:' + r.l.color + '"></i><span class="cv-flow-name">' +
+                escapeHtml(r.l.name ? cvTlSource(r.l.name).title : 'Smaller ones') + '</span><span class="cv-flow-val">' + cvTlShort(r.v) + '</span></div>').join('') +
+                (rows.length > 8 ? '<div class="cv-flow-more">and ' + (rows.length - 8) + ' more</div>' : '') : '<div class="cv-flow-more">No stake</div>');
+        tip.classList.add('visible');
+        const w = tip.offsetWidth;
+        tip.style.left = Math.round(x + 16 + w > W ? Math.max(0, x - 16 - w) : x + 16) + 'px';
+    }
+    function cvLayersWire(box) {
+        const plot = box.querySelector('.cv-ly-plot');
+        const at = (ev) => {
+            const r = plot.getBoundingClientRect();
+            const n = box.__cvLayers.layers.n;
+            return Math.max(0, Math.min(n - 1, Math.round((ev.clientX - r.left) / (r.width || 1) * (n - 1))));
+        };
+        plot.addEventListener('pointermove', ev => {
+            const on = ev.target.closest ? ev.target.closest('[data-ly]') : null;
+            cvLayersAt(box, at(ev), on ? Number(on.getAttribute('data-ly')) : null);
+        });
+        plot.addEventListener('pointerleave', () => cvLayersAt(box, null));
+        // A name of the legend under the pointer lights its band.
+        const legend = box.querySelector('.cv-ly-legend');
+        const light = k => {
+            box.classList.toggle('has-hover', k !== null && !box.__cvLayersLone);
+            plot.querySelectorAll('.cv-ly').forEach(p => p.classList.toggle('is-hover', Number(p.getAttribute('data-ly')) === k));
+        };
+        legend.addEventListener('pointerover', ev => {
+            const chip = ev.pointerType === 'mouse' && ev.target.closest ? ev.target.closest('[data-ly-chip]') : null;
+            light(chip ? Number(chip.getAttribute('data-ly-chip')) : null);
+        });
+        legend.addEventListener('pointerleave', () => light(null));
+        plot.addEventListener('click', ev => {
+            if (ev.target.closest('.cv-ly-tag')) return;
+            const m = box.__cvLayers;
+            const e = m.layers.by[at(ev)];
+            if (e) cvVdSelectEpoch(e.epoch);
+        });
+    }
+
+    // ---------- a block of a page has an address: /?validator=...#timeline ----------
+    // The button next to the heading copies it. A page opened with such an
+    // address shows that block; the blocks above it arrive one after another,
+    // so its place is taken again for a moment, until the visitor moves.
+    function cvBlockUrl(el) {
+        return window.location.origin + window.location.pathname + window.location.search + '#' + el.getAttribute('data-block-link');
+    }
+    let cvBlockWanted = /^#[a-z-]{3,24}$/.test(window.location.hash) ? window.location.hash.slice(1) : '';
+    function cvOpenBlock(view) {
+        const block = view && cvBlockWanted ? view.querySelector('[data-block="' + cvBlockWanted + '"]') : null;
+        if (!block || !block.offsetParent) return;
+        window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search + '#' + cvBlockWanted);
+        cvBlockWanted = '';
+        let left = 14;
+        const signs = ['wheel', 'touchstart', 'pointerdown', 'keydown'];
+        const stop = () => { left = 0; signs.forEach(n => window.removeEventListener(n, stop)); };
+        signs.forEach(n => window.addEventListener(n, stop, { passive: true }));
+        const take = () => {
+            if (left <= 0) return;
+            left -= 1;
+            block.scrollIntoView({ block: 'start', behavior: 'auto' });
+            if (left > 0) setTimeout(take, 150); else stop();
+        };
+        take();
     }
 
     // ---------- wiring (called once from main) ----------
@@ -7583,8 +8035,16 @@ document.addEventListener('DOMContentLoaded', function () {
                 });
                 return;
             }
-            if (t.closest('#cv-vd-changes-more')) {
-                cvChangesExpanded = true;
+            if (t.closest('[data-tl-go]')) {
+                const block = view.querySelector('[data-block="timeline"]');
+                if (block) block.scrollIntoView({ block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+                return;
+            }
+            const tlBtn = t.closest('#cv-vd-changes-more, [data-tl-filter], [data-tl-pick]');
+            if (tlBtn) {
+                if (tlBtn.hasAttribute('data-tl-filter')) { cvTl.filter = tlBtn.getAttribute('data-tl-filter'); cvTl.shown = TL_FIRST; }
+                else if (tlBtn.hasAttribute('data-tl-pick')) { const p = tlBtn.getAttribute('data-tl-pick'); cvTl.pick = p && p !== cvTl.pick ? p : null; cvTl.shown = TL_FIRST; }
+                else cvTl.shown += 40;
                 if (cvVd) cvVdRenderChanges(cvVd);
                 return;
             }
@@ -7631,6 +8091,20 @@ document.addEventListener('DOMContentLoaded', function () {
         });
         window.addEventListener('scroll', cvVdUnpinTip, { passive: true });
         document.addEventListener('keydown', (e) => { if (e.key === 'Escape') cvVdUnpinTip(); });
+        const tlBody = document.getElementById('cv-vd-changes-body');
+        const tlChart = document.getElementById('cv-tl-chart');
+        if (tlBody && tlChart) {
+            let lit = null;
+            tlBody.addEventListener('pointerover', (e) => {
+                const row = e.pointerType === 'mouse' && e.target.closest ? e.target.closest('.cv-tl-row') : null;
+                if (row === lit || !tlChart.__cvLayers || !tlChart.__cvLayers.layers) return;
+                lit = row;
+                const L = tlChart.__cvLayers.layers;
+                const k = row && row.hasAttribute('data-tl-name') ? L.list.findIndex(l => l.name === row.getAttribute('data-tl-name')) : -1;
+                cvLayersAt(tlChart, row ? Math.min(L.n - 1, Number(row.getAttribute('data-tl-epoch')) + 1 - L.e0) : null, k >= 0 ? k : null, true);
+            });
+            tlBody.addEventListener('pointerleave', () => { lit = null; if (tlChart.__cvLayers && tlChart.__cvLayers.layers) cvLayersAt(tlChart, null); });
+        }
         // A pool page opened from here arrives with ?find=<vote>; once the
         // visitor edits the pool search, the parameter no longer describes
         // the page and leaves the URL.
