@@ -15,6 +15,7 @@
 - App: https://stakemap.info/
 - All validators with stake, each with a page of its own: https://stakemap.info/validators/
 - All stake pools, delegation programs, exchanges and large holders: https://stakemap.info/stakers/
+- Where a validator can get stake: every delegation program and pool with published rules, what it asks for, how to apply, how much it gives now: https://stakemap.info/delegation-programs/ (also https://stakemap.info/delegation-programs.json and https://stakemap.info/delegation-programs.md)
 - Who stakes with one validator, as text: https://stakemap.info/validators/VOTE_ACCOUNT/ (add .json or .md to the key instead of the slash for JSON or Markdown; an identity key leads to the same page)
 - Which validators one pool or program stakes with: https://stakemap.info/stakers/jito/, https://stakemap.info/stakers/sfdp/ and so on, also as .json and .md
 - A pool or a program: https://stakemap.info/?pool=GROUP (GROUP is the "group" column of the registry, for example JITO_POOL)
@@ -35,6 +36,16 @@ Base: https://data.stakemap.info/v1/ (additive versioning: /v1/ keeps working). 
 - Per-epoch history of every pool: https://data.stakemap.info/v1/mainnet-beta/aggregated-history.json
 - Index of validators: https://data.stakemap.info/v1/mainnet-beta/validators/index.json
 - History of one validator: https://data.stakemap.info/v1/mainnet-beta/validators/VOTE_ACCOUNT.json
+- All pools, programs and holders with their stake: https://data.stakemap.info/v1/mainnet-beta/stakers/index.json
+- One of them with its validators and its history: https://data.stakemap.info/v1/mainnet-beta/stakers/GROUP.json
+- Who came and who left in the last ten epochs: https://data.stakemap.info/v1/mainnet-beta/events/latest.json
+- Every move of one pool, program or holder: https://data.stakemap.info/v1/mainnet-beta/events/by-group/GROUP.json
+- Why a validator gets its stake, by the programs that say it: https://data.stakemap.info/v1/mainnet-beta/programs/by-validator/VOTE_ACCOUNT.json
+- What every program gives and what it asks for, in numbers and in words: https://data.stakemap.info/v1/mainnet-beta/programs/offers.json
+- The settings of the Jito stake pool and their changes: https://data.stakemap.info/v1/mainnet-beta/programs/jito/rules.json
+- When locked stake opens, by day and by month: https://data.stakemap.info/v1/mainnet-beta/unlocks.json
+- Every stake pool of Solana that holds 1 SOL or more: https://data.stakemap.info/v1/mainnet-beta/app/pools.json
+- The programs covered there, and one of them with every validator: https://data.stakemap.info/v1/mainnet-beta/programs/index.json and https://data.stakemap.info/v1/mainnet-beta/programs/KEY/latest.json
 - Registry of pools, programs and stakeholders (CSV): https://data.stakemap.info/v1/registry/stakepools_list.csv
 - API reference with examples: https://stakemap.info/api/ (as Markdown: https://stakemap.info/api.md)
 - OpenAPI description of the same files: https://stakemap.info/openapi.json

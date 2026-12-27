@@ -244,7 +244,8 @@ export function validatorTexts(v) {
  * @param p {
  *   page - a row of staker-pages.json,
  *   active, network (all active stake), epoch, date, validators,
- *   largest: { name, active }, median, optional,
+ *   largest: { name, active }, median, optional; funded: how many get 100 SOL or
+ *   more, when others hold only a rest; the median is that of the funded ones,
  *   previous (active stake one epoch before), joined, left, optional,
  *   since - "December 2026" when the first delegation is known for certain;
  *     a row that entered the registry late does not count (default: the start
@@ -286,7 +287,11 @@ export function stakerTexts(p) {
   lead.push(`${now}. That is ${fmtShare(p.active, p.network)} of all active stake on Solana.`);
   if (!one && p.largest && !page.noLargest) {
     lead.push(`The largest part, ${fmtSol(p.largest.active)} SOL (${fmtShare(p.largest.active, p.active)}), is with ${p.largest.name}.`);
-    if (p.validators >= 6 && p.median) lead.push(`The median validator gets ${fmtSol(p.median)} SOL.`);
+    if (p.validators >= 6 && p.median) {
+      lead.push(p.funded
+        ? `${p.funded.toLocaleString('en-US')} of the ${p.validators.toLocaleString('en-US')} validators get 100 SOL or more, and the one in the middle of them gets ${fmtSol(p.median)} SOL.`
+        : `The median validator gets ${fmtSol(p.median)} SOL.`);
+    }
   }
   const moves = [];
   if (p.joined) moves.push(`${count(p.joined, 'validator')} ${p.joined === 1 ? 'has' : 'have'} joined`);

@@ -2,7 +2,7 @@
  "about": "The lands of the large pools and programs on StakeMap: what every picture tells. Pictures: /brand/tiles/pools/<name>/<season>-672.webp, seasons winter, spring, summer, autumn.",
  "lands": {
   "solana-foundation": {
-   "title": "The cosmodrome of validators",
+   "title": "The spaceport of new validators",
    "text": "The antenna on the right catches a signal from the testnet, and when the checks are passed a lane of mint and violet lights leads to the rocket. This is the way of a new validator in the delegation program, from the testnet to stake on mainnet.",
    "link": "https://solana.org/delegation-program"
   },
@@ -13,17 +13,17 @@
   },
   "binance": {
    "title": "The free harbour",
-   "text": "Under the yellow crane the cargo waits on the quay while a tug is already on its way to the other shore. The two shores are Binance and the DeFi apps outside it, and BNSOL moves between them and keeps its staking rewards.",
+   "text": "Under the yellow crane the cargo waits on the quay while a tug is already on its way to the other shore. The two shores are Binance and the DeFi apps outside it, and BNSOL moves between them while it keeps earning staking rewards.",
    "link": "https://www.binance.com/en/support/announcement/detail/de5969a9c20f42088fcf039101370e15"
   },
   "marinade": {
-   "title": "The market of the chef",
-   "text": "Fresh tomatoes go into the pot in summer, pumpkins lie on the counter in autumn, and in winter steam rises from the kitchen. The community of Marinade likes to speak of kitchens and chefs, and the market itself recalls the Stake Auction Market, where validators compete for stake.",
+   "title": "The chef's market",
+   "text": "Fresh tomatoes go into the pot in summer, pumpkins lie on the counter in autumn, and in winter steam rises from the kitchen. The community of Marinade likes to speak of kitchens and chefs, and the market itself recalls the Stake Auction Marketplace, where validators compete for stake.",
    "link": "https://docs.marinade.finance/marinade-protocol/faq/"
   },
   "jupiter": {
    "title": "The observatory of the Catdets",
-   "text": "The telescope under the dome is already pointed at the sky, and a small white cat keeps watch on the rock, a bow to the community of the Catdets. When the JupSOL coin stands on this land, the arc of stars below becomes its orbit.",
+   "text": "The telescope under the dome is already pointed at the sky, and a small white cat keeps watch on the rock, a nod to the Catdets, as the community of Jupiter calls itself. When the JupSOL coin stands on this land, the arc of stars below becomes its orbit.",
    "link": "https://discuss.jup.ag/t/jupsol-jupiter-staked-sol/14666"
   },
   "defi-development-corp": {
@@ -38,7 +38,7 @@
   },
   "sanctum": {
    "title": "The nest above the clouds",
-   "text": "A balloon has come to a garden in the clouds, where speckled eggs lie in a nest by the fern. Who will hatch from them is told in Wonderland, where Sanctum gives liquid staking tokens pets of their own.",
+   "text": "A balloon has come to a garden in the clouds, where speckled eggs lie in a nest by the fern. Who will hatch from them is told in Wonderland, where Sanctum gave liquid staking tokens pets of their own.",
    "link": "https://app.sanctum.so/wonderland"
   },
   "phantom": {
@@ -48,7 +48,7 @@
   },
   "vault": {
    "title": "The mountain posts",
-   "text": "In the documentation of The Vault an experienced operator and a newcomer carry a power cell together, with a map of mountains behind them. The pool supports new and smaller validators, and so one amber line runs here from the vault in the rock to a small radio post.",
+   "text": "A picture in the documentation of The Vault shows an experienced operator and a newcomer who carry a power cell together, with a map of mountains behind them. The pool supports new and smaller validators, and so one amber line runs here from the vault in the rock to a small radio post.",
    "link": "https://docs.thevault.finance/"
   },
   "jpool": {
@@ -75,6 +75,66 @@
    "title": "The trail of the jaguar",
    "text": "A bridge joins a shore with tropical palms and terraces of bamboo, as JagPool brings together validators of Latin America and Asia-Pacific. By the crossing the jaguar has left its prints.",
    "link": "https://docs.jagpool.xyz/DELEGATION-STRATEGY/Our-Vision"
+  },
+  "other-stakes": {
+   "title": "The edge of the atlas",
+   "text": "The first page of this atlas already has a compass, a tent and a path, while the signpost is still blank. Here lies the stake that has no name in the registry yet, and with every owner that is found a part of this land moves to another page.",
+   "link": "https://stakemap.info/?tab=docs"
+  },
+  "locked-stakes": {
+   "title": "The workshop of time",
+   "text": "The hands turn on the tower, sand runs through the glass on the right, and the gears work under the paving. Stake on Solana can be delegated while a lockup still holds it back from being withdrawn, so this land carries two signs, a running clock for the stake that is still locked and an open chain for the stake whose lockup is over.",
+   "link": "https://solana.com/docs/references/staking/stake-accounts"
+  },
+  "drift": {
+   "title": "The last corner",
+   "text": "Behind the corner the chequered flag is already in sight, and the teal car leaves two arcs on the asphalt. Drift had a reason to hurry when it introduced dSOL, because the stake on its own validator was meant to bring the transactions of its users to the network sooner.",
+   "link": "https://sanctum.so/blog/introducing-dsol-drift-protocol-liquid-staking-token"
+  },
+  "bybit": {
+   "title": "The deck of the ark",
+   "text": "The wheel shines at the edge of a wooden deck, a lantern burns by the cabin, and the trees on board live through a whole year at sea. Bybit calls itself the Crypto Ark, and with bbSOL this ark sails to DeFi on Solana.",
+   "link": "https://www.bybit.com/en/press/post/a-new-chapter-for-bybit-s-brand-built-to-reshape-what-s-possible-blt54bafa819d295ec1"
+  },
+  "firedancer": {
+   "title": "The forge of tiles",
+   "text": "Glowing tiles leave the furnace one after another and move towards the anvil. The developers of Firedancer call the parts of their client tiles, and each of them works on a processor core of its own, so this is the tile on which tiles are made.",
+   "link": "https://docs.firedancer.io/guide/configuring.html"
+  },
+  "gate": {
+   "title": "Pizza for planet G2013",
+   "text": "A flying saucer is parked next to a wood-fired oven, and the last slice waits at the edge of the land. In the legend of Gate it was pizza that brought two friends, Gatsby and Blocky, from planet G2013 to Earth.",
+   "link": "https://www.gate.com/announcements/article/28013"
+  },
+  "forward-industries": {
+   "title": "The cable car",
+   "text": "A vault is hidden in the rock on the left, and a cabin with a violet crystal is on its way to the station across the gorge. The SOL of the company's treasury stays staked in the same way, while fwdSOL, launched together with Sanctum, travels through DeFi.",
+   "link": "https://forwardindustries.com/insights/forward-industries-partners-with-sanctum-to-launch-fwdsol-liquid-staking-token"
+  },
+  "mexc": {
+   "title": "The garden without an end",
+   "text": "From the fountain the path goes around the flower beds, under the arch and back to the water, and near the front its two loops cross. The hint came from MEXC, which says that its new sign has grown out of the letter M and that its shape echoes infinity.",
+   "link": "https://blog.mexc.com/press-release/mexc-brand-upgrade-zero-fee-and-infinite-opportunities/"
+  },
+  "self-stake": {
+   "title": "Roots of its own",
+   "text": "The house of the operator stands on one side and a server works under the oak on the other, while the cut of the ground shows the roots they share. StakeMap finds self-stake by a link of this kind, because the key that can withdraw the stake is also the key that can withdraw from the vote account.",
+   "link": "https://github.com/stakemap-sol/Solana-Stake-Pools-Research/blob/main/stakepools_list.csv"
+  },
+  "sol-strategies": {
+   "title": "Thirty days of wind",
+   "text": "A red boat rocks at the pier, and the weather station on the shore writes down every gust until the month becomes one picture. STKESOL looks at validators in the same way and takes the mean of their Wiz Score over 30 days, so that a single gust decides nothing.",
+   "link": "https://support.solstrategies.io/stke-stake-pool/delegation-strategy"
+  },
+  "bitget": {
+   "title": "The course to the lighthouse",
+   "text": "The first sailing boat goes around the rocks, the second follows in its wake, and the lighthouse shows both of them the way. Bitget made the arrows of its sign simpler to give them a sense of direction, and the boat that follows recalls copy trading.",
+   "link": "https://www.bitget.com/blog/articles/trade-smarter-with-the-new-bitget"
+  },
+  "helius": {
+   "title": "The post office of the sun",
+   "text": "The sun of Helius lights the post office, a mirror on the other shore catches its flash, and a sealed letter already lies at the edge of the land. Every letter is a transaction here, and the land joins two parts of the work of Helius, staking with hSOL and delivering transactions over staked connections.",
+   "link": "https://www.helius.dev/blog/what-is-hsol"
   }
  }
 }

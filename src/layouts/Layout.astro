@@ -112,6 +112,20 @@ const plausibleInit =
   <!-- Theme init: sets data-theme before the first paint -->
   <script is:inline set:html={themeInitScript}></script>
 
+  <!-- The small tiles of the page (img[data-kit]) stand in the season of today; the
+       map changes it with the epoch on the page (siteSeason in stake-dashboard.js) -->
+  <script is:inline>
+    (function (d) {
+      d.documentElement.dataset.cvSeason = ['winter', 'spring', 'summer', 'autumn'][Math.floor((new Date().getUTCMonth() + 1) % 12 / 3)];
+      window.cvKit = function (root) {
+        (root || d).querySelectorAll('img[data-kit]').forEach(function (i) {
+          var u = '/brand/decor/' + d.documentElement.dataset.cvSeason + '/' + i.getAttribute('data-kit') + '.webp';
+          if (i.getAttribute('src') !== u) i.setAttribute('src', u);
+        });
+      };
+    })(document);
+  </script>
+
   <!-- Plausible analytics: production builds only -->
   {import.meta.env.PROD && <script is:inline async src={SITE.plausibleSrc}></script>}
   {import.meta.env.PROD && <script is:inline set:html={plausibleInit}></script>}
@@ -129,6 +143,7 @@ const plausibleInit =
     <slot />
   </main>
   <Footer />
+  <script is:inline>cvKit()</script>
   <ScrollToTop />
 </body>
 </html>

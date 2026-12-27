@@ -18,6 +18,8 @@ const ORIGIN = (args.find((a) => /^https?:/.test(a)) || HOME).replace(/\/$/, '')
 const DATA = 'https://data.stakemap.info/v1/mainnet-beta';
 const PREVIEW = /\.pages\.dev$/.test(new URL(ORIGIN).hostname);
 const SAMPLE = option('sample', 12);
+// Stands in for the placeholders of llms.txt.
+const KNOWN = 'Fhks5gukimP6vxKYbRY4V1aw888EgHhpdDSscD9V6bub';
 const LAMPORTS = 1e9;
 const BOTS = ['Googlebot/2.1', 'bingbot/2.0', 'GPTBot/1.2', 'OAI-SearchBot/1.3', 'ChatGPT-User/1.0', 'ClaudeBot/1.0', 'Claude-SearchBot/1.0', 'PerplexityBot/1.0', 'CCBot/2.0'];
 
@@ -134,7 +136,7 @@ note(listed.length > 100 ? 'ok' : 'todo', 'sitemap', 'knows the pages of validat
 
 const llms = await get(`${ORIGIN}/llms.txt`);
 check(llms.status === 200 && llms.body.startsWith('# '), 'llms.txt', 'answers 200', `status ${llms.status}`);
-const told = [...new Set(llms.body.match(/https:\/\/[^\s)"<>]+/g) || [])].map((u) => u.replace(/[.,;:]+$/, '')).filter((u) => /^https:\/\/(stakemap\.info|data\.stakemap\.info)\//.test(u) && !/GROUP|VOTE_ACCOUNT|\/v1\/$/.test(u));
+const told = [...new Set(llms.body.match(/https:\/\/[^\s)"<>]+/g) || [])].map((u) => u.replace(/[.,;:]+$/, '').replace('VOTE_ACCOUNT', KNOWN).replace('GROUP', 'JITO_POOL').replace('KEY', 'sfdp')).filter((u) => /^https:\/\/(stakemap\.info|data\.stakemap\.info)\//.test(u) && !/\/v1\/$/.test(u));
 for (const url of told) {
   const answer = await fetch(url.replace(HOME, ORIGIN), { method: 'HEAD', headers: { 'User-Agent': 'stakemap-check/1.0' } }).catch(() => ({ status: 0 }));
   if (answer.status >= 400 || !answer.status) note('FAULT', 'llms.txt', 'every link in it works', `${answer.status} ${url}`);
@@ -198,6 +200,19 @@ else {
   for (const kind of ['validators', 'stakers']) {
     const p = common('list', lists[kind], `/${kind}/`);
     if (p) { unique(p.titles[0], `/${kind}/`); check(p.hrefs.filter((h) => h.includes(`/${kind}/`)).length > 20, `list /${kind}/`, 'links to its pages as plain links'); }
+  }
+
+  const programs = await get(`${ORIGIN}/delegation-programs/`);
+  if (programs.status !== 200) note('todo', '/delegation-programs/', 'the page of all programs', `status ${programs.status}`);
+  else {
+    const path = '/delegation-programs/';
+    const p = common('list', programs, path);
+    if (p) {
+      unique(p.titles[0], path);
+      await twins(p, path);
+      check(new Set(p.hrefs.filter((h) => /\/stakers\/[a-z0-9-]+\/$/.test(h))).size >= 10, path, 'links to the pages of the programs');
+      check(typesOf(p.jsonld).includes('ItemList'), path, 'JSON-LD ItemList');
+    }
   }
 
   for (const v of chosen.values()) {

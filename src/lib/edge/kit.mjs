@@ -6,6 +6,7 @@ import { fmtDate, fmtShare, fmtShort, fmtSol } from '../page-texts/page-texts.mj
 export const HOME = 'https://stakemap.info';
 export const DATA = 'https://data.stakemap.info/v1/mainnet-beta';
 export const HELD = 1e8; // 0.1 SOL: below it a delegation does not count
+export const FUNDED = 100e9; // many pools leave about 1 SOL with validators they do not fund
 /**
  * The validators that hold stake now. The index of the running epoch (it says
  * `epoch`) gives a rank to them alone; the one of finished epochs keeps for
@@ -29,15 +30,19 @@ export { fmtDate, fmtShare, fmtShort, fmtSol };
 // src/lib/page-texts/staker-pages.json comes in from outside: the builder of
 // Cloudflare Pages and Node want the import of a JSON file written differently.
 let PAGES = [];
+let PROGRAMS = [];
 let BY_GROUP = new Map();
 let BY_SLUG = new Map();
-export function usePages(pages) {
+export function usePages(pages, programs = PROGRAMS) {
   PAGES = pages;
+  PROGRAMS = programs; // delegation-programs.json: what every program asks for
   BY_GROUP = new Map(pages.filter((p) => p.group).map((p) => [p.group, p]));
   BY_SLUG = new Map(pages.map((p) => [p.slug, p]));
 }
 export const pageOfSlug = (slug) => BY_SLUG.get(slug) || null;
 export const allPages = () => PAGES;
+export const programTexts = () => PROGRAMS;
+export const programText = (slug) => PROGRAMS.find((p) => p.slug === slug) || null;
 
 /** Name, address and logo of a staker; `list` is stakers/index.json. */
 export function stakerOf(group, list) {
@@ -65,6 +70,7 @@ export function readStakerList(raw) {
   const rows = raw.stakers.map((r) => ({
     group: r[at.group], name: r[at.name], category: r[at.category], image: r[at.image], url: r[at.url],
     active: r[at.active], validators: r[at.validators], previous: r[at.previous],
+    funded: r[at.funded] ?? null, median: r[at.median] ?? null, // with 100 SOL or more, and the middle one of them
   }));
   return { ...raw, rows, byGroup: new Map(rows.map((r) => [r.group, r])) };
 }
@@ -109,9 +115,11 @@ export const link = (href, text) => (href ? `<a href="${esc(href)}">${esc(text)}
 
 /** rows: arrays of cells; a cell is text (escaped by the caller) or { html, cls }. */
 export function table(caption, heads, rows, cls = '') {
+  // (on a phone the columns that step aside leave this one at the edge)
+  const end = heads.findLastIndex((h) => !h.aside);
   const cell = (tag, c, i) => {
     const x = typeof c === 'object' && c ? c : { html: c };
-    const k = [x.cls, heads[i]?.num ? 'num' : '', heads[i]?.aside ? 'aside' : ''].filter(Boolean).join(' ');
+    const k = [x.cls, heads[i]?.num ? 'num' : '', heads[i]?.aside ? 'aside' : '', i === end && end < heads.length - 1 ? 'end' : ''].filter(Boolean).join(' ');
     return `<${tag}${k ? ` class="${k}"` : ''}${tag === 'th' ? ' scope="col"' : ''}>${x.html}</${tag}>`;
   };
   return `<div class="scroll"><table class="${cls}"><caption>${esc(caption)}</caption><thead><tr>${heads.map((h, i) => cell('th', { html: esc(h.text) }, i)).join('')}</tr></thead><tbody>${rows

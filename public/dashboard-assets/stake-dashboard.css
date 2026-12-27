@@ -11548,6 +11548,7 @@ body.dark-theme-body #stake-pool-dashboard .cv-pg-checks li em {
 #stake-pool-dashboard .cv-pa-find {
     display: flex;
     flex: 1 1 220px;
+    min-width: 0;
     align-items: center;
     gap: 8px;
     max-width: 360px;
@@ -11789,7 +11790,7 @@ body.dark-theme-body #stake-pool-dashboard .cv-pg-checks li em {
         padding: 4px 9px;
         font-size: 11.5px;
     }
-    #stake-pool-dashboard .cv-pa-list.is-plain .cv-pa-row {
+    #stake-pool-dashboard .cv-pa-list.is-plain .cv-pa-row:not(.is-why) {
         grid-template-columns: 16px minmax(0, 1fr) 54px 44px;
     }
     #stake-pool-dashboard .cv-pa-row .x {
@@ -12747,5 +12748,212 @@ body.dark-theme-body #stake-pool-dashboard .cv-tile-seasons button[aria-pressed=
         flex-direction: column;
         gap: 5px;
         font-size: 12px;
+    }
+}
+
+/* ============================================================
+   THE SIGN FLOATS OVER ITS LAND, AN OPEN PAGE STAYS FRESH (v3.12.2)
+   ============================================================ */
+#stake-pool-dashboard .cv-plot {
+    isolation: isolate;
+}
+#stake-pool-dashboard .cv-plot > img.cv-plot-tile {
+    z-index: 0;
+}
+#stake-pool-dashboard .cv-plot > img[data-logo-iso],
+#stake-pool-dashboard .cv-plot > img[data-logo-stem] {
+    z-index: 2;
+}
+#stake-pool-dashboard .cv-plot > .cv-tile-look {
+    z-index: 3;
+}
+@media (prefers-reduced-motion: no-preference) {
+    #stake-pool-dashboard .cv-plot.is-live::before {
+        content: "";
+        position: absolute;
+        z-index: 1;
+        top: 64%;
+        left: 26%;
+        width: 48%;
+        height: 12%;
+        border-radius: 50%;
+        background: radial-gradient(closest-side, rgba(8, 26, 32, .42), rgba(8, 26, 32, .22) 55%, transparent);
+        animation: cv-float-shade 5s ease-in-out infinite;
+        pointer-events: none;
+    }
+    #stake-pool-dashboard .cv-plot.is-live > img[data-logo-iso],
+    #stake-pool-dashboard .cv-plot.is-live > img[data-logo-stem] {
+        animation: cv-float 5s ease-in-out infinite;
+    }
+}
+#stake-pool-dashboard.is-resting .cv-plot.is-live::before,
+#stake-pool-dashboard.is-resting .cv-plot.is-live > img {
+    animation-play-state: paused !important;
+}
+@keyframes cv-float {
+    0%, 100% { translate: 0 0; }
+    50% { translate: 0 -6%; }
+}
+@keyframes cv-float-shade {
+    0%, 100% { opacity: 1; scale: 1; }
+    50% { opacity: .55; scale: .84; }
+}
+#stake-pool-dashboard .cv-epoch-turned {
+    position: fixed;
+    z-index: 70;
+    right: 0;
+    bottom: 22px;
+    left: 0;
+    display: flex;
+    justify-content: center;
+    pointer-events: none;
+}
+#stake-pool-dashboard .cv-epoch-turned button {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    padding: 12px 20px;
+    border: 0;
+    border-radius: 999px;
+    background: var(--header-color);
+    color: #fff;
+    font: inherit;
+    font-size: 14.5px;
+    font-weight: 600;
+    box-shadow: 0 8px 26px rgba(0, 0, 0, .3);
+    cursor: pointer;
+    pointer-events: auto;
+}
+body.dark-theme-body #stake-pool-dashboard .cv-epoch-turned button {
+    color: #062a27;
+}
+/* (on the map a pool without a land of its own stands on the plain tile of the season) */
+#stake-pool-dashboard .cv-map-scroll .cv-map[data-season="winter"] > .cv-map-plot.cv-plot:not(.has-tile) { background: url("/brand/tiles/plain/winter-light.webp") center bottom / 100% auto no-repeat; }
+body.dark-theme-body #stake-pool-dashboard .cv-map-scroll .cv-map[data-season="winter"] > .cv-map-plot.cv-plot:not(.has-tile) { background: url("/brand/tiles/plain/winter-dark.webp") center bottom / 100% auto no-repeat; }
+#stake-pool-dashboard .cv-map-scroll .cv-map[data-season="spring"] > .cv-map-plot.cv-plot:not(.has-tile) { background: url("/brand/tiles/plain/spring-light.webp") center bottom / 100% auto no-repeat; }
+body.dark-theme-body #stake-pool-dashboard .cv-map-scroll .cv-map[data-season="spring"] > .cv-map-plot.cv-plot:not(.has-tile) { background: url("/brand/tiles/plain/spring-dark.webp") center bottom / 100% auto no-repeat; }
+#stake-pool-dashboard .cv-map-scroll .cv-map[data-season="summer"] > .cv-map-plot.cv-plot:not(.has-tile) { background: url("/brand/tiles/plain/summer-light.webp") center bottom / 100% auto no-repeat; }
+body.dark-theme-body #stake-pool-dashboard .cv-map-scroll .cv-map[data-season="summer"] > .cv-map-plot.cv-plot:not(.has-tile) { background: url("/brand/tiles/plain/summer-dark.webp") center bottom / 100% auto no-repeat; }
+#stake-pool-dashboard .cv-map-scroll .cv-map[data-season="autumn"] > .cv-map-plot.cv-plot:not(.has-tile) { background: url("/brand/tiles/plain/autumn-light.webp") center bottom / 100% auto no-repeat; }
+body.dark-theme-body #stake-pool-dashboard .cv-map-scroll .cv-map[data-season="autumn"] > .cv-map-plot.cv-plot:not(.has-tile) { background: url("/brand/tiles/plain/autumn-dark.webp") center bottom / 100% auto no-repeat; }
+
+/* ============================================================
+   PICTURES ARE FOR LOOKING (v3.12.3): the lands, the signs and the map
+   cannot be dragged away or saved with a click; what lies under them
+   (a card, a plot, the page) gets the pointer
+   ============================================================ */
+#stake-pool-dashboard .cv-plot,
+#stake-pool-dashboard .cv-map,
+#cv-tile-view {
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+}
+#cv-tile-view .cv-tile-text,
+#cv-tile-view p {
+    -webkit-user-select: text;
+    user-select: text;
+}
+#stake-pool-dashboard .cv-plot > img,
+#cv-tile-view img,
+.cv-hero-tile,
+.cv-total-tile,
+.cv-nav-ico {
+    -webkit-user-drag: none;
+    pointer-events: none;
+}
+/* (a screenshot of a land says where it stands) */
+#cv-tile-view .cv-tile-sign {
+    display: block;
+    margin: -32px 2px 16px;
+    color: var(--secondary-text-color);
+    font-size: 12px;
+    line-height: 16px;
+    text-align: right;
+}
+
+/* The places of a program on a phone (v3.12.3): the name has the line for
+   itself, what it is ranked by stands under it, the stake at the end. */
+@media (max-width: 640px) {
+    #stake-pool-dashboard .cv-pa-list .cv-pa-row:not(.is-why),
+    #stake-pool-dashboard .cv-pa-list.is-plain .cv-pa-row:not(.is-why) {
+        grid-template: "no who s" auto "no note s" auto / 36px minmax(0, 1fr) auto;
+        gap: 0 8px;
+    }
+    #stake-pool-dashboard .cv-pa-list.is-plain .cv-pa-row:not(.is-why) {
+        grid-template-columns: 16px minmax(0, 1fr) auto;
+    }
+    #stake-pool-dashboard .cv-pa-row:not(.is-why) .no {
+        grid-area: no;
+    }
+    #stake-pool-dashboard .cv-pa-row:not(.is-why) .who {
+        grid-area: who;
+    }
+    #stake-pool-dashboard .cv-pa-row:not(.is-why) .n:not(.s) {
+        grid-area: note;
+        margin-top: -3px;
+        padding-left: 38px;
+        color: var(--secondary-text-color);
+        font-size: 12px;
+        text-align: left;
+    }
+    #stake-pool-dashboard .cv-pa-row.is-head:not(.is-why) .n:not(.s) {
+        margin-top: 0;
+        padding-left: 0;
+        font-weight: 400;
+        white-space: nowrap;
+    }
+    #stake-pool-dashboard .cv-pa-row:not(.is-why) .n.s {
+        grid-area: s;
+    }
+    /* (the last number has no room next to a line that stands near the end) */
+    #stake-pool-dashboard .cv-pg-ladder.is-wide.is-tight .cv-pg-rail-text > span:last-child {
+        visibility: hidden;
+    }
+}
+@media (min-width: 641px) and (max-width: 900px) {
+    #stake-pool-dashboard .cv-pa-list .cv-pa-row:not(.is-why) {
+        grid-template-columns: 66px minmax(0, 1fr) 104px 64px 84px;
+    }
+    #stake-pool-dashboard .cv-pa-list.is-plain .cv-pa-row:not(.is-why) {
+        grid-template-columns: 20px minmax(0, 1fr) 100px 100px 84px;
+    }
+}
+/* On a narrow window the list of results is as wide as the whole row, so the
+   cross goes with the field and not with the row; the hint "/" steps aside. */
+@media (max-width: 560px) {
+    #stake-pool-dashboard .cv-find {
+        display: flex;
+        align-items: center;
+    }
+    #stake-pool-dashboard .cv-find-input {
+        flex: 1 1 0;
+        min-width: 0;
+    }
+    #stake-pool-dashboard .cv-find-clear {
+        position: static;
+        flex: none;
+        margin: 0 4px 0 -38px;
+        transform: none;
+    }
+    #stake-pool-dashboard .cv-find-key {
+        display: none;
+    }
+}
+@media (max-width: 352px) {
+    #stake-pool-dashboard .cv-net-charts .chart-range-labels > span {
+        gap: 2px;
+    }
+    #stake-pool-dashboard .cv-net-charts .chart-range-labels > span > .value {
+        font-size: 12px;
+    }
+    #stake-pool-dashboard .cv-net-charts .chart-range-labels .cv-chart-ep {
+        padding: 0 4px;
+    }
+}
+@media (max-width: 330px) {
+    #stake-pool-dashboard .cv-net-charts .chart-range-labels .cv-chart-ep {
+        padding: 0 2px;
+        border-color: transparent;
     }
 }

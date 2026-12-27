@@ -65,6 +65,9 @@ test('a staker with many validators and with one', () => {
   const many = stakerTexts({ page, active: 9_699_548e9, network: 416_799_548e9, epoch: 1125, date: base.date, validators: 415, largest: { name: 'JitoSOL Prime', active: 2_434_538e9 }, median: 21_878e9 });
   assert.equal(many.title, 'Jito Stake Pool (JitoSOL) validators: who gets its stake');
   assert.match(many.lead[1], /9,699,548 SOL with 415 Solana validators\. That is 2\.3% of all active stake/);
+  assert.match(many.lead[2] + (many.lead[3] || ''), /The median validator gets 21,878 SOL\./);
+  const rest = stakerTexts({ page, active: 9_699_548e9, network: 416_799_548e9, epoch: 1125, date: base.date, validators: 415, funded: 299, largest: { name: 'JitoSOL Prime', active: 2_434_538e9 }, median: 21_908e9 });
+  assert.match(rest.lead.join(' '), /299 of the 415 validators get 100 SOL or more, and the one in the middle of them gets 21,908 SOL\./);
   const one = stakerTexts({ page: { ...page, name: 'Helius Staked SOL', token: 'hSOL', what: 'a liquid staking token of Helius' }, active: 1e15, network: 4e17, epoch: 1125, date: base.date, validators: 1, largest: { name: 'Helius', active: 1e15 } });
   assert.match(one.title, /its Solana validator and stake/);
   assert.match(one.lead[1], /with one Solana validator, Helius\./);
