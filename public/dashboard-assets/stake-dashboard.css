@@ -5933,8 +5933,8 @@ body.dark-theme-body #stake-pool-dashboard .cv-plot:has(> img[data-logo-iso][src
     height: auto !important;
     border: 0 !important;
 }
-/* Without a sprite the wrapper of a pool page steps aside. */
-#stake-pool-dashboard #pool-detail-plot:not(:has(> img[data-logo-iso][src^="/pool-logos/"])) {
+/* Without any logo the wrapper of a pool page steps aside. */
+#stake-pool-dashboard #pool-detail-plot:not(:has(> img[data-logo-iso])) {
     display: contents;
 }
 /* "Other Stakes" on its page: the sprite stands on the plot, the glyph is
@@ -5955,7 +5955,7 @@ body.dark-theme-body #stake-pool-dashboard .cv-plot:has(> img[data-logo-iso][src
     /* Pool page on phones: the plot stands above the name, both centred,
        so a long name keeps the full width. */
     #stake-pool-dashboard #pool-detail-plot { --plot-w: 132px; }
-    #stake-pool-dashboard .pool-header-left:has(> #pool-detail-plot > img[data-logo-iso][src^="/pool-logos/"]) {
+    #stake-pool-dashboard .pool-header-left:has(> #pool-detail-plot > img[data-logo-iso]) {
         flex-direction: column !important;
         gap: 8px !important;
         width: 100%;
@@ -11958,7 +11958,6 @@ body.dark-theme-body #stake-pool-dashboard .cv-map-name {
         transform: translateY(-4%);
     }
 }
-}
 #stake-pool-dashboard .cv-map-scroll .cv-map > .cv-map-plot:focus-visible,
 #stake-pool-dashboard .cv-map-sign:focus-visible {
     outline: 3px solid #ffd166;
@@ -12144,8 +12143,8 @@ body.dark-theme-body #stake-pool-dashboard .cv-map-seasons button.active {
 body.dark-theme-body #stake-pool-dashboard .cv-map .cv-plot-tile {
     filter: brightness(0.55) saturate(0.9);
 }
-/* (a flat logo that stands in for a missing sprite needs no landscape) */
-#stake-pool-dashboard .cv-plot:not(:has(> img[data-logo-iso][src^="/pool-logos/"])) > .cv-plot-tile {
+/* (a plot without any logo needs no landscape) */
+#stake-pool-dashboard .cv-plot:not(:has(> img[data-logo-iso])) > .cv-plot-tile {
     display: none;
 }
 
@@ -12495,5 +12494,258 @@ body.dark-theme-body #stake-pool-dashboard .cv-map .cv-plot-tile {
     #stake-pool-dashboard .cv-pw-row .of {
         grid-row: 2;
         grid-column: 2;
+    }
+}
+
+/* ============================================================
+   TILES IN SEASON (v3.12.1)
+   The plain tile follows the season of the epoch like the tiles of the
+   large pools do. On the page of its pool a tile of its own stands
+   large, a click opens it in full size.
+   ============================================================ */
+#stake-pool-dashboard .cv-plot[data-season="winter"]:not(.has-tile):has(> img[data-logo-iso][src^="/pool-logos/"]) { background-image: url("/brand/tiles/plain/winter-light.webp"); }
+body.dark-theme-body #stake-pool-dashboard .cv-plot[data-season="winter"]:not(.has-tile):has(> img[data-logo-iso][src^="/pool-logos/"]) { background-image: url("/brand/tiles/plain/winter-dark.webp"); }
+#stake-pool-dashboard .cv-plot[data-season="spring"]:not(.has-tile):has(> img[data-logo-iso][src^="/pool-logos/"]) { background-image: url("/brand/tiles/plain/spring-light.webp"); }
+body.dark-theme-body #stake-pool-dashboard .cv-plot[data-season="spring"]:not(.has-tile):has(> img[data-logo-iso][src^="/pool-logos/"]) { background-image: url("/brand/tiles/plain/spring-dark.webp"); }
+#stake-pool-dashboard .cv-plot[data-season="summer"]:not(.has-tile):has(> img[data-logo-iso][src^="/pool-logos/"]) { background-image: url("/brand/tiles/plain/summer-light.webp"); }
+body.dark-theme-body #stake-pool-dashboard .cv-plot[data-season="summer"]:not(.has-tile):has(> img[data-logo-iso][src^="/pool-logos/"]) { background-image: url("/brand/tiles/plain/summer-dark.webp"); }
+#stake-pool-dashboard .cv-plot[data-season="autumn"]:not(.has-tile):has(> img[data-logo-iso][src^="/pool-logos/"]) { background-image: url("/brand/tiles/plain/autumn-light.webp"); }
+body.dark-theme-body #stake-pool-dashboard .cv-plot[data-season="autumn"]:not(.has-tile):has(> img[data-logo-iso][src^="/pool-logos/"]) { background-image: url("/brand/tiles/plain/autumn-dark.webp"); }
+/* A pool without a sign of its own in 3D: its flat logo stands on the tile
+   as a coin, so no pool is ever without land. */
+#stake-pool-dashboard .cv-plot[data-season]:has(> img[data-logo-iso]:not([src^="/pool-logos/"])) {
+    position: relative;
+    display: block;
+    flex: 0 0 var(--plot-w);
+    width: var(--plot-w);
+    height: calc(var(--plot-w) * 0.9);
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: center bottom / 100% auto no-repeat;
+    overflow: visible;
+}
+#stake-pool-dashboard .cv-plot[data-season]:has(> img[data-logo-iso]:not([src^="/pool-logos/"])) > img[data-logo-iso] {
+    --coin: calc(var(--plot-w) * 0.0075);
+    position: absolute !important;
+    top: 15% !important;
+    left: 26% !important;
+    box-sizing: border-box;
+    width: 46% !important;
+    height: auto !important;
+    aspect-ratio: 1;
+    max-width: none !important;
+    max-height: none !important;
+    margin: 0 !important;
+    padding: 5% !important;
+    border: 1px solid #1d2b33 !important;
+    border-radius: 50% !important;
+    background: #fff !important;
+    object-fit: contain;
+    box-shadow: var(--coin) calc(var(--coin) * -.6) 0 #b9c4c9, calc(var(--coin) * 2) calc(var(--coin) * -1.2) 0 #b2bec4, calc(var(--coin) * 3) calc(var(--coin) * -1.8) 0 #abb8be,
+        calc(var(--coin) * 4) calc(var(--coin) * -2.4) 0 #a5b2b8, calc(var(--coin) * 5) calc(var(--coin) * -3) 0 #9eacb3, calc(var(--coin) * 6) calc(var(--coin) * -3.6) 0 #98a6ad, calc(var(--coin) * 7) calc(var(--coin) * -4.2) 0 #1d2b33 !important;
+}
+/* (the flat logos of the dark theme are made for a dark ground) */
+body.dark-theme-body #stake-pool-dashboard .cv-plot[data-season]:has(> img[data-logo-iso]:not([src^="/pool-logos/"])) > img[data-logo-iso] {
+    border-color: #0c151a !important;
+    background: #22323b !important;
+    box-shadow: var(--coin) calc(var(--coin) * -.6) 0 #5a6d78, calc(var(--coin) * 2) calc(var(--coin) * -1.2) 0 #556873, calc(var(--coin) * 3) calc(var(--coin) * -1.8) 0 #50626d,
+        calc(var(--coin) * 4) calc(var(--coin) * -2.4) 0 #4b5d67, calc(var(--coin) * 5) calc(var(--coin) * -3) 0 #465761, calc(var(--coin) * 6) calc(var(--coin) * -3.6) 0 #41525b, calc(var(--coin) * 7) calc(var(--coin) * -4.2) 0 #0c151a !important;
+}
+#stake-pool-dashboard .cv-plot[data-season="winter"]:not(.has-tile):has(> img[data-logo-iso]:not([src^="/pool-logos/"])) { background-image: url("/brand/tiles/plain/winter-light.webp"); }
+body.dark-theme-body #stake-pool-dashboard .cv-plot[data-season="winter"]:not(.has-tile):has(> img[data-logo-iso]:not([src^="/pool-logos/"])) { background-image: url("/brand/tiles/plain/winter-dark.webp"); }
+#stake-pool-dashboard .cv-plot[data-season="spring"]:not(.has-tile):has(> img[data-logo-iso]:not([src^="/pool-logos/"])) { background-image: url("/brand/tiles/plain/spring-light.webp"); }
+body.dark-theme-body #stake-pool-dashboard .cv-plot[data-season="spring"]:not(.has-tile):has(> img[data-logo-iso]:not([src^="/pool-logos/"])) { background-image: url("/brand/tiles/plain/spring-dark.webp"); }
+#stake-pool-dashboard .cv-plot[data-season="summer"]:not(.has-tile):has(> img[data-logo-iso]:not([src^="/pool-logos/"])) { background-image: url("/brand/tiles/plain/summer-light.webp"); }
+body.dark-theme-body #stake-pool-dashboard .cv-plot[data-season="summer"]:not(.has-tile):has(> img[data-logo-iso]:not([src^="/pool-logos/"])) { background-image: url("/brand/tiles/plain/summer-dark.webp"); }
+#stake-pool-dashboard .cv-plot[data-season="autumn"]:not(.has-tile):has(> img[data-logo-iso]:not([src^="/pool-logos/"])) { background-image: url("/brand/tiles/plain/autumn-light.webp"); }
+body.dark-theme-body #stake-pool-dashboard .cv-plot[data-season="autumn"]:not(.has-tile):has(> img[data-logo-iso]:not([src^="/pool-logos/"])) { background-image: url("/brand/tiles/plain/autumn-dark.webp"); }
+#stake-pool-dashboard #pool-detail-plot.is-large {
+    --plot-w: 220px;
+    cursor: zoom-in;
+    -webkit-tap-highlight-color: transparent;
+}
+#stake-pool-dashboard #pool-detail-plot > .cv-tile-look {
+    display: none;
+}
+#stake-pool-dashboard #pool-detail-plot.is-large > .cv-tile-look {
+    position: absolute;
+    right: 2%;
+    bottom: 5%;
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    background: var(--card-bg);
+    color: var(--header-color);
+    font-size: 13px;
+    box-shadow: 0 1px 5px rgba(0, 0, 0, .28);
+    opacity: .8;
+    transition: opacity .2s, transform .2s;
+}
+#stake-pool-dashboard #pool-detail-plot.is-large:hover > .cv-tile-look {
+    opacity: 1;
+    transform: scale(1.12);
+}
+#stake-pool-dashboard #pool-detail-plot.is-large:focus-visible {
+    outline: 2px solid var(--header-color);
+    outline-offset: 6px;
+    border-radius: 12px;
+}
+@media (max-width: 560px) {
+    #stake-pool-dashboard #pool-detail-plot.is-large { --plot-w: min(300px, 74vw); }
+}
+@media (min-width: 900px) {
+    #stake-pool-dashboard #pool-detail-plot.is-large { --plot-w: 320px; }
+    #stake-pool-dashboard .pool-detail-header:has(#pool-detail-plot.is-large) {
+        display: grid;
+        grid-template-columns: 320px minmax(0, 1fr) auto;
+        column-gap: 30px;
+    }
+    #stake-pool-dashboard .pool-detail-header:has(#pool-detail-plot.is-large) > * {
+        grid-column: 1 / -1;
+        min-width: 0;
+    }
+    #stake-pool-dashboard .pool-detail-header:has(#pool-detail-plot.is-large) > .pool-header-main,
+    #stake-pool-dashboard .pool-detail-header:has(#pool-detail-plot.is-large) > .pool-header-main > .pool-header-left {
+        display: contents !important;
+    }
+    #stake-pool-dashboard .pool-detail-header #pool-detail-plot.is-large {
+        grid-column: 1;
+        grid-row: 1 / span 2;
+        margin-bottom: 20px;
+    }
+    #stake-pool-dashboard .pool-detail-header:has(#pool-detail-plot.is-large) .pool-header-info {
+        grid-column: 2;
+        grid-row: 1;
+        align-self: end;
+        padding-top: 44px;
+    }
+    #stake-pool-dashboard .pool-detail-header:has(#pool-detail-plot.is-large) .pool-header-right {
+        grid-column: 3;
+        grid-row: 1;
+        align-self: start;
+    }
+    #stake-pool-dashboard .pool-detail-header:has(#pool-detail-plot.is-large) > .pool-detail-description {
+        grid-column: 2 / -1;
+        grid-row: 2;
+        align-self: start;
+    }
+}
+#stake-pool-dashboard .cv-tile-view {
+    width: min(760px, calc(100vw - 24px));
+    max-height: calc(100dvh - 24px);
+    margin: auto;
+    padding: 18px;
+    border: 1px solid var(--border-color);
+    border-radius: 16px;
+    background: var(--card-bg);
+    color: var(--text-color);
+    box-shadow: 0 24px 70px rgba(0, 0, 0, .35);
+    overflow: auto;
+}
+#stake-pool-dashboard .cv-tile-view::backdrop {
+    background: rgba(6, 28, 32, .55);
+}
+#stake-pool-dashboard .cv-tile-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    font-size: 18px;
+    line-height: 1.3;
+}
+#stake-pool-dashboard .cv-tile-head span {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+#stake-pool-dashboard .cv-tile-head small {
+    display: block;
+    min-height: 1.4em;
+    color: var(--secondary-text-color);
+    font-size: 14px;
+    line-height: 1.4;
+}
+#stake-pool-dashboard .cv-tile-x {
+    flex: none;
+    width: 34px;
+    height: 34px;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--secondary-text-color);
+    font-size: 17px;
+    cursor: pointer;
+}
+#stake-pool-dashboard .cv-tile-x:hover {
+    background: rgba(128, 128, 128, .14);
+}
+#stake-pool-dashboard .cv-tile-view > img {
+    display: block;
+    width: 100%;
+    max-width: 672px;
+    height: auto;
+    max-height: max(180px, calc(100dvh - 320px));
+    margin: 4px auto 16px;
+    object-fit: contain;
+}
+#stake-pool-dashboard .cv-tile-seasons {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+}
+#stake-pool-dashboard .cv-tile-seasons button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 10px 6px;
+    border: 1px solid var(--border-color);
+    border-radius: 10px;
+    background: transparent;
+    color: var(--text-color);
+    font: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1.2;
+    cursor: pointer;
+}
+#stake-pool-dashboard .cv-tile-seasons button:hover {
+    border-color: var(--header-color);
+    color: var(--header-color);
+}
+#stake-pool-dashboard .cv-tile-seasons button[aria-pressed="true"] {
+    border-color: var(--header-color);
+    background: var(--header-color);
+    color: #fff;
+}
+body.dark-theme-body #stake-pool-dashboard .cv-tile-seasons button[aria-pressed="true"] {
+    color: #062a27;
+}
+#stake-pool-dashboard .cv-tile-view > p {
+    min-height: 4.5em;
+    max-width: 640px;
+    margin: 14px auto 0;
+    font-size: 14.5px;
+    line-height: 1.55;
+}
+#stake-pool-dashboard .cv-tile-story a {
+    color: var(--header-color);
+    font-weight: 600;
+    white-space: nowrap;
+}
+#stake-pool-dashboard .cv-tile-story a i {
+    margin-left: 5px;
+    font-size: .78em;
+}
+@media (max-width: 480px) {
+    #stake-pool-dashboard .cv-tile-view {
+        padding: 14px;
+    }
+    #stake-pool-dashboard .cv-tile-seasons button {
+        flex-direction: column;
+        gap: 5px;
+        font-size: 12px;
     }
 }

@@ -5,7 +5,7 @@ document.addEventListener('DOMContentLoaded', function () {
     // Dashboard release version, shown in the info line. The wrapper page
     // (src/pages/index.astro) parses this exact
     // line at build time for the JSON-LD softwareVersion: keep the format.
-    const DASHBOARD_VERSION = '3.12.0';
+    const DASHBOARD_VERSION = '3.12.1';
     const FALLBACK_JSON_URL = 'https://raw.githubusercontent.com/stakemap-sol/Solana-Stake-Pools-Research/main/stakepool-data/mainnet-beta/820/mainnet-beta-4.json';
     const MANIFEST_URL = 'https://raw.githubusercontent.com/stakemap-sol/Solana-Stake-Pools-Research/main/stakepool-data/mainnet-beta/manifest.json';
     // Phase 3: R2 live data endpoints. The manifest may carry live_data_url and
@@ -917,7 +917,8 @@ document.addEventListener('DOMContentLoaded', function () {
 
     function isoStemUrl(stem, isDark, size) {
         if (!ISO_LOGOS || !size || !stem) return null;
-        const variant = stem + (isDark ? '_dark' : '_light');
+        // (on a tile, that is in a large size, the coin of JupSOL reads better than its pale lines)
+        const variant = stem + (isDark || (stem === 'jupsol' && Number(size) > 96) ? '_dark' : '_light');
         const pick = ISO_LOGOS.stems.has(variant) ? variant : (ISO_LOGOS.stems.has(stem) ? stem : null);
         if (!pick) return null;
         const path = ISO_LOGOS.base + (Number(size) > 96 ? '256' : '96') + '/' + encodeURIComponent(pick) + '.webp';
@@ -1024,30 +1025,100 @@ document.addEventListener('DOMContentLoaded', function () {
 
     // ---------- the tiles of the large pools (v3.10.0) ----------
     // A large pool stands on a tile of its own, in the season of the epoch on
-    // the page: public/brand/tiles/pools/<group>/<season>-<width>.webp. Below
+    // the page: public/brand/tiles/pools/<name>/<season>-<width>.webp. Below
     // POOL_TILE_MIN it stands on the plain tile (again), like all the others.
-    const POOL_TILES = ['VAULT_POOL', 'JAG_POOL', 'BLAZESTAKE'];
+    // The programs of one owner stand on the same land.
+    const POOL_TILES = {
+        SFDP_STAKE: 'solana-foundation', SF_INCENTIVE: 'solana-foundation', SF_DISCRETIONARY: 'solana-foundation', SOLANA_FOUNDATION: 'solana-foundation',
+        MARINADE: 'marinade', MAR_SELECT: 'marinade', BOND_STAKE: 'marinade', MARINADE_DAO: 'marinade',
+        JITO_POOL: 'jito', BINANCE_POOL: 'binance', JUPITER_POOL: 'jupiter', DFDVSOL_POOL: 'defi-development-corp', DYNO_POOL: 'dynosol',
+        SANCTUM_POOL: 'sanctum', PHANTOM_POOL: 'phantom', VAULT_POOL: 'vault', JPOOL_POOL: 'jpool', SHINOBI_POOL: 'shinobi', PHASE_POOL: 'phase',
+        BLAZESTAKE: 'blazestake', JAG_POOL: 'jagpool'
+    };
     const POOL_TILE_MIN = 5e5;      // SOL
-    const plotTileUrl = (group, season, width) => '/brand/tiles/pools/' + group + '/' + season + '-' + width + '.webp';
+    const plotTileUrl = (group, season, width) => '/brand/tiles/pools/' + POOL_TILES[group] + '/' + season + '-' + width + '.webp';
     function seasonOf(epoch) {
         const ts = Date.parse((((epochMap && epochMap.get(Number(epoch))) || {}).metadata || {}).timestamp_utc);
         const month = (isFinite(ts) ? new Date(ts) : new Date()).getUTCMonth();
         return ['winter', 'spring', 'summer', 'autumn'][Math.floor(((month + 1) % 12) / 3)];
     }
-    // The header of the page of a pool: its tile follows the epoch.
+    // The header of the page of a pool: its tile follows the epoch. A tile of
+    // its own stands there large, and a click shows it as large as it is.
     function plotTileSync(group, epoch) {
         const plot = document.getElementById('pool-detail-plot');
         const old = plot && plot.querySelector(':scope > .cv-plot-tile');
         if (!plot) return;
-        const html = plotTileHtml(group, epoch, 480);
+        const html = plotTileHtml(group, epoch, 672);
+        plot.dataset.season = seasonOf(epoch);
+        plot.classList.toggle('is-large', !!html);
+        ['role', 'tabindex', 'aria-label'].forEach((name, i) => { if (html) plot.setAttribute(name, ['button', '0', 'Look at the tile of this pool in all four seasons'][i]); else plot.removeAttribute(name); });
+        plot.dataset.tileOf = html ? group : '';
         if (old && html.indexOf('"' + old.getAttribute('src') + '"') > 0) return;
         if (old) old.remove();
         plot.classList.remove('has-tile');
         plot.insertAdjacentHTML('afterbegin', html);
+        if (html && !plot.querySelector('.cv-tile-look')) plot.insertAdjacentHTML('beforeend', '<span class="cv-tile-look" aria-hidden="true"><i class="fas fa-expand"></i></span>');
     }
+    // The tile as large as it is, without the logo on it, in the four seasons.
+    const TILE_SEASONS = [['winter', 'Winter', 'fa-snowflake'], ['spring', 'Spring', 'fa-seedling'], ['summer', 'Summer', 'fa-sun'], ['autumn', 'Autumn', 'fa-leaf']];
+    let cvLandsPromise = null;
+    function plotTileOpen(plot) {
+        const group = plot.dataset.tileOf;
+        const root = document.getElementById('stake-pool-dashboard');
+        if (!group || !root) return;
+        const name = ((document.getElementById('pool-detail-name') || {}).textContent || '').trim();
+        let box = document.getElementById('cv-tile-view');
+        if (!box) {
+            box = document.createElement('dialog');
+            box.id = 'cv-tile-view';
+            box.className = 'cv-tile-view';
+            root.appendChild(box);
+            box.addEventListener('click', (e) => {
+                const pick = e.target.closest('[data-tile-season]');
+                if (pick) show(pick.getAttribute('data-tile-season'));
+                else if (e.target === box || e.target.closest('.cv-tile-x')) box.close();
+            });
+        }
+        const show = season => {
+            const img = box.querySelector('img');
+            const url = plotTileUrl(box.dataset.group, season, 672);
+            if (img.getAttribute('src') !== url) {
+                const next = new Image();
+                next.onload = () => { if (box.dataset.season === season) { img.src = url; if (img.animate) img.animate([{ opacity: 0.25 }, { opacity: 1 }], 260); } };
+                next.src = url;
+            }
+            box.dataset.season = season;
+            box.querySelectorAll('[data-tile-season]').forEach(b => b.setAttribute('aria-pressed', String(b.getAttribute('data-tile-season') === season)));
+        };
+        const now = plot.dataset.season;
+        box.dataset.group = group;
+        box.dataset.season = now;
+        box.setAttribute('aria-label', 'The tile of ' + name);
+        box.innerHTML = '<div class="cv-tile-head"><span><b>' + escapeHtml(name) + '</b><small></small></span><button type="button" class="cv-tile-x" aria-label="Close"><i class="fas fa-xmark" aria-hidden="true"></i></button></div>' +
+            '<img src="' + plotTileUrl(group, now, 672) + '" width="672" height="504" alt="The tile of ' + escapeHtml(name) + ' on the map of Solana stake">' +
+            '<div class="cv-tile-seasons">' + TILE_SEASONS.map(x => '<button type="button" data-tile-season="' + x[0] + '" aria-pressed="' + (x[0] === now) + '"><i class="fas ' + x[2] + '" aria-hidden="true"></i>' + x[1] + '</button>').join('') + '</div>' +
+            '<p class="cv-tile-story"></p>';
+        if (box.showModal) box.showModal(); else box.setAttribute('open', '');
+        // What the picture tells: public/lands.json, read when somebody looks.
+        if (!cvLandsPromise) cvLandsPromise = cvFetchJsonState('/lands.json?v=' + DASHBOARD_VERSION).then(r => (r.state === 'ok' && r.data ? r.data.lands : null)).catch(() => null).then(d => { if (!d) cvLandsPromise = null; return d; });
+        cvLandsPromise.then(lands => {
+            const land = lands && lands[POOL_TILES[group]];
+            if (!land || box.dataset.group !== group) return;
+            box.querySelector('.cv-tile-head small').textContent = land.title;
+            box.querySelector('.cv-tile-story').innerHTML = escapeHtml(land.text) + (isValidHttpUrl(land.link) ? ' <a href="' + escapeHtml(land.link) + '" target="_blank" rel="noopener">Read more<i class="fas fa-arrow-up-right-from-square" aria-hidden="true"></i></a>' : '');
+        });
+    }
+    document.addEventListener('click', (e) => {
+        const plot = e.target && e.target.closest ? e.target.closest('#pool-detail-plot.is-large') : null;
+        if (plot) plotTileOpen(plot);
+    });
+    document.addEventListener('keydown', (e) => {
+        if ((e.key === 'Enter' || e.key === ' ') && e.target && e.target.id === 'pool-detail-plot' && e.target.classList.contains('is-large')) { e.preventDefault(); plotTileOpen(e.target); }
+    });
+    window.addEventListener('popstate', () => { const box = document.getElementById('cv-tile-view'); if (box && box.open) box.close(); });
     // sol: the stake of the whole pool in that epoch, looked up when it is not given.
     function plotTileHtml(group, epoch, width, sol, season) {
-        if (POOL_TILES.indexOf(group) < 0) return '';
+        if (!POOL_TILES[group]) return '';
         if (sol === undefined) {
             const rows = cvHistoric && cvHistoric.byPool ? cvHistoric.byPool[group] : null;
             sol = ((rows || []).find(p => Number(p.epoch) === Number(epoch)) || {}).value;
@@ -3183,8 +3254,8 @@ document.addEventListener('DOMContentLoaded', function () {
         // swap the flat logo that stands in when there is no sprite.
         const isDarkTheme = document.body.classList.contains('dark-theme-body');
         const logoHtml = (g.name === 'OTHER' || !g.definition.image)
-            ? `<div class="card-header-logo card-header-logo-svg cv-plot">${g.name === 'OTHER' ? otherIsoImg(256) : ''}${OTHER_GROUP_SVG}</div>`
-            : `<div class="card-header-logo cv-plot">${plotTileHtml(g.name, epoch, 256, lamportsToSol(g.total_active_lamports))}<img src="${resolveLogoUrlSync(g.definition.image, isDarkTheme, 256)}" data-logo-default="${g.definition.image}" data-logo-iso="256" alt="" loading="lazy" decoding="async"></div>`;
+            ? `<div class="card-header-logo card-header-logo-svg cv-plot" data-season="${seasonOf(epoch)}">${g.name === 'OTHER' ? otherIsoImg(256) : ''}${OTHER_GROUP_SVG}</div>`
+            : `<div class="card-header-logo cv-plot" data-season="${seasonOf(epoch)}">${plotTileHtml(g.name, epoch, 256, lamportsToSol(g.total_active_lamports))}<img src="${resolveLogoUrlSync(g.definition.image, isDarkTheme, 256)}" data-logo-default="${g.definition.image}" data-logo-iso="256" alt="" loading="lazy" decoding="async"></div>`;
 
         // Change of the active stake since the epoch before (the history of the pool has it).
         const before = hasChart ? sparklineData.find(d => Number(d.epoch) === epoch - 1) : null;
@@ -6657,9 +6728,9 @@ document.addEventListener('DOMContentLoaded', function () {
               cvCardOrder.epoch + '</span>' : '');
         const charts = [];
         const logoHtml = g => ((g.name === 'OTHER' || !isValidHttpUrl(g.def.image))
-            ? '<div class="card-header-logo card-header-logo-svg cv-plot">' + (g.name === 'OTHER' ? otherIsoImg(256) + OTHER_GROUP_SVG
+            ? '<div class="card-header-logo card-header-logo-svg cv-plot" data-season="' + seasonOf(E) + '">' + (g.name === 'OTHER' ? otherIsoImg(256) + OTHER_GROUP_SVG
                 : '<span class="cv-src-initials">' + escapeHtml(getInitials(g.title)) + '</span>') + '</div>'
-            : '<div class="card-header-logo cv-plot">' + plotTileHtml(g.name, E, 256) + '<img src="' + escapeHtml(resolveLogoUrlSync(g.def.image,
+            : '<div class="card-header-logo cv-plot" data-season="' + seasonOf(E) + '">' + plotTileHtml(g.name, E, 256) + '<img src="' + escapeHtml(resolveLogoUrlSync(g.def.image,
                 document.body.classList.contains('dark-theme-body'), 256)) + '" data-logo-default="' + escapeHtml(g.def.image) + '" data-logo-iso="256" alt=""></div>');
         const chartHtml = name => {
             if (m.historyState !== 'ok') return '';
