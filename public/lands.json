@@ -2,7 +2,7 @@
  "about": "The lands of the large pools and programs on StakeMap: what every picture tells. Pictures: /brand/tiles/pools/<name>/<season>-672.webp, seasons winter, spring, summer, autumn.",
  "lands": {
   "solana-foundation": {
-   "title": "The cosmodrome of validators",
+   "title": "The spaceport of new validators",
    "text": "The antenna on the right catches a signal from the testnet, and when the checks are passed a lane of mint and violet lights leads to the rocket. This is the way of a new validator in the delegation program, from the testnet to stake on mainnet.",
    "link": "https://solana.org/delegation-program"
   },
@@ -13,17 +13,17 @@
   },
   "binance": {
    "title": "The free harbour",
-   "text": "Under the yellow crane the cargo waits on the quay while a tug is already on its way to the other shore. The two shores are Binance and the DeFi apps outside it, and BNSOL moves between them and keeps its staking rewards.",
+   "text": "Under the yellow crane the cargo waits on the quay while a tug is already on its way to the other shore. The two shores are Binance and the DeFi apps outside it, and BNSOL moves between them while it keeps earning staking rewards.",
    "link": "https://www.binance.com/en/support/announcement/detail/de5969a9c20f42088fcf039101370e15"
   },
   "marinade": {
-   "title": "The market of the chef",
-   "text": "Fresh tomatoes go into the pot in summer, pumpkins lie on the counter in autumn, and in winter steam rises from the kitchen. The community of Marinade likes to speak of kitchens and chefs, and the market itself recalls the Stake Auction Market, where validators compete for stake.",
+   "title": "The chef's market",
+   "text": "Fresh tomatoes go into the pot in summer, pumpkins lie on the counter in autumn, and in winter steam rises from the kitchen. The community of Marinade likes to speak of kitchens and chefs, and the market itself recalls the Stake Auction Marketplace, where validators compete for stake.",
    "link": "https://docs.marinade.finance/marinade-protocol/faq/"
   },
   "jupiter": {
    "title": "The observatory of the Catdets",
-   "text": "The telescope under the dome is already pointed at the sky, and a small white cat keeps watch on the rock, a bow to the community of the Catdets. When the JupSOL coin stands on this land, the arc of stars below becomes its orbit.",
+   "text": "The telescope under the dome is already pointed at the sky, and a small white cat keeps watch on the rock, a nod to the Catdets, as the community of Jupiter calls itself. When the JupSOL coin stands on this land, the arc of stars below becomes its orbit.",
    "link": "https://discuss.jup.ag/t/jupsol-jupiter-staked-sol/14666"
   },
   "defi-development-corp": {
@@ -38,7 +38,7 @@
   },
   "sanctum": {
    "title": "The nest above the clouds",
-   "text": "A balloon has come to a garden in the clouds, where speckled eggs lie in a nest by the fern. Who will hatch from them is told in Wonderland, where Sanctum gives liquid staking tokens pets of their own.",
+   "text": "A balloon has come to a garden in the clouds, where speckled eggs lie in a nest by the fern. Who will hatch from them is told in Wonderland, where Sanctum gave liquid staking tokens pets of their own.",
    "link": "https://app.sanctum.so/wonderland"
   },
   "phantom": {
@@ -48,7 +48,7 @@
   },
   "vault": {
    "title": "The mountain posts",
-   "text": "In the documentation of The Vault an experienced operator and a newcomer carry a power cell together, with a map of mountains behind them. The pool supports new and smaller validators, and so one amber line runs here from the vault in the rock to a small radio post.",
+   "text": "A picture in the documentation of The Vault shows an experienced operator and a newcomer who carry a power cell together, with a map of mountains behind them. The pool supports new and smaller validators, and so one amber line runs here from the vault in the rock to a small radio post.",
    "link": "https://docs.thevault.finance/"
   },
   "jpool": {
@@ -83,7 +83,7 @@
   },
   "locked-stakes": {
    "title": "The workshop of time",
-   "text": "The hands turn on the tower, sand runs through the glass on the right, and the gears work under the paving. Stake on Solana can be delegated while a lockup still holds it back from being withdrawn, so this land carries two signs, one where the time is still running and one where an open chain recalls it.",
+   "text": "The hands turn on the tower, sand runs through the glass on the right, and the gears work under the paving. Stake on Solana can be delegated while a lockup still holds it back from being withdrawn, so this land carries two signs, a running clock for the stake that is still locked and an open chain for the stake whose lockup is over.",
    "link": "https://solana.com/docs/references/staking/stake-accounts"
   },
   "drift": {
