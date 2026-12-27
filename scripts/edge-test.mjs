@@ -48,6 +48,17 @@ test('a validator: text, head and twins', () => {
   assert.match(p.md, /\| \[Jito Stake Pool\]\(https:\/\/stakemap\.info\/stakers\/jito\/\) \| 20,000 \| 40% \|/);
 });
 
+test('why a stake moved stands next to the move', () => {
+  const programs = { programs: {}, why: { JITO_POOL: [[1122, 1122, 'came', 'got a seat <b>'], [1100, 1100, 'left', 'another one']] } };
+  const p = validatorPage({ shard, list, programs });
+  assert.match(p.body, /Jito Stake Pool came with 20,000 SOL: got a seat &lt;b&gt;<small>epoch 1122/);
+  assert.match(p.md, /Jito Stake Pool came with 20,000 SOL: got a seat/);
+  assert.equal(p.json.moves.find((m) => m.type === 'came').why, 'got a seat <b>');
+  const none = validatorPage({ shard, list, programs: { programs: {}, why: { SFDP_STAKE: [] } } });
+  assert.equal(none.json.moves[0].why, null);
+  assert.doesNotMatch(none.body, /undefined/);
+});
+
 test('names stay text', () => {
   const evil = { ...shard, name: BAD, website: 'javascript:alert(1)', icon_url: '"><script>', name_changes: [{ epoch: 900, name: BAD }], current: { ...epochs[5], epoch: 1126, groups: { NEW_POOL: [2e13, 0, 0], OTHER: [3e13, 0, 0] } } };
   const html = intoShell(shell, validatorPage({ shard: evil, list }));

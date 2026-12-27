@@ -100,6 +100,13 @@ const SAY = {
   },
 };
 
+/** Why a stake moved: `why` of the same file, by group, as [epoch, until, type, reason]. */
+export function moveReason(file, move) {
+  const list = file?.why?.[move.name];
+  if (!Array.isArray(list) || move.now) return '';
+  return (list.find((w) => w[1] === move.until && w[2] === move.type) || list.find((w) => w[1] === move.until))?.[3] || '';
+}
+
 const SHORT = { sfdp: 'SFDP', jito: 'the Jito pool', vault: 'The Vault', jpool: 'JPool', jag: 'JagPool', blaze: 'BlazeStake', shinobi: 'Shinobi' };
 
 /** "Is CryptoVik in SFDP, the Jito pool and The Vault": the heading says what the sentences answer. */
