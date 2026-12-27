@@ -85,7 +85,7 @@ export const CATEGORIES = {
   CEX_POOL: 'Exchanges',
   DEX_POOL: 'DeFi protocols',
   MINOR_POOLS: 'Small pools',
-  OWN_STAKES: 'Own stakes of validators',
+  OWN_STAKES: 'Self-stake',
   BIG_OLD_LOCK_STAKES: 'Large holders',
 };
 export const categoryTitle = (key) => CATEGORIES[key] || String(key || 'Other').toLowerCase().replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase());

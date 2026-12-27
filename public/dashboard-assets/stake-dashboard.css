@@ -11833,23 +11833,6 @@ body.dark-theme-body #stake-pool-dashboard .cv-map-scroll .cv-map[data-season="a
         display: none;
     }
 }
-@media (max-width: 352px) {
-    #stake-pool-dashboard .cv-net-charts .chart-range-labels > span {
-        gap: 2px;
-    }
-    #stake-pool-dashboard .cv-net-charts .chart-range-labels > span > .value {
-        font-size: 12px;
-    }
-    #stake-pool-dashboard .cv-net-charts .chart-range-labels .cv-chart-ep {
-        padding: 0 4px;
-    }
-}
-@media (max-width: 330px) {
-    #stake-pool-dashboard .cv-net-charts .chart-range-labels .cv-chart-ep {
-        padding: 0 2px;
-        border-color: transparent;
-    }
-}
 
 /* ============================================================
    WHY A MOVE HAPPENED (v3.13.0): the reason beside a row of the
@@ -13263,6 +13246,11 @@ body.dark-theme-body #stake-pool-dashboard .cv-share-row > a:hover {
 #stake-pool-dashboard .cv-pg-testnet p {
     margin: 0;
 }
+/* (days are left: a note, not a warning) */
+#stake-pool-dashboard .cv-pg-rule.is-soon,
+#stake-pool-dashboard .cv-ahead.is-soon {
+    --pg: var(--secondary-text-color);
+}
 #stake-pool-dashboard .cv-pg-ten {
     display: flex;
     gap: 3px;
@@ -13279,7 +13267,12 @@ body.dark-theme-body #stake-pool-dashboard .cv-share-row > a:hover {
 }
 @media (max-width: 380px) {
     .support-banner .support-links a {
-        padding: 10px 14px;
+        gap: 6px;
+        padding: 10px;
+        font-size: 13.5px;
+    }
+    .support-banner .support-links a .new-tab-icon {
+        margin-left: 0;
     }
 }
 #stake-pool-dashboard .cv-pg-all {
