@@ -19,7 +19,7 @@ step of its own.
 | `src/pages/index.astro` | the page: head, structured data, the list of pool sprites |
 | `src/lib/dashboard-body.html` | the HTML body of the app, including the Documentation tab |
 | `public/dashboard-assets/stake-dashboard.js` | the app: data loading, views, charts |
-| `public/dashboard-assets/stake-dashboard.css` | its styles, light and dark themes |
+| `public/dashboard-assets/stake-dashboard.css` | its styles, light and dark themes; the build puts a light copy of both next to them, and the page loads that one |
 | `public/pool-logos/` | isometric sprites of pool and program logos, two sizes |
 | `src/lib/site.ts` | brand strings and links, the single place to edit them |
 | `public/robots.txt`, `public/llms.txt` | crawler rules and the summary for AI agents |
