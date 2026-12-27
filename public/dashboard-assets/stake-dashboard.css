@@ -13475,3 +13475,31 @@ body.dark-theme-body #stake-pool-dashboard .cv-share-row > a:hover {
 #stake-pool-dashboard #pool-why-past .cv-ly-tag {
     padding-left: 10px;
 }
+
+/* The pages that name the keys of a staker, under its description (v3.19.0) */
+#stake-pool-dashboard .cv-proofs {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 14px;
+    margin-top: 10px;
+    font-size: 13px;
+    line-height: 1.5;
+}
+#stake-pool-dashboard .cv-proofs b {
+    font-weight: 600;
+    color: var(--secondary-text-color);
+}
+#stake-pool-dashboard .cv-proofs a {
+    color: var(--header-color);
+    font-weight: 600;
+    text-decoration: none;
+}
+#stake-pool-dashboard .cv-proofs a:hover {
+    text-decoration: underline;
+}
+#stake-pool-dashboard .cv-proofs a i {
+    margin-left: 5px;
+    font-size: 10px;
+    opacity: .75;
+}

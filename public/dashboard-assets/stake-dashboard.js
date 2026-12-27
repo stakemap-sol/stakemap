@@ -28,6 +28,9 @@ document.addEventListener('DOMContentLoaded', function () {
     const LIVE_FETCH_TIMEOUT_MS = 8000;
     const MIN_ACTIVE_STAKE = 100_000_000;
     const VALIDATORS_PER_PAGE = 100;
+    // (a narrow screen has tall rows, so a list opens with fewer of them there: a
+    // hundred would be thirty screens, and what stands under the list out of reach)
+    const firstRows = () => (window.innerWidth < 1000 ? 30 : VALIDATORS_PER_PAGE);
     const KEY_VISIBILITY_THRESHOLD = 5;
     const DESC_LINES = 4;
     // A pool card has this many places for key signs: all the keys when they
@@ -205,7 +208,7 @@ document.addEventListener('DOMContentLoaded', function () {
     let filteredValidators = [];
     let validatorsSortMode = 'active-stake';
     let searchQuery = '';
-    let validatorsVisibleCount = VALIDATORS_PER_PAGE;
+    let validatorsVisibleCount = firstRows();
     let liveRedraw = false;             // the running epoch is drawn again with newer numbers
     let isPoolSearchMode = false;
 	let poolSortOrder = [];
@@ -2398,7 +2401,7 @@ document.addEventListener('DOMContentLoaded', function () {
 		validatorsData = validators || [];
 		validatorsPoolDefs = poolDefs || latestPoolDefinitions;
 		validatorsScriptInfo = scriptInfo || null;
-		if (!liveRedraw) validatorsVisibleCount = VALIDATORS_PER_PAGE;
+		if (!liveRedraw) validatorsVisibleCount = firstRows();
 		filterValidators();
         sortValidators();
 		populateValidatorsTab(isStale, epochNum);
@@ -2470,7 +2473,7 @@ document.addEventListener('DOMContentLoaded', function () {
             container.classList.toggle('has-value', value.length > 0);
         }
         
-        validatorsVisibleCount = VALIDATORS_PER_PAGE;
+        validatorsVisibleCount = firstRows();
         
         updateSortButtons(
             document.getElementById('epoch-stale-pill')?.style.display !== 'none', 
@@ -3193,6 +3196,7 @@ document.addEventListener('DOMContentLoaded', function () {
     cvSetOwners(null);
     // The groups behind a name: the programs of an owner, or the group itself.
     const cvMembers = name => (cvOwners.has(name) ? cvOwners.get(name).groups.map(p => p.group) : [name]);
+    let cvProofs = {};                  // group -> [{ label, url }], the pages that name its keys
     const cvOwnerDef = o => ({ group: o.key, short_name: o.key, long_name: o.name, image: o.image || '', url: o.url || '', category: o.category || 'OTHER', description: o.description || '', type: '' });
     // The definition of a group of the registry or of an owner, null for an unknown name.
     const cvDefOf = name => (cvOwners.has(name) ? cvOwnerDef(cvOwners.get(name)) : (latestPoolDefinitions.find(d => d.group === name) || null));
@@ -10879,6 +10883,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
         latestPoolDefinitions = fetched.latestData.pool_definitions || [];
         if (fetched.latestData.entities) cvSetOwners(fetched.latestData.entities);
+        cvProofs = fetched.latestData.proofs || {};
         // (a program that has the bare name of its owner in the registry says which one it is)
         latestPoolDefinitions.forEach(d => { const o = cvOwners.get(cvFolds(d.group)); if (o && cleanText(d.long_name) === o.name) d.long_name = o.name + ' ' + cvPartLabel(d.group).replace(/^[A-Z](?=[a-z]+ [a-z])/, c => c.toLowerCase()); });
         
@@ -11128,7 +11133,12 @@ document.addEventListener('DOMContentLoaded', function () {
             document.getElementById('pool-detail-name').textContent = poolGroup === 'OTHER' && cvOwnerByGroup.has('OTHER') ? cvPartLabel('OTHER') : poolDef.long_name || poolDef.short_name;
             poolSubheaderSet(poolDef);
             cvPoolTimeline(poolGroup);
-            document.getElementById('pool-detail-description').textContent = cleanText(poolDef.description);
+            const about = document.getElementById('pool-detail-description');
+            about.textContent = cleanText(poolDef.description);
+            // Where the name of this staker can be looked up: proofs of the live data.
+            const proofs = cvMembers(poolGroup).flatMap(g => cvProofs[g] || []).filter(x => x && x.label && isValidHttpUrl(x.url));
+            if (proofs.length) about.insertAdjacentHTML('beforeend', '<span class="cv-proofs"><b>See for yourself</b>' + proofs.map(x => '<a href="' + escapeHtml(x.url) + '" target="_blank" rel="noopener">' +
+                escapeHtml(x.label) + '<i class="fas fa-arrow-up-right-from-square" aria-hidden="true"></i></a>').join('') + '</span>');
             
             // Categories
             const categoriesContainer = document.getElementById('pool-detail-categories');
@@ -11938,14 +11948,15 @@ document.addEventListener('DOMContentLoaded', function () {
             document.querySelectorAll('#pool-validators-view-toggle button').forEach(b =>
                 b.classList.toggle('active', b.getAttribute('data-view') === poolValidatorsView));
             
-            // A long pool opens with its first hundred validators and "Show
-            // More" adds the next hundred, in the list and on the map alike.
+            // A long pool opens with its first hundred validators (thirty in
+            // the list on a narrow screen) and "Show More" adds the next hundred, in
+            // the list and on the map alike.
             // Another pool, search, order or view starts from the top; another
             // epoch keeps the number on screen, and with it the place on the page.
             const listKey = [currentPoolGroup, poolSearchQuery, poolDetailSortMode, poolDetailSortOrder, poolValidatorsView].join('|');
             if (listKey !== poolRowsFor) {
                 poolRowsFor = listKey;
-                poolRowsVisible = VALIDATORS_PER_PAGE;
+                poolRowsVisible = poolValidatorsView === 'bubbles' ? VALIDATORS_PER_PAGE : firstRows();
             }
 
             updatePoolValidatorsInfoNotes();
