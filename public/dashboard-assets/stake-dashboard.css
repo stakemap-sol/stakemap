@@ -13858,3 +13858,176 @@ body.dark-theme-body #stake-pool-dashboard .cv-map-scroll .cv-map[data-season="a
         letter-spacing: -.1px;
     }
 }
+
+/* ============================================
+   SHARE: A PICTURE FOR EVERY LINK (v3.16.0)
+   ============================================ */
+#stake-pool-dashboard .cv-share-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    padding: 9px 15px;
+    border: 1px solid var(--header-color);
+    border-radius: 8px;
+    background: transparent;
+    color: var(--header-color);
+    font: inherit;
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 1.5;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background .2s;
+}
+#stake-pool-dashboard .cv-share-btn[hidden] {
+    display: none;
+}
+#stake-pool-dashboard .cv-share-btn:hover {
+    background: color-mix(in srgb, var(--header-color) 10%, transparent);
+}
+#stake-pool-dashboard .cv-share {
+    width: min(640px, calc(100vw - 24px));
+    max-height: calc(100dvh - 24px);
+    margin: auto;
+    padding: 18px;
+    border: 1px solid var(--border-color);
+    border-radius: 16px;
+    background: var(--card-bg);
+    color: var(--text-color);
+    box-shadow: 0 24px 70px rgba(0, 0, 0, .35);
+    overflow: auto;
+}
+#stake-pool-dashboard .cv-share::backdrop {
+    background: rgba(6, 28, 32, .55);
+}
+#stake-pool-dashboard .cv-share-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 14px;
+    font-size: 18px;
+    line-height: 1.3;
+}
+#stake-pool-dashboard .cv-share-head b {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+#stake-pool-dashboard .cv-share-x {
+    flex: none;
+    width: 34px;
+    height: 34px;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--secondary-text-color);
+    font-size: 17px;
+    cursor: pointer;
+}
+#stake-pool-dashboard .cv-share-x:hover {
+    background: rgba(128, 128, 128, .14);
+}
+#stake-pool-dashboard .cv-share figure {
+    margin: 0 0 14px;
+}
+#stake-pool-dashboard .cv-share figure img {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 1200 / 630;
+    border: 1px solid var(--border-color);
+    border-radius: 10px;
+    background: #fbf6e8;
+}
+#stake-pool-dashboard .cv-share figcaption {
+    margin-top: 9px;
+    color: var(--secondary-text-color);
+    font-size: 13px;
+    line-height: 1.45;
+}
+#stake-pool-dashboard .cv-share-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(128px, 1fr));
+    gap: 9px;
+}
+#stake-pool-dashboard .cv-share-row > * {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-width: 0;
+    padding: 11px 10px;
+    border: 1px solid var(--border-color);
+    border-radius: 10px;
+    background: transparent;
+    color: var(--text-color);
+    font: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1.2;
+    text-decoration: none;
+    white-space: nowrap;
+    cursor: pointer;
+}
+#stake-pool-dashboard .cv-share-row > *:hover {
+    border-color: var(--header-color);
+    color: var(--header-color);
+    text-decoration: none;
+}
+#stake-pool-dashboard .cv-share-row > a {
+    border-color: var(--header-color);
+    background: var(--header-color);
+    color: #fff;
+}
+#stake-pool-dashboard .cv-share-row > a:hover {
+    color: #fff;
+    opacity: .92;
+}
+body.dark-theme-body #stake-pool-dashboard .cv-share-row > a,
+body.dark-theme-body #stake-pool-dashboard .cv-share-row > a:hover {
+    color: #062a27;
+}
+#stake-pool-dashboard .cv-share-row svg {
+    flex: none;
+    width: 15px;
+    height: 15px;
+}
+#stake-pool-dashboard .cv-share-row .is-done,
+#stake-pool-dashboard .cv-share-row .is-copied > *:not(.is-done) {
+    display: none;
+}
+#stake-pool-dashboard .cv-share-row .is-copied > .is-done {
+    display: inline;
+    color: var(--cv-in);
+}
+@media (max-width: 768px) {
+    #stake-pool-dashboard .cv-share-btn {
+        flex: 1 1 0;
+        padding: 8px 12px;
+        font-size: 13px;
+    }
+    #stake-pool-dashboard .pool-header-right:has(.cv-share-btn:not([hidden])) .pool-official-link {
+        flex: 1 1 0;
+        width: auto !important;
+        white-space: nowrap;
+    }
+    #stake-pool-dashboard .cv-share {
+        padding: 14px;
+    }
+    #stake-pool-dashboard .cv-share-row {
+        grid-template-columns: 1fr 1fr;
+    }
+}
+@media (max-width: 360px) {
+    #stake-pool-dashboard .pool-header-right:has(.cv-share-btn:not([hidden])) .pool-official-link,
+    #stake-pool-dashboard .cv-share-btn {
+        padding-right: 6px !important;
+        padding-left: 6px !important;
+    }
+    #stake-pool-dashboard .cv-share-row > * {
+        gap: 6px;
+        padding: 10px 6px;
+        font-size: 12.5px;
+    }
+}
