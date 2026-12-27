@@ -129,7 +129,7 @@ export function validatorPage({ shard, list, duplicate = false, programs = null 
   const value = (e, k) => e.groups?.[k]?.[0] || 0;
   const layers = big.map((k) => ({ key: k, name: stakerOf(k, list).name, values: record.map((e) => value(e, k)) }));
   layers.push({ key: 'OTHER', name: big.length ? 'Everything else' : 'Stake without a known owner', values: record.map((e) => Math.max(0, e.active - big.reduce((s, k) => s + value(e, k), 0))) });
-  const chart = record.length > 2 ? bands(`Stake of ${name} by staker, epoch ${record[0].epoch} to ${epoch}`, layers, `Epoch ${record[0].epoch}: ${fmtShort(record[0].active)} SOL`, `Epoch ${record.at(-1).epoch}: ${fmtShort(record.at(-1).active)} SOL`) : '';
+  const chart = record.length > 2 ? bands(`Stake of ${name} by staker, epoch ${record[0].epoch} to ${epoch}`, layers, `Epoch ${record[0].epoch}: ${fmtShort(record[0].active)} SOL`, `Epoch ${record.at(-1).epoch}: ${fmtShort(record.at(-1).active)} SOL`, record.map((e) => e.ts)) : '';
   const months = monthly(record);
 
   const rules = active || now?.activating ? programFacts(programs, list, epoch, setup.client) : [];
@@ -221,7 +221,7 @@ export function stakerPage({ page, parts, list }) {
   const record = [...at.values()].sort((a, b) => a.epoch - b.epoch);
   const part = (p) => new Map(p.history.epochs.map((e, i) => [e, p.history.active[i]]).concat([[epoch, p.active]]));
   const layers = parts.map((p) => { const m = part(p); return { key: p.group, name: stakerOf(p.group, list).name, values: record.map((r) => m.get(r.epoch) || 0) }; });
-  const chart = record.length > 2 ? bands(`Stake of ${page.name}, epoch ${record[0].epoch} to ${epoch}`, layers, `Epoch ${record[0].epoch}: ${fmtShort(record[0].active)} SOL`, `Epoch ${epoch}: ${fmtShort(active)} SOL`) : '';
+  const chart = record.length > 2 ? bands(`Stake of ${page.name}, epoch ${record[0].epoch} to ${epoch}`, layers, `Epoch ${record[0].epoch}: ${fmtShort(record[0].active)} SOL`, `Epoch ${epoch}: ${fmtShort(active)} SOL`, record.map((r) => r.ts)) : '';
   const months = monthly(record);
   const several = parts.length > 1;
 

@@ -442,6 +442,32 @@ import Layout from '../layouts/Layout.astro';
     stroke-width: 1;
     vector-effect: non-scaling-stroke;
   }
+  /* The land of the app: a dark edge, on it what lies there in that season, water below. */
+  .sm-page .bands .edge {
+    fill: none;
+    stroke: #0b3238;
+    stroke-width: 8;
+    stroke-linejoin: round;
+  }
+  .sm-page .bands .skin {
+    fill: none;
+    stroke-width: 5;
+    stroke-linejoin: round;
+  }
+  .sm-page .bands .sea {
+    fill: #56ced8;
+  }
+  :root[data-theme='dark'] .sm-page .bands .sea {
+    fill: #0f6470;
+  }
+  @media (max-width: 560px) {
+    .sm-page .bands .edge {
+      stroke-width: 6.4;
+    }
+    .sm-page .bands .skin {
+      stroke-width: 3.8;
+    }
+  }
   .sm-page .bands figcaption {
     display: flex;
     justify-content: space-between;

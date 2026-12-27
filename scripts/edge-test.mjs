@@ -7,7 +7,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import test from 'node:test';
-import { readStakerList, usePages } from '../src/lib/edge/kit.mjs';
+import { COLORS, bands, readStakerList, usePages } from '../src/lib/edge/kit.mjs';
 import { withCard } from '../src/lib/edge/handlers.mjs';
 import { homeFacts, programsList, stakerPage, stakersList, validatorPage, validatorsList } from '../src/lib/edge/pages.mjs';
 import { intoShell } from '../src/lib/edge/shell.mjs';
@@ -148,4 +148,17 @@ test('every program with its rules, its stake and the way in', () => {
     assert.match(x.checked, /^\d{4}-\d\d-\d\d$/);
     assert.ok(x.apply && /^https:/.test(x.link), x.slug);
   }
+});
+
+test('one set of colours, and a land with its seasons', () => {
+  const app = fs.readFileSync(new URL('public/dashboard-assets/stake-dashboard.js', root), 'utf8');
+  const block = app.slice(app.indexOf('    const STAKER_COLORS = {'), app.indexOf('    };', app.indexOf('    const STAKER_COLORS = {')));
+  const theirs = Object.fromEntries([...block.matchAll(/([A-Z0-9_]+): '(#[0-9A-Fa-f]{6})'/g)].map((m) => [m[1], m[2]]));
+  assert.deepEqual({ ...COLORS }, { ...theirs, OTHER: '#8A94A6' });
+  const dates = ['2026-11-27', '2026-11-29', '2026-12-01', '2026-12-03', '2027-03-02'].map((d) => `${d}T00:00:00Z`);
+  const svg = bands('t', [{ key: 'JITO_POOL', name: 'Jito', values: [1, 0, 3, 4, 5] }], 'a', 'b', dates);
+  assert.equal((svg.match(/class="skin"/g) || []).length, 1); // (autumn has one epoch with stake, that is no line)
+  assert.match(svg, /class="edge" d="M500 \d+L750 \d+L1000 \d+"/);
+  assert.doesNotMatch(svg, /NaN|undefined|Infinity/);
+  assert.doesNotMatch(bands('t', [{ key: 'X', name: 'x', values: [0, 0, 0] }], 'a', 'b', dates.slice(0, 3)), /NaN|undefined|Infinity|class="skin"/);
 });
