@@ -1118,6 +1118,14 @@ document.addEventListener('DOMContentLoaded', function () {
         const face = img.parentNode;
         if (face) face.innerHTML = '<span class="cv-bub-initials">' + escapeHtml(img.dataset.fb || '') + '</span>';
     }, true);
+    // (the small round logo of the search and of the tooltips: the same)
+    document.addEventListener('error', (e) => {
+        const img = e.target;
+        const logo = img && img.tagName === 'IMG' && img.dataset.mini !== undefined ? img.closest('.cv-vd-mini') : null;
+        if (!logo) return;
+        brokenImages.add(img.getAttribute('src'));
+        logo.outerHTML = '<span class="cv-flow-logo is-initials">' + escapeHtml(img.dataset.mini) + '</span>';
+    }, true);
 
     // ============================================
     // VALIDATOR HELPERS
@@ -7184,7 +7192,7 @@ document.addEventListener('DOMContentLoaded', function () {
     }
     function cvMiniLogoHtml(iconUrl, name, key) {
         return (iconUrl && !brokenImages.has(iconUrl))
-            ? '<span class="cv-flow-logo cv-vd-mini"><img src="' + escapeHtml(iconUrl) + '" alt=""></span>'
+            ? '<span class="cv-flow-logo cv-vd-mini"><img src="' + escapeHtml(iconUrl) + '" data-mini="' + escapeHtml(getInitials(name, key || '')) + '" alt=""></span>'
             : '<span class="cv-flow-logo is-initials">' + escapeHtml(getInitials(name, key || '')) + '</span>';
     }
     // ---------- validators list: tooltips, inactive mark, age on old epochs ----------
