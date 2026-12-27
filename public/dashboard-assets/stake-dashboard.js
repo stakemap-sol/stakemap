@@ -4453,8 +4453,8 @@ document.addEventListener('DOMContentLoaded', function () {
             'padding:10px 16px;font-size:14px;line-height:1.45;font-weight:500;text-align:center;' +
             'backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);' +
             (isYellow
-                ? 'background:rgba(245,158,11,0.16);border-bottom:1px solid rgba(245,158,11,0.5);color:#d97706;'
-                : 'background:rgba(239,68,68,0.16);border-bottom:1px solid rgba(239,68,68,0.55);color:#ef4444;');
+                ? 'background:rgba(245,158,11,0.16);border-bottom:1px solid rgba(245,158,11,0.5);color:var(--cv-warn);'
+                : 'background:rgba(239,68,68,0.16);border-bottom:1px solid rgba(239,68,68,0.55);color:var(--cv-out);');
         let lastSeen = '';
         if (lastSuccessIso) {
             const t = Date.parse(lastSuccessIso);
