@@ -9903,6 +9903,15 @@ document.addEventListener('DOMContentLoaded', function () {
             return '<span class="' + (x.next ? 'is-next' : '') + way + '"><b>' + (x.rank || '-') + '</b><small>' + x.epoch + '</small></span>';
         }).join('') + '</div></div>';
     }
+    // The selections after the next one, if everybody stays as he is.
+    function pgLater(a) {
+        const list = (a.later || []).filter(x => Array.isArray(x) && x.length > 1);
+        if (!list.length) return '';
+        const epochs = list.map(x => x[0]);
+        const said = epochs.length > 1 ? epochs.slice(0, -1).join(', ') + ' and ' + epochs[epochs.length - 1] : String(epochs[0]);
+        if (list.every(x => !x[1])) return '<small class="cv-pg-later">If nothing changes, it does not pass in ' + said + ' either.</small>';
+        return '<small class="cv-pg-later">After that, if nobody changes anything: ' + list.map(x => (x[1] ? 'place <b' + (x[1] <= a.seats ? '' : ' class="no"') + '>' + x[1] + '</b>' : '<b class="no">no place</b>') + ' in ' + x[0]).join(', ') + '.</small>';
+    }
     // The verdicts of a program, epoch by epoch, as one strip.
     function pgStrip(runs) {
         if (!runs || !runs.length) return '';
@@ -9938,7 +9947,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 out.next = '<p>' + when + ' By the data of epoch ' + rec.epoch + ' it does not pass.</p>';
                 if (seat) out.ahead = { ok: false, text: '<b>Does not pass</b> the next selection of the Jito pool' };
                 if (seat && !directed && r.now > 1e11) out.expect = { delta: -r.now, why: 'From epoch ' + epoch + cvAbout(epoch + 0.5) + ', its equal share goes back step by step' };
-                out.places = pgPlaces(r.prog.epochs, null);
+                out.places = pgPlaces(r.prog.epochs, null) + pgLater(a);
                 return out;
             }
             const ok = a.place <= a.seats;
@@ -9952,7 +9961,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 '<small>Ranked by commission (' + formatNumber(a.commission === undefined ? score.commission : a.commission, 0) + '%), MEV commission (' + formatNumber(mev || 0, (mev || 0) % 1 ? 2 : 0) + '%) and age (' +
                 formatNumber(score.age || 0, 0) + ' epochs)</small>';
             out.ahead = { ok, text: '<b>Place ' + a.place + ' of ' + a.of + '</b>' + (ok ? ' for ' + a.seats + ' Jito seats' : ', the Jito pool takes ' + a.seats) };
-            out.places = pgPlaces(r.prog.epochs, { epoch, place: a.place });
+            out.places = pgPlaces(r.prog.epochs, { epoch, place: a.place }) + pgLater(a);
             // Fewer seats share the same pool: the equal share of the coming choice.
             const share = a.share || (seat && !directed && rec.target > 0 && rec.of > 0 ? rec.target * rec.of / a.seats : 0);
             const from = 'From epoch ' + epoch + cvAbout(epoch + 0.5) + ', ';
@@ -10210,7 +10219,12 @@ document.addEventListener('DOMContentLoaded', function () {
             const last = a.last_seat || {};
             const out = paOut(d, v => !(v.ahead && v.ahead.place), v => v.state === 'in');
             const before = d.seats && d.seats !== a.seats ? 'The last selection had ' + d.seats + ' seats. ' : '';
-            return { rows, out, outHead: ['Do not pass', 'What keeps it out', 'Stake from the pool, SOL'], seats: a.seats, all: list.length, title: 'The next selection', lead: 'epoch ' + a.epoch + cvAbout(a.epoch + 0.5) + ', by the data of epoch ' + (a.made_after_epoch || d.epoch),
+            // What the last seat asks for in the selections after this one.
+            const rate = s => formatNumber((s || {}).commission || 0, 0) + '% / ' + formatNumber((s || {}).mev_commission || 0, ((s || {}).mev_commission || 0) % 1 ? 1 : 0) + '%';
+            const steps = [{ epoch: a.epoch, last_seat: last }].concat((a.later || []).filter(x => x && x.last_seat));
+            const later = steps.length < 2 || last.commission === undefined ? '' : '<div class="cv-pa-later"><b>The last seat, commission / MEV commission, if nobody changes anything</b><div>' + steps.map((x, i) =>
+                '<span' + (i ? '' : ' class="is-next"') + '><b>' + rate(x.last_seat) + '</b><small>epoch ' + x.epoch + escapeHtml(cvAbout(x.epoch + 0.5).replace(', about ', ', ')) + '</small></span>').join('') + '</div></div>';
+            return { rows, out, later, outHead: ['Do not pass', 'What keeps it out', 'Stake from the pool, SOL'], seats: a.seats, all: list.length, title: 'The next selection', lead: 'epoch ' + a.epoch + cvAbout(a.epoch + 0.5) + ', by the data of epoch ' + (a.made_after_epoch || d.epoch),
                 rail: [a.seats + ' seats', formatNumber(list.length, 0)],
                 text: '<b>' + formatNumber(list.length, 0) + ' validators pass the rules, ' + a.seats + ' get a seat.</b> ' + before + (lose.length ? formatNumber(lose.length, 0) + ' of the ' + formatNumber(d.passed || lose.length, 0) + ' that have one today would be without it, with ' + pgSol(sum) + ' of equal shares. ' : '') +
                     (last.commission !== undefined ? 'The last seat goes to ' + formatNumber(last.commission, 0) + '% commission and ' + formatNumber(last.mev_commission || 0, (last.mev_commission || 0) % 1 ? 2 : 0) + '% MEV commission.' : ''),
@@ -10298,7 +10312,7 @@ document.addEventListener('DOMContentLoaded', function () {
         const body = document.getElementById('pool-ahead-body');
         const html = '<div class="cv-pa-top"><div class="cv-pg-ladder is-ok is-wide' + (M.seats / M.all > 0.84 ? ' is-tight' : '') + '" style="--seats:' + (M.seats / M.all * 100).toFixed(2) + '%"><div class="cv-pg-rail" aria-hidden="true"></div>' +
             '<div class="cv-pg-rail-text"><span>' + M.from + '</span><span class="seats">' + escapeHtml(M.rail[0]) + '</span><span>' + escapeHtml(M.rail[1]) + '</span></div></div>' +
-            '<p>' + M.text + '</p><small>' + escapeHtml(M.small) + '</small></div>' +
+            '<p>' + M.text + '</p><small>' + escapeHtml(M.small) + '</small>' + (M.later || '') + '</div>' +
             '<div class="cv-pa-tools"><label class="cv-pa-find"><i class="fas fa-search" aria-hidden="true"></i><input type="search" id="pool-ahead-find" placeholder="Find a validator" aria-label="Find a validator in this list" value="' + escapeHtml(p.words) + '"></label>' +
             '<div class="cv-vd-toggle" role="group" aria-label="What the list shows">' + views.map(k => '<button type="button" data-pa-view="' + k + '" class="' + (!found && p.view === k ? 'active' : '') + '">' + escapeHtml(names4[k][0]) +
                 (k === 'line' ? '' : ' <span class="cv-tl-count">' + names4[k][1] + '</span>') + '</button>').join('') + '</div></div>';
