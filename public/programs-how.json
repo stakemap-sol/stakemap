@@ -33,6 +33,10 @@
         "directed": {
           "label": "Directed stake",
           "what": "Stake that the pool directs to chosen validators. A quarter of the pool goes to Jito's own validator (JIP-39)."
+        },
+        "leaving": {
+          "label": "Not taken back yet",
+          "what": "Stake of validators without a seat. It goes back to the pool step by step."
         }
       }
     },

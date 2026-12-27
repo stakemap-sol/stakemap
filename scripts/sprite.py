@@ -3,9 +3,11 @@
 lower left, its side goes up and to the right, thin dark lines around both.
 
   sprite.py LOGO STEM [--out public/pool-logos] [--coin] [--ground #ffffff]
+  sprite.py SIGN STEM --drawn
 
 A logo with a transparent ground keeps its own shape. One that fills its square, or with --coin,
-becomes a coin. Writes <out>/256/<STEM>.webp and <out>/96/<STEM>.webp. STEM is the name of the
+becomes a coin. With --drawn the picture has its depth already: only its ground is cleaned and it is
+put into the square of the others. Writes <out>/256/<STEM>.webp and <out>/96/<STEM>.webp. STEM is the name of the
 image file in the registry without its ending: the app finds the sign by it. Needs Pillow and numpy.
 """
 import argparse
@@ -78,19 +80,28 @@ def raise_up(im):
     return out
 
 
+def drawn(path):
+    """A finished sign on a transparent ground: faint dust goes, what is almost solid becomes solid."""
+    im = Image.open(path).convert('RGBA')
+    im.putalpha(im.getchannel('A').point(lambda v: 0 if v < 14 else (255 if v > 240 else v)))
+    return im.crop(im.getchannel('A').getbbox())
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument('logo'), p.add_argument('stem')
     p.add_argument('--out', default=os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'public', 'pool-logos'))
     p.add_argument('--coin', action='store_true')
     p.add_argument('--ground', default='#ffffff')
+    p.add_argument('--drawn', action='store_true')
     a = p.parse_args()
     g = a.ground.lstrip('#')
-    im = raise_up(flat(a.logo, a.coin, tuple(int(g[i:i + 2], 16) for i in (0, 2, 4))))
+    im = drawn(a.logo) if a.drawn else raise_up(flat(a.logo, a.coin, tuple(int(g[i:i + 2], 16) for i in (0, 2, 4))))
     for size in (256, 96):
         q = Image.new('RGBA', (size, size), (0, 0, 0, 0))
         s = im.copy()
-        s.thumbnail((size - size // 32, size - size // 32), Image.LANCZOS)
+        room = size - (size // 128 if a.drawn else size // 32)
+        s.thumbnail((room, room), Image.LANCZOS)
         q.alpha_composite(s, ((size - s.width) // 2, (size - s.height) // 2))
         path = os.path.join(a.out, str(size), a.stem + '.webp')
         q.save(path, quality=92, method=6)

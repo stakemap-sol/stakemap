@@ -12749,3 +12749,89 @@ body.dark-theme-body #stake-pool-dashboard .cv-tile-seasons button[aria-pressed=
         font-size: 12px;
     }
 }
+
+/* ============================================================
+   THE SIGN FLOATS OVER ITS LAND, AN OPEN PAGE STAYS FRESH (v3.12.2)
+   ============================================================ */
+#stake-pool-dashboard .cv-plot {
+    isolation: isolate;
+}
+#stake-pool-dashboard .cv-plot > img.cv-plot-tile {
+    z-index: 0;
+}
+#stake-pool-dashboard .cv-plot > img[data-logo-iso],
+#stake-pool-dashboard .cv-plot > img[data-logo-stem] {
+    z-index: 2;
+}
+#stake-pool-dashboard .cv-plot > .cv-tile-look {
+    z-index: 3;
+}
+@media (prefers-reduced-motion: no-preference) {
+    #stake-pool-dashboard .cv-plot.is-live::before {
+        content: "";
+        position: absolute;
+        z-index: 1;
+        top: 64%;
+        left: 26%;
+        width: 48%;
+        height: 12%;
+        border-radius: 50%;
+        background: radial-gradient(closest-side, rgba(8, 26, 32, .42), rgba(8, 26, 32, .22) 55%, transparent);
+        animation: cv-float-shade 5s ease-in-out var(--float-from, 0s) infinite;
+        pointer-events: none;
+    }
+    #stake-pool-dashboard .cv-plot.is-live > img[data-logo-iso],
+    #stake-pool-dashboard .cv-plot.is-live > img[data-logo-stem] {
+        animation: cv-float 5s ease-in-out var(--float-from, 0s) infinite;
+    }
+}
+#stake-pool-dashboard.is-resting .cv-plot.is-live::before,
+#stake-pool-dashboard.is-resting .cv-plot.is-live > img {
+    animation-play-state: paused !important;
+}
+@keyframes cv-float {
+    0%, 100% { translate: 0 0; }
+    50% { translate: 0 -6%; }
+}
+@keyframes cv-float-shade {
+    0%, 100% { opacity: 1; scale: 1; }
+    50% { opacity: .55; scale: .84; }
+}
+#stake-pool-dashboard .cv-epoch-turned {
+    position: fixed;
+    z-index: 70;
+    right: 0;
+    bottom: 22px;
+    left: 0;
+    display: flex;
+    justify-content: center;
+    pointer-events: none;
+}
+#stake-pool-dashboard .cv-epoch-turned button {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    padding: 12px 20px;
+    border: 0;
+    border-radius: 999px;
+    background: var(--header-color);
+    color: #fff;
+    font: inherit;
+    font-size: 14.5px;
+    font-weight: 600;
+    box-shadow: 0 8px 26px rgba(0, 0, 0, .3);
+    cursor: pointer;
+    pointer-events: auto;
+}
+body.dark-theme-body #stake-pool-dashboard .cv-epoch-turned button {
+    color: #062a27;
+}
+/* (on the map a pool without a land of its own stands on the plain tile of the season) */
+#stake-pool-dashboard .cv-map-scroll .cv-map[data-season="winter"] > .cv-map-plot.cv-plot:not(.has-tile) { background: url("/brand/tiles/plain/winter-light.webp") center bottom / 100% auto no-repeat; }
+body.dark-theme-body #stake-pool-dashboard .cv-map-scroll .cv-map[data-season="winter"] > .cv-map-plot.cv-plot:not(.has-tile) { background: url("/brand/tiles/plain/winter-dark.webp") center bottom / 100% auto no-repeat; }
+#stake-pool-dashboard .cv-map-scroll .cv-map[data-season="spring"] > .cv-map-plot.cv-plot:not(.has-tile) { background: url("/brand/tiles/plain/spring-light.webp") center bottom / 100% auto no-repeat; }
+body.dark-theme-body #stake-pool-dashboard .cv-map-scroll .cv-map[data-season="spring"] > .cv-map-plot.cv-plot:not(.has-tile) { background: url("/brand/tiles/plain/spring-dark.webp") center bottom / 100% auto no-repeat; }
+#stake-pool-dashboard .cv-map-scroll .cv-map[data-season="summer"] > .cv-map-plot.cv-plot:not(.has-tile) { background: url("/brand/tiles/plain/summer-light.webp") center bottom / 100% auto no-repeat; }
+body.dark-theme-body #stake-pool-dashboard .cv-map-scroll .cv-map[data-season="summer"] > .cv-map-plot.cv-plot:not(.has-tile) { background: url("/brand/tiles/plain/summer-dark.webp") center bottom / 100% auto no-repeat; }
+#stake-pool-dashboard .cv-map-scroll .cv-map[data-season="autumn"] > .cv-map-plot.cv-plot:not(.has-tile) { background: url("/brand/tiles/plain/autumn-light.webp") center bottom / 100% auto no-repeat; }
+body.dark-theme-body #stake-pool-dashboard .cv-map-scroll .cv-map[data-season="autumn"] > .cv-map-plot.cv-plot:not(.has-tile) { background: url("/brand/tiles/plain/autumn-dark.webp") center bottom / 100% auto no-repeat; }
