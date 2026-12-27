@@ -9505,6 +9505,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 slot.state = ok ? 'ok' : 'none';
                 slot.programs = ok ? r.data.programs : null;
                 slot.why = ok && r.data.why && typeof r.data.why === 'object' ? r.data.why : null;
+                slot.testnet = ok && r.data.testnet && typeof r.data.testnet === 'object' ? r.data.testnet : null;
                 if (r.state === 'error') cvProgramsCache.delete(vote);
             }).catch(() => {
                 slot.state = 'none';
@@ -9653,6 +9654,29 @@ document.addEventListener('DOMContentLoaded', function () {
         return '<div class="cv-pg-strip"><svg viewBox="0 0 ' + span + ' 10" preserveAspectRatio="none" aria-hidden="true">' +
             runs.map(([a, b, w]) => '<rect class="' + cls(w) + '" x="' + (a - from) + '" y="0" width="' + (b - a + 1) + '" height="10"/>').join('') + '</svg><small>' + escapeHtml(text) + '</small></div>';
     }
+    // ---------- the testnet node (v3.18.0) ----------
+    // The program of the Foundation asks for a good node on testnet as well:
+    // so many good epochs of the last ten. Its epochs have numbers of their own,
+    // so every date is said as a day. outlook = what happens when nothing changes.
+    const pgDay = ts => new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' }).format(new Date(ts > 1e12 ? ts : ts * 1000));
+    const pgAt = x => (x && x.ts ? 'about ' + pgDay(x.ts) : (x && x.epoch ? 'testnet epoch ' + x.epoch : ''));
+    function pgTestnet(t) {
+        if (!t || !(t.of > 0) || !(t.needed > 0) || t.good === null || t.good === undefined) return null;
+        const o = t.outlook || null;
+        const short = t.good < t.needed;
+        const count = '<b>' + t.good + ' of the last ' + t.of + ' epochs on testnet</b> were good, ' + t.needed + ' are needed.';
+        const cells = (t.words || []).slice(-t.of).map(([epoch, word]) => '<i class="' + (PG_GOOD.indexOf(word) >= 0 || PG_SOFT.indexOf(word) >= 0 ? 'ok' : 'no') + '" data-cv-tip="' + escapeHtml('Testnet epoch ' + epoch + ': ' + (/^none$/i.test(word) ? 'not counted' : pgWord(word))) + '"></i>').join('');
+        const now = (t.issues || []).length ? ' ' + escapeHtml(pgIssues(t.issues).replace(/^./, c => c.toUpperCase())) + '.' : '';
+        const cause = o && o.label ? ' ' + escapeHtml(o.label) + '.' : now;
+        const stops = o && o.stops ? pgAt(o.stops) : '';
+        const back = o && o.back ? pgAt(o.back) : '';
+        const text = count + (!o && !short ? (t.version ? ' Its node there runs ' + escapeHtml(t.version) + '.' : '')
+            : cause + (short ? (back ? ' In order from the next epoch on, it has ' + t.needed + ' again ' + back + '.' : '')
+                : (stops ? ' If nothing changes, there are fewer than ' + t.needed + ' from ' + stops + ' on, and the stake goes back. An update before that day keeps it.' : '')));
+        return { ok: !o && !short, short, stops, back, html: '<div class="cv-pg-rule cv-pg-testnet ' + (!o && !short ? 'is-ok' : 'is-no') + '">' + pgMark(!o && !short) + '<div><p>' + text + '</p>' + (cells ? '<span class="cv-pg-ten" role="img" aria-label="' + t.good + ' of ' + t.of + ' testnet epochs were good">' + cells + '</span>' : '') + '</div></div>',
+            head: '<b>Testnet: ' + t.good + ' of ' + t.of + ' good epochs</b>, ' + (short || !stops ? 'the Foundation asks for ' + t.needed : 'fewer than ' + t.needed + ' from ' + stops) };
+    }
+
     // Every card: pill = [good | bad | mute, words], sum = [stake now, its plan in words], next = what comes, ahead = the line for the head of the page.
     const PG_CARDS = {
         jito: (r) => {
@@ -9715,6 +9739,15 @@ document.addEventListener('DOMContentLoaded', function () {
                 const from = v.now ? '' : ' from epoch ' + v.epoch;
                 out.ahead = { ok: v.ok, text: v.ok ? '<b>Ready for ' + rule + '</b>' + (v.now ? '' : ', the Foundation asks for it' + from)
                     : '<b>Runs ' + escapeHtml(v.version) + '</b>, the Foundation asks for ' + (v.min ? escapeHtml(v.min) : rule) + from };
+            }
+            // The node on testnet: a line of its own, and a second one in the head when it is in danger.
+            const tn = r.live ? pgTestnet(r.testnet) : null;
+            if (tn) {
+                out.next += tn.html;
+                if (!tn.ok) {
+                    out.also = { ok: false, text: tn.head };
+                    if (!out.expect && r.now > 1e11 && !none) out.expect = { delta: -r.now, cond: 'if its testnet node stays as it is', why: 'With fewer than ' + r.testnet.needed + ' good epochs there the program gives nothing on mainnet' + (tn.stops ? ', from ' + tn.stops + ' on' : '') };
+                }
             }
             // What an outage costs: the rule counts the skipped blocks of five epochs.
             const skip = r.live ? (rec.checks || []).find(c => c.key === 'skip_rate') : null;
@@ -9846,7 +9879,7 @@ document.addEventListener('DOMContentLoaded', function () {
             if (!rec) return null;
             const g = entry && entry.groups.find(x => x.name === prog.group);
             const now = live ? (g ? g.active : 0) : (rec.actual || 0);
-            const r = { key, prog, rec, live, now, version: row && row.meta ? row.meta.version : null, client: row && row.meta ? row.meta.client : null, programs: slot.programs, offline: !!(row && row.meta && row.meta.delinquent) };
+            const r = { key, prog, rec, live, now, version: row && row.meta ? row.meta.version : null, client: row && row.meta ? row.meta.client : null, programs: slot.programs, testnet: live && key === 'sfdp' ? slot.testnet : null, offline: !!(row && row.meta && row.meta.delinquent) };
             const card = PG_CARDS[key](r);
             // No stake and none planned: one line with the reason instead of a card.
             // (a pool keeps 1 SOL with everybody it once staked with)
@@ -9898,7 +9931,8 @@ document.addEventListener('DOMContentLoaded', function () {
         // (a loss of a twentieth of all its stake is told in the head of the page as well)
         const losses = sure.filter(x => -x.card.expect.delta > 0.05 * total && !(x.card.ahead && !x.card.ahead.ok)).map(x => ({ r: x.r, src: x.src,
             card: { ahead: { ok: false, text: '<b>-' + pgSol(-x.card.expect.delta) + '</b> expected from ' + escapeHtml(x.src.title) } } }));
-        const ahead = rows.filter(x => x.card.ahead).concat(losses).sort((a, b) => Number(a.card.ahead.ok) - Number(b.card.ahead.ok));
+        const also = rows.concat(outs).filter(x => x.card.also).map(x => ({ r: x.r, src: x.src, card: { ahead: x.card.also } }));
+        const ahead = rows.filter(x => x.card.ahead).concat(also, losses).sort((a, b) => Number(a.card.ahead.ok) - Number(b.card.ahead.ok));
         line.style.display = ahead.length ? '' : 'none';
         line.innerHTML = ahead.map(({ r, card, src }) => '<button type="button" class="cv-ahead ' + (card.ahead.ok ? 'is-ok' : 'is-no') + '" data-pg-go="' + r.key + '">' + cvSourceLogoMini(src, 96) +
             '<span>' + card.ahead.text + '</span>' + pgMark(card.ahead.ok) + '<span class="cv-sr-only">' + (card.ahead.ok ? 'in order' : 'needs attention') + '</span></button>').join('');
@@ -9916,8 +9950,9 @@ document.addEventListener('DOMContentLoaded', function () {
         if (!cvProgramsUrl) return Promise.resolve(null);
         if (!cvProgramFiles.has(key)) {
             const p = Promise.all([cvFetchJsonState(cvProgramsUrl + key + '/latest.json'), key === 'sfdp' && !cvVersions.length
-                ? cvFetchJsonState(cvProgramsUrl + 'sfdp/versions.json').then(r => { if (r.state === 'ok' && r.data && Array.isArray(r.data.epochs)) cvVersions = r.data.epochs; }).catch(() => {}) : null])
-                .then(([r]) => (r.state === 'ok' && r.data && r.data.validators ? r.data : null)).catch(() => null)
+                ? cvFetchJsonState(cvProgramsUrl + 'sfdp/versions.json').then(r => { if (r.state === 'ok' && r.data && Array.isArray(r.data.epochs)) cvVersions = r.data.epochs; }).catch(() => {}) : null,
+                key === 'sfdp' ? cvFetchJsonState(cvProgramsUrl + 'sfdp/testnet.json').then(r => (r.state === 'ok' && r.data && r.data.validators ? r.data : null)).catch(() => null) : null])
+                .then(([r, , testnet]) => (r.state === 'ok' && r.data && r.data.validators ? (testnet ? { ...r.data, testnet } : r.data) : null)).catch(() => null)
                 .then(d => { if (!d) cvProgramFiles.delete(key); return d; });
             cvProgramFiles.set(key, p);
         }
@@ -9977,15 +10012,38 @@ document.addEventListener('DOMContentLoaded', function () {
             const list = good.concat(old).map((r, i) => ({ ...r, no: i + 1 }));
             const when = next.now ? 'now' : 'epoch ' + next.epoch + cvAbout(next.epoch);
             const out = paOut(d, v => v.state === 'in' && !(v.target > 0), () => false);
-            return { rows: list, out, outHead: ['Got nothing in ' + d.epoch, 'Why', 'Stake, SOL'], seats: good.length, all: rows.length, title: 'The next client version', lead: when,
+            const test = paTestnet(d, live);
+            return { rows: list, out, test, outHead: ['Got nothing in ' + d.epoch, 'Why', 'Stake, SOL'], seats: good.length, all: rows.length, title: 'The next client version', lead: when,
                 rail: [formatNumber(good.length, 0) + ' ready', formatNumber(rows.length, 0)],
                 text: '<b>' + (next.now ? 'The program asks for ' : 'From epoch ' + next.epoch + ' the program asks for ') + next.client + ' ' + escapeHtml(next.min || '') + ' or newer.</b> ' +
                     (old.length ? formatNumber(old.length, 0) + ' of its ' + formatNumber(rows.length, 0) + ' validators run an older client and hold ' + pgSol(sum) + ' of its stake.' : 'All ' + formatNumber(rows.length, 0) + ' of its validators are ready.'),
                 small: 'A validator below the minimum gets nothing from the program for that epoch. The versions shown here are live.',
                 heads: ['', 'Validator', 'Runs', 'Asked for', 'Stake, SOL'], yes: 'ready', no: 'older client', line: formatNumber(good.length, 0) + ' ready', outside: 'Older client', from: '', first: 'no',
-                strip: { ok: !old.length, text: '<b>' + next.client + ' ' + escapeHtml(next.min || '') + '</b> ' + (next.now ? 'asked for now' : 'from epoch ' + next.epoch) + ', ' + (old.length ? formatNumber(old.length, 0) + ' validators run an older one' : 'all are ready') } };
+                strip: { ok: !old.length && !(test && test.rows.length), text: '<b>' + next.client + ' ' + escapeHtml(next.min || '') + '</b> ' + (next.now ? 'asked for now' : 'from epoch ' + next.epoch) + ', ' + (old.length ? formatNumber(old.length, 0) + (old.length === 1 ? ' validator runs' : ' validators run') + ' an older one' : 'all are ready') +
+                    (test && test.rows.length ? '; ' + formatNumber(test.rows.length, 0) + (test.rows.length === 1 ? ' testnet node is' : ' testnet nodes are') + ' at risk' : '') } };
         }
     };
+    // The members whose node on testnet will not have enough good epochs when nothing changes.
+    function paTestnet(d, live) {
+        const T = d.testnet;
+        if (!T || !T.validators) return null;
+        const rows = Object.keys(T.validators).map(vote => {
+            const t = { needed: T.needed, of: T.of, epoch: T.epoch, ...T.validators[vote] };
+            const v = d.validators[vote];
+            if (!v || v.state !== 'in' || (!t.outlook && !(t.good < t.needed))) return null;
+            const row = live.get(vote);
+            const now = row ? (getResolvedGroups(row, cvLiveSnapshot().pool_definitions).find(g => g.name === d.group) || {}).active_lamports || 0 : v.actual || 0;
+            const o = t.outlook || {};
+            const cause = o.label || pgIssues(t.issues);
+            return { vote, ok: false, out: true, stake: now, stops: o.stops && t.good >= t.needed ? o.stops.ts || 0 : 0,
+                why: [{ key: 'count', text: t.good + ' of ' + t.of + ' good epochs' }].concat(cause ? [{ key: o.key || 'cause', text: cause.charAt(0).toLowerCase() === cause.charAt(0) ? cause : cause.charAt(0).toLowerCase() + cause.slice(1) }] : [])
+                    .concat(o.stops && t.good >= t.needed ? [{ key: 'stops', text: 'not enough from ' + pgAt(o.stops) }] : (o.back ? [{ key: 'back', text: 'enough again ' + pgAt(o.back) }] : [])) };
+        }).filter(Boolean).sort((a, b) => (b.stake > 0) - (a.stake > 0) || a.stops - b.stops || b.stake - a.stake);
+        const held = rows.filter(r => r.stake >= 1e8);
+        const sum = held.reduce((a, r) => a + r.stake, 0);
+        const all = Object.keys(T.validators).filter(k => d.validators[k] && d.validators[k].state === 'in').length;
+        return { rows, all, text: '<b>Testnet nodes:</b> the program asks for ' + T.needed + ' good epochs of the last ' + T.of + ' there as well. ' + (rows.length ? formatNumber(rows.length, 0) + ' of ' + formatNumber(all, 0) + ' members will not have them if nothing changes' + (sum > 1e11 ? ', with ' + pgSol(sum) + ' of its stake' : '') + '.' : 'All ' + formatNumber(all, 0) + ' members have them.') };
+    }
     function cvPoolAhead(group, epoch) {
         const block = document.getElementById('pool-ahead');
         const line = document.getElementById('pool-ahead-line');
@@ -10029,16 +10087,17 @@ document.addEventListener('DOMContentLoaded', function () {
         const label = vote => { const i = info(vote); return hasRealName(i.name) ? i.name.trim() : shortenPubkey(vote); };
         const words = p.words.trim().toLowerCase();
         const out = M.out || [];
+        const test = (M.test && M.test.rows) || [];
         const found = words ? M.rows.concat(out).filter(r => label(r.vote).toLowerCase().indexOf(words) >= 0 || r.vote.toLowerCase().indexOf(words) === 0 || String(info(r.vote).identity_pubkey || '').toLowerCase().indexOf(words) === 0) : null;
         const no = M.rows.filter(r => !r.ok);
-        const list = found || (p.view === 'all' ? M.rows : (p.view === 'no' ? no : (p.view === 'out' ? out.filter(r => !p.reason || r.why.some(w => w.key === p.reason)) : M.rows.slice(Math.max(0, M.seats - 6), M.seats + 6))));
+        const list = found || (p.view === 'all' ? M.rows : (p.view === 'no' ? no : (p.view === 'test' ? test : p.view === 'out' ? out.filter(r => !p.reason || r.why.some(w => w.key === p.reason)) : M.rows.slice(Math.max(0, M.seats - 6), M.seats + 6))));
         document.getElementById('pool-ahead-title').innerHTML = escapeHtml(M.title) + ' <small class="cv-pg-lead is-kept">' + escapeHtml(M.lead) + '</small>';
-        const views = (M.first ? ['no', 'all'] : ['line', 'no', 'all']).concat(out.length ? ['out'] : []);
-        const names4 = { line: ['At the line', 0], no: [M.outside, no.length], all: ['All', M.rows.length], out: [M.outHead ? M.outHead[0] : '', out.length] };
+        const views = (M.first ? ['no', 'all'] : ['line', 'no', 'all']).concat(out.length ? ['out'] : [], test.length ? ['test'] : []);
+        const names4 = { line: ['At the line', 0], test: ['Testnet at risk', test.length], no: [M.outside, no.length], all: ['All', M.rows.length], out: [M.outHead ? M.outHead[0] : '', out.length] };
         const body = document.getElementById('pool-ahead-body');
         const html = '<div class="cv-pa-top"><div class="cv-pg-ladder is-ok is-wide' + (M.seats / M.all > 0.84 ? ' is-tight' : '') + '" style="--seats:' + (M.seats / M.all * 100).toFixed(2) + '%"><div class="cv-pg-rail" aria-hidden="true"></div>' +
             '<div class="cv-pg-rail-text"><span>' + M.from + '</span><span class="seats">' + escapeHtml(M.rail[0]) + '</span><span>' + escapeHtml(M.rail[1]) + '</span></div></div>' +
-            '<p>' + M.text + '</p><small>' + escapeHtml(M.small) + '</small>' + (M.later || '') + '</div>' +
+            '<p>' + M.text + '</p><small>' + escapeHtml(M.small) + '</small>' + (M.test ? '<p>' + M.test.text + '</p>' : '') + (M.later || '') + '</div>' +
             '<div class="cv-pa-tools"><label class="cv-pa-find"><i class="fas fa-search" aria-hidden="true"></i><input type="search" id="pool-ahead-find" placeholder="Find a validator" aria-label="Find a validator in this list" value="' + escapeHtml(p.words) + '"></label>' +
             '<div class="cv-vd-toggle" role="group" aria-label="What the list shows">' + views.map(k => '<button type="button" data-pa-view="' + k + '" class="' + (!found && p.view === k ? 'active' : '') + '">' + escapeHtml(names4[k][0]) +
                 (k === 'line' ? '' : ' <span class="cv-tl-count">' + names4[k][1] + '</span>') + '</button>').join('') + '</div></div>';
