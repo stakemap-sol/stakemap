@@ -1,0 +1,41 @@
+From a39959aa733d22cf35704d9d8f1c66b534538173 Mon Sep 17 00:00:00 2001
+From: Viktor <80635831+SOFZP@users.noreply.github.com>
+Date: Sun, 27 Dec 2026 06:50:25 +0200
+Subject: [PATCH] How to cite the dataset (CITATION.cff)
+
+---
+ CITATION.cff | 22 ++++++++++++++++++++++
+ 1 file changed, 22 insertions(+)
+ create mode 100644 CITATION.cff
+
+diff --git a/CITATION.cff b/CITATION.cff
+new file mode 100644
+index 0000000..4aabbb6
+--- /dev/null
++++ b/CITATION.cff
+@@ -0,0 +1,22 @@
++cff-version: 1.2.0
++message: If you use this dataset, please cite it with the epoch of the data you used.
++type: dataset
++title: "StakeMap dataset: Solana stake by pool and validator"
++abstract: >-
++  Who stakes with every Solana validator, epoch by epoch since epoch 820
++  (July 2025): stake pools, delegation programs, exchanges and other large
++  holders, matched to a curated registry of on-chain keys. Open data with a
++  public JSON API, growing every epoch.
++authors:
++  - name: CryptoVik
++    website: https://cryptovik.info/
++url: https://stakemap.info/
++repository: https://github.com/stakemap-sol/Solana-Stake-Pools-Research
++license: CC-BY-4.0
++keywords:
++  - solana
++  - staking
++  - stake pools
++  - validators
++  - delegation program
++  - dataset
+-- 
+2.43.0
+
