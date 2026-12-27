@@ -27,6 +27,7 @@
 
 		<!-- Main Dashboard View -->
 		<div id="main-dashboard-view" style="display: flex; flex-direction: column; gap: 20px;">
+			<h1 class="cv-sr-only">The map of Solana stake: who stakes with which validators</h1>
 			<div class="controls-bar">
 			  <div class="controls-left">
 				<div class="epoch-stale" id="epoch-stale-pill">
@@ -147,7 +148,7 @@
 					  <div class="doc-card">
 						<h3><i class="fas fa-database"></i>Use Our Stakes & Pools Data</h3>
 						<p>All historic and current epoch <b>stake</b> and <b>pool aggregation</b> data is public. <b>Live JSON</b> is served from <b>data.stakemap.info</b> and is refreshed continuously throughout the epoch. The data is available under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. When using it, please attribute to <b>StakeMap by CryptoVik</b>.</p>
-						<a href="https://github.com/stakemap-sol/Solana-Stake-Pools-Research/blob/main/DATA_API.md" target="_blank" rel="noopener">JSON API Reference <i class="fas fa-external-link-alt fa-xs"></i></a>
+						<a href="/api/">JSON API Reference</a>
 						<a href="https://github.com/stakemap-sol/Solana-Stake-Pools-Research/tree/main/stakepool-data/mainnet-beta" target="_blank" rel="noopener">Access All Epoch Data <i class="fas fa-external-link-alt fa-xs"></i></a>
 					  </div>
 					  <div class="doc-card">
@@ -168,7 +169,7 @@
 					<div class="pool-header-left">
 						<div class="cv-plot" id="pool-detail-plot"><img id="pool-detail-image" class="pool-detail-image" src="" alt=""></div>
 						<div class="pool-header-info">
-							<h1 id="pool-detail-name" class="pool-detail-name"></h1>
+							<div id="pool-detail-name" class="pool-detail-name" role="heading" aria-level="1"></div>
 							<div id="pool-detail-categories" class="pool-categories-tags"></div>
 						</div>
 					</div>
@@ -356,7 +357,7 @@
 						<div id="cv-vd-avatar" class="cv-vd-avatar"></div>
 						<div class="pool-header-info">
 							<div class="cv-vd-name-line">
-								<h1 id="cv-vd-name" class="pool-detail-name"></h1>
+								<div id="cv-vd-name" class="pool-detail-name" role="heading" aria-level="1"></div>
 								<span id="cv-vd-name-copy"></span>
 								<span id="cv-vd-namepill"></span>
 								<span id="cv-vd-status"></span>

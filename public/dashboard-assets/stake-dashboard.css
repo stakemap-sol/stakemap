@@ -10200,3 +10200,14 @@ body.dark-theme-body #stake-pool-dashboard .cv-find-panel {
         transition: none;
     }
 }
+
+/* The heading of the main page: for search engines and screen readers. */
+#stake-pool-dashboard .cv-sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
