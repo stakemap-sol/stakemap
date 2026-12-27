@@ -174,17 +174,15 @@
 	  .total-stake-item .stake-info{ align-items:center; }
 	
 	  /* ⬇️ КЛЮЧ: великі блоки всередині картки мають розтягуватися на всю ширину */
-	  .sp-summary-card .summary-chart-wrapper,
 	  .sp-summary-card .interactive-chart-container,
-	  .sp-summary-card .total-stake-grid{
+	  .sp-summary-card .total-stake-grid {
 		align-self: stretch;        /* скасувати cross-axis centering для цих елементів */
 		width: 100%;
 	  }
 	  /* Center the big card & its inner blocks on mobile */
 		.total-stake-card,
-		.sp-summary-card .summary-chart-wrapper,
 		.sp-summary-card .interactive-chart-container,
-		.sp-summary-card .total-stake-grid{
+		.sp-summary-card .total-stake-grid {
 		  margin-left: auto;
 		  margin-right: auto;
 		  max-width: 460px; /* можеш підкрутити 420—520 за смаком */
@@ -602,8 +600,8 @@
     
     .dark-theme .selected-epoch-badge { color:#0d0d0d; }
 
-    .summary-chart-wrapper { grid-column: 1 / -1; margin-top: 15px; }
-    .summary-chart-wrapper .interactive-chart-container { padding: 20px 0; min-height: 160px; }
+    
+    
 
     /* --- Eligibility text tab --- */
     .eligibility-placeholder-content { padding: 10px 15px; }
@@ -693,7 +691,6 @@
 
 /* щоб "0.1 SOL" не ламалось на 2 рядки */
 .nowrap{ white-space:nowrap; }
-
 
 /* --- VALIDATORS LIST STYLES --- */
 .validators-notice-banner {
@@ -811,50 +808,6 @@
 }
 
 /* Stats summary */
-#stake-pool-dashboard #validators-stats-summary {
-    display: grid;
-    gap: 12px;
-    margin-bottom: 20px;
-    grid-template-columns: 1fr; /* Default for mobile */
-}
-
-@media (min-width: 992px) {
-    #stake-pool-dashboard #validators-stats-summary {
-        grid-template-columns: repeat(4, 1fr); /* 4 columns for desktop */
-    }
-}
-
-@media (min-width: 768px) and (max-width: 991px) {
-    #stake-pool-dashboard #validators-stats-summary {
-        grid-template-columns: repeat(2, 1fr); /* 2 columns for tablet */
-    }
-}
-.validators-stat-card {
-    background: var(--card-bg);
-    border: 1px solid var(--border-color);
-    border-radius: 12px;
-    padding: 14px 18px;
-    display: flex;
-    align-items: center;
-    gap: 12px;
-}
-.validators-stat-card i {
-    font-size: 24px;
-    color: var(--header-color);
-}
-.validators-stat-card .stat-info {
-    flex: 1;
-}
-.validators-stat-card .stat-value {
-    font-size: 20px;
-    font-weight: 700;
-    color: var(--text-color);
-}
-.validators-stat-card .stat-label {
-    font-size: 12px;
-    color: var(--secondary-text-color);
-    margin-top: 2px;
-}
 
 /* Validator items */
 .validators-list-container {
@@ -1117,7 +1070,6 @@ body.dark-theme-body .pool-tooltip-epoch {
     color: #bbbbbb;
 }
 
-
 .pool-tooltip-stats-container {
     display: flex;
     flex-direction: column;
@@ -1255,9 +1207,7 @@ body.dark-theme-body .pool-tooltip-stat .label {
 }
 
 @media (max-width: 480px) {
-    .validators-stats-summary {
-        grid-template-columns: 1fr;
-    }
+    
     .validator-rank {
         min-width: 24px;
         font-size: 12px;
@@ -1369,9 +1319,6 @@ body.dark-theme-body .pool-tooltip-stat .label {
     }
 }
 
-
-
-
 /* Мінімальна висота, щоб уникнути "стрибків" */
 .validator-item {
     min-height: 85px;
@@ -1436,7 +1383,6 @@ body.dark-theme-body .pool-tooltip-stat .label {
     border-color: var(--border-color); /* Prevents hover effect */
     transform: none;
 }
-
 
 /* --- Docs Page Layout Enhancements --- */
 .support-banner {
@@ -2048,147 +1994,13 @@ body:not(.dark-theme) .pool-epoch-loader {
 	margin: 32px 0;
 }
 
-.pool-charts-grid {
-	display: grid;
-	grid-template-columns: repeat(2, minmax(0, 1fr));
-	gap: 20px;
-}
-
-.pool-chart-block {
-	padding: 20px;
-	min-height: auto;
-}
-
-.pool-chart-block h3 {
-	margin-bottom: 12px;
-	font-size: 16px;
-	color: var(--text-color);
-	display: flex;
-	align-items: center;
-	gap: 8px;
-}
-
-.pool-chart-block h3 i {
-	color: var(--header-color);
-}
-
-.pool-chart-block h3 small {
-	font-size: 12px;
-	display: inline;
-}
-
 /* Pool sparkline containers - ТОЧНО як interactive-chart-container на головній */
-.pool-chart-block .pool-sparkline {
-	position: relative;
-	background-color: var(--chart-bg-color);
-	border-radius: 12px;
-	padding: 12px 0;
-	min-height: 100px;
-	width: 100%;
-}
-
-.pool-chart-block .pool-sparkline svg {
-	width: 100%;
-	height: 90px;
-	overflow: visible;
-}
-
-.pool-chart-block .pool-sparkline .chart-range-labels {
-	display: flex;
-	justify-content: space-between;
-	font-size: 12px;
-	color: var(--secondary-text-color);
-	margin-top: 4px;
-	padding: 0 12px;
-}
-
-.pool-chart-block .pool-sparkline .chart-range-labels .value {
-	font-weight: 600;
-	color: var(--text-color);
-}
 
 /* Tracker елементи для pool sparklines */
-.pool-chart-block .pool-sparkline .tracker-line-svg {
-	stroke: var(--secondary-text-color);
-	stroke-width: 1;
-}
-
-.pool-chart-block .pool-sparkline .tracker-dot-svg {
-	stroke: var(--card-bg);
-	stroke-width: 2;
-	fill: var(--sparkline-color);
-}
-
-.pool-chart-block .pool-sparkline .chart-tooltip {
-	position: absolute;
-	background-color: var(--card-bg);
-	color: var(--text-color);
-	border: 1px solid var(--border-color);
-	border-radius: 8px;
-	padding: 6px 10px;
-	font-size: 12px;
-	white-space: nowrap;
-	pointer-events: none;
-	transition: opacity 0.15s, top 0.1s, left 0.1s;
-	box-shadow: var(--shadow);
-	z-index: 10;
-	transform: translate(-50%, -100%);
-}
 
 /* Бейдж для pool sparklines */
-.pool-chart-block .pool-sparkline .selected-epoch-badge {
-	position: absolute;
-	background: #f5c518;
-	color: #1a1a1a;
-	border-radius: 10px;
-	padding: 4px 8px 5px;
-	line-height: 1.05;
-	box-shadow: var(--shadow);
-	white-space: nowrap;
-	pointer-events: none;
-	opacity: 0.98;
-	text-align: center;
-	font-weight: 700;
-	min-width: 88px;
-	z-index: 5;
-	/* Обмежуємо позицію щоб не виходив за межі */
-	max-width: calc(100% - 20px);
-}
-
-.pool-chart-block .pool-sparkline .selected-epoch-badge .ep {
-	font-size: 11px;
-	font-weight: 800;
-	display: block;
-}
-
-.pool-chart-block .pool-sparkline .selected-epoch-badge .sub {
-	font-size: 10px;
-	font-weight: 600;
-	opacity: .7;
-	display: block;
-}
-
-.dark-theme .pool-chart-block .pool-sparkline .selected-epoch-badge {
-	color: #0d0d0d;
-}
 
 /* Chart.js canvas styles */
-.pool-chart-block canvas {
-	height: 220px !important;
-	max-height: 220px !important;
-	width: 100% !important;
-}
-
-.chart-placeholder {
-	display: flex;
-	align-items: center;
-	justify-content: center;
-	min-height: 200px;
-	background: var(--bg-color);
-	border-radius: 8px;
-	color: var(--secondary-text-color);
-	font-style: italic;
-}
 
 .chart-no-data {
 	display: flex;
@@ -2203,232 +2015,24 @@ body:not(.dark-theme) .pool-epoch-loader {
 }
 
 /* Epoch Dynamics - об'єднаний графік */
-.epoch-dynamics-block .epoch-dynamics-legend {
-	display: flex;
-	justify-content: center;
-	gap: 24px;
-	margin-bottom: 12px;
-	font-size: 12px;
-	color: var(--secondary-text-color);
-}
-
-.epoch-dynamics-block .legend-item {
-	display: flex;
-	align-items: center;
-	gap: 6px;
-}
-
-.epoch-dynamics-block .legend-dot {
-	width: 10px;
-	height: 10px;
-	border-radius: 50%;
-}
-
-.epoch-dynamics-block .legend-item.activating .legend-dot {
-	background-color: #14F195;
-}
-
-.epoch-dynamics-block .legend-item.deactivating .legend-dot {
-	background-color: #FF6B6B;
-}
 
 /* Scale toggle button */
-.epoch-dynamics-block .epoch-dynamics-scale-toggle {
-	display: flex;
-	align-items: center;
-	gap: 4px;
-	padding: 4px 10px;
-	border: 1px solid var(--border-color);
-	border-radius: 6px;
-	background: var(--bg-color);
-	color: var(--secondary-text-color);
-	font-size: 11px;
-	cursor: pointer;
-	transition: all 0.2s ease;
-}
-
-.epoch-dynamics-block .epoch-dynamics-scale-toggle:hover {
-	border-color: var(--header-color);
-	color: var(--header-color);
-}
-
-.epoch-dynamics-block .epoch-dynamics-scale-toggle.active {
-	background: var(--header-color);
-	border-color: var(--header-color);
-	color: white;
-}
-
-.epoch-dynamics-block .epoch-dynamics-scale-toggle i {
-	font-size: 10px;
-}
 
 /* Wrapper для toggle + info icon */
-.epoch-dynamics-block .epoch-dynamics-scale-wrapper {
-	margin-left: auto;
-	display: flex;
-	align-items: center;
-	gap: 6px;
-}
 
 /* Info icon з кастомним tooltip */
-.epoch-dynamics-block .scale-info-icon {
-	color: var(--secondary-text-color);
-	font-size: 12px;
-	cursor: help;
-	opacity: 0.6;
-	transition: opacity 0.2s;
-	position: relative;
-}
-
-.epoch-dynamics-block .scale-info-icon:hover {
-	opacity: 1;
-	color: var(--header-color);
-}
 
 /* Кастомний tooltip */
-.epoch-dynamics-block .scale-info-icon::after {
-	content: 'Unified: same scale for accurate comparison.\A Separate: independent scales to show detail.';
-	position: absolute;
-	bottom: 100%;
-	right: 0;
-	transform: translateY(-8px);
-	background: var(--card-bg);
-	color: var(--text-color);
-	border: 1px solid var(--border-color);
-	border-radius: 8px;
-	padding: 8px 12px;
-	font-size: 11px;
-	font-weight: 400;
-	line-height: 1.5;
-	white-space: pre-line;
-	width: 220px;
-	box-shadow: var(--shadow);
-	opacity: 0;
-	visibility: hidden;
-	transition: opacity 0.15s, visibility 0.15s;
-	z-index: 100;
-	pointer-events: none;
-}
-
-.epoch-dynamics-block .scale-info-icon:hover::after {
-	opacity: 1;
-	visibility: visible;
-}
 
 /* Mobile - tooltip по кліку */
-@media (max-width: 768px) {
-	.epoch-dynamics-block .scale-info-icon.active::after {
-		opacity: 1;
-		visibility: visible;
-	}
-}
-
-.epoch-dynamics-block .pool-sparkline {
-	min-height: 140px;
-}
-
-.epoch-dynamics-block .pool-sparkline svg {
-	height: 140px;
-}
-
-.epoch-dynamics-block .epoch-center-line {
-	stroke: var(--border-color);
-	stroke-width: 1;
-	stroke-dasharray: 4, 4;
-	opacity: 0.5;
-}
 
 /* Tooltip для Epoch Dynamics */
-.epoch-dynamics-block .epoch-dynamics-tooltip {
-	min-width: 160px;
-	text-align: left;
-}
-
-.epoch-dynamics-block .epoch-dynamics-tooltip .epoch {
-	margin-bottom: 6px;
-	padding-bottom: 6px;
-	border-bottom: 1px solid var(--border-color);
-}
-
-.epoch-dynamics-block .epoch-dynamics-tooltip .dot {
-	display: inline-block;
-	width: 8px;
-	height: 8px;
-	border-radius: 50%;
-	margin-right: 6px;
-}
-
-.epoch-dynamics-block .epoch-dynamics-tooltip .activating-line,
-.epoch-dynamics-block .epoch-dynamics-tooltip .deactivating-line {
-	font-size: 11px;
-	margin-top: 4px;
-}
 
 /* Приховуємо placeholder коли є графік */
-.epoch-dynamics-block .chart-placeholder {
-	display: none;
-}
-
-.epoch-dynamics-block.no-data .epoch-dynamics-legend,
-.epoch-dynamics-block.no-data .pool-sparkline {
-	display: none;
-}
-
-.epoch-dynamics-block.no-data .chart-placeholder {
-	display: flex;
-}
 
 /* Stake Distribution - SVG donut */
-.stake-distribution-block h3 {
-	display: flex;
-	align-items: baseline;
-	flex-wrap: wrap;
-	gap: 8px;
-}
-
-.stake-distribution-block .stake-distribution-subtitle {
-	font-size: 11px;
-	color: var(--secondary-text-color);
-	font-weight: 400;
-	margin-left: auto;
-}
-
-.stake-distribution-block .stake-distribution-content {
-	display: flex;
-	align-items: stretch;
-	gap: 16px;
-	margin-top: 12px;
-	min-height: 180px;
-}
-
-.stake-distribution-block .stake-distribution-chart-wrapper {
-	position: relative;
-	flex-shrink: 0;
-	width: 180px;
-	height: 180px;
-}
-
-.stake-distribution-block .stake-distribution-donut {
-	width: 100%;
-	height: 100%;
-	position: relative;
-}
-
-.stake-distribution-block .stake-distribution-donut svg {
-	width: 100%;
-	height: 100%;
-}
 
 /* Анімація появи діаграми */
-.stake-distribution-block .stake-distribution-donut svg.donut-animate .donut-segment {
-	animation: donutSegmentIn 0.4s ease-out forwards;
-	opacity: 0;
-}
-
-.stake-distribution-block .donut-svg.donut-animate .donut-segment {
-	animation: donutSegmentIn 0.4s ease-out forwards;
-	opacity: 0;
-}
 
 @keyframes donutSegmentIn {
 	from {
@@ -2442,219 +2046,23 @@ body:not(.dark-theme) .pool-epoch-loader {
 }
 
 /* Сегменти діаграми (path) - плавні transitions */
-.stake-distribution-block .donut-segment {
-	transition: opacity 0.35s ease, filter 0.2s ease;
-}
 
 /* Hover ефект - сегмент світлішає */
-.stake-distribution-block .donut-segment:hover {
-	filter: brightness(1.25) saturate(1.1);
-}
 
 /* No data container - на весь блок */
-.stake-distribution-block .chart-no-data-container {
-	display: flex;
-	flex-direction: column;
-	align-items: center;
-	justify-content: center;
-	width: 100%;
-	height: 100%;
-	min-height: 150px;
-	color: var(--secondary-text-color);
-	text-align: center;
-	gap: 12px;
-}
-
-.stake-distribution-block .chart-no-data-icon {
-	font-size: 32px;
-	opacity: 0.4;
-}
-
-.stake-distribution-block .chart-no-data-text {
-	font-size: 13px;
-	opacity: 0.7;
-}
 
 /* Логотип в центрі - впритул до діаграми */
-.stake-distribution-block .stake-distribution-center {
-	position: absolute;
-	top: 50%;
-	left: 50%;
-	transform: translate(-50%, -50%);
-	border-radius: 50%;
-	display: flex;
-	align-items: center;
-	justify-content: center;
-	overflow: hidden;
-	/* Фон адаптується до теми */
-	background: var(--logo-bg, #2a2d36);
-	border: 2px solid var(--logo-border);
-}
-
-.stake-distribution-block .stake-distribution-center img {
-	/* Unified pool-icon style: image fills the wrapper (which is sized
-	   to the donut inner diameter), with 12% padding for breathing room
-	   around the logo. The wrapper itself sits flush against the donut
-	   inner edge so the wrapper border continues seamlessly from the
-	   donut ring. */
-	width: 100%;
-	height: 100%;
-	object-fit: contain;
-	padding: 12%;
-	box-sizing: border-box;
-	pointer-events: none;
-	user-select: none;
-}
 
 /* SVG fallback in donut center for pools without image (e.g. OTHER aggregate).
    Matches the new full-fill plus 12% padding pattern of the img above. */
-.stake-distribution-block .stake-distribution-center .donut-svg-fallback {
-	width: 100%;
-	height: 100%;
-	display: flex;
-	align-items: center;
-	justify-content: center;
-	padding: 12%;
-	box-sizing: border-box;
-	color: var(--secondary-text-color);
-	pointer-events: none;
-}
-
-.stake-distribution-block .stake-distribution-center .donut-svg-fallback svg {
-	width: 100%;
-	height: 100%;
-}
 
 /* Легенда - один стовпчик з scroll */
-.stake-distribution-block .stake-distribution-legend {
-	flex: 1;
-	display: flex;
-	flex-direction: column;
-	gap: 2px;
-	font-size: 11px;
-	max-height: 220px;
-	min-width: 0;
-	overflow-y: auto;
-	padding-right: 4px;
-	align-self: stretch;
-}
 
 /* Custom scrollbar */
-.stake-distribution-block .stake-distribution-legend::-webkit-scrollbar {
-	width: 4px;
-}
-
-.stake-distribution-block .stake-distribution-legend::-webkit-scrollbar-track {
-	background: transparent;
-}
-
-.stake-distribution-block .stake-distribution-legend::-webkit-scrollbar-thumb {
-	background: var(--border-color);
-	border-radius: 2px;
-}
-
-.stake-distribution-block .stake-distribution-legend::-webkit-scrollbar-thumb:hover {
-	background: var(--secondary-text-color);
-}
 
 /* Кнопка Reset */
-.stake-distribution-block .legend-reset {
-	display: flex;
-	align-items: center;
-	gap: 6px;
-	padding: 4px 8px;
-	margin-bottom: 6px;
-	font-size: 10px;
-	color: var(--accent-color);
-	background: var(--bg-color);
-	border-radius: 4px;
-	cursor: pointer;
-	transition: background-color 0.15s;
-}
-
-.stake-distribution-block .legend-reset:hover {
-	background: var(--border-color);
-}
-
-.stake-distribution-block .legend-reset i {
-	font-size: 9px;
-}
-
-.stake-distribution-block .legend-item {
-	display: flex;
-	align-items: center;
-	gap: 6px;
-	cursor: pointer;
-	padding: 3px 4px;
-	border-radius: 4px;
-	transition: background-color 0.15s, opacity 0.15s;
-}
-
-.stake-distribution-block .legend-item:hover {
-	background-color: var(--bg-color);
-}
-
-.stake-distribution-block .legend-item.hidden {
-	opacity: 0.4;
-}
-
-.stake-distribution-block .legend-item.disabled {
-	opacity: 0.5;
-}
-
-.stake-distribution-block .legend-item.disabled .legend-name {
-	text-decoration: line-through;
-}
-
-.stake-distribution-block .legend-item .legend-color {
-	width: 10px;
-	height: 10px;
-	border-radius: 50%;
-	flex-shrink: 0;
-}
-
-.stake-distribution-block .legend-item .legend-name {
-	flex: 1;
-	min-width: 0;
-	max-width: 180px;
-	white-space: nowrap;
-	overflow: hidden;
-	text-overflow: ellipsis;
-	color: var(--text-color);
-}
-
-.stake-distribution-block .legend-item .legend-value {
-	color: var(--secondary-text-color);
-	font-size: 10px;
-	white-space: nowrap;
-	flex-shrink: 0;
-}
 
 /* Tooltip для Stake Distribution */
-.stake-distribution-block .distribution-tooltip {
-	position: absolute;
-	background-color: var(--card-bg);
-	color: var(--text-color);
-	border: 1px solid var(--border-color);
-	border-radius: 8px;
-	padding: 8px 12px;
-	font-size: 12px;
-	white-space: nowrap;
-	pointer-events: none;
-	opacity: 0;
-	transition: opacity 0.15s;
-	box-shadow: var(--shadow);
-	z-index: 100;
-}
-
-.stake-distribution-block .distribution-tooltip .tooltip-name {
-	font-weight: 600;
-	margin-bottom: 4px;
-}
-
-.stake-distribution-block .distribution-tooltip .tooltip-value {
-	color: var(--secondary-text-color);
-}
 
 /* Pool Validators Section - стилі як на головній сторінці */
 .pool-validators-section {
@@ -3375,58 +2783,30 @@ body:not(.dark-theme) .pool-epoch-loader {
 		font-size: 10px !important;
 	}
 	
-	.pool-charts-grid {
-		grid-template-columns: minmax(0, 1fr);
-	}
+	
 	
 	/* Графіки на мобільних - з бічним padding */
-	.pool-chart-block {
-		padding: 15px;
-	}
 	
-	.pool-chart-block h3 {
-		margin-bottom: 10px;
-	}
+	
+	
 	
 	/* Назва пула - скорочена на мобільних */
-	.pool-chart-block h3 small {
-		display: inline;
-		font-size: 11px;
-	}
 	
-	.pool-chart-block canvas {
-		height: 180px !important;
-		max-height: 180px !important;
-		min-width: 0 !important;
-		width: 100% !important;
-	}
 	
-	.pool-chart-block .pool-sparkline {
-		padding: 10px 0;
-	}
 	
-	.pool-chart-block .pool-sparkline svg {
-		width: 100%;
-		height: 80px;
-	}
 	
-	.pool-chart-block .pool-sparkline .chart-range-labels {
-		font-size: 11px;
-	}
+	
+	
+	
+	
+	
 	
 	/* Epoch Dynamics на мобільних */
-	.epoch-dynamics-block .pool-sparkline {
-		min-height: 120px;
-	}
 	
-	.epoch-dynamics-block .pool-sparkline svg {
-		height: 120px;
-	}
 	
-	.epoch-dynamics-block .epoch-dynamics-legend {
-		gap: 16px;
-		font-size: 11px;
-	}
+	
+	
+	
 	
 	/* Bug 2 fix: pool-header-right full width on mobile so Learn More is centered */
 	#stake-pool-dashboard .pool-header-right {
@@ -3458,46 +2838,21 @@ body:not(.dark-theme) .pool-epoch-loader {
 	}
 	
 	/* Stake Distribution на мобільних - після Epoch Dynamics */
-	.stake-distribution-block {
-		order: 4;
-	}
 	
-	.stake-distribution-block .stake-distribution-subtitle {
-		margin-left: 0;
-		display: block;
-		margin-top: 4px;
-	}
 	
-	.stake-distribution-block .stake-distribution-content {
-		flex-direction: column;
-		gap: 16px;
-	}
 	
-	.stake-distribution-block .stake-distribution-chart-wrapper {
-		width: 160px;
-		height: 160px;
-		margin: 0 auto;
-	}
+	
+	
+	
+	
 	
 	/* На планшеті - 1 стовпчик */
-	.stake-distribution-block .stake-distribution-legend {
-		display: flex;
-		flex-direction: column;
-		gap: 2px;
-		max-height: 220px;
-		font-size: 11px;
-		overflow-y: auto;
-		width: 100%;
-	}
 	
-	.stake-distribution-block .legend-item .legend-name {
-		max-width: none;
-	}
+	
+	
 	
 	/* Бейдж не виходить за межі на мобільних */
-	.pool-chart-block .pool-sparkline .selected-epoch-badge {
-		min-width: 75px;
-	}
+	
 	
 	.validators-controls {
 		flex-direction: column;
@@ -3511,51 +2866,6 @@ body:not(.dark-theme) .pool-epoch-loader {
 	.validators-sort-buttons {
 		overflow-x: auto;
 		justify-content: flex-start;
-	}
-}
-
-@media (max-width: 480px) {
-	.pool-charts-grid {
-		gap: 15px;
-	}
-	
-	.pool-chart-block {
-		padding: 12px;
-	}
-	
-	.pool-chart-block h3 {
-		font-size: 14px;
-		margin-bottom: 8px;
-	}
-	
-	.pool-chart-block h3 small {
-		font-size: 10px;
-	}
-	
-	.pool-chart-block canvas {
-		height: 160px !important;
-		max-height: 160px !important;
-	}
-	
-	.pool-chart-block .pool-sparkline {
-		padding: 8px 0;
-	}
-	
-	.pool-chart-block .pool-sparkline svg {
-		height: 70px;
-	}
-	
-	.pool-chart-block .pool-sparkline .selected-epoch-badge {
-		min-width: 70px;
-		padding: 3px 6px 4px;
-	}
-	
-	.pool-chart-block .pool-sparkline .selected-epoch-badge .ep {
-		font-size: 10px;
-	}
-	
-	.pool-chart-block .pool-sparkline .selected-epoch-badge .sub {
-		font-size: 9px;
 	}
 }
 
@@ -3601,19 +2911,10 @@ body:not(.dark-theme) .pool-epoch-loader {
 	}
 	
 	/* Stake Distribution на дуже малих екранах */
-	.stake-distribution-block .stake-distribution-chart-wrapper {
-		width: 180px;
-		height: 180px;
-		min-width: 180px;
-	}
+	
 	
 	/* На мобільному - 1 стовпчик */
-	.stake-distribution-block .stake-distribution-legend {
-		display: flex;
-		flex-direction: column;
-		font-size: 10px;
-		max-height: 200px;
-	}
+	
 }
 /* Pool epoch selector styles */
 #stake-pool-dashboard .pool-header-right {
@@ -4117,9 +3418,6 @@ body:not(.dark-theme-body) #stake-pool-dashboard .cv-client-mark.inv-light img {
 
 /* Pool page charts: blocks may shrink below their content (the grid tracks
    are minmax(0, 1fr)), so nothing pushes the page wider than a phone. */
-#stake-pool-dashboard .pool-chart-block {
-    min-width: 0;
-}
 
 /* Tooltip box for the chips (appended to body, outside the dashboard scope). */
 .pool-tooltip.cv-tip {
@@ -4600,33 +3898,10 @@ body.dark-theme-body #stake-pool-dashboard .cv-vd-asof { border-color: #5c4a10; 
     color: var(--secondary-text-color); font-family: inherit; font-size: 10px; line-height: 1.5; cursor: pointer;
 }
 #stake-pool-dashboard .cv-chart-ep:hover { border-color: var(--header-color); color: var(--header-color); }
-#stake-pool-dashboard .cv-vd-aux-block h3 .cv-vd-toggle { margin-left: auto; }
+
 #stake-pool-dashboard .cv-vd-toggle-sm button { padding: 3px 9px; font-size: 11px; font-weight: 500; }
 /* Donut */
-#stake-pool-dashboard .cv-vd-donut { display: flex; align-items: center; gap: 20px; flex-wrap: wrap; }
-#stake-pool-dashboard .cv-vd-donut .chart-no-data { flex: 1 1 100%; }
-#stake-pool-dashboard .cv-donut-wrap { position: relative; flex: 0 0 180px; width: 180px; height: 180px; margin: 0 auto; }
-#stake-pool-dashboard .cv-donut-svg { display: block; width: 180px; height: 180px; overflow: visible; }
-#stake-pool-dashboard .cv-donut-seg { cursor: pointer; transition: stroke-width 0.15s ease, opacity 0.15s ease; }
-#stake-pool-dashboard .cv-donut-svg:hover .cv-donut-seg { opacity: 0.5; }
-#stake-pool-dashboard .cv-donut-svg .cv-donut-seg:hover { opacity: 1; stroke-width: 27; }
-#stake-pool-dashboard .cv-donut-center { position: absolute; left: 50%; top: 50%; width: 76px; height: 76px; transform: translate(-50%, -50%); pointer-events: none; }
-#stake-pool-dashboard .cv-donut-center .validator-image {
-    display: block; width: 76px; height: 76px; box-sizing: border-box; border-radius: 50%; object-fit: cover;
-    border: 2px solid var(--border-color); background: var(--logo-bg);
-}
-#stake-pool-dashboard .cv-donut-center .validator-image.fallback {
-    display: flex; align-items: center; justify-content: center; color: var(--ph-ink); font-size: 26px; font-weight: 700;
-    background: var(--ph-bg);
-}
-#stake-pool-dashboard .cv-donut-legend { flex: 1 1 210px; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-#stake-pool-dashboard .cv-donut-row { display: flex; align-items: center; gap: 8px; padding: 4px 6px; border-radius: 8px; color: var(--text-color); font-size: 13px; text-decoration: none; }
-#stake-pool-dashboard a.cv-donut-row:hover { background: var(--bg-color); color: var(--header-color); }
-#stake-pool-dashboard .cv-donut-dot { flex: 0 0 10px; width: 10px; height: 10px; border-radius: 3px; }
-#stake-pool-dashboard .cv-donut-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#stake-pool-dashboard .cv-donut-share { flex-shrink: 0; font-weight: 600; }
-#stake-pool-dashboard .cv-donut-sol { flex: 0 0 52px; text-align: right; font-size: 12px; color: var(--secondary-text-color); }
-#stake-pool-dashboard .cv-donut-more { padding: 4px 6px; font-size: 12px; color: var(--secondary-text-color); }
+
 /* Pools block: sort bar and table */
 #stake-pool-dashboard .cv-vd-sortbar { margin-top: 14px; }
 #stake-pool-dashboard .cv-vd-flat-grid { margin-top: 16px; }
@@ -4697,7 +3972,7 @@ body.dark-theme-body #stake-pool-dashboard .cv-vd-asof { border-color: #5c4a10; 
     #stake-pool-dashboard .cv-inactive-row { grid-template-columns: 40px minmax(0, 1fr); }
     #stake-pool-dashboard .cv-inactive-meta,
     #stake-pool-dashboard .cv-inactive-stake { grid-column: 2; text-align: left; }
-    #stake-pool-dashboard .cv-donut-legend { flex-basis: 100%; }
+    
 }
 
 /* ---- v2.4.0 round 3 ---- */
@@ -4723,13 +3998,7 @@ body.dark-theme-body #stake-pool-dashboard .cv-vd-asof { border-color: #5c4a10; 
 #stake-pool-dashboard .cv-vd-linkbtn { padding: 0; border: 0; background: none; color: var(--header-color); font: inherit; text-decoration: underline; cursor: pointer; }
 #stake-pool-dashboard .cv-vd-linkbtn:disabled { color: var(--secondary-text-color); text-decoration: none; cursor: default; }
 /* Donut: a slice or a legend row picks a pool for the list below. */
-#stake-pool-dashboard button.cv-donut-row { width: 100%; border: 0; background: none; font-family: inherit; text-align: left; cursor: pointer; }
-#stake-pool-dashboard button.cv-donut-row:hover,
-#stake-pool-dashboard .cv-donut-row.is-selected { background: var(--bg-color); }
-#stake-pool-dashboard .cv-donut-row.is-selected .cv-donut-name { color: var(--header-color); font-weight: 600; }
-#stake-pool-dashboard .cv-donut-svg.has-selection .cv-donut-seg { opacity: 0.35; }
-#stake-pool-dashboard .cv-donut-svg.has-selection .cv-donut-seg.is-selected { opacity: 1; stroke-width: 27; }
-#stake-pool-dashboard .cv-donut-more span { border-bottom: 1px dashed var(--secondary-text-color); cursor: help; }
+
 /* Cards by category: sections stand next to each other, a category with one
    card takes one column instead of a whole row. */
 #stake-pool-dashboard .cv-vd-sources .cv-cat-flow { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; align-items: stretch; margin-top: 16px; }
@@ -4777,8 +4046,7 @@ body.dark-theme-body .pool-tooltip.is-pinned { background-color: rgba(30, 30, 30
     #stake-pool-dashboard .cv-vd-sources .cv-cat-flow .category-section.cv-cat-n3 { grid-column: 1 / -1; }
     #stake-pool-dashboard .cv-vd-sources .cv-cat-flow .category-section.cv-cat-n3 .sp-groups-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
-@media (max-width: 1023px) {
-}
+
 @media (max-width: 720px) {
     #stake-pool-dashboard .cv-vd-sources .cv-cat-flow { grid-template-columns: minmax(0, 1fr); }
     #stake-pool-dashboard .cv-vd-sources .cv-cat-flow .category-section.cv-cat-n2,
@@ -4817,7 +4085,7 @@ body.dark-theme-body .pool-tooltip.is-pinned { background-color: rgba(30, 30, 30
 #stake-pool-dashboard .cv-vd-toggle button.active .cv-vd-count { background: rgba(255, 255, 255, 0.28); }
 #stake-pool-dashboard .cv-vd-kept { font-size: 12px; font-style: italic; color: var(--secondary-text-color); cursor: help; }
 /* Donut legend: pool logos next to the colour dots. */
-#stake-pool-dashboard .cv-donut-row .cv-flow-logo { flex: 0 0 20px; width: 20px; height: 20px; }
+
 /* Validators list: the mark of a validator that is inactive now (past epochs). */
 #stake-pool-dashboard .cv-gone-line { margin: 1px 0 2px; }
 #stake-pool-dashboard .cv-gone-badge {
@@ -4894,7 +4162,6 @@ body.dark-theme-body #stake-pool-dashboard .pool-epoch-stale { border-color: #5c
 /* ---- v2.4.0 round 7 ---- */
 /* Donut: the ring and the legend hang from the top of the block, so the ring
    keeps its place when the legend gets longer or shorter between epochs. */
-#stake-pool-dashboard .cv-vd-donut { align-items: flex-start; }
 
 /* ============================================
    ISOMETRIC POOL SPRITES (v3.0.0)
@@ -4912,8 +4179,7 @@ body.dark-theme-body #stake-pool-dashboard { --iso-side: #93a8ab; }
 /* Wrappers lose the plate. */
 #stake-pool-dashboard .card-header-logo:has(> img[data-logo-iso]),
 #stake-pool-dashboard .cv-st .cv-flow-logo:has(> img[data-logo-iso]),
-#stake-pool-dashboard .pool-validators-stat-card .stat-icon:has(> img[data-logo-iso]),
-#stake-pool-dashboard .stake-distribution-block .stake-distribution-center:has(> img[data-logo-iso]) {
+#stake-pool-dashboard .pool-validators-stat-card .stat-icon:has(> img[data-logo-iso]) {
     background: transparent;
     border-color: transparent;
     border-radius: 0;
@@ -4948,9 +4214,6 @@ body.dark-theme-body #stake-pool-dashboard { --iso-side: #93a8ab; }
 }
 /* A square sprite inside the round hole of the donut: 15% padding keeps
    its corners inside the ring. */
-#stake-pool-dashboard .stake-distribution-block .stake-distribution-center > img[data-logo-iso][src^="/pool-logos/"] {
-    padding: 15%;
-}
 
 /* The flat logo standing in for a sprite. */
 #stake-pool-dashboard .card-header-logo > img[data-logo-iso]:not([src^="/pool-logos/"]),
@@ -4965,11 +4228,6 @@ body.dark-theme-body #stake-pool-dashboard { --iso-side: #93a8ab; }
     padding: 6px !important;
     transform: skewY(-14deg) scaleX(0.88);
     filter: drop-shadow(1px 1px 0 var(--iso-side)) drop-shadow(1px 1px 0 var(--iso-side)) drop-shadow(1px 1px 0 var(--iso-side)) drop-shadow(1px 1px 0 var(--iso-side));
-}
-#stake-pool-dashboard .stake-distribution-block .stake-distribution-center > img[data-logo-iso]:not([src^="/pool-logos/"]) {
-    padding: 18%;
-    transform: skewY(-14deg) scaleX(0.88);
-    filter: drop-shadow(1px 1px 0 var(--iso-side)) drop-shadow(1px 1px 0 var(--iso-side)) drop-shadow(1px 1px 0 var(--iso-side)) drop-shadow(1px 1px 0 var(--iso-side)) drop-shadow(1px 1px 0 var(--iso-side)) drop-shadow(1px 1px 0 var(--iso-side));
 }
 
 /* ============================================
@@ -5028,7 +4286,6 @@ body.dark-theme-body #stake-pool-dashboard .sp-tab-link.active,
 body.dark-theme-body #stake-pool-dashboard .sort-btn.active,
 body.dark-theme-body #stake-pool-dashboard .validators-sort-btn.active,
 body.dark-theme-body #stake-pool-dashboard .validators-load-more-btn,
-body.dark-theme-body #stake-pool-dashboard .epoch-dynamics-scale-toggle.active,
 body.dark-theme-body #stake-pool-dashboard .pool-validators-sort-btn.active,
 body.dark-theme-body #stake-pool-dashboard .cv-vd-toggle button.active {
     color: #062a27;
@@ -5474,23 +4731,6 @@ body.dark-theme-body .cv-ep-past {
 /* Validator page, the chart with the Accounts / Rank switch on narrow
    screens: the validator's name always sits on its own line under the
    title, so the header keeps one shape in both modes. */
-@media (max-width: 600px) {
-    #stake-pool-dashboard .cv-vd-aux-block h3 #cv-vd-aux-title {
-        display: flex;
-        flex-direction: column;
-        flex: 1 1 0;
-        min-width: 0;
-    }
-    #stake-pool-dashboard .cv-vd-aux-block h3 .cv-vd-toggle {
-        flex-shrink: 0;
-    }
-    #stake-pool-dashboard .cv-vd-aux-block h3 #cv-vd-aux-title .cv-vd-of {
-        margin-left: 0;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-    }
-}
 
 /* Validator page, Stakers on narrow screens: three separate groups - which
    stakers (left), how to show them (right, two icons), and the sorting on
@@ -5563,32 +4803,26 @@ body.dark-theme-body .cv-ep-past {
 /* The cards under the validators search (the Validators tab and a pool
    page) on phones: two in a row with short numbers, like the main cards. */
 @media (max-width: 560px) {
-    #stake-pool-dashboard #validators-stats-summary,
     #stake-pool-dashboard .pool-validators-stats-summary {
         grid-template-columns: repeat(2, minmax(0, 1fr));
         gap: 8px;
     }
-    #stake-pool-dashboard .validators-stat-card,
     #stake-pool-dashboard .pool-validators-stat-card {
         min-width: 0;
         padding: 10px;
         gap: 8px;
     }
-    #stake-pool-dashboard .validators-stat-card > img.cv-ico,
     #stake-pool-dashboard .pool-validators-stat-card .stat-icon.stat-icon-plain img.cv-ico {
         width: 28px;
         height: 28px;
     }
-    #stake-pool-dashboard .validators-stat-card .stat-info,
     #stake-pool-dashboard .pool-validators-stat-card .stat-info {
         min-width: 0;
     }
-    #stake-pool-dashboard .validators-stat-card .stat-value,
     #stake-pool-dashboard .pool-validators-stat-card .stat-value {
         font-size: 17px;
         line-height: 1.15;
     }
-    #stake-pool-dashboard .validators-stat-card .stat-label,
     #stake-pool-dashboard .pool-validators-stat-card .stat-label {
         font-size: 11px;
         line-height: 1.2;
@@ -5604,7 +4838,6 @@ body.dark-theme-body .cv-ep-past {
    the header already shows the epoch. */
 @media (max-width: 560px) {
     #stake-pool-dashboard .total-stake-item .epoch-inline-note,
-    #stake-pool-dashboard .validators-stat-card .epoch-inline-note,
     #stake-pool-dashboard .pool-validators-stat-card .epoch-inline-note {
         display: none;
     }
@@ -5672,10 +4905,7 @@ body.dark-theme-body .cv-ep-past {
     width: 44px;
     height: 44px;
 }
-#stake-pool-dashboard .validators-stat-card > img.cv-ico {
-    width: 36px;
-    height: 36px;
-}
+
 #stake-pool-dashboard .pool-validators-stat-card .stat-icon.stat-icon-plain {
     width: auto;
     height: auto;
@@ -5694,7 +4924,6 @@ body.dark-theme-body .cv-ep-past {
 }
 @media (max-width: 560px) {
     /* A number never breaks inside a compact card. */
-    #stake-pool-dashboard .validators-stat-card .stat-value,
     #stake-pool-dashboard .pool-validators-stat-card .stat-value {
         white-space: nowrap;
     }
@@ -5976,51 +5205,10 @@ body.dark-theme-body #stake-pool-dashboard .cv-plot:has(> img[data-logo-iso][src
    and keep one shape: a title row (the right chart's title is its switch),
    the chart, two labels at the edges.
    ============================================ */
-#stake-pool-dashboard .cv-net-charts {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    gap: 16px;
-    align-items: stretch;
-    /* (the card centres its children on phones: the pair takes the full width itself) */
-    align-self: stretch;
-    width: 100%;
-    margin-top: 15px;
-    box-sizing: border-box;
-}
-#stake-pool-dashboard .cv-net-charts.is-single {
-    grid-template-columns: minmax(0, 1fr);
-}
+
 /* The base rule makes this wrapper span the whole grid; inside the pair it
    takes one column. */
-#stake-pool-dashboard .cv-net-charts .summary-chart-wrapper {
-    grid-column: auto;
-    min-width: 0;
-    margin: 0;
-}
-#stake-pool-dashboard .cv-net-charts .summary-chart-wrapper .interactive-chart-container {
-    height: 100%;
-    margin: 0;
-    box-sizing: border-box;
-}
-#stake-pool-dashboard .cv-net-charts .chart-title {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    min-height: 28px;
-}
-#stake-pool-dashboard .cv-net-charts .chart-title .cv-vd-toggle button {
-    white-space: nowrap;
-}
-#stake-pool-dashboard .cv-net-charts .chart-range-labels > span {
-    display: inline-flex;
-    align-items: baseline;
-    gap: 6px;
-    min-width: 0;
-    white-space: nowrap;
-}
-#stake-pool-dashboard .cv-net-charts .chart-range-labels .cv-chart-ep {
-    align-self: center;
-}
+
 /* The validators chart is purple, like the validators chart of a pool page. */
 #stake-pool-dashboard .interactive-chart-container[data-chart-variant="validators"] {
     --sparkline-color: #9945FF;
@@ -6029,27 +5217,6 @@ body.dark-theme-body #stake-pool-dashboard .cv-plot:has(> img[data-logo-iso][src
 }
 #stake-pool-dashboard .interactive-chart-container[data-chart-variant="flow"] .chart-path-line {
     stroke-width: 1.8;
-}
-@media (max-width: 900px) {
-    #stake-pool-dashboard .cv-net-charts {
-        grid-template-columns: minmax(0, 1fr);
-        gap: 10px;
-    }
-}
-@media (max-width: 560px) {
-    /* Each label is two centred lines: what it is (and its epoch pill),
-       then the value. The same in every chart and in both modes. */
-    #stake-pool-dashboard .cv-net-charts .chart-range-labels > span {
-        flex: 1 1 0;
-        flex-wrap: wrap;
-        justify-content: center;
-        row-gap: 2px;
-        text-align: center;
-    }
-    #stake-pool-dashboard .cv-net-charts .chart-range-labels > span > .value {
-        flex-basis: 100%;
-        order: 3;
-    }
 }
 
 /* ============================================
@@ -6656,9 +5823,7 @@ body.dark-theme-body #stake-pool-dashboard .cv-plot:has(> img[data-logo-iso][src
 body.dark-theme-body #stake-pool-dashboard .cv-vd-toggle .cv-vd-chip {
     color: #062a27;
 }
-#stake-pool-dashboard .cv-net-charts .chart-range-labels .cv-side-short {
-    display: none;
-}
+
 @media (max-width: 560px) {
     /* Phones: the first screen holds both charts, the four cards and the
        start of the tabs. Labels under a chart are one small line each. */
@@ -6677,7 +5842,6 @@ body.dark-theme-body #stake-pool-dashboard .cv-vd-toggle .cv-vd-chip {
         padding-right: 0;
         box-sizing: border-box;
     }
-    #stake-pool-dashboard #summary-container .summary-chart-wrapper,
     #stake-pool-dashboard #summary-container .interactive-chart-container,
     #stake-pool-dashboard #summary-container .total-stake-grid {
         max-width: none;
@@ -6686,41 +5850,14 @@ body.dark-theme-body #stake-pool-dashboard .cv-vd-toggle .cv-vd-chip {
         gap: 10px;
         font-size: 16px;
     }
-    #stake-pool-dashboard .cv-net-charts {
-        gap: 8px;
-        margin-top: 6px;
-    }
-    #stake-pool-dashboard .cv-net-charts .summary-chart-wrapper .interactive-chart-container {
-        min-height: 0;
-        padding: 10px 0 9px;
-    }
-    #stake-pool-dashboard .cv-net-charts .chart-title {
-        min-height: 24px;
-        margin-bottom: 4px;
-    }
-    #stake-pool-dashboard .cv-net-charts .chart-range-labels {
-        margin-top: 2px;
-    }
-    #stake-pool-dashboard .cv-net-charts .chart-range-labels > span {
-        flex: 0 1 auto;
-        flex-wrap: nowrap;
-        justify-content: flex-start;
-        gap: 4px;
-        font-size: 11px;
-        text-align: left;
-    }
-    #stake-pool-dashboard .cv-net-charts .chart-range-labels > span > .value {
-        flex-basis: auto;
-        order: 0;
-        font-size: 14px;
-    }
-    #stake-pool-dashboard .cv-net-charts .chart-range-labels .cv-side-short + .value,
-    #stake-pool-dashboard .cv-net-charts .chart-range-labels .cv-side-short {
-        display: inline;
-    }
-    #stake-pool-dashboard .cv-net-charts .chart-range-labels .cv-side-name:has(+ .cv-side-short) {
-        display: none;
-    }
+    
+    
+    
+    
+    
+    
+    
+    
     #stake-pool-dashboard .total-stake-grid {
         gap: 6px;
         margin-top: 2px;
@@ -6916,10 +6053,6 @@ a.cv-sub-crumb {
 }
 #stake-pool-dashboard .cv-reset[hidden] {
     display: none;
-}
-#stake-pool-dashboard .pool-chart-block h3 .cv-reset > i {
-    font-size: 10px;
-    color: inherit;
 }
 
 /* ==========================================================================
@@ -7862,108 +6995,23 @@ body.dark-theme-body #stake-pool-dashboard .validator-stake-stats .stake-stat {
     min-width: 0;
     align-self: stretch;
 }
-#stake-pool-dashboard .stake-distribution-block .stake-distribution-legend {
-    flex: 1 1 auto;
-    gap: 2px;
-    max-height: 232px;
-    padding-right: 0;
-    font-size: 13px;
-    scrollbar-width: none;
-}
-#stake-pool-dashboard .stake-distribution-block .stake-distribution-legend::-webkit-scrollbar {
-    display: none;
-}
-#stake-pool-dashboard .stake-distribution-legend.has-more {
-    -webkit-mask-image: linear-gradient(180deg, #000 calc(100% - 36px), transparent 100%);
-    mask-image: linear-gradient(180deg, #000 calc(100% - 36px), transparent 100%);
-}
-#stake-pool-dashboard .stake-distribution-legend.has-less {
-    -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 36px);
-    mask-image: linear-gradient(180deg, transparent 0, #000 36px);
-}
-#stake-pool-dashboard .stake-distribution-legend.has-more.has-less {
-    -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 36px, #000 calc(100% - 36px), transparent 100%);
-    mask-image: linear-gradient(180deg, transparent 0, #000 36px, #000 calc(100% - 36px), transparent 100%);
-}
-#stake-pool-dashboard .cv-legend-wrap > .stake-distribution-legend.has-more ~ .cv-scroll-next,
-#stake-pool-dashboard .cv-legend-wrap > .stake-distribution-legend.has-less ~ .cv-scroll-prev {
-    display: inline-flex;
-    position: absolute;
-    left: 50%;
-    margin-left: -13px;
-}
+
 #stake-pool-dashboard .cv-legend-wrap > .cv-scroll-next {
     bottom: 0;
 }
 #stake-pool-dashboard .cv-legend-wrap > .cv-scroll-prev {
     top: 0;
 }
-#stake-pool-dashboard .stake-distribution-block .legend-item {
-    gap: 8px;
-    padding: 4px 6px;
-    border-radius: 8px;
-    color: var(--text-color);
-}
-#stake-pool-dashboard .stake-distribution-block .legend-item .legend-color {
-    flex: 0 0 10px;
-    width: 10px;
-    height: 10px;
-    border-radius: 3px;
-}
-#stake-pool-dashboard .stake-distribution-block .legend-item .legend-name {
-    max-width: none;
-}
-#stake-pool-dashboard .stake-distribution-block .legend-avatar {
-    flex: 0 0 20px;
-    width: 20px;
-    height: 20px;
-}
-#stake-pool-dashboard .stake-distribution-block .legend-avatar .validator-image {
-    width: 100%;
-    height: 100%;
-    padding: 0;
-    border-radius: 50%;
-    object-fit: cover;
-}
-#stake-pool-dashboard .stake-distribution-block .legend-avatar .validator-image.fallback {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    background: var(--ph-bg);
-    font-size: 8px;
-    font-weight: 700;
-    color: var(--ph-ink);
-}
-#stake-pool-dashboard .stake-distribution-block .legend-avatar.is-icon {
-    font-size: 10px;
-}
-#stake-pool-dashboard .stake-distribution-block .legend-share {
-    flex-shrink: 0;
-    font-weight: 600;
-}
-#stake-pool-dashboard .stake-distribution-block .legend-sol {
-    flex: 0 0 52px;
-    font-size: 12px;
-    color: var(--secondary-text-color);
-    text-align: right;
-}
-#stake-pool-dashboard .stake-distribution-block .legend-item.disabled .legend-avatar {
-    filter: grayscale(1);
-}
+
 /* (the title row: the note and Reset keep to the right) */
-#stake-pool-dashboard .stake-distribution-block h3 .cv-reset {
-    align-self: center;
-    margin-left: 0;
-}
+
 @media (max-width: 768px) {
     /* The legend stands under the donut and takes the whole width. */
     #stake-pool-dashboard .cv-legend-wrap {
         flex: 0 0 auto;
         width: 100%;
     }
-    #stake-pool-dashboard .stake-distribution-block h3 .cv-reset {
-        margin-left: auto;
-    }
+    
 }
 /* ==========================================================================
    BUBBLES OF THE STAKERS BLOCK (v3.2.0)
@@ -8716,14 +7764,10 @@ body.dark-theme-body #stake-pool-dashboard {
 #stake-pool-dashboard #validators-list-items-container .validator-image-wrapper > .validator-image.fallback {
     border: 0;
 }
-#stake-pool-dashboard .cv-vd-avatar .validator-image.fallback,
-#stake-pool-dashboard .cv-donut-center .validator-image.fallback {
+#stake-pool-dashboard .cv-vd-avatar .validator-image.fallback {
     border: 2px dashed var(--ph-ring);
 }
 /* (the small circle of a legend row has a rim of its own) */
-#stake-pool-dashboard .stake-distribution-block .legend-avatar .validator-image.fallback {
-    border: 0;
-}
 
 /* Validator page: a key is a chip - the sign of the key (a key for the
    identity, a ballot box for the vote account), its short name and the key
@@ -9253,12 +8297,10 @@ body.dark-theme-body .cv-flow-val.is-down.is-soft {
    Validators tab) keep smaller signs and less air, so every number and label
    stays inside its card. */
 @media (max-width: 359px) {
-    #stake-pool-dashboard .validators-stat-card,
     #stake-pool-dashboard .pool-validators-stat-card {
         padding: 10px 8px;
         gap: 6px;
     }
-    #stake-pool-dashboard .validators-stat-card > img.cv-ico,
     #stake-pool-dashboard .pool-validators-stat-card .stat-icon.stat-icon-plain img.cv-ico {
         width: 28px;
         height: 28px;
@@ -9268,7 +8310,6 @@ body.dark-theme-body .cv-flow-val.is-down.is-soft {
         width: 30px;
         height: 30px;
     }
-    #stake-pool-dashboard .validators-stat-card .stat-label,
     #stake-pool-dashboard .pool-validators-stat-card .stat-label {
         font-size: 10.5px;
     }
@@ -13736,10 +12777,7 @@ body.dark-theme-body #stake-pool-dashboard .cv-map-scroll .cv-map[data-season="a
 }
 /* The page: the programs above the charts; the line and the count of the
    owner as a whole would say the same twice. */
-#stake-pool-dashboard #pool-detail-view.is-owner .pool-chart-block:has(#pool-stake-history-chart),
-#stake-pool-dashboard #pool-detail-view.is-owner .pool-chart-block:has(#pool-validators-history-chart) {
-    display: none;
-}
+
 #stake-pool-dashboard .cv-pw.is-owner .cv-pw-bar a {
     flex: 1 1 0;
     min-width: 12px;

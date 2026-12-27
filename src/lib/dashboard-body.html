@@ -275,61 +275,6 @@
 				<div class="cv-ly-box" id="pool-land"></div>
 			</div>
 
-			<!-- Charts section -->
-			<div class="pool-charts-section" hidden>
-				<div class="pool-charts-grid">
-					<div class="sp-block pool-chart-block">
-						<h3 id="pool-stake-history-title"><i class="fas fa-chart-line"></i> <span>Stake History</span></h3>
-						<div class="interactive-chart-container pool-sparkline" id="pool-stake-history-chart"></div>
-					</div>
-					
-					<div class="sp-block pool-chart-block">
-						<h3 id="pool-validators-history-title"><i class="fas fa-users"></i> <span>Validators Count</span></h3>
-						<div class="interactive-chart-container pool-sparkline" id="pool-validators-history-chart"></div>
-					</div>
-					
-					<div class="sp-block pool-chart-block stake-distribution-block">
-						<h3 id="pool-stake-distribution-title">
-							<i class="fas fa-chart-pie"></i> <span>Stake Distribution</span>
-							<span class="stake-distribution-subtitle" id="stake-distribution-subtitle">Top validators by pool stake</span>
-							<button type="button" class="cv-reset" id="pool-donut-reset" hidden><i class="fas fa-rotate-left" aria-hidden="true"></i>Reset</button>
-						</h3>
-						<div class="stake-distribution-content">
-							<div class="stake-distribution-chart-wrapper">
-								<div class="stake-distribution-donut" id="pool-stake-distribution-chart"></div>
-								<div class="stake-distribution-center" id="stake-distribution-center">
-								</div>
-							</div>
-							<div class="cv-legend-wrap">
-								<div class="stake-distribution-legend" id="stake-distribution-legend" data-cv-scroll="y"></div>
-								<button type="button" class="cv-scroll-arrow cv-scroll-next" tabindex="-1" aria-hidden="true"><i class="fas fa-chevron-down"></i></button>
-								<button type="button" class="cv-scroll-arrow cv-scroll-prev" tabindex="-1" aria-hidden="true"><i class="fas fa-chevron-up"></i></button>
-							</div>
-						</div>
-					</div>
-					
-					<div class="sp-block pool-chart-block epoch-dynamics-block">
-						<h3 id="pool-epoch-dynamics-title"><i class="fas fa-clock"></i> <span>Epoch Dynamics</span></h3>
-						<div class="epoch-dynamics-legend">
-							<span class="legend-item activating"><span class="legend-dot"></span> Activating</span>
-							<span class="legend-item deactivating"><span class="legend-dot"></span> Deactivating</span>
-							<div class="epoch-dynamics-scale-wrapper">
-								<button class="epoch-dynamics-scale-toggle" id="epoch-dynamics-scale-toggle">
-									<i class="fas fa-arrows-alt-v"></i>
-									<span class="toggle-label">Unified</span>
-								</button>
-								<span class="scale-info-icon" id="scale-info-icon">
-									<i class="fas fa-info-circle"></i>
-								</span>
-							</div>
-						</div>
-						<div class="interactive-chart-container pool-sparkline" id="pool-epoch-dynamics-chart"></div>
-						<div class="chart-placeholder" id="pool-epoch-dynamics-placeholder">
-							<p>Epoch dynamics will be shown here when data is available</p>
-						</div>
-					</div>
-				</div>
-			</div>
 			
 			<!-- What the stake is for: the shares of a pool by reason, one can be looked at alone -->
 			<div class="sp-block cv-vd-block" id="pool-why" data-block="shares" style="display:none;">
@@ -450,43 +395,6 @@
 					<h3><i class="fas fa-mountain-sun"></i> <span id="cv-vd-land-title">Stake over time</span><button type="button" class="cv-copy-btn cv-block-link" data-block-link="stake" data-cv-copy="" data-cv-copied="Link copied" data-cv-tip="Copy the link to this block" aria-label="Copy the link to this block"><i class="fas fa-link cv-link-icon" aria-hidden="true"></i><i class="fas fa-check cv-copied-icon" aria-hidden="true"></i></button></h3>
 				</div>
 				<div class="cv-ly-box" id="cv-tl-chart"></div>
-			</div>
-
-			<div class="pool-charts-section" hidden>
-				<div class="pool-charts-grid">
-					<div class="sp-block pool-chart-block">
-						<h3><i class="fas fa-chart-line"></i> <span id="cv-vd-stake-title">Stake History</span></h3>
-						<div class="interactive-chart-container pool-sparkline" id="cv-vd-stake-chart"></div>
-					</div>
-					<div class="sp-block pool-chart-block cv-vd-aux-block">
-						<h3>
-							<i class="fas fa-wallet" id="cv-vd-aux-icon"></i> <span id="cv-vd-aux-title">Stake Accounts</span>
-							<span class="cv-vd-toggle cv-vd-toggle-sm" id="cv-vd-aux-toggle" role="group" aria-label="Chart metric">
-								<button type="button" data-aux="accounts">Accounts</button>
-								<button type="button" data-aux="rank">Rank</button>
-							</span>
-						</h3>
-						<div class="interactive-chart-container pool-sparkline" id="cv-vd-aux-chart"></div>
-					</div>
-					<div class="sp-block pool-chart-block cv-vd-donut-block">
-						<h3><i class="fas fa-chart-pie"></i> <span id="cv-vd-donut-title">Stake Distribution</span><button type="button" class="cv-reset" id="cv-vd-donut-reset" data-cv-pool-clear="1" hidden><i class="fas fa-rotate-left" aria-hidden="true"></i>Reset</button></h3>
-						<div id="cv-vd-donut" class="cv-vd-donut"></div>
-					</div>
-					<div class="sp-block pool-chart-block epoch-dynamics-block">
-						<h3><i class="fas fa-clock"></i> <span id="cv-vd-dyn-title">Epoch Dynamics</span></h3>
-						<div class="epoch-dynamics-legend">
-							<span class="legend-item activating"><span class="legend-dot"></span> Activating</span>
-							<span class="legend-item deactivating"><span class="legend-dot"></span> Deactivating</span>
-							<div class="epoch-dynamics-scale-wrapper">
-								<button type="button" class="epoch-dynamics-scale-toggle" id="cv-vd-scale-toggle" data-cv-tip="Unified: one scale for both directions&#10;Separate: each direction on its own scale">
-									<i class="fas fa-arrows-alt-v"></i>
-									<span class="toggle-label">Unified</span>
-								</button>
-							</div>
-						</div>
-						<div class="interactive-chart-container pool-sparkline" id="cv-vd-dyn-chart"></div>
-					</div>
-				</div>
 			</div>
 
 			<div class="sp-block cv-vd-block cv-vd-sources">

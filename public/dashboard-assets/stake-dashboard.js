@@ -231,9 +231,6 @@ document.addEventListener('DOMContentLoaded', function () {
     // script_info of the snapshot shown on the pool page (same use as above).
     let poolScriptInfo = null;
     
-    // Epoch Dynamics - режим масштабу (unified = однаковий, separate = окремий)
-    let epochDynamicsScaleMode = safeStorage.getItem('epochDynamicsScaleMode') || 'unified';
-    
     // Кеш для зображень
     const imageCache = new Map();
     const brokenImages = new Set();
@@ -3145,26 +3142,9 @@ document.addEventListener('DOMContentLoaded', function () {
     });
     window.addEventListener('resize', debounce(() => { const box = document.getElementById('cv-main-land'); if (mainLand && box && box.offsetParent && box.clientWidth !== mainLand.width) cvMainLand(mainLand.points, mainLand.highlightEpoch); }, 180));
 
-    // ---------- main page: the second chart ----------
     // Per epoch: the number of validators, and the stake activating and
     // deactivating across the network. A light epoch entry carries the
-    // figures in __net; a full snapshot is summed here. The chart is drawn by
-    // renderInteractiveChart, like the chart next to it, so the two behave
-    // as one (drawing, the selected epoch, resizing).
-    const NET2_ID = 'cv-net2-chart';
-    let cvNet2Mode = 'validators';
-    let cvNet2Last = null;
-    // One label under a main chart: its name (a shorter one for phones), the
-    // value, and a pill that opens that epoch.
-    function cvChartSide(label, value, epoch, shortLabel) {
-        return '<span class="cv-side-name">' + label + ':</span>' + (shortLabel ? '<span class="cv-side-short">' + shortLabel + ':</span>' : '') +
-            '<span class="value">' + value + '</span><button type="button" class="cv-chart-ep" data-cv-main-epoch="' +
-            epoch + '" data-cv-tip="Open epoch ' + epoch + '">' + epoch + '</button>';
-    }
-    // Two labels in the order of their epochs: the earlier one on the left, like the line above them.
-    function cvChartInOrder(a, b) {
-        return a[0] <= b[0] ? [a[1], b[1]] : [b[1], a[1]];
-    }
+    // figures in __net; a full snapshot is summed here.
     function cvNetSeries() {
         const out = [];
         (allEpochData || []).forEach((d) => {
@@ -3184,60 +3164,6 @@ document.addEventListener('DOMContentLoaded', function () {
         });
         return out.sort((a, b) => a.epoch - b.epoch);
     }
-    // The chart as an entry of chartsToRedraw. Its title is the switch between
-    // the two measures; the labels under it name the two extremes.
-    function cvNet2Entry() {
-        const st = cvNet2Last;
-        if (!st) return null;
-        const seg = (mode, label) => '<button type="button" data-net2="' + mode + '"' + (cvNet2Mode === mode ? ' class="active"' : '') + '>' + label + '</button>';
-        const title = '<span class="cv-vd-toggle cv-vd-toggle-sm" id="cv-net2-toggle" role="group" aria-label="What this chart shows">' +
-            seg('validators', 'Validators') + seg('flow', 'Stake in motion') + '</span>';
-        const pts = st.points;
-        if (cvNet2Mode === 'flow') {
-            const peakIn = pts.reduce((a, p) => (p.value > a.value ? p : a), pts[0]);
-            const peakOut = pts.reduce((a, p) => (p.down > a.down ? p : a), pts[0]);
-            return { id: NET2_ID, data: pts, title, highlightEpoch: st.highlightEpoch, opts: {
-                variant: 'flow', gradId: 'cv-net2-gradient', butterfly: true,
-                tip: p => '+' + shortSol(p.value) + ' activating, -' + shortSol(p.down) + ' deactivating',
-                labels: () => cvChartInOrder([peakIn.epoch, cvChartSide('Peak in', '+' + shortSol(peakIn.value), peakIn.epoch, 'In')],
-                    [peakOut.epoch, cvChartSide('Peak out', '-' + shortSol(peakOut.down), peakOut.epoch, 'Out')])
-            } };
-        }
-        const whole = v => formatNumber(Math.round(v));
-        const data = pts.map(p => ({ epoch: p.epoch, value: p.validators }));
-        const min = data.reduce((a, p) => (p.value < a.value ? p : a), data[0]);
-        const max = data.reduce((a, p) => (p.value > a.value ? p : a), data[0]);
-        return { id: NET2_ID, data, title, highlightEpoch: st.highlightEpoch, opts: {
-            variant: 'validators', gradId: 'cv-net2-gradient',
-            tip: p => whole(p.value) + ' validators',
-            labels: () => cvChartInOrder([min.epoch, cvChartSide('Min', whole(min.value), min.epoch)], [max.epoch, cvChartSide('Max', whole(max.value), max.epoch)])
-        } };
-    }
-    document.addEventListener('click', (e) => {
-        const t = e.target && e.target.closest ? e.target : null;
-        if (!t) return;
-        const seg = t.closest('#cv-net2-toggle button');
-        if (seg) {
-            cvNet2Mode = seg.getAttribute('data-net2') === 'flow' ? 'flow' : 'validators';
-            const entry = cvNet2Entry();
-            const box = document.getElementById(NET2_ID);
-            if (!entry || !box) return;
-            chartsToRedraw = chartsToRedraw.filter(c => c.id !== NET2_ID);
-            chartsToRedraw.push(entry);
-            renderInteractiveChart(box, entry.data, entry.title, entry.highlightEpoch ?? null, entry.opts);
-            return;
-        }
-        // An epoch pill under a main chart selects that epoch, like the picker in the bar.
-        const pill = t.closest('[data-cv-main-epoch]');
-        if (pill) {
-            const sel = document.getElementById('epoch-select');
-            const epoch = pill.getAttribute('data-cv-main-epoch');
-            if (sel && String(sel.value) !== epoch && Array.from(sel.options).some(o => o.value === epoch)) {
-                sel.value = epoch;
-                sel.dispatchEvent(new Event('change'));
-            }
-        }
-    });
 
     // ============================================
     // POOL DATA AGGREGATION
@@ -3992,7 +3918,7 @@ document.addEventListener('DOMContentLoaded', function () {
         const container = document.getElementById('groups-grid-container');
         if (!container) return;
         poolsLast = { aggregatedData, historicDataByPool, categoryOrderInput, highlightEpoch, isStale, selEpoch };
-        chartsToRedraw = chartsToRedraw.filter(c => c.id === 'summary-chart-container' || c.id === NET2_ID);
+        chartsToRedraw = [];
         poolsViewSync();
 
         // (a pool with less than 0.1 SOL on every validator holds nothing: the
@@ -6442,10 +6368,8 @@ document.addEventListener('DOMContentLoaded', function () {
             });
         }
         const small = ' <small class="cv-vd-of">' + escapeHtml(m.displayName) + '</small>';
-        $('cv-vd-stake-title').innerHTML = 'Stake History' + small;
-        $('cv-vd-dyn-title').innerHTML = 'Epoch Dynamics' + small;
         $('cv-vd-sources-title').innerHTML = 'Stakers' + small;
-        $('cv-vd-donut-title').innerHTML = 'Stake Distribution' + small;
+        $('cv-vd-land-title').innerHTML = 'Stake over time' + small;
         $('cv-vd-changes-title').innerHTML = 'Timeline' + small;
         $('validator-detail-view').classList.toggle('is-inactive', !m.isActive);
     }
@@ -6604,45 +6528,11 @@ document.addEventListener('DOMContentLoaded', function () {
             card('vote-account-age', '', ageHtml, 'Vote Account Age', 'age') +
             card('activating', entry.activating > 0 ? 'activating' : 'none', (entry.activating > 0 ? '+' + cardSol(entry.activating) : '0') + sol, 'Activating', 'activating') +
             card('deactivating', entry.deactivating > 0 ? 'deactivating' : 'none', (entry.deactivating > 0 ? '-' + cardSol(entry.deactivating) : '0') + sol, 'Deactivating', 'deactivating'));
-        // History charts.
         const small = ' <small class="cv-vd-of">' + escapeHtml(shownName) + '</small>';
-        const stakeBox = $('cv-vd-stake-chart');
-        const auxBox = $('cv-vd-aux-chart');
-        const dynBox = $('cv-vd-dyn-chart');
-        const rankMode = cvAuxChart === 'rank';
-        document.querySelectorAll('#cv-vd-aux-toggle button').forEach(b =>
-            b.classList.toggle('active', b.getAttribute('data-aux') === cvAuxChart));
-        $('cv-vd-stake-title').innerHTML = 'Stake History' + small;
-        $('cv-vd-dyn-title').innerHTML = 'Epoch Dynamics' + small;
-        $('cv-vd-donut-title').innerHTML = 'Stake Distribution' + small;
+        $('cv-vd-land-title').innerHTML = 'Stake over time' + small;
         $('cv-vd-changes-title').innerHTML = 'Timeline' + small;
-        $('cv-vd-aux-title').innerHTML = (rankMode ? 'Stake Rank' : 'Stake Accounts') + small;
-        $('cv-vd-aux-icon').className = 'fas ' + (rankMode ? 'fa-ranking-star' : 'fa-wallet');
-        if (m.historyState === 'ok') {
-            const whole = v => formatNumber(Math.round(v));
-            cvRenderEpochChart(stakeBox, m.epochs.map(e => ({ epoch: e.epoch, ts: e.ts, value: lamportsToSol(e.active) })),
-                { height: 110, grid: CV_GRID_LINES, stats: true, highlightEpoch: E, onPick: cvVdSelectEpoch });
-            cvRenderEpochChart(auxBox, rankMode
-                ? m.epochs.filter(e => e.rank).map(e => ({ epoch: e.epoch, ts: e.ts, value: e.rank }))
-                : m.epochs.filter(e => e.accounts !== null).map(e => ({ epoch: e.epoch, ts: e.ts, value: e.accounts })),
-                rankMode
-                    ? { height: 110, grid: CV_GRID_LINES, stats: true, invert: true, statLabels: ['Best', 'Lowest'], fmt: v => '#' + whole(v),
-                        tip: p => '#' + whole(p.value) + ' by active stake', highlightEpoch: E, onPick: cvVdSelectEpoch }
-                    : { height: 110, grid: CV_GRID_LINES, stats: true, fmt: whole, tip: p => whole(p.value) + ' stake accounts',
-                        highlightEpoch: E, onPick: cvVdSelectEpoch });
-            cvRenderEpochChart(dynBox, m.epochs.map(e => ({ epoch: e.epoch, ts: e.ts, value: lamportsToSol(e.activating),
-                down: lamportsToSol(e.deactivating) })),
-                { height: 110, butterfly: true, grid: CV_GRID_LINES, stats: true, scaleMode: cvDynScaleMode, highlightEpoch: E, onPick: cvVdSelectEpoch });
-        } else {
-            const text = cvHistoryStateText(m);
-            [stakeBox, auxBox, dynBox].forEach(box => {
-                box.__cvChart = null;
-                box.innerHTML = '<div class="chart-no-data">' + escapeHtml(text) + '</div>';
-            });
-        }
         cvVdUnpinTip();
         cvRichTips.clear();
-        cvRenderDonut(m, entry, avatarHtml);
         cvVdRenderSources(m, entry, idx);
         cvVdRenderChanges(m);
         if (m.historyState === 'ok') cvOpenBlock(document.getElementById('validator-detail-view'));
@@ -6728,9 +6618,6 @@ document.addEventListener('DOMContentLoaded', function () {
         });
         const thin = cvThinPools(entry, src.shown);
         if (cvPoolFilter === CV_THIN_KEY ? !thin.length : (cvPoolFilter && !src.shown.some(g => g.name === cvPoolFilter))) cvPoolFilter = null;
-        // (the donut was drawn before this check: its Reset follows the filter that is left)
-        const donutReset = document.getElementById('cv-vd-donut-reset');
-        if (donutReset) donutReset.hidden = !cvPoolFilter;
         // Which pools to show: those of this epoch, or every pool that ever
         // held stake with this validator.
         if (scopeBox) {
@@ -7277,11 +7164,10 @@ document.addEventListener('DOMContentLoaded', function () {
         const idx = m.epochs.findIndex(e => e.epoch === m.selectedEpoch);
         const entry = idx >= 0 ? m.epochs[idx] : null;
         cvRichTips.clear();
-        cvRenderDonut(m, entry, m.avatarHtml);
         cvVdRenderSources(m, entry, idx);
     }
 
-    // ---------- donut: where the stake comes from ----------
+    // ---------- colours ----------
     // Colours of the stakers: the same staker has the same colour on the page
     // of every validator, near to the colour of its logo and apart from the
     // others it meets most often. A staker without a colour of its own takes
@@ -7311,73 +7197,6 @@ document.addEventListener('DOMContentLoaded', function () {
     function cvPoolColor(m, name) {
         if (name === 'OTHER') return '#8A94A6';
         return (m.poolColors && m.poolColors.get(name)) || '#B8C0CC';
-    }
-    function cvRenderDonut(m, entry, avatarHtml) {
-        const box = document.getElementById('cv-vd-donut');
-        if (!box) return;
-        const reset = document.getElementById('cv-vd-donut-reset');
-        if (reset) reset.hidden = !cvPoolFilter;
-        const shown = entry ? cvEntrySources(m, entry).shown.sort((a, b) => b.active - a.active) : [];
-        if (!shown.length || !(entry.active > 0)) {
-            box.innerHTML = '<div class="chart-no-data">No stake above ' + lamportsToSol(MIN_ACTIVE_STAKE) + ' SOL in this epoch</div>';
-            return;
-        }
-        const pctText = share => shareText(share * 100);
-        const poolRow = g => cvTipRow(cvSourceLogoMini(g), g.title, formatCompact(lamportsToSol(g.active)) + ' SOL<span class="cv-tip-dim">' +
-            pctText(g.active / entry.active) + '</span>');
-        // A pool under 1% of this validator's stake is too thin to see as a
-        // slice: such pools share one grey slice (only when there are many).
-        const thin = cvThinPools(entry, shown);
-        const thinNames = new Set(thin.map(g => g.name));
-        const segs = [];
-        shown.forEach(g => {
-            if (thinNames.has(g.name)) return;
-            const share = g.active / entry.active;
-            segs.push({ key: g.name, g, title: g.title, active: g.active, share, color: cvPoolColor(m, g.parts ? g.parts[0].name : g.name),
-                tip: cvRich('<div class="pool-tooltip-title cv-tip-pool">' + cvSourceLogoMini(g) + '<span>' + escapeHtml(g.title) + '</span></div>' +
-                    cvTipRow(cvTipIco('active-stake'), 'Active stake', formatNumber(lamportsToSol(g.active), 2) + ' SOL') +
-                    cvTipRow(cvTipIco('share'), 'Share of validator', pctText(share)) + (g.parts || []).map(x => cvTipRow(cvSourceLogoMini(x), cvPartLabel(x.name), formatCompact(lamportsToSol(x.active)) + ' SOL')).join('') +
-                    '<div class="cv-flow-more">Click: show only this staker below</div>') });
-        });
-        if (thin.length) {
-            const sum = thin.reduce((a, g) => a + g.active, 0);
-            const label = cvEntries(thin.length) + ' under 1%';
-            segs.push({ key: CV_THIN_KEY, g: null, title: label, active: sum, share: sum / entry.active, color: '#B8C0CC',
-                tip: cvRich('<div class="pool-tooltip-title">' + label + ' of the validator stake</div>' + thin.slice(0, 12).map(poolRow).join('') +
-                    (thin.length > 12 ? '<div class="cv-flow-more">and ' + (thin.length - 12) + ' more</div>' : '') +
-                    '<div class="cv-flow-more">Click: show only these below</div>') });
-        }
-        const R = 70;
-        const C = 2 * Math.PI * R;
-        let off = 0;
-        const stable = new Map(Array.from((m.poolColors || new Map()).keys()).map((n, i) => [n, i]));
-        const ringPos = sg => { const n = sg.g && (sg.g.parts ? sg.g.parts[0].name : sg.g.name); return !sg.g ? 1e7 : (stable.has(n) ? stable.get(n) : 1e6); };
-        const arcs = segs.slice().sort((a, b) => ringPos(a) - ringPos(b)).map(sg => {
-            const full = sg.share * C;
-            const len = Math.max(0.5, full - (segs.length > 1 ? 2 : 0));
-            const html = '<circle class="cv-donut-seg' + (sg.key === cvPoolFilter ? ' is-selected' : '') + '" cx="90" cy="90" r="' + R +
-                '" fill="none" stroke="' + sg.color + '" stroke-width="22" stroke-dasharray="' + len.toFixed(2) + ' ' + (C - len).toFixed(2) +
-                '" stroke-dashoffset="' + (-off).toFixed(2) + '" data-cv-pool="' + escapeHtml(sg.key) + '"' + sg.tip + '></circle>';
-            off += full;
-            return html;
-        }).join('');
-        // The legend lists the pools with a slice of their own (up to eight)
-        // and always ends with the merged "under 1%" row, which is a filter too.
-        const LIMIT = 8;
-        const single = segs.filter(sg => sg.g);
-        const rest = single.slice(LIMIT);
-        const legend = single.slice(0, LIMIT).concat(segs.filter(sg => !sg.g)).map(sg =>
-            '<button type="button" class="cv-donut-row' + (sg.key === cvPoolFilter ? ' is-selected' : '') + '" data-cv-pool="' + escapeHtml(sg.key) + '"' +
-            (sg.g ? '' : sg.tip) + '><span class="cv-donut-dot" style="background:' + sg.color + '"></span>' + (sg.g ? cvSourceLogoMini(sg.g) : '') +
-            '<span class="cv-donut-name">' + escapeHtml(sg.title) + '</span><span class="cv-donut-share">' + pctText(sg.share) +
-            '</span><span class="cv-donut-sol">' + formatCompact(lamportsToSol(sg.active)) + '</span></button>').join('') +
-            (rest.length ? '<div class="cv-donut-more"><span' + cvRich(rest.map(sg => (sg.g ? poolRow(sg.g)
-                : cvTipRow('', sg.title, formatCompact(lamportsToSol(sg.active)) + ' SOL<span class="cv-tip-dim">' + pctText(sg.share) + '</span>'))).join('')) +
-                '>and ' + rest.length + ' more</span></div>' : '');
-        box.innerHTML = '<div class="cv-donut-wrap"><svg class="cv-donut-svg' + (cvPoolFilter ? ' has-selection' : '') +
-            '" viewBox="0 0 180 180" role="img" aria-label="Stake by staker"><g transform="rotate(-90 90 90)">' + arcs +
-            '</g></svg><div class="cv-donut-center">' + (avatarHtml || cvVdAvatarHtml(m)) + '</div></div>' +
-            '<div class="cv-donut-legend">' + legend + '</div>';
     }
 
     // ---------- tooltips of the metric cards ----------
@@ -8331,6 +8150,7 @@ document.addEventListener('DOMContentLoaded', function () {
     function cvVdLand(m) {
         const rank = cvAuxChart === 'rank';
         const button = (key, text) => '<button type="button" data-aux="' + key + '"' + ((key === 'rank') === rank ? ' class="active"' : '') + ' aria-pressed="' + ((key === 'rank') === rank) + '">' + text + '</button>';
+        document.getElementById('cv-tl-chart-block').style.display = m.epochs.length > 2 ? '' : 'none';
         cvRenderLayers(document.getElementById('cv-tl-chart'), m, { pick: cvTl.pick, onEpoch: cvVdSelectEpoch, seed: m.vote, strips: (e0, n, by) => [
             landMoves(n, by),
             { name: rank ? 'Place by stake' : 'Stake accounts', title: rank ? 'Place by stake' : 'Stake accounts', invert: rank, fmt: v => (rank ? '#' : '') + formatNumber(v, 0),
@@ -8375,7 +8195,11 @@ document.addEventListener('DOMContentLoaded', function () {
         const tools = document.getElementById('cv-tl-filter');
         if (!body) return;
         if (m.historyState !== 'ok') {
-            if (chart) chart.style.display = 'none';
+            if (chart) {
+                chart.style.display = 'block';
+                chart.__cvLand = null;
+                chart.innerHTML = '<div class="cv-land-wait' + (m.historyState === 'loading' ? ' is-loading' : '') + '">' + escapeHtml(cvHistoryStateText(m)) + '</div>';
+            }
             if (tools) tools.innerHTML = '';
             body.innerHTML = '<div class="chart-no-data">' + escapeHtml(cvHistoryStateText(m)) + '</div>';
             return;
@@ -10767,7 +10591,6 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     // ---------- wiring (called once from main) ----------
-    let cvDynScaleMode = safeStorage.getItem('validatorDynamicsScaleMode') === 'separate' ? 'separate' : 'unified';
     function cvVdInit() {
         const view = document.getElementById('validator-detail-view');
         const sel = document.getElementById('validator-epoch-select');
@@ -10778,23 +10601,8 @@ document.addEventListener('DOMContentLoaded', function () {
             cvVdWriteUrl();
             cvVdRenderEpoch();
         });
-        const scaleBtn = document.getElementById('cv-vd-scale-toggle');
-        const scaleUi = () => {
-            if (!scaleBtn) return;
-            const label = scaleBtn.querySelector('.toggle-label');
-            if (label) label.textContent = cvDynScaleMode === 'unified' ? 'Unified' : 'Separate';
-            scaleBtn.classList.toggle('active', cvDynScaleMode === 'separate');
-        };
-        scaleUi();
         view.addEventListener('click', (e) => {
             const t = e.target;
-            if (t.closest('#cv-vd-scale-toggle')) {
-                cvDynScaleMode = cvDynScaleMode === 'unified' ? 'separate' : 'unified';
-                safeStorage.setItem('validatorDynamicsScaleMode', cvDynScaleMode);
-                scaleUi();
-                if (cvVd) cvVdRenderEpoch();
-                return;
-            }
             const auxBtn = t.closest('#cv-vd-aux-toggle button[data-aux]');
             if (auxBtn) {
                 cvAuxChart = auxBtn.getAttribute('data-aux') === 'rank' ? 'rank' : 'accounts';
@@ -11868,89 +11676,14 @@ document.addEventListener('DOMContentLoaded', function () {
         // POOL CHARTS
         // ========================================
         
-        // Головна функція оновлення графіків
-        // Зберігаємо дані для перемальовування при resize
-        let poolChartsData = {
-            historyData: null,
-            currentValidators: null,
-            currentEpoch: null,
-            poolName: null
-        };
-        
-        // Debounced resize handler для графіків пулу
-        let poolChartsResizeTimeout = null;
-        function handlePoolChartsResize() {
-            if (poolChartsResizeTimeout) clearTimeout(poolChartsResizeTimeout);
-            poolChartsResizeTimeout = setTimeout(() => {
-                if (poolChartsData.historyData && document.getElementById('pool-detail-view')?.style.display !== 'none') {
-                    if (!cvOwners.has(currentPoolGroup)) {
-                        renderStakeHistorySparkline(poolChartsData.historyData, poolChartsData.currentEpoch, poolChartsData.poolName);
-                        renderValidatorsHistorySparkline(poolChartsData.historyData, poolChartsData.currentEpoch, poolChartsData.poolName);
-                    }
-                    renderEpochDynamicsSparklines(poolChartsData.historyData, poolChartsData.poolName, poolChartsData.currentEpoch);
-                }
-            }, 150);
-        }
-        
-        // Додаємо resize listener
-        window.addEventListener('resize', handlePoolChartsResize);
-        
-        // Оновлення заголовків графіків з назвою пула
-        function updatePoolChartTitles(poolName) {
-            const shortName = poolName.length > 25 ? poolName.substring(0, 22) + '...' : poolName;
-            
-            const titles = {
-                'pool-stake-history-title': `Stake History`,
-                'pool-validators-history-title': `Validators Count`,
-                'pool-stake-distribution-title': `Stake Distribution`,
-                'pool-epoch-dynamics-title': `Epoch Dynamics`
-            };
-            
-            for (const [id, baseTitle] of Object.entries(titles)) {
-                const el = document.getElementById(id);
-                if (el) {
-                    const span = el.querySelector('span');
-                    if (span) {
-                        span.innerHTML = `${baseTitle} <small style="opacity: 0.6; font-weight: 400;">· ${shortName}</small>`;
-                    }
-                }
-            }
-        }
-        
+        // The land of the pool and its plots, for the epoch on the page.
         function updatePoolCharts(poolGroup, currentValidators) {
-            // Збираємо історичні дані по всіх епохах
-            const historyData = collectPoolHistoryData(poolGroup);
-            
-            // Отримуємо поточну епоху для підсвічування
             const poolEpochSelect = document.getElementById('pool-epoch-select');
             const currentEpoch = poolEpochSelect ? Number(poolEpochSelect.value) : latestEpochNumber;
-            
-            // Отримуємо назву пула
-            const poolDef = cvDefOf(poolGroup);
-            const poolName = poolDef ? (poolDef.long_name || poolDef.short_name) : poolGroup;
-            
-            // Оновлюємо заголовки графіків
-            updatePoolChartTitles(poolName);
-            
-            // Зберігаємо дані для resize
-            poolChartsData = { historyData, currentValidators, currentEpoch, poolName };
-            
-            // Рендеримо SVG sparkline графіки
-            // (an owner has its programs in layers instead of these two)
-            if (!cvOwners.has(poolGroup)) {
-                renderStakeHistorySparkline(historyData, currentEpoch, poolName);
-                renderValidatorsHistorySparkline(historyData, currentEpoch, poolName);
-            }
-            
-            cvPoolLand(poolGroup, historyData, currentEpoch);
-            // Epoch Dynamics - об'єднаний SVG sparkline
-            renderEpochDynamicsSparklines(historyData, poolName, currentEpoch);
-            
-            // Stake Distribution - SVG donut
+            cvPoolLand(poolGroup, collectPoolHistoryData(poolGroup), currentEpoch);
             cvPoolPlots(poolGroup, currentEpoch, currentValidators, poolSearchQuery);
-            renderStakeDistributionChart(currentValidators, poolSearchQuery);
         }
-        
+
         // Збір історичних даних пулу по всіх епохах
         function collectPoolHistoryData(poolGroup) {
             const history = [];
@@ -12019,936 +11752,6 @@ document.addEventListener('DOMContentLoaded', function () {
             });
             
             return history;
-        }
-        
-        // SVG Sparkline для історії стейку (адаптована версія renderInteractiveChart)
-        function renderStakeHistorySparkline(historyData, highlightEpoch, poolName = '') {
-            const container = document.getElementById('pool-stake-history-chart');
-            if (!container) return;
-            
-            if (historyData.length === 0) {
-                container.innerHTML = '<div class="chart-no-data">No historical data available</div>';
-                return;
-            }
-            
-            // Перетворюємо дані у формат для sparkline
-            const data = historyData.map(d => ({
-                epoch: d.epoch,
-                value: lamportsToSol(d.active_lamports)
-            }));
-            
-            // Рендеримо sparkline з кліком на pool-epoch-select
-            renderPoolSparkline(container, data, highlightEpoch, 'stake', poolName);
-        }
-        
-        // SVG Sparkline для кількості валідаторів
-        function renderValidatorsHistorySparkline(historyData, highlightEpoch, poolName = '') {
-            const container = document.getElementById('pool-validators-history-chart');
-            if (!container) return;
-            
-            if (historyData.length === 0) {
-                container.innerHTML = '<div class="chart-no-data">No historical data available</div>';
-                return;
-            }
-            
-            // Перетворюємо дані у формат для sparkline
-            const data = historyData.map(d => ({
-                epoch: d.epoch,
-                value: d.validator_count
-            }));
-            
-            // Рендеримо sparkline з кліком на pool-epoch-select
-            renderPoolSparkline(container, data, highlightEpoch, 'validators', poolName);
-        }
-        
-        // Універсальний sparkline для сторінки пулу
-        function renderPoolSparkline(container, data, highlightEpoch = null, type = 'stake', poolName = '') {
-            if (!container || !data || data.length === 0) {
-                if (container) container.innerHTML = '<div class="chart-no-data">No data</div>';
-                return;
-            }
-            
-            container.style.display = 'block';
-            const formatValue = (val) => {
-                if (val >= 1_000_000) return `${(val/1_000_000).toFixed(2)}M`;
-                if (val >= 1_000) return `${(val/1_000).toFixed(1)}K`;
-                return val.toFixed(0);
-            };
-
-            const width = container.clientWidth;
-            if (width === 0) {
-                if ('ResizeObserver' in window) {
-                    const ro = new ResizeObserver((entries) => {
-                        if (entries[0]?.contentRect.width > 0) {
-                            ro.disconnect();
-                            renderPoolSparkline(container, data, highlightEpoch, type, poolName);
-                        }
-                    });
-                    ro.observe(container);
-                }
-                return;
-            }
-            
-            const height = 90, PADDING = 5;
-
-            const values = data.map(d => d.value);
-            const minVal = Math.min(...values);
-            const maxVal = Math.max(...values);
-            const range = maxVal - minVal === 0 ? 1 : maxVal - minVal;
-        
-            const points = data.map((d, i) => {
-                const x = (i / (data.length - 1 || 1)) * width;
-                const y = height - PADDING - (maxVal - minVal < maxVal * 1e-3 ? 0.6 : (d.value - minVal) / range) * (height - 2 * PADDING);
-                return { x, y, epoch: d.epoch, value: d.value };
-            });
-        
-            // Визначаємо чи це остання епоха - якщо так, не показуємо маркер
-            const lastEpoch = data[data.length - 1].epoch;
-            const isLastEpoch = highlightEpoch !== null && Number(highlightEpoch) === Number(lastEpoch);
-            
-            let marker = null;
-            if (highlightEpoch !== null && !isLastEpoch) {
-                let idx = data.findIndex(d => Number(d.epoch) === Number(highlightEpoch));
-                if (idx === -1) {
-                    let best = 0, bestDiff = Infinity;
-                    data.forEach((d, i) => { 
-                        const diff = Math.abs(Number(d.epoch) - Number(highlightEpoch)); 
-                        if (diff < bestDiff) { 
-                            bestDiff = diff; 
-                            best = i; 
-                        }
-                    });
-                    idx = best;
-                }
-                marker = points[idx];
-            }
-        
-            const pathLineData = points.map(p => `${p.x.toFixed(2)},${p.y.toFixed(2)}`).join(' L ');
-            const pathFillData = `M ${points[0].x.toFixed(2)},${height} L ${pathLineData} L ${points[points.length-1].x.toFixed(2)},${height} Z`;
-            
-            // Градієнти для всіх типів
-            const gradientDefs = `
-                <defs>
-                    <linearGradient id="pool-sparkline-gradient-stake" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stop-color="var(--sparkline-gradient-start)" />
-                        <stop offset="100%" stop-color="var(--sparkline-gradient-end)" />
-                    </linearGradient>
-                    <linearGradient id="pool-sparkline-gradient-validators" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stop-color="rgba(153, 69, 255, 0.3)" />
-                        <stop offset="100%" stop-color="rgba(153, 69, 255, 0)" />
-                    </linearGradient>
-                    <linearGradient id="pool-sparkline-gradient-activating" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stop-color="rgba(20, 241, 149, 0.4)" />
-                        <stop offset="100%" stop-color="rgba(20, 241, 149, 0)" />
-                    </linearGradient>
-                    <linearGradient id="pool-sparkline-gradient-deactivating" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stop-color="rgba(255, 107, 107, 0.4)" />
-                        <stop offset="100%" stop-color="rgba(255, 107, 107, 0)" />
-                    </linearGradient>
-                </defs>
-            `;
-            
-            // Стилі залежно від типу
-            let fillStyle, lineStyle, dotStyle;
-            switch(type) {
-                case 'validators':
-                    fillStyle = 'fill: url(#pool-sparkline-gradient-validators);';
-                    lineStyle = 'stroke: #9945FF;';
-                    dotStyle = 'fill: #9945FF;';
-                    break;
-                case 'activating':
-                    fillStyle = 'fill: url(#pool-sparkline-gradient-activating);';
-                    lineStyle = 'stroke: #14F195;';
-                    dotStyle = 'fill: #14F195;';
-                    break;
-                case 'deactivating':
-                    fillStyle = 'fill: url(#pool-sparkline-gradient-deactivating);';
-                    lineStyle = 'stroke: #FF6B6B;';
-                    dotStyle = 'fill: #FF6B6B;';
-                    break;
-                default: // stake
-                    fillStyle = 'fill: url(#pool-sparkline-gradient-stake);';
-                    lineStyle = '';
-                    dotStyle = '';
-            }
-        
-            container.innerHTML = `
-                <div class="chart-tooltip"></div>
-                <svg viewBox="0 0 ${width} ${height}" preserveAspectRatio="none" style="overflow: visible; cursor: pointer;">
-                    ${gradientDefs}
-                    <path d="${pathFillData}" class="chart-path-fill" style="${fillStyle}" />
-                    <path d="M ${pathLineData}" class="chart-path-line" style="${lineStyle}" />
-                    ${marker ? `<line class="selected-epoch-line" x1="${marker.x}" x2="${marker.x}" y1="0" y2="${height}"></line>` : ''}
-                    ${marker ? `<circle class="selected-epoch-dot" cx="${marker.x}" cy="${marker.y}" r="4.5" style="${dotStyle}"></circle>`: ''}
-                    <line class="tracker-line-svg" x1="-999" x2="-999" y1="0" y2="${height}"></line>
-                    <circle class="tracker-dot-svg" cx="-999" cy="-999" r="4.5" style="${dotStyle}"></circle>
-                </svg>
-                <div class="chart-range-labels">
-                    <span>${data[0].epoch}: <span class="value">${formatValue(data[0].value)}</span></span>
-                    <span>${data[data.length - 1].epoch}: <span class="value">${formatValue(data[data.length - 1].value)}</span></span>
-                </div>`;
-            
-            // Додаємо бейдж "Epoch XXX selected" якщо є маркер
-            if (marker) {
-                const badge = document.createElement('div');
-                badge.className = 'selected-epoch-badge';
-                badge.innerHTML = `<span class="ep">Epoch ${marker.epoch}</span><span class="sub">selected</span>`;
-                badge.style.visibility = 'hidden';
-                container.appendChild(badge);
-                
-                const badgeHeight = badge.offsetHeight || 36;
-                const badgeWidth = badge.offsetWidth || 88;
-                const offsetAbove = 7;
-                const offsetBelow = 38;
-                
-                let topPosition;
-                if (marker.y < height / 2) {
-                    topPosition = marker.y + offsetBelow;
-                } else {
-                    topPosition = marker.y - badgeHeight - offsetAbove;
-                }
-                
-                // Обмежуємо позицію по X щоб бейдж не виходив за межі
-                const minLeft = badgeWidth / 2 + 5;
-                const maxLeft = width - badgeWidth / 2 - 5;
-                const clampedX = Math.max(minLeft, Math.min(maxLeft, marker.x));
-                
-                badge.style.top = `${topPosition}px`;
-                badge.style.left = `${clampedX}px`;
-                badge.style.transform = 'translateX(-50%)';
-                
-                badge.style.visibility = 'visible';
-            }
-            
-            // Анімація малювання лінії
-            const line = container.querySelector('.chart-path-line');
-            if (line) { 
-                const length = line.getTotalLength(); 
-                line.style.strokeDasharray = length; 
-                line.style.strokeDashoffset = length; 
-            }
-        
-            // Інтерактивність
-            const svg = container.querySelector('svg');
-            if (!svg) return;
-            
-            const tooltip = container.querySelector('.chart-tooltip');
-            const trackerLine = container.querySelector('.tracker-line-svg');
-            const trackerDot = container.querySelector('.tracker-dot-svg');
-            
-            // Початково приховуємо елементи
-            tooltip.style.opacity = '0';
-            trackerLine.style.opacity = '0';
-            trackerDot.style.opacity = '0';
-            
-            // Формат tooltip залежно від типу
-            const tooltipSuffix = type === 'validators' ? ' validators' : ' SOL';
-            
-            // Функція для отримання координат миші в системі координат SVG
-            function getSVGCoords(e) {
-                const CTM = svg.getScreenCTM();
-                if (!CTM) return { x: 0, y: 0 };
-                return {
-                    x: (e.clientX - CTM.e) / CTM.a,
-                    y: (e.clientY - CTM.f) / CTM.d
-                };
-            }
-            
-            svg.addEventListener('mousemove', (e) => {
-                const coords = getSVGCoords(e);
-                const mouseX = coords.x;
-                
-                let closestIndex = 0, minDistance = Infinity;
-                points.forEach((p, i) => { 
-                    const d = Math.abs(p.x - mouseX); 
-                    if (d < minDistance) { 
-                        minDistance = d; 
-                        closestIndex = i; 
-                    } 
-                });
-                const point = points[closestIndex];
-                if (point) {
-                    // Показуємо елементи
-                    tooltip.style.opacity = '1';
-                    trackerLine.style.opacity = '1';
-                    trackerDot.style.opacity = '1';
-                    
-                    // Позиціонуємо елементи в координатах viewBox
-                    const formattedValue = type === 'validators' 
-                        ? point.value 
-                        : new Intl.NumberFormat('en-US').format(point.value);
-                    tooltip.innerHTML = `<span class="epoch">Epoch ${point.epoch}:</span> ${formattedValue}${tooltipSuffix}`;
-                    // (inside the chart - the tooltip keeps its place, unseen,
-                    // after the pointer has left: see cvChartTipLeft)
-                    tooltip.style.left = `${cvChartTipLeft(tooltip, point.x, width)}px`;
-                    tooltip.style.top = `${point.y - 25}px`;
-                    trackerLine.setAttribute('x1', point.x);
-                    trackerLine.setAttribute('x2', point.x);
-                    trackerDot.setAttribute('cx', point.x);
-                    trackerDot.setAttribute('cy', point.y);
-                }
-            });
-            
-            // Приховуємо при виході миші
-            container.addEventListener('mouseleave', () => {
-                tooltip.style.opacity = '0';
-                trackerLine.style.opacity = '0';
-                trackerDot.style.opacity = '0';
-            });
-
-            // Клік змінює епоху на сторінці пулу
-            svg.addEventListener('click', (e) => {
-                const coords = getSVGCoords(e);
-                const mouseX = coords.x;
-                
-                let closestIndex = 0, minDistance = Infinity;
-                points.forEach((p, i) => {
-                    const d = Math.abs(p.x - mouseX);
-                    if (d < minDistance) { 
-                        minDistance = d; 
-                        closestIndex = i; 
-                    }
-                });
-                const point = points[closestIndex];
-                if (point) {
-                    const poolEpochSelect = document.getElementById('pool-epoch-select');
-                    if (poolEpochSelect && poolEpochSelect.value !== String(point.epoch)) {
-                        poolEpochSelect.value = point.epoch;
-                        poolEpochSelect.dispatchEvent(new Event('change'));
-                    }
-                }
-            });
-        }
-        
-        // Кругова діаграма розподілу стейку
-        
-        // Генерація кольору з vote key (детерміновано - один vote key = один колір завжди)
-        function voteKeyToColor(voteKey) {
-            let hash = 0;
-            for (let i = 0; i < voteKey.length; i++) {
-                hash = voteKey.charCodeAt(i) + ((hash << 5) - hash);
-                hash = hash ^ (voteKey.charCodeAt(i) << (i % 16));
-            }
-            const hue = Math.abs(hash) % 360;
-            const saturation = 65 + (Math.abs(hash >> 8) % 20); // 65-85%
-            const lightness = 55 + (Math.abs(hash >> 16) % 15); // 55-70%
-            return { hue, saturation, lightness };
-        }
-        
-        // Генерація градієнта для сегмента (більш помітний 3D ефект)
-        function createSegmentGradient(voteKey, index) {
-            const { hue, saturation, lightness } = voteKeyToColor(voteKey);
-            return {
-                color1: `hsl(${hue}, ${saturation}%, ${Math.min(85, lightness + 15)}%)`, // світліший край
-                color2: `hsl(${hue}, ${saturation + 5}%, ${Math.max(35, lightness - 12)}%)`, // темніший край
-                mainColor: `hsl(${hue}, ${saturation}%, ${lightness}%)`
-            };
-        }
-        
-        // Стан прихованих валідаторів для Stake Distribution
-        let hiddenValidatorKeys = new Set();
-        
-        // Скидання прихованих валідаторів
-        function resetHiddenValidators() {
-            hiddenValidatorKeys.clear();
-        }
-        
-        // Stake Distribution - SVG donut з синхронізацією з пошуком
-        function renderStakeDistributionChart(validators, searchQuery = '', animate = true) {
-            const container = document.getElementById('pool-stake-distribution-chart');
-            const legendContainer = document.getElementById('stake-distribution-legend');
-            const subtitleEl = document.getElementById('stake-distribution-subtitle');
-            const centerEl = document.getElementById('stake-distribution-center');
-
-            if (!container || !legendContainer) return;
-            // Reset stands in the title row while some validators are switched off.
-            const resetEl = document.getElementById('pool-donut-reset');
-            if (resetEl) {
-                resetEl.hidden = hiddenValidatorKeys.size === 0;
-                resetEl.onclick = () => {
-                    resetHiddenValidators();
-                    renderStakeDistributionChart(validators, searchQuery);
-                };
-            }
-            
-            // Фільтруємо за пошуком якщо є (включаючи identity_pubkey)
-            let filteredValidators = validators || [];
-            if (searchQuery) {
-                // Same matcher as the pool table and the validators list.
-                const terms = splitSearchTerms(searchQuery);
-                filteredValidators = terms.length === 0 ? filteredValidators : filteredValidators.filter(v => {
-                    const text = validatorSearchText(v).full;
-                    return terms.some(term => text.includes(term));
-                });
-            }
-            
-            // Перевірка на порожні дані
-            if (filteredValidators.length === 0) {
-                if (centerEl) centerEl.style.display = 'none';
-                container.innerHTML = `
-                    <div class="chart-no-data-container">
-                        <div class="chart-no-data-icon"><i class="fas fa-search"></i></div>
-                        <div class="chart-no-data-text">No validators matching query</div>
-                    </div>`;
-                legendContainer.innerHTML = '';
-                scrollHint(legendContainer);
-                if (subtitleEl) subtitleEl.textContent = searchQuery ? '0 matching query' : '';
-                return;
-            }
-            
-            // Завжди сортуємо по pool stake (від більшого до меншого)
-            const sorted = [...filteredValidators].sort((a, b) => 
-                (b.poolStake?.active_lamports || 0) - (a.poolStake?.active_lamports || 0)
-            );
-            
-            // Беремо топ-20 та групуємо інших
-            const MAX_ITEMS = 20;
-            const topValidators = sorted.slice(0, MAX_ITEMS);
-            const others = sorted.slice(MAX_ITEMS);
-            
-            // Готуємо всі дані (включаючи приховані)
-            const allChartData = topValidators.map((v, i) => {
-                const gradient = createSegmentGradient(v.info?.vote_pubkey || Math.random().toString(), i);
-                const rawName = cleanText(v.info?.name).trim();
-                return {
-                    name: hasRealName(rawName) ? rawName : shortenPubkey(rawName || v.info?.vote_pubkey),
-                    voteKey: v.info?.vote_pubkey || '',
-                    identity: v.info?.identity_pubkey || '',
-                    iconUrl: isValidHttpUrl(v.info?.icon_url || '') ? v.info.icon_url : '',
-                    value: lamportsToSol(v.poolStake?.active_lamports || 0),
-                    color: gradient.mainColor,
-                    gradient,
-                    hidden: hiddenValidatorKeys.has(v.info?.vote_pubkey)
-                };
-            });
-            // A row of the legend: the colour, the logo, the name, the share
-            // and the amount (as in the legend of a validator page). A row
-            // that is switched off keeps its place, struck through.
-            const legendRowHtml = (item, seg) => {
-                const avatar = item.voteKey === 'others'
-                    ? '<span class="cv-flow-logo is-icon legend-avatar"><i class="fas fa-ellipsis" aria-hidden="true"></i></span>'
-                    : '<span class="cv-flow-logo cv-vd-mini legend-avatar">' + ((item.iconUrl && !brokenImages.has(item.iconUrl))
-                        ? '<img class="validator-image" src="' + escapeHtml(item.iconUrl) + '" alt="" loading="lazy" data-fb-name="' +
-                          escapeHtml(item.name) + '" data-fb-key="' + escapeHtml(item.identity) + '">'
-                        : createFallbackImage(item.name, item.identity)) + '</span>';
-                return '<div class="legend-item' + (item.hidden ? ' disabled' : '') + '" data-votekey="' + escapeHtml(item.voteKey) + '">' +
-                    '<span class="legend-color" style="background-color: ' + item.color + ';"></span>' + avatar +
-                    '<span class="legend-name" data-cv-tip="' + escapeHtml(item.name) + '" data-cv-tip-when="clipped">' + escapeHtml(item.name) + '</span>' +
-                    '<span class="legend-share">' + (seg ? shareText(seg.percentage * 100) : '-') + '</span>' +
-                    '<span class="legend-sol">' + (seg ? formatCompact(item.value) : '') + '</span></div>';
-            };
-            
-            // Додаємо "Others" якщо є
-            if (others.length > 0) {
-                const othersTotal = others.reduce((sum, v) => sum + (v.poolStake?.active_lamports || 0), 0);
-                allChartData.push({
-                    name: `Others (${others.length})`,
-                    voteKey: 'others',
-                    value: lamportsToSol(othersTotal),
-                    color: '#6B7280',
-                    gradient: { color1: '#8B9298', color2: '#5B6168', mainColor: '#6B7280' },
-                    hidden: hiddenValidatorKeys.has('others')
-                });
-            }
-            
-            // Фільтруємо видимі для діаграми
-            const visibleData = allChartData.filter(d => !d.hidden);
-            const total = visibleData.reduce((sum, d) => sum + d.value, 0);
-            
-            if (total === 0) {
-                if (centerEl) centerEl.style.display = 'none';
-                container.innerHTML = `
-                    <div class="chart-no-data-container">
-                        <div class="chart-no-data-text">No stake data</div>
-                    </div>`;
-                // (every validator is switched off: the legend stays, so one of them can be switched on again)
-                legendContainer.innerHTML = allChartData.map(item => legendRowHtml(item, null)).join('');
-                legendContainer.querySelectorAll('.legend-item').forEach(item => {
-                    item.addEventListener('click', () => {
-                        hiddenValidatorKeys.delete(item.dataset.votekey);
-                        renderStakeDistributionChart(validators, searchQuery, false);
-                    });
-                });
-                scrollHint(legendContainer);
-                return;
-            }
-            
-            // Оновлюємо subtitle
-            if (subtitleEl) {
-                if (searchQuery) {
-                    const matchText = others.length > 0 
-                        ? `${topValidators.length} + ${others.length} others`
-                        : `${topValidators.length}`;
-                    subtitleEl.textContent = `Showing ${matchText} matching query`;
-                } else {
-                    subtitleEl.textContent = `Top ${Math.min(MAX_ITEMS, sorted.length)} by ${NO_POOLS.has(currentPoolGroup) ? 'stake from this owner' : 'pool stake'}`;
-                }
-            }
-            
-            // Генеруємо SVG donut
-            const size = 200;
-            const strokeWidth = 44;
-            const radius = (size - strokeWidth) / 2;
-            const circumference = 2 * Math.PI * radius;
-            const cx = size / 2;
-            const cy = size / 2;
-            // Внутрішній діаметр (порожній простір в центрі)
-            const innerDiameter = size - strokeWidth * 2;
-            
-            // Логотип пулу в центрі - коло впритул до діаграми
-            if (centerEl) {
-                const poolDef = cvDefOf(currentPoolGroup);
-                const logoUri = poolDef?.logo_uri || poolDef?.image;
-                if (total > 0) {
-                    // Center wrapper fills the entire inner space of the donut.
-                    // Its border continues from the donut ring inner edge, with
-                    // no visible gap. Logo padding (12%) is handled inside the
-                    // wrapper by the img's CSS, not by shrinking the wrapper.
-                    const logoSize = innerDiameter;
-                    centerEl.style.width = `${logoSize}px`;
-                    centerEl.style.height = `${logoSize}px`;
-                    if (isValidHttpUrl(logoUri)) {
-                        // Block B: theme-variant resolution for donut center image
-                        const isDarkDonut = document.body.classList.contains('dark-theme-body');
-                        const resolvedDonut = resolveLogoUrlSync(logoUri, isDarkDonut, 256);
-                        // A failed sprite is replaced by the flat logo (the capture
-                        // listener marks it); only a failed flat logo hides the centre.
-                        centerEl.innerHTML = `<img src="${resolvedDonut}" data-logo-default="${logoUri}" data-logo-iso="256" alt="" draggable="false" onerror="if(this.dataset.isoFallback){delete this.dataset.isoFallback;return;}this.parentElement.style.display='none'">`;
-                    } else {
-                        // Fallback SVG for pools without image (e.g. OTHER aggregate).
-                        // Wrapped in svg-logo div so existing CSS can size it properly.
-                        const otherSprite = currentPoolGroup === 'OTHER' ? otherIsoImg(256) : '';
-                        centerEl.innerHTML = otherSprite || `<div class="donut-svg-fallback">${OTHER_GROUP_SVG}</div>`;
-                    }
-                    centerEl.style.display = 'flex';
-                } else {
-                    centerEl.style.display = 'none';
-                }
-            }
-            
-            // Розраховуємо сегменти з реальним gap між ними
-            const gapDegrees = 1.5; // градуси для видимого gap
-            const totalGapDegrees = visibleData.length * gapDegrees;
-            const availableDegrees = 360 - totalGapDegrees;
-            
-            let currentAngle = 0;
-            const segments = visibleData.map((d, i) => {
-                const percentage = d.value / total;
-                const segmentDegrees = percentage * availableDegrees;
-                const startAngle = currentAngle;
-                const endAngle = currentAngle + segmentDegrees;
-                currentAngle = endAngle + gapDegrees;
-                
-                return {
-                    ...d,
-                    percentage,
-                    startAngle,
-                    endAngle,
-                    visibleIndex: i
-                };
-            });
-            
-            // Генеруємо градієнти для кожного сегмента
-            const chartId = `donut-${Date.now()}`;
-            const gradientDefs = segments.map((seg, i) => `
-                <linearGradient id="${chartId}-grad-${i}" gradientTransform="rotate(${45 + seg.startAngle})">
-                    <stop offset="0%" stop-color="${seg.gradient.color1}" />
-                    <stop offset="100%" stop-color="${seg.gradient.color2}" />
-                </linearGradient>
-            `).join('');
-            
-            // Функція для створення arc path
-            function describeArc(cx, cy, r, startAngle, endAngle, strokeWidth) {
-                const innerR = r - strokeWidth / 2;
-                const outerR = r + strokeWidth / 2;
-                
-                const startRad = (startAngle - 90) * Math.PI / 180;
-                const endRad = (endAngle - 90) * Math.PI / 180;
-                
-                const x1Outer = cx + outerR * Math.cos(startRad);
-                const y1Outer = cy + outerR * Math.sin(startRad);
-                const x2Outer = cx + outerR * Math.cos(endRad);
-                const y2Outer = cy + outerR * Math.sin(endRad);
-                
-                const x1Inner = cx + innerR * Math.cos(endRad);
-                const y1Inner = cy + innerR * Math.sin(endRad);
-                const x2Inner = cx + innerR * Math.cos(startRad);
-                const y2Inner = cy + innerR * Math.sin(startRad);
-                
-                const largeArc = (endAngle - startAngle) > 180 ? 1 : 0;
-                
-                return `M ${x1Outer} ${y1Outer} 
-                        A ${outerR} ${outerR} 0 ${largeArc} 1 ${x2Outer} ${y2Outer}
-                        L ${x1Inner} ${y1Inner}
-                        A ${innerR} ${innerR} 0 ${largeArc} 0 ${x2Inner} ${y2Inner}
-                        Z`;
-            }
-            
-            // SVG з сегментами як path (без артефактів)
-            const segmentPaths = segments.map((seg, i) => `
-                <path 
-                    class="donut-segment" 
-                    data-votekey="${seg.voteKey}"
-                    data-index="${i}"
-                    d="${describeArc(cx, cy, radius, seg.startAngle, seg.endAngle, strokeWidth)}"
-                    fill="url(#${chartId}-grad-${i})"
-                    style="cursor: pointer;"
-                />
-            `).join('');
-            
-            const animateClass = animate ? 'donut-animate' : '';
-            
-            container.innerHTML = `
-                <div class="distribution-tooltip"></div>
-                <svg viewBox="0 0 ${size} ${size}" class="donut-svg ${animateClass}">
-                    <defs>
-                        ${gradientDefs}
-                    </defs>
-                    <circle cx="${cx}" cy="${cy}" r="${radius}" fill="none" stroke="var(--border-color)" stroke-width="${strokeWidth}" opacity="0.1"/>
-                    ${segmentPaths}
-                </svg>
-            `;
-            
-            // Генеруємо легенду (всі елементи, включаючи приховані)
-            const formatValue = (val) => {
-                if (val >= 1_000_000) return `${(val/1_000_000).toFixed(1)}M`;
-                if (val >= 1_000) return `${(val/1_000).toFixed(0)}K`;
-                return val.toFixed(0);
-            };
-            
-            legendContainer.innerHTML = allChartData.map(item =>
-                legendRowHtml(item, item.hidden ? null : segments.find(s => s.voteKey === item.voteKey))).join('');
-            legendContainer.querySelectorAll('img.validator-image').forEach(img => {
-                if (img.complete && img.naturalHeight === 0) {
-                    window.handleValidatorImage(img, img.dataset.fbName || '', img.dataset.fbKey || '');
-                }
-            });
-            scrollHint(legendContainer);
-            
-            // Інтерактивність
-            const tooltip = container.querySelector('.distribution-tooltip');
-            const svgSegments = container.querySelectorAll('.donut-segment');
-            const legendItems = legendContainer.querySelectorAll('.legend-item');
-            
-            function showTooltip(seg, x, y) {
-                tooltip.innerHTML = `
-                    <div class="tooltip-name" style="color: ${seg.color};">${escapeHtml(seg.name)}</div>
-                    <div class="tooltip-value">${formatValue(seg.value)} SOL (${(seg.percentage * 100).toFixed(1)}%)</div>
-                `;
-                tooltip.style.opacity = '1';
-                tooltip.style.left = `${cvPointerTipLeft(tooltip, container, x)}px`;
-                tooltip.style.top = `${y}px`;
-            }
-            
-            function hideTooltip() {
-                tooltip.style.opacity = '0';
-            }
-            
-            function highlightSegment(voteKey) {
-                svgSegments.forEach(s => {
-                    s.style.opacity = s.dataset.votekey === voteKey ? '1' : '0.4';
-                });
-            }
-            
-            function resetHighlight() {
-                svgSegments.forEach(s => s.style.opacity = '1');
-            }
-            
-            function toggleValidator(voteKey) {
-                if (hiddenValidatorKeys.has(voteKey)) {
-                    hiddenValidatorKeys.delete(voteKey);
-                } else {
-                    hiddenValidatorKeys.add(voteKey);
-                }
-                // Перебудовуємо діаграму БЕЗ анімації (animate = false)
-                renderStakeDistributionChart(validators, searchQuery, false);
-            }
-            
-            // Events для SVG сегментів
-            svgSegments.forEach(seg => {
-                const voteKey = seg.dataset.votekey;
-                const segData = segments.find(s => s.voteKey === voteKey);
-                
-                seg.addEventListener('mouseenter', (e) => {
-                    highlightSegment(voteKey);
-                    if (segData) {
-                        const rect = container.getBoundingClientRect();
-                        showTooltip(segData, e.clientX - rect.left, e.clientY - rect.top - 40);
-                    }
-                });
-                seg.addEventListener('mousemove', (e) => {
-                    const rect = container.getBoundingClientRect();
-                    tooltip.style.left = `${cvPointerTipLeft(tooltip, container, e.clientX - rect.left)}px`;
-                    tooltip.style.top = `${e.clientY - rect.top - 40}px`;
-                });
-                seg.addEventListener('mouseleave', () => {
-                    resetHighlight();
-                    hideTooltip();
-                });
-                seg.addEventListener('click', () => {
-                    toggleValidator(voteKey);
-                });
-            });
-            
-            // Events для легенди
-            legendItems.forEach(item => {
-                const voteKey = item.dataset.votekey;
-                
-                item.addEventListener('mouseenter', () => {
-                    if (!hiddenValidatorKeys.has(voteKey)) {
-                        highlightSegment(voteKey);
-                    }
-                });
-                item.addEventListener('mouseleave', () => {
-                    resetHighlight();
-                });
-                item.addEventListener('click', () => {
-                    toggleValidator(voteKey);
-                });
-            });
-        }
-        
-        // Графік динаміки епохи (activating/deactivating) - об'єднаний SVG sparkline
-        function renderEpochDynamicsSparklines(historyData, poolName = '', highlightEpoch = null) {
-            const block = document.querySelector('.epoch-dynamics-block');
-            const container = document.getElementById('pool-epoch-dynamics-chart');
-            
-            if (!block || !container) return;
-            
-            // Перевіряємо чи є дані для відображення
-            const hasActivatingData = historyData.some(d => d.activating_lamports > 0);
-            const hasDeactivatingData = historyData.some(d => d.deactivating_lamports > 0);
-            
-            if (historyData.length < 2 || (!hasActivatingData && !hasDeactivatingData)) {
-                block.classList.add('no-data');
-                return;
-            }
-            
-            block.classList.remove('no-data');
-            container.style.display = 'block';
-            
-            const formatValue = (val) => {
-                if (val >= 1_000_000) return `${(val/1_000_000).toFixed(2)}M`;
-                if (val >= 1_000) return `${(val/1_000).toFixed(1)}K`;
-                return val.toFixed(0);
-            };
-            
-            const width = container.clientWidth;
-            if (width === 0) {
-                if ('ResizeObserver' in window) {
-                    const ro = new ResizeObserver((entries) => {
-                        if (entries[0]?.contentRect.width > 0) {
-                            ro.disconnect();
-                            renderEpochDynamicsSparklines(historyData, poolName, highlightEpoch);
-                        }
-                    });
-                    ro.observe(container);
-                }
-                return;
-            }
-            
-            const height = 140; // Загальна висота (70 зверху + 70 знизу)
-            const halfHeight = height / 2;
-            const PADDING = 5;
-            
-            // Готуємо дані
-            const activatingValues = historyData.map(d => lamportsToSol(d.activating_lamports || 0));
-            const deactivatingValues = historyData.map(d => lamportsToSol(d.deactivating_lamports || 0));
-            
-            // Визначаємо масштаб залежно від режиму
-            let maxActivating, maxDeactivating;
-            if (epochDynamicsScaleMode === 'unified') {
-                // Однаковий масштаб - використовуємо спільний максимум
-                const maxValue = Math.max(...activatingValues, ...deactivatingValues, 1);
-                maxActivating = maxValue;
-                maxDeactivating = maxValue;
-            } else {
-                // Окремий масштаб для кожного графіка
-                maxActivating = Math.max(...activatingValues, 1);
-                maxDeactivating = Math.max(...deactivatingValues, 1);
-            }
-            
-            // Точки для activating (від центру вгору)
-            const activatingPoints = historyData.map((d, i) => {
-                const x = (i / (historyData.length - 1 || 1)) * width;
-                const val = lamportsToSol(d.activating_lamports || 0);
-                const y = halfHeight - PADDING - (val / maxActivating) * (halfHeight - 2 * PADDING);
-                return { x, y, epoch: d.epoch, activating: val, deactivating: lamportsToSol(d.deactivating_lamports || 0) };
-            });
-            
-            // Точки для deactivating (від центру вниз)
-            const deactivatingPoints = historyData.map((d, i) => {
-                const x = (i / (historyData.length - 1 || 1)) * width;
-                const val = lamportsToSol(d.deactivating_lamports || 0);
-                const y = halfHeight + PADDING + (val / maxDeactivating) * (halfHeight - 2 * PADDING);
-                return { x, y };
-            });
-            
-            // Визначаємо маркер обраної епохи
-            const lastEpoch = historyData[historyData.length - 1].epoch;
-            const currentEpoch = highlightEpoch || poolChartsData.currentEpoch;
-            const isLastEpoch = currentEpoch !== null && Number(currentEpoch) === Number(lastEpoch);
-            
-            let marker = null;
-            let markerIdx = -1;
-            if (currentEpoch !== null && !isLastEpoch) {
-                markerIdx = historyData.findIndex(d => Number(d.epoch) === Number(currentEpoch));
-                if (markerIdx === -1) {
-                    let best = 0, bestDiff = Infinity;
-                    historyData.forEach((d, i) => {
-                        const diff = Math.abs(Number(d.epoch) - Number(currentEpoch));
-                        if (diff < bestDiff) { bestDiff = diff; best = i; }
-                    });
-                    markerIdx = best;
-                }
-                marker = activatingPoints[markerIdx];
-            }
-            
-            // Path для activating
-            const activatingPathLine = activatingPoints.map(p => `${p.x.toFixed(2)},${p.y.toFixed(2)}`).join(' L ');
-            const activatingPathFill = `M ${activatingPoints[0].x.toFixed(2)},${halfHeight} L ${activatingPathLine} L ${activatingPoints[activatingPoints.length-1].x.toFixed(2)},${halfHeight} Z`;
-            
-            // Path для deactivating
-            const deactivatingPathLine = deactivatingPoints.map(p => `${p.x.toFixed(2)},${p.y.toFixed(2)}`).join(' L ');
-            const deactivatingPathFill = `M ${deactivatingPoints[0].x.toFixed(2)},${halfHeight} L ${deactivatingPathLine} L ${deactivatingPoints[deactivatingPoints.length-1].x.toFixed(2)},${halfHeight} Z`;
-            
-            const gradientDefs = `
-                <defs>
-                    <linearGradient id="epoch-gradient-activating" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stop-color="rgba(20, 241, 149, 0.5)" />
-                        <stop offset="100%" stop-color="rgba(20, 241, 149, 0.05)" />
-                    </linearGradient>
-                    <linearGradient id="epoch-gradient-deactivating" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stop-color="rgba(255, 107, 107, 0.05)" />
-                        <stop offset="100%" stop-color="rgba(255, 107, 107, 0.5)" />
-                    </linearGradient>
-                </defs>
-            `;
-            
-            container.innerHTML = `
-                <div class="chart-tooltip epoch-dynamics-tooltip"></div>
-                <svg viewBox="0 0 ${width} ${height}" preserveAspectRatio="none" style="overflow: visible; cursor: pointer;">
-                    ${gradientDefs}
-                    <line class="epoch-center-line" x1="0" y1="${halfHeight}" x2="${width}" y2="${halfHeight}"></line>
-                    <path d="${activatingPathFill}" class="chart-path-fill" style="fill: url(#epoch-gradient-activating);" />
-                    <path d="M ${activatingPathLine}" class="chart-path-line" style="stroke: #14F195;" />
-                    <path d="${deactivatingPathFill}" class="chart-path-fill" style="fill: url(#epoch-gradient-deactivating);" />
-                    <path d="M ${deactivatingPathLine}" class="chart-path-line" style="stroke: #FF6B6B;" />
-                    ${marker ? `<line class="selected-epoch-line" x1="${marker.x}" x2="${marker.x}" y1="0" y2="${height}"></line>` : ''}
-                    ${marker ? `<circle class="selected-epoch-dot" cx="${marker.x}" cy="${marker.y}" r="4" style="fill: #14F195;"></circle>` : ''}
-                    ${marker && markerIdx >= 0 ? `<circle class="selected-epoch-dot" cx="${marker.x}" cy="${deactivatingPoints[markerIdx].y}" r="4" style="fill: #FF6B6B;"></circle>` : ''}
-                    <line class="tracker-line-svg" x1="-999" x2="-999" y1="0" y2="${height}"></line>
-                    <circle class="tracker-dot-svg tracker-dot-activating" cx="-999" cy="-999" r="4" style="fill: #14F195;"></circle>
-                    <circle class="tracker-dot-svg tracker-dot-deactivating" cx="-999" cy="-999" r="4" style="fill: #FF6B6B;"></circle>
-                </svg>
-                <div class="chart-range-labels">
-                    <span>${historyData[0].epoch}</span>
-                    <span>${historyData[historyData.length - 1].epoch}</span>
-                </div>`;
-            
-            // Додаємо бейдж "Epoch XXX selected"
-            if (marker) {
-                const badge = document.createElement('div');
-                badge.className = 'selected-epoch-badge';
-                badge.innerHTML = `<span class="ep">Epoch ${marker.epoch}</span><span class="sub">selected</span>`;
-                container.appendChild(badge);
-                
-                // Позиціонуємо бейдж
-                const badgeWidth = 85;
-                const minLeft = badgeWidth / 2 + 5;
-                const maxLeft = width - badgeWidth / 2 - 5;
-                const clampedX = Math.max(minLeft, Math.min(maxLeft, marker.x));
-                badge.style.left = `${clampedX}px`;
-                badge.style.top = `${marker.y - 25}px`;
-            }
-            
-            // Інтерактивність
-            const svg = container.querySelector('svg');
-            const tooltip = container.querySelector('.chart-tooltip');
-            const trackerLine = container.querySelector('.tracker-line-svg');
-            const trackerDotAct = container.querySelector('.tracker-dot-activating');
-            const trackerDotDeact = container.querySelector('.tracker-dot-deactivating');
-            
-            tooltip.style.opacity = '0';
-            trackerLine.style.opacity = '0';
-            trackerDotAct.style.opacity = '0';
-            trackerDotDeact.style.opacity = '0';
-            
-            function getSVGCoords(e) {
-                const CTM = svg.getScreenCTM();
-                if (!CTM) return { x: 0, y: 0 };
-                return {
-                    x: (e.clientX - CTM.e) / CTM.a,
-                    y: (e.clientY - CTM.f) / CTM.d
-                };
-            }
-            
-            svg.addEventListener('mousemove', (e) => {
-                const coords = getSVGCoords(e);
-                const mouseX = coords.x;
-                
-                let closestIndex = 0, minDistance = Infinity;
-                activatingPoints.forEach((p, i) => {
-                    const d = Math.abs(p.x - mouseX);
-                    if (d < minDistance) { minDistance = d; closestIndex = i; }
-                });
-                
-                const point = activatingPoints[closestIndex];
-                const deactPoint = deactivatingPoints[closestIndex];
-                
-                tooltip.style.opacity = '1';
-                trackerLine.style.opacity = '1';
-                trackerDotAct.style.opacity = '1';
-                trackerDotDeact.style.opacity = '1';
-                
-                trackerLine.setAttribute('x1', point.x);
-                trackerLine.setAttribute('x2', point.x);
-                trackerDotAct.setAttribute('cx', point.x);
-                trackerDotAct.setAttribute('cy', point.y);
-                trackerDotDeact.setAttribute('cx', deactPoint.x);
-                trackerDotDeact.setAttribute('cy', deactPoint.y);
-                
-                tooltip.innerHTML = `
-                    <div class="epoch"><strong>Epoch ${point.epoch}</strong></div>
-                    <div class="activating-line"><span class="dot" style="background:#14F195;"></span> Activating: ${formatValue(point.activating)} SOL</div>
-                    <div class="deactivating-line"><span class="dot" style="background:#FF6B6B;"></span> Deactivating: ${formatValue(point.deactivating)} SOL</div>
-                `;
-                
-                const rect = container.getBoundingClientRect();
-                const tooltipRect = tooltip.getBoundingClientRect();
-                let left = point.x;
-                if (left < tooltipRect.width / 2 + 10) left = tooltipRect.width / 2 + 10;
-                if (left > width - tooltipRect.width / 2 - 10) left = width - tooltipRect.width / 2 - 10;
-                
-                tooltip.style.left = `${left}px`;
-                tooltip.style.top = `${halfHeight - 50}px`;
-            });
-            
-            container.addEventListener('mouseleave', () => {
-                tooltip.style.opacity = '0';
-                trackerLine.style.opacity = '0';
-                trackerDotAct.style.opacity = '0';
-                trackerDotDeact.style.opacity = '0';
-            });
-            
-            // Клік для вибору епохи
-            svg.addEventListener('click', (e) => {
-                const coords = getSVGCoords(e);
-                const mouseX = coords.x;
-                
-                let closestIndex = 0, minDistance = Infinity;
-                activatingPoints.forEach((p, i) => {
-                    const d = Math.abs(p.x - mouseX);
-                    if (d < minDistance) { minDistance = d; closestIndex = i; }
-                });
-                
-                const selectedEpoch = activatingPoints[closestIndex].epoch;
-                const epochSelect = document.getElementById('pool-epoch-select');
-                if (epochSelect) {
-                    epochSelect.value = selectedEpoch;
-                    epochSelect.dispatchEvent(new Event('change'));
-                }
-            });
         }
         
         // The epoch the ages of the page are counted at.
@@ -13423,9 +12226,7 @@ document.addEventListener('DOMContentLoaded', function () {
             poolSearchInput.addEventListener('input', debounce((e) => {
                 poolSearchQuery = e.target.value;
                 renderPoolValidatorsTable();
-                // Оновлюємо Stake Distribution при пошуку
                 cvPoolPlots(currentPoolGroup, Number((document.getElementById('pool-epoch-select') || {}).value) || latestEpochNumber, poolValidators, poolSearchQuery);
-                renderStakeDistributionChart(poolValidators, poolSearchQuery);
             }, 250));
         }
         
@@ -13437,50 +12238,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 const input = document.getElementById('pool-validators-search');
                 if (input) input.value = '';
                 renderPoolValidatorsTable();
-                // Оновлюємо Stake Distribution при очищенні пошуку
                 cvPoolPlots(currentPoolGroup, Number((document.getElementById('pool-epoch-select') || {}).value) || latestEpochNumber, poolValidators, poolSearchQuery);
-                renderStakeDistributionChart(poolValidators, poolSearchQuery);
-            });
-        }
-        
-        // Обробник для toggle масштабу Epoch Dynamics
-        const epochScaleToggle = document.getElementById('epoch-dynamics-scale-toggle');
-        if (epochScaleToggle) {
-            // Оновлюємо відображення кнопки відповідно до поточного режиму
-            const updateScaleToggleUI = () => {
-                const label = epochScaleToggle.querySelector('.toggle-label');
-                if (label) {
-                    label.textContent = epochDynamicsScaleMode === 'unified' ? 'Unified' : 'Separate';
-                }
-                epochScaleToggle.classList.toggle('active', epochDynamicsScaleMode === 'separate');
-            };
-            updateScaleToggleUI();
-            
-            epochScaleToggle.addEventListener('click', () => {
-                // Перемикаємо режим
-                epochDynamicsScaleMode = epochDynamicsScaleMode === 'unified' ? 'separate' : 'unified';
-                safeStorage.setItem('epochDynamicsScaleMode', epochDynamicsScaleMode);
-                updateScaleToggleUI();
-                
-                // Перемальовуємо графік
-                if (poolChartsData.historyData) {
-                    renderEpochDynamicsSparklines(poolChartsData.historyData, poolChartsData.poolName, poolChartsData.currentEpoch);
-                }
-            });
-        }
-        
-        // Обробник для info icon tooltip на mobile (toggle по кліку)
-        const scaleInfoIcon = document.getElementById('scale-info-icon');
-        if (scaleInfoIcon) {
-            scaleInfoIcon.addEventListener('click', (e) => {
-                e.stopPropagation();
-                scaleInfoIcon.classList.toggle('active');
-            });
-            // Закриваємо tooltip при кліку поза ним
-            document.addEventListener('click', (e) => {
-                if (!scaleInfoIcon.contains(e.target)) {
-                    scaleInfoIcon.classList.remove('active');
-                }
             });
         }
         
