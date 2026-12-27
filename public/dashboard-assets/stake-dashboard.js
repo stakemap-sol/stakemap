@@ -4196,6 +4196,8 @@ document.addEventListener('DOMContentLoaded', function () {
     }
     async function correctSnapshot(snapshot, epoch, historyEntry) {
         if (!snapshot || !Array.isArray(snapshot.pool_definitions) || !Array.isArray(snapshot.validators)) return;
+        // (the small snapshots of the light path are written corrected)
+        if (/\/app\/epochs\//.test(historyEntry.__snapshot_source_url || '')) return;
         const known = new Set(snapshot.pool_definitions.map((d) => d && d.short_name));
         const missing = (historyEntry.pool_definitions || []).filter((d) => d && d.short_name && !known.has(d.short_name));
         if (!missing.length) return;
@@ -4323,6 +4325,114 @@ document.addEventListener('DOMContentLoaded', function () {
         return fromGithub;
     }
 
+    // ---------- the light files (v3.3.0) ----------
+    // For this page the server also writes the live snapshot with only the
+    // fields the page reads (live_app_url), the history of all groups in
+    // columns (history_app_url; its name changes with its content, so a
+    // browser keeps it for good) and every past epoch as a small corrected
+    // snapshot (the column "snapshots"). Together about 0.4 MB instead of
+    // 3 MB, and no pretend snapshots have to be made on every visit. When
+    // the manifest has no such addresses or one of the two files cannot be
+    // read, the documented files are taken as before.
+    let appHistory = null;
+    function lightEpoch(h, i, defsByGroup) {
+        const epoch = h.epochs[i];
+        const at = (g, key) => ((h.groups[g][key] || [])[i] || 0);
+        const names = Object.keys(h.groups);
+        const sum = key => names.reduce((s, g) => s + at(g, key), 0);
+        let validators = null;
+        let defs = null;
+        return {
+            __aggregated: true,
+            __net: { activating: sum('activating'), deactivating: sum('deactivating'), validators: h.validators[i] || 0 },
+            __snapshot_source_url: (h.snapshots || [])[i] || '',
+            __corrections_url: '',
+            metadata: { epoch, timestamp_utc: h.ts[i], epoch_completed_percent: (h.completed || [])[i], cluster_name: 'mainnet-beta' },
+            // Made only when something asks for them (the numbers of an epoch
+            // whose snapshot cannot be loaded, the epochs of a pool page).
+            get pool_definitions() {
+                if (!defs) {
+                    defs = [];
+                    defsByGroup.forEach((rows, g) => {
+                        const range = (h.defined || {})[g];
+                        if (range ? (epoch >= range[0] && epoch <= range[1]) : (h.groups[g] && at(g, 'active') > 0)) defs.push(...rows);
+                    });
+                }
+                return defs;
+            },
+            get validators() {
+                if (!validators) {
+                    const stats = {};
+                    names.forEach(g => {
+                        const row = { active_lamports: at(g, 'active'), activating_lamports: at(g, 'activating'), deactivating_lamports: at(g, 'deactivating'), validator_count: at(g, 'validators') };
+                        if (row.active_lamports || row.activating_lamports || row.deactivating_lamports || row.validator_count) stats[g] = row;
+                    });
+                    validators = synthesizeSnapshot({ epoch, totals: { active_lamports: h.total_active[i], validator_count: h.validators[i] }, pool_stats: stats }).validators;
+                }
+                return validators;
+            }
+        };
+    }
+    // The past of one group from the columns: only the epochs in which it held something.
+    function appSeries(h, group) {
+        const c = h.groups[group];
+        const out = [];
+        if (c) h.epochs.forEach((epoch, i) => {
+            const row = { epoch, active_lamports: c.active[i] || 0, activating_lamports: (c.activating || [])[i] || 0,
+                deactivating_lamports: (c.deactivating || [])[i] || 0, validator_count: (c.validators || [])[i] || 0 };
+            if (row.active_lamports || row.activating_lamports || row.deactivating_lamports || row.validator_count) out.push(row);
+        });
+        return out;
+    }
+    async function tryFetchFromApp(manifest) {
+        if (!manifest.live_app_url || !manifest.history_app_url) return null;
+        updateLoaderProgress(15, 'Loading stake data...');
+        const [h, latestData] = await Promise.all([
+            fetchJsonWithCache(dataApiUrl(manifest.history_app_url), 'history (columns)'),
+            fetchJsonWithCache(dataApiUrl(manifest.live_app_url), 'live (light)', LIVE_FETCH_TIMEOUT_MS)
+        ]);
+        const n = h && Array.isArray(h.epochs) ? h.epochs.length : 0;
+        const whole = n > 0 && h.groups && Array.isArray(h.ts) && h.ts.length === n && Array.isArray(h.total_active) && h.total_active.length === n &&
+            Array.isArray(h.validators) && h.validators.length === n && Object.keys(h.groups).every(g => Array.isArray(h.groups[g].active) && h.groups[g].active.length === n);
+        if (!whole || !latestData || !latestData.metadata || !Array.isArray(latestData.validators) || !latestData.validators.length) {
+            throw new Error('a light file has another shape');
+        }
+        updateLoaderProgress(75, 'Building the page...');
+        validatorsBaseUrl = dataApiUrl(manifest.live_data_url || LIVE_DATA_URL_DEFAULT).replace(/[^/]*$/, 'validators/');
+        buildCanonicalKeyGroup(latestData.pool_definitions);
+        const defsByGroup = new Map();
+        (latestData.pool_definitions || []).forEach(d => {
+            if (!defsByGroup.has(d.group)) defsByGroup.set(d.group, []);
+            defsByGroup.get(d.group).push(d);
+        });
+        const latest = latestData.metadata.epoch;
+        const past = h.epochs.map((e, i) => i).filter(i => h.epochs[i] !== latest);
+        const combined = past.map(i => lightEpoch(h, i, defsByGroup));
+        combined.push(latestData);
+        combined.sort((a, b) => a.metadata.epoch - b.metadata.epoch);
+
+        const overall = past.map(i => ({ epoch: h.epochs[i], value: lamportsToSol(h.total_active[i]) }));
+        overall.push({ epoch: latest, value: lamportsToSol(latestData.validators.reduce((s, v) => s + (v && v.totals ? (v.totals.total_active_lamports || 0) : 0), 0)) });
+        overall.sort((a, b) => a.epoch - b.epoch);
+        const byPool = {};
+        Object.keys(h.groups).forEach(g => {
+            const rows = appSeries(h, g).filter(r => r.epoch !== latest).map(r => ({ epoch: r.epoch, value: lamportsToSol(r.active_lamports) }));
+            if (rows.length) byPool[g] = rows;
+        });
+        const now = aggregatePoolData(latestData.validators, latestData.pool_definitions);
+        for (const g in now) {
+            if (!byPool[g]) byPool[g] = [];
+            byPool[g].push({ epoch: latest, value: lamportsToSol(now[g].total_active_lamports) });
+            byPool[g].sort((a, b) => a.epoch - b.epoch);
+        }
+        appHistory = { h, index: new Map(h.epochs.map((e, i) => [e, i])), latest };
+        allEpochData = combined;
+        epochMap = new Map(combined.map(d => [d.metadata.epoch, d]));
+        latestEpochNumber = Math.max(...epochMap.keys());
+        updateLoaderProgress(100, 'Done');
+        return { latestData: epochMap.get(latestEpochNumber), historicData: { overall, byPool }, epochs: Array.from(epochMap.keys()).sort((a, b) => a - b) };
+    }
+
     // Try to load via aggregated-history.json. Returns the {latestData, historicData, epochs}
     // shape on success, or null if aggregated path is unavailable (caller falls back to old path).
     async function tryFetchFromAggregated(manifest) {
@@ -4436,6 +4546,14 @@ document.addEventListener('DOMContentLoaded', function () {
             // Phase 3: start the staleness monitor as soon as the manifest is
             // known (it may carry a custom status_url).
             initStalenessMonitor(manifest);
+
+            try {
+                const light = await tryFetchFromApp(manifest);
+                if (light) return light;
+            } catch (appErr) {
+                appHistory = null;
+                console.warn('[stake-dashboard] light files not used, taking the documented ones:', appErr && appErr.message);
+            }
 
             // Block E Phase 3: try aggregated path first. Returns null if manifest
             // doesn't have aggregated_history_url (legacy) or fetch failed - then
@@ -7453,7 +7571,7 @@ document.addEventListener('DOMContentLoaded', function () {
         }
         
         buildCanonicalKeyGroup(latestPoolDefinitions);
-        nameRemap = createNameRemap(latestPoolDefinitions, allEpochData);
+        nameRemap = appHistory ? new Map(Object.entries(appHistory.h.name_remap || {})) : createNameRemap(latestPoolDefinitions, allEpochData);
         invalidateGroupResolution();
         
         // Block B: scan logo variants for the initial theme now that pool defs
@@ -7940,6 +8058,7 @@ document.addEventListener('DOMContentLoaded', function () {
         }
         
         // Оновлення метрик пулу з поточних даних
+        let poolListMissing = null;   // the epoch whose list of validators could not be loaded
         function updatePoolMetrics(poolGroup) {
             console.log('=== Updating pool metrics for:', poolGroup);
             
@@ -8111,7 +8230,9 @@ document.addEventListener('DOMContentLoaded', function () {
                     poolStats.deactivating_lamports += groupData.deactivating_lamports || 0;
                     poolStats.validator_count++;
                     
-                    poolValidatorsList.push({
+                    // (an epoch whose snapshot could not be loaded has its
+                    // totals from the history, but no list of validators)
+                    if (validator.info) poolValidatorsList.push({
                         info: validator.info,
                         totals: validator.totals,
                         meta: validator.meta || null,
@@ -8153,6 +8274,7 @@ document.addEventListener('DOMContentLoaded', function () {
             setPoolMetric('pool-metric-deactivating', 'Deactivating', deactivatingSol, '-');
             
             poolValidators = poolValidatorsList;
+            poolListMissing = currentEpochData.__aggregated && poolStats.validator_count > 0 ? Number((currentEpochData.metadata || {}).epoch) : null;
             
             // Authority keys
             updatePoolAuthorityKeys(poolGroup);
@@ -8166,6 +8288,11 @@ document.addEventListener('DOMContentLoaded', function () {
         }
         
         // Оновлення списку authority keys
+        document.addEventListener('click', (e) => {
+            if (!(e.target && e.target.closest && e.target.closest('[data-pool-retry]'))) return;
+            const sel = document.getElementById('pool-epoch-select');
+            if (sel) sel.dispatchEvent(new Event('change'));
+        });
         function updatePoolAuthorityKeys(poolGroup) {
             const container = document.getElementById('pool-authority-list');
             container.innerHTML = '';
@@ -8326,6 +8453,12 @@ document.addEventListener('DOMContentLoaded', function () {
                 return history;
             }
             
+            // (the columns of the light history already hold every past epoch)
+            if (appHistory) {
+                appSeries(appHistory.h, poolGroup).forEach(row => {
+                    if (row.epoch !== appHistory.latest && (row.validator_count > 0 || row.active_lamports > 0)) history.push(row);
+                });
+            }
             // Сортуємо епохи від старих до нових
             const sortedEpochs = Array.from(epochMap.keys()).sort((a, b) => Number(a) - Number(b));
             
@@ -8333,6 +8466,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 // A past epoch always counts from the history, also while its
                 // full snapshot is open: the line of a chart stays the same
                 // whichever epoch is selected.
+                if (appHistory && Number(epochNum) !== appHistory.latest) return;
                 const epochData = pseudoEpochStash.get(epochNum) || epochMap.get(epochNum);
                 if (!epochData) return;
                 
@@ -9557,7 +9691,9 @@ document.addEventListener('DOMContentLoaded', function () {
             const displayValidators = getFilteredPoolValidators();
             
             if (displayValidators.length === 0) {
-                container.innerHTML = '<div style="text-align: center; padding: 40px; color: var(--secondary-text-color);">No validators found</div>';
+                container.innerHTML = '<div style="text-align: center; padding: 40px; color: var(--secondary-text-color);">' + (poolListMissing !== null
+                    ? 'The validators of epoch ' + poolListMissing + ' could not be loaded. <button type="button" class="cv-vd-linkbtn" data-pool-retry="1">Try again</button>'
+                    : 'No validators found') + '</div>';
                 return;
             }
             
