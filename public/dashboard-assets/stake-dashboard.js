@@ -455,8 +455,8 @@ document.addEventListener('DOMContentLoaded', function () {
         const words = String(key).replace(/_/g, ' ').toLowerCase();
         return words.charAt(0).toUpperCase() + words.slice(1);
     };
-    // (an owner of several programs or pools gets the plural)
-    const categoryOf = g => categoryName(g.category, !cvOwners.has(g.name));
+    // (an owner of several programs or pools gets the plural, an exchange is one however it stakes)
+    const categoryOf = g => categoryName(g.category, g.category === 'CEX_POOL' || !cvOwners.has(g.name));
     
     const isValidHttpUrl = (string) => {
         if (!string) return false;
@@ -1133,7 +1133,7 @@ document.addEventListener('DOMContentLoaded', function () {
         plot.dataset.season = seasonOf(epoch);
         plot.classList.toggle('is-large', !!html);
         ['role', 'tabindex', 'aria-label'].forEach((name, i) => { if (html) plot.setAttribute(name, ['button', '0', 'Look at this land in all four seasons'][i]); else plot.removeAttribute(name); });
-        plot.dataset.tileOf = html ? group : '';
+        plot.dataset.tileOf = html ? plotLandOf(group) : '';
         if (old && html.indexOf('"' + old.getAttribute('src') + '"') > 0) return;
         if (old) old.remove();
         plot.classList.remove('has-tile');
@@ -1203,13 +1203,15 @@ document.addEventListener('DOMContentLoaded', function () {
     });
     window.addEventListener('popstate', () => { const box = document.getElementById('cv-tile-view'); if (box && box.open) box.close(); });
     // sol: the stake of the whole pool in that epoch, looked up when it is not given.
+    const plotLandOf = group => (group === 'OTHER_STAKES' ? 'OTHER' : group);
     function plotTileHtml(group, epoch, width, sol, season) {
-        if (!POOL_TILES[group]) return '';
+        const land = plotLandOf(group);
+        if (!POOL_TILES[land]) return '';
         if (sol === undefined) {
-            const rows = cvHistoric && cvHistoric.byPool ? cvHistoric.byPool[group] : null;
-            sol = ((rows || []).find(p => Number(p.epoch) === Number(epoch)) || {}).value;
+            // (the land of an owner goes by the stake of all its parts)
+            sol = cvMembers(group).reduce((a, name) => a + ((((cvHistoric && cvHistoric.byPool && cvHistoric.byPool[name]) || []).find(p => Number(p.epoch) === Number(epoch)) || {}).value || 0), 0);
         }
-        return sol >= POOL_TILE_MIN ? '<img class="cv-plot-tile" src="' + plotTileUrl(group, season || seasonOf(epoch), width) + '" alt="" loading="lazy" decoding="async">' : '';
+        return sol >= POOL_TILE_MIN ? '<img class="cv-plot-tile" src="' + plotTileUrl(land, season || seasonOf(epoch), width) + '" alt="" loading="lazy" decoding="async">' : '';
     }
 
     // A sprite that fails to load gives its place back to the flat logo.
@@ -1865,7 +1867,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
     function poolSubheaderSet(poolDef) {
         if (!poolDef) return;
-        const name = cleanText(poolDef.long_name) || poolDef.short_name || poolDef.group;
+        const name = poolDef.group === 'OTHER' && cvOwnerByGroup.has('OTHER') ? cvPartLabel('OTHER') : cleanText(poolDef.long_name) || poolDef.short_name || poolDef.group;
         subheaderSet(cvOwners.has(poolDef.group) ? 'Owner' : 'Pool', name, poolLogoMiniHtml(poolDef.group, poolDef),
             document.getElementById('pool-detail-image'), document.getElementById('pool-epoch-select'));
     }
@@ -1892,7 +1894,7 @@ document.addEventListener('DOMContentLoaded', function () {
             // logo is never cropped into a circle.
             return '<span class="cv-flow-logo"><img src="' + escapeHtml(resolveLogoUrlSync(url, isDark)) + '" alt=""></span>';
         }
-        if (String(groupName).toLowerCase() === 'other') {
+        if (/^other(_stakes)?$/i.test(String(groupName))) {
             return '<span class="cv-flow-logo is-other">' + OTHER_GROUP_SVG + '</span>';
         }
         return '<span class="cv-flow-logo is-initials">' + escapeHtml(getInitials(groupName)) + '</span>';
@@ -3158,6 +3160,10 @@ document.addEventListener('DOMContentLoaded', function () {
     // The parts of an owner are programs or pools where they choose validators by
     // rules of their own; an exchange, or a holder without a name, has parts.
     const cvPartWord = key => (/^(DELEGATION_PROGRAMS|PAID_STAKEPOOLS)$/.test((cvOwners.get(key) || {}).category || '') ? 'programs' : 'parts');
+    // The stake without a known owner is one card, and the largest staker and
+    // everyone else are its parts. At a validator the two stand apart.
+    const isRest = name => name === 'OTHER' || name === 'OTHER_STAKES';
+    const cvFolds = name => { const key = cvOwnerByGroup.get(name); return key === 'OTHER_STAKES' ? undefined : key; };
     const cvPartLabel = name => { const o = cvOwners.get(cvOwnerByGroup.get(name)); return o ? (o.groups.find(p => p.group === name) || {}).label || name : name; };
     // "Stake in this pool", "Stake from this owner": the words of the page that is open.
     const cvByOwner = () => cvOwners.has(currentPoolGroup) || NO_POOLS.has(currentPoolGroup);
@@ -3292,7 +3298,7 @@ document.addEventListener('DOMContentLoaded', function () {
     // in place) and a row with the site of the pool and its keys.
     function poolCardHtml(g, sparklineData, highlightEpoch, isStale = false, selEpoch = null, owner = null) {
         const title = cleanText(g.definition.long_name) || g.name;
-        const displayTitle = g.name === 'OTHER' ? 'Other Stakes' : title;
+        const displayTitle = g.name === 'OTHER' ? (owner ? cvPartLabel('OTHER') : 'Other Stakes') : title;
         const epoch = isStale ? Number(selEpoch) : Number(latestEpochNumber);
         const inEpoch = isStale ? ' in epoch ' + selEpoch : '';
         const pastEpoch = isStale ? selEpoch : null;
@@ -3307,8 +3313,8 @@ document.addEventListener('DOMContentLoaded', function () {
         // larger sprite file is needed. data-logo-default lets a theme switch
         // swap the flat logo that stands in when there is no sprite.
         const isDarkTheme = document.body.classList.contains('dark-theme-body');
-        const logoHtml = (g.name === 'OTHER' || !g.definition.image)
-            ? `<div class="card-header-logo card-header-logo-svg cv-plot" data-season="${seasonOf(epoch)}">${g.name === 'OTHER' ? plotTileHtml(g.name, epoch, 256, lamportsToSol(g.total_active_lamports)) + otherIsoImg(256) : ''}${OTHER_GROUP_SVG}</div>`
+        const logoHtml = (isRest(g.name) || !g.definition.image)
+            ? `<div class="card-header-logo card-header-logo-svg cv-plot" data-season="${seasonOf(epoch)}">${isRest(g.name) ? plotTileHtml(g.name, epoch, 256, lamportsToSol(g.total_active_lamports)) + otherIsoImg(256) : ''}${OTHER_GROUP_SVG}</div>`
             : `<div class="card-header-logo cv-plot" data-season="${seasonOf(epoch)}">${plotTileHtml(g.name, epoch, 256, lamportsToSol(g.total_active_lamports))}<img src="${resolveLogoUrlSync(g.definition.image, isDarkTheme, 256)}" data-logo-default="${g.definition.image}" data-logo-iso="256" alt="" loading="lazy" decoding="async"></div>`;
 
         // Change of the active stake since the epoch before (the history of the pool has it).
@@ -3339,7 +3345,7 @@ document.addEventListener('DOMContentLoaded', function () {
         }
         // Keys: one round sign each (the kind and the key are in its tooltip, a
         // click copies the key); a long list ends with the number of the rest.
-        const keys = ['OTHER', 'SELF_STAKE', 'ID_STAKE'].includes(g.name) ? []
+        const keys = ['OTHER', 'OTHER_STAKES', 'SELF_STAKE', 'ID_STAKE'].includes(g.name) ? []
             : g.staker_keys.map(k => [k, 'Staker']).concat(g.withdrawer_keys.map(k => [k, 'Withdrawer']));
         const keySign = ([k, kind]) => keySignHtml(kind, k, 'fa-key');
         const poolLink = escapeHtml(poolHref(g.name, epoch));
@@ -3427,7 +3433,7 @@ document.addEventListener('DOMContentLoaded', function () {
     const poolTitle = g => (g.name === 'OTHER' ? 'Other Stakes' : (cleanText((g.definition || {}).long_name) || g.name));
     const isSmallPool = g => g.name !== 'OTHER' && g.total_active_lamports + g.total_activating_lamports < SMALL_POOL_SOL * 1e9;
     // (a pool without a picture shows the letters of its name)
-    const poolLogoMini = (g, size) => (g.name !== 'OTHER' && !isValidHttpUrl((g.definition || {}).image)
+    const poolLogoMini = (g, size) => (!isRest(g.name) && !isValidHttpUrl((g.definition || {}).image)
         ? '<span class="cv-flow-logo is-initials">' + escapeHtml(getInitials(poolTitle(g), g.name)) + '</span>'
         : cvSourceLogoMini({ name: g.name, def: g.definition || {}, title: poolTitle(g) }, size || 96));
     const POOL_MEASURES = {
@@ -3650,7 +3656,7 @@ document.addEventListener('DOMContentLoaded', function () {
             const size = cards.length ? ' cv-cat-n' + Math.min(3, cards.length) : ' cv-cat-tiles';
             html += '<div class="category-section cv-cat' + size + '" data-deck-box data-cat="' + escapeHtml(cat) + '">' +
                 '<div class="category-header"><div class="title">' + escapeHtml(title) + '</div><div class="cv-cat-tools">' +
-                '<div class="meta">' + poolsCount(n, cat) + '</div>' + (cards.length > 1 ? pagerHtml() : '') + '</div></div>' +
+                (cat === 'OTHER' && n === 1 ? '' : '<div class="meta">' + poolsCount(n, cat) + '</div>') + (cards.length > 1 ? pagerHtml() : '') + '</div></div>' +
                 (cards.length ? deckHtml(cards.map(card).join(''), cat, title, cards.length, cards.length > columns) : '') +
                 tilesHtml(tiles.map(g => poolTileHtml(g, p.epoch)), cat, cards.length ? smallTitle : '', cards.length && cards.length < columns ? width * cards.length / columns : width) + '</div>';
         });
@@ -3690,11 +3696,11 @@ document.addEventListener('DOMContentLoaded', function () {
         };
         // The bar compares the pools with each other: the largest one fills it.
         // (stake without a known owner is no pool and has no bar)
-        const top = Math.max(1, ...p.list.filter(g => g.name !== 'OTHER').map(g => g.total_active_lamports));
+        const top = Math.max(1, ...p.list.filter(g => !isRest(g.name)).map(g => g.total_active_lamports));
         const share = g => {
             const lamports = g.total_active_lamports;
             const pct = cvNetworkActive > 0 ? lamports / cvNetworkActive * 100 : 0;
-            return '<span class="cv-st-c cv-st-share" data-label="Share of stake">' + (g.name === 'OTHER' ? '' : '<span class="cv-st-bar">' +
+            return '<span class="cv-st-c cv-st-share" data-label="Share of stake">' + (isRest(g.name) ? '' : '<span class="cv-st-bar">' +
                 (lamports > 0 ? '<i style="width:' + Math.max(1.5, lamports / top * 100).toFixed(1) + '%;background:' + landColor(g.name) + '"></i>' : '') + '</span>') + '<span class="cv-st-pct">' +
                 (pct > 0 ? shareText(pct) : NONE) + '</span></span>';
         };
@@ -3788,8 +3794,10 @@ document.addEventListener('DOMContentLoaded', function () {
         };
         let html = '';
         let homeless = 0;
+        // (the largest staker has a plot of its own on the land without a known owner)
+        const apart = [].concat(...p.list.map(g => (g.name === 'OTHER_STAKES' && g.parts ? g.parts : [g])));
         p.categories.concat(p.categories.indexOf('OTHER') < 0 ? ['OTHER'] : []).forEach(cat => {
-            const list = p.list.filter(g => (g.category || 'OTHER') === cat).sort((a, b) => b.total_active_lamports - a.total_active_lamports);
+            const list = apart.filter(g => (g.category || 'OTHER') === cat).sort((a, b) => b.total_active_lamports - a.total_active_lamports);
             const isle = MAP_ISLANDS[cat];
             if (!list.length) return;
             if (!isle) { homeless += list.length; return; }
@@ -6992,8 +7000,8 @@ document.addEventListener('DOMContentLoaded', function () {
         const done = new Set();
         const out = [];
         list.forEach(g => {
-            const key = cvOwnerByGroup.get(g.name);
-            const parts = key ? list.filter(x => cvOwnerByGroup.get(x.name) === key).sort((a, b) => b.active - a.active) : [];
+            const key = cvFolds(g.name);
+            const parts = key ? list.filter(x => cvFolds(x.name) === key).sort((a, b) => b.active - a.active) : [];
             if (parts.length < 2) { out.push(g); return; }
             if (done.has(key)) return;
             done.add(key);
@@ -7088,7 +7096,7 @@ document.addEventListener('DOMContentLoaded', function () {
         DEFIN_POOL: '#E055C8', FIREDANCER: '#7BC043', DOUBLEZERO: '#4A5FA5', EDGEVANA: '#1F5FBF', SELF_STAKE: '#9A8F3C', BOND_STAKE: '#6B8E9F',
         BINANCE_POOL: '#F0B90B', JUPITER_POOL: '#8BC34A', BIG_CURRENT_LOCKED: '#5D7183', BIG_OLD_ONCE_LOCKED: '#A9B7C2', DFDVSOL_POOL: '#D97757', SANCTUM_POOL: '#FF5A5A',
         PHANTOM_POOL: '#AB9FF2', BYBIT_POOL: '#F79A3E', HELIUS_POOL: '#FF7A45', MEXC_POOL: '#3355CC', BITGET_POOL: '#3FD0D8',
-        COINBASE: '#0052FF', KRAKEN: '#5741D9', UPBIT: '#2456B8', OKX: '#4B5563', BINANCE_STAKING: '#C99700', BITHUMB: '#F47521', GEMINI: '#00B8D4', ROBINHOOD: '#7FB800', COINSPOT: '#F2A900', JUPITER_PERPS: '#5FA777', LARGEST_STAKER: '#C9A227',
+        COINBASE: '#0052FF', KRAKEN: '#5741D9', UPBIT: '#2456B8', OKX: '#4B5563', BINANCE_STAKING: '#C99700', BITHUMB: '#F47521', GEMINI: '#00B8D4', ROBINHOOD: '#7FB800', COINSPOT: '#F2A900', JUPITER_PERPS: '#5FA777', LARGEST_STAKER: '#C9A227', OTHER: '#8A94A6',
         // (the smaller ones: the main colour of the logo)
         DRIFT_POOL: '#5FA4DB', GATE_SOL: '#3078DB', FORWARD_SOL: '#4D5663', HYLO_SOL: '#6C7A89', AXIOM_SOL: '#224199', BULK_SOL: '#5B6B7A', PRISMA_SOL: '#2C5CCA', RAKURAI_SOL: '#3095DB', RAIKU_SOL: '#7B6FD6',
         SAVE_SOL: '#DB6730', SFSOL_LST: '#254A94', THETA_SOL: '#926E48', CORVUS_SOL: '#5A5F73', BONK_POOL: '#DBC530', BACKPACK_POOL: '#DB3E3A', CRYPTO_COM_POOL: '#1F3C88', JAPAN_SOL: '#D23B4B',
@@ -8191,8 +8199,8 @@ document.addEventListener('DOMContentLoaded', function () {
         // The programs of one owner are one layer, as in the list of the stakers
         // (the page of the owner itself shows them apart).
         const owners = new Map();
-        if (!m.titleOf) groups.forEach((sum, name) => { const o = cvOwnerByGroup.get(name); if (o) owners.set(o, (owners.get(o) || 0) + 1); });
-        const unit = name => (owners.get(cvOwnerByGroup.get(name)) > 1 ? cvOwnerByGroup.get(name) : name);
+        if (!m.titleOf) groups.forEach((sum, name) => { const o = cvFolds(name); if (o) owners.set(o, (owners.get(o) || 0) + 1); });
+        const unit = name => (owners.get(cvFolds(name)) > 1 ? cvFolds(name) : name);
         const sums = new Map();
         const color = new Map();
         Array.from(groups.keys()).sort((a, b) => groups.get(b) - groups.get(a)).forEach(name => {
@@ -8733,7 +8741,7 @@ document.addEventListener('DOMContentLoaded', function () {
         for (let s = 0; n < list.length && s < sum * part; n++) s += stake(list[n]);
         return n;
     }
-    const landColor = group => (group === 'OTHER' ? '#8A94A6' : STAKER_COLORS[cvOwners.has(group) ? cvOwners.get(group).groups[0].group : group] || cvPaletteColor(0));
+    const landColor = group => (isRest(group) ? '#8A94A6' : STAKER_COLORS[cvOwners.has(group) ? cvOwners.get(group).groups[0].group : group] || cvPaletteColor(0));
     const landPct = (lamports, sum) => { const x = sum > 0 ? lamports / sum * 100 : 0; return (x > 0 && x < 0.1 ? '<0.1' : formatNumber(x, x < 10 ? 1 : 0)) + '%'; };
     function cvPoolSpread(group, epoch, validators, query) {
         const box = document.getElementById('pool-spread');
@@ -9200,7 +9208,7 @@ document.addEventListener('DOMContentLoaded', function () {
         line.innerHTML = '';
         // (an owner: the moves of all its programs, each row names the program)
         cvPoolMoves = { group, data: null, net: cvOwners.has(group), st: cvMovesState(4) };
-        if (group === 'OTHER') return;
+        if (isRest(group)) return;
         const mine = cvPoolMoves;
         Promise.all(cvMembers(group).map(g => cvLoadMoves('by-group/' + encodeURIComponent(g)))).then(files => {
             const good = files.filter(Boolean);
@@ -9234,7 +9242,7 @@ document.addEventListener('DOMContentLoaded', function () {
         const by = new Map();
         const sums = [];
         Object.keys(cvHistoric.byPool).forEach(name => {
-            if (name === 'OTHER') return;
+            if (name === 'OTHER' || name === 'LARGEST_STAKER') return;
             let sum = 0;
             cvHistoric.byPool[name].forEach(p => {
                 const epoch = Number(p.epoch);
@@ -10824,7 +10832,7 @@ document.addEventListener('DOMContentLoaded', function () {
         latestPoolDefinitions = fetched.latestData.pool_definitions || [];
         if (fetched.latestData.entities) cvSetOwners(fetched.latestData.entities);
         // (a program that has the bare name of its owner in the registry says which one it is)
-        latestPoolDefinitions.forEach(d => { const o = cvOwners.get(cvOwnerByGroup.get(d.group)); if (o && cleanText(d.long_name) === o.name) d.long_name = o.name + ' ' + cvPartLabel(d.group); });
+        latestPoolDefinitions.forEach(d => { const o = cvOwners.get(cvFolds(d.group)); if (o && cleanText(d.long_name) === o.name) d.long_name = o.name + ' ' + cvPartLabel(d.group).replace(/^[A-Z](?=[a-z]+ [a-z])/, c => c.toLowerCase()); });
         
         // Bug 8: "OTHER" is an aggregate of uncategorized stakes, not a real pool
         // from stakepools_list.csv. Add a synthetic definition so it can be opened
@@ -11065,11 +11073,11 @@ document.addEventListener('DOMContentLoaded', function () {
                     // plot next to the glyph, which stays as the fallback.
                     poolImageContainer.querySelectorAll(':scope > img[data-logo-stem]').forEach(n => n.remove());
                     svgWrap.innerHTML = OTHER_GROUP_SVG;
-                    if (poolGroup === 'OTHER') svgWrap.insertAdjacentHTML('beforebegin', otherIsoImg(256));
+                    if (isRest(poolGroup)) svgWrap.insertAdjacentHTML('beforebegin', otherIsoImg(256));
                 }
             }
             
-            document.getElementById('pool-detail-name').textContent = poolDef.long_name || poolDef.short_name;
+            document.getElementById('pool-detail-name').textContent = poolGroup === 'OTHER' && cvOwnerByGroup.has('OTHER') ? cvPartLabel('OTHER') : poolDef.long_name || poolDef.short_name;
             poolSubheaderSet(poolDef);
             cvPoolTimeline(poolGroup);
             document.getElementById('pool-detail-description').textContent = cleanText(poolDef.description);
@@ -11082,7 +11090,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 categories.forEach(cat => {
                     const tag = document.createElement('span');
                     tag.className = 'pool-category-tag';
-                    tag.textContent = categoryName(cat, !cvOwners.has(poolGroup));
+                    tag.textContent = categoryName(cat, cat === 'CEX_POOL' || !cvOwners.has(poolGroup));
                     categoriesContainer.appendChild(tag);
                 });
             }
@@ -11111,7 +11119,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 // It's present in every epoch as validator.aggregations.by_group entry,
                 // so we skip the pool_definitions filter and use all epochs directly.
                 let epochs;
-                if (poolGroup === 'OTHER') {
+                if (isRest(poolGroup)) {
                     epochs = allEpochs;
                 } else {
                     const poolAvailableEpochs = allEpochs.filter(epoch => {
@@ -11965,7 +11973,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 const sol = lamportsToSol(lamports || 0);
                 return label + (pastEpoch ? ' in epoch ' + pastEpoch : '') + ': ' + (sol >= 0.005 ? formatNumber(sol, 2) : '0') + ' SOL';
             };
-            const onlyHere = currentPoolGroup === 'OTHER' ? 'No pools or programs' : cvHere('Only staked by this pool');
+            const onlyHere = isRest(currentPoolGroup) ? 'No pools or programs' : cvHere('Only staked by this pool');
             const cellHtml = (cls, sign, c) => '<div class="' + cls + (c.zero ? ' is-zero' : '') + '"' +
                 (c.tip ? ' data-cv-tip="' + escapeHtml(c.tip) + '"' : '') + '>' + sign +
                 '<span class="cv-cell-text"><b' + (c.cls ? ' class="' + c.cls + '"' : '') + '>' + c.value + '</b><small>' + c.label + '</small></span></div>';
