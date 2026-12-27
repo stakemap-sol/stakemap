@@ -846,6 +846,45 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     }
     
+    // The logos of the registry from the address of the data (imgs_url of the
+    // manifest, v3.19.0). Its index.json names every logo with a short checksum
+    // and those that are there small as well (WebP, 192 px): no trying of _light
+    // and _dark names, a few KB for each logo, and a long life in the cache of
+    // the browser, since the address changes with the picture. A manifest or a
+    // logo without it goes the way of before.
+    const REGISTRY_LOGO = /^https:\/\/raw\.githubusercontent\.com\/stakemap-sol\/Solana-Stake-Pools-Research\/(?:refs\/heads\/)?main\/imgs\/([\w.-]+)\.(\w+)$/;
+    let ownLogos = null;                // { base, files, small, side }
+    const ownLogoBack = new Map();      // the address of ours -> the one in the registry
+    const ownLogoFailed = new Set();
+    function ownLogoUrl(url, isDark) {
+        const m = ownLogos && REGISTRY_LOGO.exec(url);
+        if (!m) return null;
+        const stem = [m[1] + (isDark ? '_dark' : '_light'), m[1]].find(x => ownLogos.files[x + '.' + m[2]]);
+        if (!stem) return null;
+        const file = stem + '.' + m[2];
+        const own = ownLogos.base + (ownLogos.small.has(stem) ? ownLogos.side + '/' + stem + '.webp' : file) + '?v=' + ownLogos.files[file];
+        if (ownLogoFailed.has(own)) return null;
+        ownLogoBack.set(own, url);
+        return own;
+    }
+    function loadOwnLogos(manifest) {
+        if (!manifest || typeof manifest.imgs_url !== 'string' || !manifest.imgs_url) return Promise.resolve();
+        const base = dataApiUrl(manifest.imgs_url).replace(/\/?$/, '/');
+        return fetchJsonWithCache(base + 'index.json', 'logos', 5000).then(d => {
+            if (!d || !d.files || !Array.isArray(d.small)) return;
+            ownLogos = { base, files: d.files, small: new Set(d.small), side: Number(d.size) || 192 };
+            refreshAllPoolLogos(document.body.classList.contains('dark-theme-body'));
+        }).catch(err => console.warn('[stake-dashboard] logos come from the registry:', err && err.message));
+    }
+    // One of ours that does not come: the registry has it.
+    document.addEventListener('error', (e) => {
+        const img = e.target;
+        const src = img && img.tagName === 'IMG' ? img.getAttribute('src') : '';
+        if (!src || !ownLogoBack.has(src)) return;
+        ownLogoFailed.add(src);
+        img.setAttribute('src', ownLogoBack.get(src));
+    }, true);
+
     // Synchronous resolver: returns the variant URL if we already know it exists,
     // otherwise returns the default URL. Used during rendering where we cannot await.
     function resolveLogoUrlSync(defaultUrl, isDark, isoSize) {
@@ -855,6 +894,8 @@ document.addEventListener('DOMContentLoaded', function () {
             const iso = isoLogoUrl(defaultUrl, isDark, isoSize);
             if (iso) return iso;
         }
+        const own = ownLogoUrl(defaultUrl, isDark);
+        if (own) return own;
         const suffix = isDark ? 'dark' : 'light';
         const variantUrl = buildVariantUrl(defaultUrl, suffix);
         if (!variantUrl) return defaultUrl;
@@ -866,6 +907,10 @@ document.addEventListener('DOMContentLoaded', function () {
     // After the scan completes, calls onUpdate so renderers can swap img.src.
     function scanLogoVariants(isDark, onUpdate) {
         if (!Array.isArray(latestPoolDefinitions) || latestPoolDefinitions.length === 0) return;
+        if (ownLogos) {                 // (every variant is known)
+            if (typeof onUpdate === 'function') onUpdate();
+            return;
+        }
         const suffix = isDark ? 'dark' : 'light';
         
         // Clear negative cache entries before scan so URLs that failed earlier
@@ -5055,14 +5100,15 @@ document.addEventListener('DOMContentLoaded', function () {
         });
         return out;
     }
-    async function tryFetchFromApp(manifest) {
+    async function tryFetchFromApp(manifest, logos) {
         if (!manifest.live_app_url || !manifest.history_app_url) return null;
         poolsFileUrl = dataApiUrl(manifest.live_app_url).replace(/[^/]*$/, 'pools.json');
         updateLoaderProgress(15, 'Loading stake data...');
         const [h, latestData, status] = await Promise.all([
             fetchJsonWithCache(dataApiUrl(manifest.history_app_url), 'history (columns)'),
             fetchJsonWithCache(dataApiUrl(manifest.live_app_url), 'live (light)', LIVE_FETCH_TIMEOUT_MS),
-            Promise.race([firstStatus, new Promise(resolve => setTimeout(resolve, 4000, null))])
+            Promise.race([firstStatus, new Promise(resolve => setTimeout(resolve, 4000, null))]),
+            Promise.race([logos, new Promise(resolve => setTimeout(resolve, 1500))])
         ]);
         const n = h && Array.isArray(h.epochs) ? h.epochs.length : 0;
         const whole = n > 0 && h.groups && Array.isArray(h.ts) && h.ts.length === n && Array.isArray(h.total_active) && h.total_active.length === n &&
@@ -5222,13 +5268,14 @@ document.addEventListener('DOMContentLoaded', function () {
             cvSetEventsUrl(manifest);
             cvSetProgramsUrl(manifest);
             cvSetCardsUrl(manifest);
+            const logos = loadOwnLogos(manifest);
 
             // Phase 3: start the staleness monitor as soon as the manifest is
             // known (it may carry a custom status_url).
             initStalenessMonitor(manifest);
 
             try {
-                const light = await tryFetchFromApp(manifest);
+                const light = await tryFetchFromApp(manifest, logos);
                 if (light) return light;
             } catch (appErr) {
                 appHistory = null;
