@@ -2,8 +2,8 @@
  {
   "slug": "sfdp",
   "status": "open",
-  "asks": "The minimum client version of the epoch, at most 5% of skipped blocks, commission up to 5% and MEV commission up to 10%, hosting outside crowded networks, and a testnet validator with a good record.",
-  "apply": "Apply on the site of the Solana Foundation. Since November 2026 a membership lasts 12 months and is renewed by application.",
+  "asks": "The minimum client version of the epoch, at most 5% of skipped blocks, commission up to 5% and MEV commission up to 10%, hosting outside crowded networks, and a testnet validator with a good record. From January 4, 2027 also metrics reporting and, from 25,000 SOL of stake on, at least 95% voting performance.",
+  "apply": "Apply on the site of the Solana Foundation. Since November 2026 a membership lasts 12 months and is renewed by application; it ends earlier when stake from others passes 300,000 SOL.",
   "link": "https://solana.org/delegation-program",
   "chooses": "The Solana Foundation Delegation Program checks its published rules in every epoch and gives each validator that meets them two parts: half a SOL for every SOL that others stake with it, up to 50,000 SOL, and a residual amount that is the same for everyone.",
   "checked": "2026-12-27"

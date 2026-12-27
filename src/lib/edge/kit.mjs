@@ -6,6 +6,7 @@ import { fmtDate, fmtShare, fmtShort, fmtSol } from '../page-texts/page-texts.mj
 export const HOME = 'https://stakemap.info';
 export const DATA = 'https://data.stakemap.info/v1/mainnet-beta';
 export const HELD = 1e8; // 0.1 SOL: below it a delegation does not count
+export const FUNDED = 100e9; // many pools leave about 1 SOL with validators they do not fund
 /**
  * The validators that hold stake now. The index of the running epoch (it says
  * `epoch`) gives a rank to them alone; the one of finished epochs keeps for
@@ -69,6 +70,7 @@ export function readStakerList(raw) {
   const rows = raw.stakers.map((r) => ({
     group: r[at.group], name: r[at.name], category: r[at.category], image: r[at.image], url: r[at.url],
     active: r[at.active], validators: r[at.validators], previous: r[at.previous],
+    funded: r[at.funded] ?? null, median: r[at.median] ?? null, // with 100 SOL or more, and the middle one of them
   }));
   return { ...raw, rows, byGroup: new Map(rows.map((r) => [r.group, r])) };
 }
