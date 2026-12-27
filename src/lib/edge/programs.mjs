@@ -30,7 +30,7 @@ const reasons = (issues) => (issues || []).map((i) => low(String(i.label || i.ke
 const parts = (rec) => (rec.parts || []).filter((p) => p.lamports > 0);
 const planned = (rec) => {
   const list = parts(rec);
-  return `${fmtSol(rec.target)} SOL${list.length > 1 ? `: ${and(list.map((p) => `${p.label.toLowerCase()} ${fmtSol(p.lamports)} SOL`))}` : ''}`;
+  return `${fmtSol(rec.target)} SOL${list.length > 1 ? `: ${and(list.map((p) => `${low(p.label)} ${fmtSol(p.lamports)} SOL`))}` : ''}`;
 };
 const sol = (lamports) => Math.round(lamports / 1e7) / 100;
 /** The epoch in which a target took its present size and the part that made it, in a sentence (the app: pgPlanTurn). */
@@ -42,7 +42,7 @@ function turn(list) {
   const of = (r, key) => (r.parts || []).find((p) => p.key === key)?.lamports || 0;
   const [part] = [...(was.parts || []), ...(is.parts || [])].map((p) => ({ label: p.label, was: of(was, p.key), is: of(is, p.key) })).sort((a, b) => Math.abs(b.is - b.was) - Math.abs(a.is - a.was));
   const whole = Math.abs((is.target || 0) - (was.target || 0));
-  const because = part && Math.abs(part.is - part.was) > 0.5 * whole ? `, because ${part.label.toLowerCase()} went from ${fmtSol(part.was)} to ${fmtSol(part.is)} SOL` : '';
+  const because = part && Math.abs(part.is - part.was) > 0.5 * whole ? `, because ${low(part.label)} went from ${fmtSol(part.was)} to ${fmtSol(part.is)} SOL` : '';
   return ` In epoch ${is.epoch} its target went from ${fmtSol(was.target || 0)} to ${fmtSol(is.target || 0)} SOL${because}.`;
 }
 
@@ -66,13 +66,22 @@ const SAY = {
     const reason = why(rec.issues) || (a && !a.place && why(a.issues));
     return reason || a?.place ? `It has no seat in the ${name}${reason ? `, because ${reason}` : ''}.${later}` : '';
   },
-  vault(p, rec, name) {
-    return rec.state === 'in' && rec.target > 0 ? `${name} stakes with it, its target is ${planned(rec)}. It holds ${fmtSol(rec.actual || 0)} SOL of the pool, and the stake may follow the target many epochs later.${turn(p.epochs)}` : '';
+  vault(p, rec, name, client) {
+    if (rec.state !== 'in' || !(rec.target > 0)) return '';
+    // Half of the pool asks for blocks of one's own since 10 December 2026
+    // (the app: public/programs-how.json, "not_clients_since").
+    const builder = /\bbam\b/i.test(client || '') ? 'BAM' : /harmonic/i.test(client || '') ? 'Harmonic' : '';
+    const elite = (rec.parts || []).some((x) => x.key === 'performance' && x.lamports > 0);
+    const own = builder && !elite ? ` The largest part of the pool, elite performance, goes only to validators that build their own blocks since 10 December 2026, and this one runs ${builder}.` : '';
+    return `${name} stakes with it, its target is ${planned(rec)}. It holds ${fmtSol(rec.actual || 0)} SOL of the pool, and the stake may follow the target many epochs later.${turn(p.epochs)}${own}`;
   },
   jpool(p, rec, name) {
     if (!(rec.target > 0)) return reasons(rec.issues) ? `${name} gives it no stake for epoch ${rec.epoch}: ${reasons(rec.issues)}.` : '';
     const slot = / slot$/.test(rec.label) && !/^No /.test(rec.label) ? `has a ${rec.label} in ${name}${rec.rank ? `, place ${rec.rank} for ${rec.of} slots` : ''}` : `gets stake from ${name} (${low(rec.label)})`;
     return `It ${slot}. The target of epoch ${rec.epoch} is ${planned(rec)}. It holds ${fmtSol(rec.actual || 0)} SOL of the pool.${turn(p.epochs)}`;
+  },
+  jag(p, rec, name) {
+    return rec.state === 'in' && rec.target > 0 ? `${name} stakes with it, its target is ${planned(rec)}. It holds ${fmtSol(rec.actual || 0)} SOL of the pool.${turn(p.epochs)}` : '';
   },
   blaze(p, rec, name) {
     if (rec.state !== 'in' || !((rec.actual || 0) > 1e10)) return '';
@@ -90,13 +99,13 @@ const SAY = {
   },
 };
 
-const SHORT = { sfdp: 'SFDP', jito: 'the Jito pool', vault: 'The Vault', jpool: 'JPool', blaze: 'BlazeStake', shinobi: 'Shinobi' };
+const SHORT = { sfdp: 'SFDP', jito: 'the Jito pool', vault: 'The Vault', jpool: 'JPool', jag: 'JagPool', blaze: 'BlazeStake', shinobi: 'Shinobi' };
 
 /** "Is CryptoVik in SFDP, the Jito pool and The Vault": the heading says what the sentences answer. */
 export const programHeading = (name, facts) => `Is ${name} in ${and(facts.map((f) => f.short))}`;
 
 /** [{ group, name, short, href, logo, text, json }], the programs that say something about the validator now. */
-export function programFacts(file, list, epoch) {
+export function programFacts(file, list, epoch, client) {
   const programs = file?.programs;
   if (!programs || typeof programs !== 'object') return [];
   return Object.keys(SAY).map((key) => {
@@ -104,7 +113,7 @@ export function programFacts(file, list, epoch) {
     const rec = p?.epochs?.at?.(-1);
     if (!rec || rec.epoch < epoch - LAG) return null;
     const s = stakerHere(p.group, list);
-    const text = SAY[key](p, rec, s.name);
+    const text = SAY[key](p, rec, s.name, client);
     if (!text) return null;
     const a = rec.ahead;
     return {

@@ -12144,3 +12144,116 @@ body.dark-theme-body #stake-pool-dashboard .cv-map .cv-plot-tile {
 #stake-pool-dashboard .cv-plot:not(:has(> img[data-logo-iso][src^="/pool-logos/"])) > .cv-plot-tile {
     display: none;
 }
+
+/* ============================================================
+   HOW TO GET IT (v3.11.0): every kind of stake of a program, what it
+   is for and what a validator does for it
+   ============================================================ */
+#stake-pool-dashboard .cv-pg-how > summary {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    list-style: none;
+    font-size: 14px;
+    cursor: pointer;
+}
+#stake-pool-dashboard .cv-pg-how > summary::-webkit-details-marker {
+    display: none;
+}
+#stake-pool-dashboard .cv-pg-how > summary > .fas:first-child {
+    font-size: 13px;
+    color: var(--header-color);
+}
+#stake-pool-dashboard .cv-pg-how > summary > .fas:last-child {
+    margin-left: auto;
+    font-size: 11px;
+    color: var(--secondary-text-color);
+    transition: transform 0.18s ease;
+}
+#stake-pool-dashboard .cv-pg-how[open] > summary > .fas:last-child {
+    transform: rotate(180deg);
+}
+#stake-pool-dashboard .cv-pg-how {
+    font-size: 13px;
+    line-height: 1.5;
+}
+#stake-pool-dashboard .cv-pg-how p {
+    margin: 8px 0 0;
+    font-size: 13px;
+    line-height: 1.5;
+}
+#stake-pool-dashboard .cv-pg-how h5 {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 600;
+}
+#stake-pool-dashboard .cv-pg-how ul {
+    margin: 10px 0 0;
+    padding: 0;
+    list-style: none;
+}
+#stake-pool-dashboard .cv-pg-how li {
+    padding: 10px 0;
+    border-top: 1px solid var(--border-color);
+}
+#stake-pool-dashboard .cv-pg-how li > div {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+}
+#stake-pool-dashboard .cv-pg-how li > div > span {
+    font-weight: 600;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+#stake-pool-dashboard .cv-pg-how li > div > span.is-none {
+    font-weight: 400;
+    color: var(--secondary-text-color);
+}
+#stake-pool-dashboard .cv-pg-how li > p {
+    margin-top: 3px;
+}
+#stake-pool-dashboard .cv-pg-how .is-note {
+    margin-top: 7px;
+    padding: 7px 10px;
+    border-radius: 8px;
+    background: var(--chart-bg-color);
+}
+#stake-pool-dashboard .cv-pg-how .is-note.is-no {
+    background: color-mix(in srgb, #dc3545 9%, var(--card-bg));
+}
+#stake-pool-dashboard .cv-pg-how .is-now {
+    color: var(--secondary-text-color);
+}
+#stake-pool-dashboard .cv-pg-how .is-now:empty {
+    display: none;
+}
+#stake-pool-dashboard .cv-pg-how a {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 5px;
+    color: var(--header-color);
+    font-weight: 500;
+    text-decoration: none;
+}
+#stake-pool-dashboard .cv-pg-how a:hover {
+    text-decoration: underline;
+}
+#stake-pool-dashboard .cv-pg-how a .fas {
+    font-size: 10px;
+}
+#stake-pool-dashboard .cv-pg-how-foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 4px 12px;
+    padding-top: 8px;
+    border-top: 1px solid var(--border-color);
+}
+#stake-pool-dashboard .cv-pg-how-foot small {
+    font-size: 12px;
+    color: var(--secondary-text-color);
+}

@@ -1,0 +1,169 @@
+{
+  "schema_version": 1,
+  "about": "How every kind of stake of a program is given and what a validator does to get it. In our words, read from the rules of the programs on the day named. The amounts and the reasons for one validator stand in https://data.stakemap.info/v1/mainnet-beta/programs/by-validator/<vote account>.json",
+  "cite_as": "StakeMap by CryptoVik, https://stakemap.info, CC BY 4.0",
+  "programs": {
+    "sfdp": {
+      "checked": "2026-12-27",
+      "link": "https://solana.org/delegation-program",
+      "parts": {
+        "matching": {
+          "label": "Matching",
+          "what": "Half a SOL for every SOL that others stake with the validator, up to 50,000 SOL.",
+          "how": "Bring stake from others: 100,000 SOL of it bring the whole amount.",
+          "ratio": 0.5,
+          "cap": 50000
+        },
+        "residual": {
+          "label": "Residual",
+          "what": "The same amount for everyone who meets the rules of the epoch.",
+          "how": "Meet every rule in every epoch: the client version, skipped blocks, both commissions, hosting, testnet."
+        }
+      }
+    },
+    "jito": {
+      "checked": "2026-12-27",
+      "link": "https://www.jito.network/docs/jitosol/jitosol-liquid-staking/stake-pool-operations/delegation-criteria/",
+      "parts": {
+        "share": {
+          "label": "Equal share",
+          "what": "The same amount for everyone with a seat. From epoch 1130 the pool has 250 seats.",
+          "how": "Pass the checks: BAM in at least 6 of the last 10 epochs, commission up to 5%, MEV commission up to 10%, 5,000 SOL of stake. Then the lower commission wins, then the lower MEV commission, then the older vote account."
+        },
+        "directed": {
+          "label": "Directed stake",
+          "what": "Stake the pool directs to chosen validators, a quarter of the pool to its own one (JIP-39)."
+        }
+      }
+    },
+    "vault": {
+      "checked": "2026-12-27",
+      "link": "https://docs.thevault.finance/delegation/stakepool-delegation-overview",
+      "first": "The approval of the Validator Board opens the two large parts. A quarter of the earnings on the stake goes back to the pool.",
+      "live": true,
+      "parts": {
+        "performance": {
+          "label": "Elite performance",
+          "what": "Half of the pool's own stake in equal shares, for everyone who qualifies.",
+          "how": "In each of the last 10 epochs 0% commission, 0% MEV commission and at least 95% of the average vote credits. Since 10 December 2026 also blocks the validator builds itself: Agave, Firedancer or Jito-Solana with the standard block engine.",
+          "link": "https://docs.thevault.finance/delegation/elite-performance-bucket",
+          "not_clients": [
+            "AgaveBam",
+            "FireBam",
+            "FiredancerBam",
+            "HarmonicAgave",
+            "HarmonicFiredancer"
+          ],
+          "not_clients_since": "Since 10 December 2026 it goes only to validators that build their own blocks"
+        },
+        "leaders": {
+          "label": "Direct stake leaders",
+          "what": "40% of the pool's own stake in equal shares, for the 100 approved validators with the most direct stake.",
+          "how": "Direct stake through vSOL or Kamino, one's own or from the community.",
+          "link": "https://docs.thevault.finance/delegation/direct-stake-leaders-bucket"
+        },
+        "gauges": {
+          "label": "Gauges",
+          "what": "10% of the pool's own stake, by the votes of locked V.",
+          "how": "Votes of V holders. Or opt in to the Community Pool for an equal part and pay 75% of the earnings on it.",
+          "link": "https://docs.thevault.finance/community-pool/overview"
+        },
+        "directed": {
+          "label": "Directed stake",
+          "what": "vSOL whose holders chose this validator.",
+          "how": "Holders of vSOL set the validator in the app of The Vault, the validator can do it with its own vSOL."
+        }
+      }
+    },
+    "jpool": {
+      "checked": "2026-12-27",
+      "link": "https://docs.jpool.one/validator-docs/delegation-strategy/stake-distribution",
+      "first": "A bond of at least 1 SOL comes first, with a published name and logo and less than 750,000 SOL of other stake.",
+      "parts": {
+        "community_good": {
+          "label": "Community Good",
+          "what": "30% of the pool, by the score of what the validator does for Solana.",
+          "how": "Apply in a round with up to five contributions. A council of validators scores them, the status lasts 6 months.",
+          "link": "https://docs.jpool.one/validator-docs/delegation-strategy/community-good"
+        },
+        "performance": {
+          "label": "Performance",
+          "what": "25% of the pool, by the expected yield.",
+          "how": "Lower fees and steady blocks: both commissions count in the yield."
+        },
+        "matching": {
+          "label": "Direct stake matching",
+          "what": "45% of the pool, in proportion to direct stake.",
+          "how": "It starts at 10 SOL of direct stake and gives up to 10 times of it."
+        },
+        "direct": {
+          "label": "Direct stake",
+          "what": "JSOL whose holders chose this validator.",
+          "how": "Holders of JSOL direct it in the app of JPool."
+        }
+      }
+    },
+    "jag": {
+      "checked": "2026-12-27",
+      "link": "https://docs.jagpool.xyz/DELEGATION-STRATEGY/Delegation-Criteria",
+      "first": "For validators in Latin America and Asia-Pacific. Membership in the Foundation's program or 40,000 SOL of other stake, an active site and an active X account come first.",
+      "live": true,
+      "parts": {
+        "performance": {
+          "label": "Performance",
+          "what": "54% of the stake of a region, by the performance score.",
+          "how": "Steady blocks and votes over many epochs, up to 5% commission and 10% MEV commission.",
+          "link": "https://docs.jagpool.xyz/DELEGATION-STRATEGY/Performance-Score"
+        },
+        "goods": {
+          "label": "Public goods",
+          "what": "23% of the stake of a region, for approved work of the validator for Solana.",
+          "how": "Declare every piece of work on the page of the validator at jagpool.xyz with a link that proves its impact, signed with the identity key. Approvals are checked again about every six months.",
+          "link": "https://docs.jagpool.xyz/DELEGATION-STRATEGY/Community-Goods"
+        },
+        "partners": {
+          "label": "Partners",
+          "what": "15% of the stake of a region, for active partners of the pool."
+        },
+        "directed": {
+          "label": "Directed stake and snapshot providers",
+          "what": "9% of the stake of a region: 7% as holders direct it, 2% for validators that offer snapshots."
+        }
+      }
+    },
+    "blaze": {
+      "checked": "2026-12-27",
+      "link": "https://stake.solblaze.org/verified/",
+      "live": true,
+      "parts": {
+        "verified": {
+          "label": "Verified Validators",
+          "what": "The same amount for every verified validator, double with 0% commission.",
+          "how": "Apply on the page of the program with a hot wallet, never with the keys of the validator. The review looks for work of one's own for Solana."
+        },
+        "custom": {
+          "label": "Chosen by holders",
+          "what": "bSOL whose holders chose this validator.",
+          "how": "Holders choose a validator when they stake. The site of the validator can offer it as well.",
+          "link": "https://stake-docs.solblaze.org/features/custom-liquid-staking"
+        },
+        "rest": {
+          "label": "Gauge votes and the equal part",
+          "what": "Votes of BLZE holders and a small equal part for the whole set.",
+          "how": "Votes in the gauges of BlazeStake."
+        }
+      }
+    },
+    "shinobi": {
+      "checked": "2026-12-27",
+      "link": "https://xshin.fi/#/why",
+      "parts": {
+        "seat": {
+          "label": "One of 40 seats",
+          "what": "For validators that run well and stand far from the crowd of stake.",
+          "how": "Answer pings, so that the place can be measured. Commission up to 7%, less than 750,000 SOL of other stake. The farther from the densest stake, the higher the score. At most 6 seats per hosting provider and 6 per place."
+        }
+      }
+    }
+  }
+}

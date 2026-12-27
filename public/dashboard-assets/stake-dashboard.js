@@ -5,7 +5,7 @@ document.addEventListener('DOMContentLoaded', function () {
     // Dashboard release version, shown in the info line. The wrapper page
     // (src/pages/index.astro) parses this exact
     // line at build time for the JSON-LD softwareVersion: keep the format.
-    const DASHBOARD_VERSION = '3.10.0';
+    const DASHBOARD_VERSION = '3.11.0';
     const FALLBACK_JSON_URL = 'https://raw.githubusercontent.com/stakemap-sol/Solana-Stake-Pools-Research/main/stakepool-data/mainnet-beta/820/mainnet-beta-4.json';
     const MANIFEST_URL = 'https://raw.githubusercontent.com/stakemap-sol/Solana-Stake-Pools-Research/main/stakepool-data/mainnet-beta/manifest.json';
     // Phase 3: R2 live data endpoints. The manifest may carry live_data_url and
@@ -8363,9 +8363,18 @@ document.addEventListener('DOMContentLoaded', function () {
     let cvVersions = [];                    // the client versions the Foundation asks for, epoch by epoch
     let cvVersionsPromise = null;
     const cvProgramsCache = new Map();      // vote -> { state, programs }
-    const PG_ORDER = ['jito', 'sfdp', 'vault', 'jpool', 'blaze', 'shinobi'];
+    let cvHow = {};                         // how every kind of stake is given (/programs-how.json)
+    let cvHowPromise = null;
+    function cvLoadHow() {
+        if (!cvHowPromise) {
+            cvHowPromise = fetch('/programs-how.json?v=' + DASHBOARD_VERSION).then(r => (r.ok ? r.json() : null))
+                .then(d => { if (d && d.programs) cvHow = d.programs; else cvHowPromise = null; }).catch(() => { cvHowPromise = null; });
+        }
+        return cvHowPromise;
+    }
+    const PG_ORDER = ['jito', 'sfdp', 'vault', 'jpool', 'jag', 'blaze', 'shinobi'];
     const PG_LAG = 3;                       // a record this many epochs old still speaks for today
-    const PG_GOOD = ['Bonus', 'Approved', 'Has a seat', 'In the plan', 'Community Good slot', 'Performance slot', 'Direct Stake slot', 'Staked', 'Joining', 'Verified', 'Chosen by holders'];
+    const PG_GOOD = ['Bonus', 'Approved', 'Has a seat', 'In the plan', 'Community Good slot', 'Performance slot', 'Direct Stake slot', 'Staked', 'Joining', 'Verified', 'Chosen by holders', 'In the pool'];
     const pgLabel = s => ({ 'In the plan': 'In the pool', 'Not in the plan': 'Leaves the pool' }[s] || s);
     const PG_SOFT = ['Baseline', 'Direct stake only', 'Leaving', 'In the set'];
     const PG_ISSUES = {
@@ -8405,7 +8414,7 @@ document.addEventListener('DOMContentLoaded', function () {
                     else cvVersionsPromise = null;
                 }).catch(() => { cvVersionsPromise = null; });
             }
-            Promise.all([cvFetchJsonState(cvProgramsUrl + 'by-validator/' + encodeURIComponent(vote) + '.json'), cvVersionsPromise]).then(([r]) => {
+            Promise.all([cvFetchJsonState(cvProgramsUrl + 'by-validator/' + encodeURIComponent(vote) + '.json'), cvVersionsPromise, cvLoadHow()]).then(([r]) => {
                 const ok = r.state === 'ok' && r.data && r.data.programs && typeof r.data.programs === 'object';
                 slot.state = ok ? 'ok' : 'none';
                 slot.programs = ok ? r.data.programs : null;
@@ -8474,7 +8483,7 @@ document.addEventListener('DOMContentLoaded', function () {
         if (i < 0) return null;
         const was = list[i], is = list[i + 1];
         const of = (r, key) => ((r.parts || []).find(p => p.key === key) || {}).lamports || 0;
-        const part = (was.parts || []).concat(is.parts || []).map(p => ({ label: p.label, was: of(was, p.key), is: of(is, p.key) }))
+        const part = (was.parts || []).concat(is.parts || []).map(p => ({ key: p.key, label: p.label, was: of(was, p.key), is: of(is, p.key) }))
             .sort((a, b) => Math.abs(b.is - b.was) - Math.abs(a.is - a.was))[0];
         const whole = Math.abs((is.target || 0) - (was.target || 0));
         return { epoch: is.epoch, was: was.target || 0, is: is.target || 0, part: part && Math.abs(part.is - part.was) > 0.5 * whole ? part : null };
@@ -8487,7 +8496,8 @@ document.addEventListener('DOMContentLoaded', function () {
     const pgSol = lamports => shortSol(lamportsToSol(lamports)) + ' SOL';
     const pgWord = s => (/^[A-Z0-9_]+$/.test(s) ? s.toLowerCase().replace(/_/g, ' ') : s);
     // (a proper name of two words, "Frontier Score", keeps its capital)
-    const pgIssue = i => PG_ISSUES[i.key] || (s => (/^[A-Z][a-z]/.test(s) && !/^[A-Z][a-z]+ [A-Z][a-z]/.test(s) ? s.charAt(0).toLowerCase() + s.slice(1) : s))(pgWord(String(i.label || i.key).replace(/^No slot: /, '')));
+    const pgLow = s => (/^[A-Z][a-z]/.test(s) && !/^[A-Z][a-z]+ [A-Z][a-z]/.test(s) ? s.charAt(0).toLowerCase() + s.slice(1) : s);
+    const pgIssue = i => PG_ISSUES[i.key] || pgLow(pgWord(String(i.label || i.key).replace(/^No slot: /, '')));
     const pgIssues = list => (list || []).map(pgIssue).join(', ');
     const pgMark = ok => '<i class="fas ' + (ok ? 'fa-check' : 'fa-xmark') + '" aria-hidden="true"></i>';
     // Shares by the count of a pool are hatched, shares that lie on the chain
@@ -8620,6 +8630,7 @@ document.addEventListener('DOMContentLoaded', function () {
             if (rec.rank) out.next = '<p><b>Place ' + rec.rank + '</b> for ' + rec.of + ' ' + escapeHtml(rec.rank_in || '') + ' slots, by the data of epoch ' + rec.epoch + '.</p>';
             return out;
         },
+        jag: r => pgPlanCard(r, r.rec.state === 'in' ? 'good' : 'mute', ''),
         blaze: r => pgPlanCard(r, r.rec.label === 'Not eligible at the moment' ? 'bad' : (PG_GOOD.indexOf(r.rec.label) >= 0 ? 'good' : 'mute'), ''),
         // Forty seats by one score, with rules about places and hosting around it.
         shinobi: (r) => {
@@ -8644,6 +8655,61 @@ document.addEventListener('DOMContentLoaded', function () {
             return out;
         }
     };
+    // The part of a program that asks for blocks of one's own: BAM and Harmonic
+    // build the blocks elsewhere.
+    const PG_BUILDERS = { AgaveBam: 'BAM', FireBam: 'BAM', FiredancerBam: 'BAM', HarmonicAgave: 'Harmonic', HarmonicFiredancer: 'Harmonic' };
+    function pgBuilder(r, key) {
+        const h = ((cvHow[r.key] || {}).parts || {})[key];
+        return h && Array.isArray(h.not_clients) && h.not_clients.indexOf(r.client) >= 0 ? PG_BUILDERS[r.client] || r.client : '';
+    }
+    function pgClientWhy(r, key) {
+        const builder = pgBuilder(r, key);
+        return builder ? '. ' + escapeHtml(cvHow[r.key].parts[key].not_clients_since) + ', and this one runs ' + escapeHtml(builder) : '';
+    }
+    // How to get it: every kind of stake of a program, what it is for and what
+    // a validator does, with what this one has of it.
+    function pgHowHtml(r, all) {
+        const how = cvHow[r.key];
+        if (!how || !how.parts) return '';
+        const have = new Map((r.rec.parts || []).map(p => [p.key, p.lamports]));
+        const link = (url, words) => (isValidHttpUrl(url) ? '<a href="' + escapeHtml(url) + '" target="_blank" rel="noopener noreferrer">' + words + '<i class="fas fa-arrow-up-right-from-square" aria-hidden="true"></i></a>' : '');
+        const rows = Object.keys(how.parts).map(key => {
+            const h = how.parts[key];
+            const got = have.get(key) || 0;
+            const notes = [];
+            // Matching stake: how much more the stake of others would bring.
+            if (r.live && h.ratio && h.cap) {
+                const room = h.cap * 1e9 - got;
+                if (got > 0 && room > 1e12) notes.push('<p class="is-note"><b>' + pgSol(room / h.ratio) + '</b> more from others would bring <b>' + pgSol(room) + '</b> more.</p>');
+                else if (got > 0) notes.push('<p class="is-note">This validator has the whole amount.</p>');
+            }
+            const builder = r.live ? pgBuilder(r, key) : '';
+            if (builder) {
+                const jito = r.programs && r.programs.jito && r.programs.jito.epochs ? r.programs.jito.epochs[r.programs.jito.epochs.length - 1] : null;
+                notes.push('<p class="is-note is-no">This validator runs ' + escapeHtml(builder) + ', which builds the blocks for it.' + (builder === 'BAM' && jito && jito.state === 'in' && jito.target > 0
+                    ? ' The Jito pool asks for BAM: without it the seat there would go, ' + pgSol(jito.target) + ' today.' : '') + '</p>');
+            }
+            return '<li><div><b>' + escapeHtml(h.label) + '</b>' + (have.size ? '<span class="' + (got > 0 ? '' : 'is-none') + '">' + (got > 0 ? pgSol(got) : 'none') + '</span>' : '') + '</div>' +
+                '<p>' + escapeHtml(h.what) + (h.how ? ' ' + escapeHtml(h.how) : '') + '</p>' + notes.join('') + (how.live ? '<p class="is-now" data-how-now="' + escapeHtml(key) + '"></p>' : '') + link(h.link, 'More about it') + '</li>';
+        }).join('');
+        const read = /^\d{4}-\d\d-\d\d$/.test(how.checked || '') ? '<small>read on ' + new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(how.checked + 'T00:00:00Z')) + '</small>' : '';
+        const body = (how.first ? '<p>' + escapeHtml(how.first) + '</p>' : '') + '<ul>' + rows + '</ul><div class="cv-pg-how-foot">' + link(how.link, 'The rules in their words') + read + '</div>';
+        return all ? '<div class="cv-pg-how is-open"' + (how.live ? ' data-how-live="' + r.key + '"' : '') + '><h5>How to get it</h5>' + body + '</div>'
+            : '<details class="cv-pg-how"' + (how.live ? ' data-how-live="' + r.key + '"' : '') + '><summary><i class="fas fa-seedling" aria-hidden="true"></i>How to get more<i class="fas fa-chevron-down" aria-hidden="true"></i></summary>' + body + '</details>';
+    }
+    // How many share each part now (the file of the whole pool, read when somebody opens the lines).
+    function pgHowLive(box) {
+        const key = box.getAttribute('data-how-live');
+        if (!key || box.getAttribute('data-how-done')) return;
+        box.setAttribute('data-how-done', '1');
+        cvLoadProgram(key).then(d => ((d && d.parts_total) || []).forEach(p => {
+            const el = box.querySelector('[data-how-now="' + p.key + '"]');
+            if (!el || !p.validators) return;
+            const sizes = Object.keys(d.validators).map(v => paShare(d.validators[v], p.key)).filter(x => x > 0);
+            const same = sizes.length > 1 && Math.max.apply(null, sizes) - Math.min.apply(null, sizes) < 1e9;
+            el.innerHTML = 'Now <b>' + pgSol(p.lamports) + '</b> on ' + formatNumber(p.validators, 0) + (p.validators === 1 ? ' validator' : ' validators') + (same ? ', ' + pgSol(sizes[0]) + ' each' : '') + '.';
+        })).catch(() => {});
+    }
     // A pool that publishes a target for every validator, in parts. A part of
     // the kind "chain" is what lies there above the target.
     function pgPlanCard(r, tone, when) {
@@ -8657,7 +8723,7 @@ document.addEventListener('DOMContentLoaded', function () {
             const cause = turn && (turn.is - turn.was) * gap > 0 ? turn : null;
             const part = cause && cause.part;
             out.expect = { delta: gap, why: (cause ? 'In epoch ' + cause.epoch + ' its target went from ' + shortSol(lamportsToSol(cause.was)) + ' to ' + pgSol(cause.is) +
-                (part ? ': ' + escapeHtml(part.label.charAt(0).toLowerCase() + part.label.slice(1)) + ' ' + (part.is > 0 ? 'from ' + shortSol(lamportsToSol(part.was)) + ' to ' + shortSol(lamportsToSol(part.is)) : 'fell from ' + shortSol(lamportsToSol(part.was)) + ' to 0') : '')
+                (part ? ': ' + escapeHtml(pgLow(part.label)) + ' ' + (part.is > 0 ? 'from ' + (part.was > 0 ? shortSol(lamportsToSol(part.was)) : '0') + ' to ' + shortSol(lamportsToSol(part.is)) : 'fell from ' + shortSol(lamportsToSol(part.was)) + ' to 0' + pgClientWhy(r, part.key)) : '')
                 : 'The target of epoch ' + rec.epoch + ' is ' + pgSol(plan)) + '. The pool moves its stake step by step' + when };
         }
         return out;
@@ -8679,7 +8745,7 @@ document.addEventListener('DOMContentLoaded', function () {
             if (!rec) return null;
             const g = entry && entry.groups.find(x => x.name === prog.group);
             const now = live ? (g ? g.active : 0) : (rec.actual || 0);
-            const r = { key, prog, rec, live, now, version: row && row.meta ? row.meta.version : null, offline: !!(row && row.meta && row.meta.delinquent) };
+            const r = { key, prog, rec, live, now, version: row && row.meta ? row.meta.version : null, client: row && row.meta ? row.meta.client : null, programs: slot.programs, offline: !!(row && row.meta && row.meta.delinquent) };
             const card = PG_CARDS[key](r);
             // No stake and none planned: one line with the reason instead of a card.
             // (a pool keeps 1 SOL with everybody it once staked with)
@@ -8695,7 +8761,7 @@ document.addEventListener('DOMContentLoaded', function () {
         const rows = all.filter(x => !x.out);
         const outs = all.filter(x => x.out);
         block.style.display = all.length ? '' : 'none';
-        const open = Array.from(block.querySelectorAll('details[open]')).map(d => d.closest('[data-pg]').getAttribute('data-pg'));
+        const open = Array.from(block.querySelectorAll('details[open]')).map(d => [d.closest('[data-pg]').getAttribute('data-pg'), d.className]);
         // Everything together: the stake of now and what the targets make of it.
         const entry = m.epochs.find(e => e.epoch === E);
         const total = entry ? entry.active : 0;
@@ -8710,7 +8776,7 @@ document.addEventListener('DOMContentLoaded', function () {
             '<div class="cv-pg-sum"><b>' + (r.now >= 1e8 ? pgSol(r.now) : 'No stake') + '</b>' + (card.plan ? '<span>' + escapeHtml(card.plan) + '</span>' : '') + '</div>' +
             (card.why ? '<p class="cv-pg-why">' + escapeHtml(card.why.charAt(0).toUpperCase() + card.why.slice(1)) + '</p>' : '') + (card.expect ? pgExpectHtml(card.expect) : '') +
             (card.parts || '') + (card.next ? '<div class="cv-pg-next">' + card.next + '</div>' : '') + (card.places || '') + (card.move ? '<p class="cv-pg-move">' + card.move + '</p>' : '') +
-            pgChecks(r.rec.checks) + pgStrip(r.prog.timeline) + '</article>').join('') + '</div>';
+            pgChecks(r.rec.checks) + pgHowHtml(r) + pgStrip(r.prog.timeline) + '</article>').join('') + '</div>';
         // Those that give nothing: one line each, the rules and the past inside.
         const lines = !outs.length ? '' : '<div class="cv-pg-outs"><h4>' + (rows.length ? 'No stake from these, and why' : 'No stake from any of these, and why') + '</h4>' + outs.map(({ r, card, src }) => {
             const checks = r.rec.checks || [];
@@ -8718,11 +8784,15 @@ document.addEventListener('DOMContentLoaded', function () {
             const why = card.why ? escapeHtml(card.why.charAt(0).toUpperCase() + card.why.slice(1)) : card.say;
             return '<details class="cv-pg-out" data-pg="' + r.key + '"><summary>' + cvSourceLogoMini(src, 96) + '<b>' + escapeHtml(src.title) + '</b><span>' + why + '</span>' +
                 (checks.length ? '<em class="' + (missing === 1 ? 'is-near' : '') + '">' + pgDots(checks) + '<span>' + pgMet(checks).replace(' rules met', '<span> rules met</span>') + '</span></em>' : '<em></em>') + '<i class="fas fa-chevron-down" aria-hidden="true"></i></summary><div class="cv-pg-out-body">' +
-                (card.next ? '<div class="cv-pg-next">' + card.next + '</div>' : '') + (card.places || '') + (checks.length ? '<div class="cv-pg-checks">' + pgCheckList(checks) + '</div>' : '') + pgStrip(r.prog.timeline) +
+                (card.next ? '<div class="cv-pg-next">' + card.next + '</div>' : '') + (card.places || '') + (checks.length ? '<div class="cv-pg-checks">' + pgCheckList(checks) + '</div>' : '') + pgHowHtml(r, true) + pgStrip(r.prog.timeline) +
                 '<a class="cv-pg-to" data-cv-nav href="' + escapeHtml(poolHref(r.prog.group, E, m.vote)) + '">' + escapeHtml(src.title) + ', its validators and its timeline</a></div></details>';
         }).join('') + '</div>';
         document.getElementById('cv-vd-programs-body').innerHTML = cards + lines;
-        open.forEach(k => { const d = block.querySelector('[data-pg="' + k + '"] details, details[data-pg="' + k + '"]'); if (d) d.open = true; });
+        open.forEach(([k, cls]) => { const card = block.querySelector('[data-pg="' + k + '"]'); const d = card && (card.matches('details') ? card : Array.from(card.querySelectorAll('details')).find(x => x.className === cls)); if (d) d.open = true; });
+        if (!block.hasAttribute('data-how')) {
+            block.setAttribute('data-how', '1');
+            block.addEventListener('toggle', (e) => { if (e.target.open) [e.target].concat(Array.from(e.target.querySelectorAll('[data-how-live]'))).forEach(b => { if (b.hasAttribute('data-how-live')) pgHowLive(b); }); }, true);
+        }
         // (a loss of a twentieth of all its stake is told in the head of the page as well)
         const losses = sure.filter(x => -x.card.expect.delta > 0.05 * total && !(x.card.ahead && !x.card.ahead.ok)).map(x => ({ r: x.r, src: x.src,
             card: { ahead: { ok: false, text: '<b>-' + pgSol(-x.card.expect.delta) + '</b> expected from ' + escapeHtml(x.src.title) } } }));

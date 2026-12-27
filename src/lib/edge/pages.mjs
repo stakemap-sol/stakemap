@@ -131,7 +131,7 @@ export function validatorPage({ shard, list, duplicate = false, programs = null 
   const chart = record.length > 2 ? bands(`Stake of ${name} by staker, epoch ${record[0].epoch} to ${epoch}`, layers, `Epoch ${record[0].epoch}: ${fmtShort(record[0].active)} SOL`, `Epoch ${record.at(-1).epoch}: ${fmtShort(record.at(-1).active)} SOL`) : '';
   const months = monthly(record);
 
-  const rules = active || now?.activating ? programFacts(programs, list, epoch) : [];
+  const rules = active || now?.activating ? programFacts(programs, list, epoch, setup.client) : [];
   const names = [...new Set((shard.name_changes || []).map((c) => String(c.name || '').trim()).filter((n) => n && n !== String(shard.name || '').trim() && !/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(n)))];
   const website = /^https?:\/\//i.test(shard.website || '') ? shard.website : '';
 
