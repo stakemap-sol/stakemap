@@ -9508,3 +9508,695 @@ body.dark-theme-body {
         }
     }
 }
+
+/* ==========================================================================
+   A MAIN PAGE FOR HUNDREDS OF POOLS (v3.3.0)
+   One field that finds any pool and validator, cards in rows that page
+   sideways, small tiles for small pools, the same list as a table.
+   ========================================================================== */
+/* The line of tools over the sort bar. */
+#stake-pool-dashboard .cv-list-tools {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px 14px;
+    margin: 0 0 14px;
+}
+#stake-pool-dashboard .cv-list-tools > .cv-vd-toggle {
+    flex: 0 0 auto;
+}
+#stake-pool-dashboard .cv-list-tools > .cv-vd-toggle button {
+    padding: 9px 14px;
+}
+/* ---------- find ---------- */
+#stake-pool-dashboard .cv-find {
+    position: relative;
+    flex: 1 1 300px;
+    min-width: 0;
+}
+#stake-pool-dashboard .cv-find-input {
+    display: block;
+    width: 100%;
+    box-sizing: border-box;
+    padding: 12px 52px 12px 46px;
+    border: 2px solid var(--border-color);
+    border-radius: 999px;
+    outline: none;
+    background: var(--card-bg);
+    color: var(--text-color);
+    font-family: inherit;
+    font-size: 15px;
+    line-height: 1.35;
+    transition: border-color 0.2s;
+}
+#stake-pool-dashboard .cv-find-input::placeholder {
+    color: var(--secondary-text-color);
+    opacity: 0.8;
+}
+#stake-pool-dashboard .cv-find-input:focus {
+    border-color: var(--header-color);
+}
+#stake-pool-dashboard .cv-find-ico {
+    position: absolute;
+    left: 19px;
+    top: 50%;
+    transform: translateY(-50%);
+    font-size: 15px;
+    color: var(--secondary-text-color);
+    pointer-events: none;
+}
+#stake-pool-dashboard .cv-find-key {
+    position: absolute;
+    right: 16px;
+    top: 50%;
+    transform: translateY(-50%);
+    min-width: 22px;
+    padding: 2px 6px;
+    box-sizing: border-box;
+    border: 1px solid var(--border-color);
+    border-radius: 6px;
+    background: var(--bg-color);
+    font-family: inherit;
+    font-size: 12px;
+    line-height: 1.35;
+    text-align: center;
+    color: var(--secondary-text-color);
+    pointer-events: none;
+}
+#stake-pool-dashboard .cv-find-clear {
+    position: absolute;
+    right: 8px;
+    top: 50%;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    transform: translateY(-50%);
+    background: none;
+    color: var(--secondary-text-color);
+    font-size: 16px;
+    cursor: pointer;
+}
+#stake-pool-dashboard .cv-find-clear:hover {
+    color: var(--text-color);
+}
+#stake-pool-dashboard .cv-find.has-value .cv-find-clear {
+    display: inline-flex;
+}
+#stake-pool-dashboard .cv-find.has-value .cv-find-key,
+#stake-pool-dashboard .cv-find:focus-within .cv-find-key {
+    display: none;
+}
+@media (hover: none) {
+    #stake-pool-dashboard .cv-find-key {
+        display: none;
+    }
+}
+#stake-pool-dashboard .cv-find-panel {
+    position: absolute;
+    z-index: 40;
+    left: 0;
+    right: 0;
+    top: calc(100% + 8px);
+    max-height: min(560px, 68vh);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 6px 8px 8px;
+    box-sizing: border-box;
+    border: 1px solid var(--border-color);
+    border-radius: 18px;
+    background: var(--card-bg);
+    box-shadow: 0 14px 40px rgba(0, 0, 0, 0.18);
+}
+#stake-pool-dashboard .cv-find-panel[hidden] {
+    display: none;
+}
+body.dark-theme-body #stake-pool-dashboard .cv-find-panel {
+    box-shadow: 0 14px 44px rgba(0, 0, 0, 0.55);
+}
+#stake-pool-dashboard .cv-find-group {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 9px 10px 5px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--secondary-text-color);
+}
+#stake-pool-dashboard .cv-find-group span {
+    padding: 0 7px;
+    border: 1px solid var(--border-color);
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 500;
+    line-height: 1.5;
+}
+#stake-pool-dashboard .cv-find-item {
+    display: grid;
+    grid-template-columns: 36px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 12px;
+    padding: 7px 10px;
+    border-radius: 12px;
+    color: var(--text-color);
+    text-decoration: none;
+}
+#stake-pool-dashboard .cv-find-item .cv-flow-logo {
+    flex: 0 0 36px;
+    width: 36px;
+    height: 36px;
+}
+#stake-pool-dashboard .cv-find-item .cv-flow-logo.is-initials {
+    font-size: 12px;
+}
+#stake-pool-dashboard .cv-find-item.is-active,
+#stake-pool-dashboard .cv-find-all.is-active {
+    background: var(--bg-color);
+    box-shadow: inset 0 0 0 1px var(--header-color);
+}
+@media (hover: hover) {
+    #stake-pool-dashboard .cv-find-item:hover,
+    #stake-pool-dashboard .cv-find-all:hover {
+        background: var(--bg-color);
+    }
+}
+#stake-pool-dashboard .cv-find-text,
+#stake-pool-dashboard .cv-find-num {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    min-width: 0;
+}
+#stake-pool-dashboard .cv-find-text b {
+    overflow: hidden;
+    font-size: 14.5px;
+    font-weight: 600;
+    line-height: 1.3;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+#stake-pool-dashboard .cv-find-text small,
+#stake-pool-dashboard .cv-find-num small {
+    overflow: hidden;
+    font-size: 12px;
+    line-height: 1.35;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--secondary-text-color);
+}
+#stake-pool-dashboard .cv-find-num {
+    align-items: flex-end;
+    font-size: 13.5px;
+    font-weight: 600;
+    line-height: 1.3;
+    white-space: nowrap;
+}
+#stake-pool-dashboard .cv-find-item.is-gone .cv-find-num {
+    font-weight: 500;
+    color: var(--secondary-text-color);
+}
+#stake-pool-dashboard .cv-find-item.is-gone .cv-flow-logo {
+    filter: grayscale(1);
+    opacity: 0.65;
+}
+#stake-pool-dashboard .cv-find-panel mark {
+    border-radius: 3px;
+    background: rgba(245, 197, 24, 0.38);
+    color: inherit;
+}
+#stake-pool-dashboard .cv-find-all {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    width: 100%;
+    margin-top: 4px;
+    padding: 10px;
+    border: 0;
+    border-radius: 12px;
+    background: none;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--header-color);
+    cursor: pointer;
+}
+#stake-pool-dashboard .cv-find-all i {
+    font-size: 11px;
+}
+#stake-pool-dashboard .cv-find-none {
+    padding: 16px 12px;
+    font-size: 14px;
+    text-align: center;
+    color: var(--secondary-text-color);
+}
+/* ---------- decks: rows of cards that page sideways ---------- */
+/* The width of the list decides how many cards stand side by side (--n),
+   the same steps as poolsColumns() in the script. */
+#stake-pool-dashboard #groups-grid-container.cv-pools {
+    container: cvlist / inline-size;
+}
+#stake-pool-dashboard .cv-cats {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-auto-flow: dense;
+    gap: 20px;
+}
+#stake-pool-dashboard .cv-cat {
+    --n: 1;
+    min-width: 0;
+    margin: 0;
+    box-sizing: border-box;
+    scroll-margin-top: 70px;
+}
+#stake-pool-dashboard .cv-cats + .cv-empty-pools,
+#stake-pool-dashboard .cv-list + .cv-cat,
+#stake-pool-dashboard .cv-cat + .cv-empty-pools,
+#stake-pool-dashboard .cv-list + .cv-empty-pools,
+#stake-pool-dashboard .cv-pools-table + .cv-empty-pools {
+    margin-top: 20px;
+}
+#stake-pool-dashboard .cv-list {
+    --n: 1;
+    scroll-margin-top: 70px;
+}
+@container cvlist (min-width: 685px) {
+    #stake-pool-dashboard .cv-cats {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    #stake-pool-dashboard .cv-cat-n2,
+    #stake-pool-dashboard .cv-cat-n3,
+    #stake-pool-dashboard .cv-cat-tiles {
+        grid-column: 1 / -1;
+    }
+    #stake-pool-dashboard .cv-cat-n2,
+    #stake-pool-dashboard .cv-cat-n3,
+    #stake-pool-dashboard .cv-list {
+        --n: 2;
+    }
+}
+@container cvlist (min-width: 1040px) {
+    #stake-pool-dashboard .cv-cats {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    #stake-pool-dashboard .cv-cat-n2 {
+        grid-column: span 2;
+    }
+    #stake-pool-dashboard .cv-cat-n3,
+    #stake-pool-dashboard .cv-list {
+        --n: 3;
+    }
+}
+/* The track reaches to the edges of its section and has room for the shadow
+   and the lift of a card; it stops at a card. */
+#stake-pool-dashboard .cv-deck-track {
+    --gap: 22px;
+    --side: 14px;
+    display: flex;
+    gap: var(--gap);
+    margin: -10px calc(-1 * var(--side));
+    padding: 10px var(--side) 14px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory;
+    scroll-padding: 0 var(--side);
+    scrollbar-width: none;
+}
+#stake-pool-dashboard .cv-deck-track::-webkit-scrollbar {
+    display: none;
+}
+#stake-pool-dashboard .cv-deck-track > .sp-pool-card {
+    flex: 0 0 calc((100% - (var(--n) - 1) * var(--gap)) / var(--n));
+    min-width: 0;
+    box-sizing: border-box;
+    scroll-snap-align: start;
+}
+#stake-pool-dashboard .cv-deck-page {
+    display: grid;
+    flex: 0 0 100%;
+    grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+    align-content: start;
+    gap: var(--gap);
+    min-width: 0;
+    scroll-snap-align: start;
+}
+#stake-pool-dashboard .cv-deck-page > .sp-pool-card {
+    min-width: 0;
+    box-sizing: border-box;
+}
+/* The pager: two round buttons and the place in the row. */
+#stake-pool-dashboard .cv-pager {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex: 0 0 auto;
+}
+#stake-pool-dashboard .cv-pager[hidden] {
+    display: none;
+}
+#stake-pool-dashboard .cv-pager-pos {
+    min-width: 62px;
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+    text-align: center;
+    white-space: nowrap;
+    color: var(--secondary-text-color);
+}
+#stake-pool-dashboard .cv-pager-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    padding: 0;
+    border: 1px solid var(--border-color);
+    border-radius: 50%;
+    background: var(--card-bg);
+    color: var(--header-color);
+    font-size: 12px;
+    cursor: pointer;
+    transition: background 0.15s, color 0.15s, border-color 0.15s, opacity 0.15s;
+    -webkit-tap-highlight-color: transparent;
+}
+#stake-pool-dashboard .cv-pager-btn:disabled {
+    opacity: 0.35;
+    cursor: default;
+}
+@media (hover: hover) {
+    #stake-pool-dashboard .cv-pager-btn:not(:disabled):hover {
+        border-color: var(--header-color);
+        background: var(--header-color);
+        color: #fff;
+    }
+}
+#stake-pool-dashboard .cv-pager.is-foot {
+    display: flex;
+    justify-content: center;
+    margin-top: 14px;
+}
+#stake-pool-dashboard .cv-pager.is-foot[hidden] {
+    display: none;
+}
+#stake-pool-dashboard .cv-cat-tools {
+    display: inline-flex;
+    align-items: center;
+    gap: 12px;
+    flex: 0 0 auto;
+}
+#stake-pool-dashboard .cv-list-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: 34px;
+    margin: 0 0 12px;
+}
+#stake-pool-dashboard .cv-list-count {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--secondary-text-color);
+}
+/* ---------- small tiles ---------- */
+#stake-pool-dashboard .cv-deck + .cv-tiles-box {
+    margin-top: 14px;
+}
+#stake-pool-dashboard .cv-tiles-title {
+    margin: 0 2px 8px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-color);
+}
+#stake-pool-dashboard .cv-tiles-title span {
+    margin-left: 4px;
+    font-weight: 400;
+    color: var(--secondary-text-color);
+}
+#stake-pool-dashboard .cv-tiles {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(214px, 100%), 1fr));
+    gap: 10px;
+}
+#stake-pool-dashboard .cv-tile {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    padding: 8px 12px 8px 9px;
+    box-sizing: border-box;
+    border: 1px solid var(--border-color);
+    border-radius: 14px;
+    background: var(--card-bg);
+    color: var(--text-color);
+    text-decoration: none;
+    transition: border-color 0.15s, transform 0.15s;
+}
+#stake-pool-dashboard .cv-tile .cv-flow-logo {
+    flex: 0 0 38px;
+    width: 38px;
+    height: 38px;
+}
+#stake-pool-dashboard .cv-tile-text {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+#stake-pool-dashboard .cv-tile-text b {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    font-size: 13.5px;
+    font-weight: 600;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+}
+#stake-pool-dashboard .cv-tile-text small {
+    font-size: 12px;
+    line-height: 1.35;
+    color: var(--secondary-text-color);
+}
+#stake-pool-dashboard .cv-tile-text small i {
+    font-size: 10px;
+}
+#stake-pool-dashboard .cv-tile.is-empty {
+    border-style: dashed;
+    background: none;
+}
+#stake-pool-dashboard .cv-tile.is-empty .cv-flow-logo {
+    filter: grayscale(1);
+    opacity: 0.6;
+}
+#stake-pool-dashboard .cv-tile.is-empty b {
+    color: var(--secondary-text-color);
+}
+@media (hover: hover) {
+    #stake-pool-dashboard .cv-tile:hover {
+        border-color: var(--header-color);
+        transform: translateY(-1px);
+    }
+    #stake-pool-dashboard .cv-tile:hover b {
+        color: var(--header-color);
+    }
+}
+/* A line that opens more: the rest of the tiles, pools without stake. */
+#stake-pool-dashboard .cv-more-line {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    width: 100%;
+    margin: 10px 0 0;
+    padding: 9px 14px;
+    box-sizing: border-box;
+    border: 1px dashed var(--border-color);
+    border-radius: 12px;
+    background: none;
+    color: var(--secondary-text-color);
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+}
+#stake-pool-dashboard .cv-more-line i {
+    font-size: 10px;
+}
+#stake-pool-dashboard .cv-more-line:hover {
+    border-color: var(--header-color);
+    color: var(--header-color);
+}
+#stake-pool-dashboard .cv-empty-pools .cv-more-line {
+    margin-top: 0;
+}
+#stake-pool-dashboard .cv-empty-pools .cv-tiles {
+    margin-top: 10px;
+}
+/* ---------- the list as a table ---------- */
+#stake-pool-dashboard .cv-pools-table {
+    margin-top: 0;
+}
+#stake-pool-dashboard .cv-pools-table .cv-st {
+    --cv-st-cols: minmax(230px, 1.7fr) 112px minmax(130px, 1fr) 84px 96px 104px 84px 132px;
+    background: var(--card-bg);
+    box-shadow: var(--shadow);
+}
+#stake-pool-dashboard .cv-st-fold {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    padding: 9px 16px;
+    box-sizing: border-box;
+    border: 0;
+    border-bottom: 1px solid var(--border-color);
+    background: none;
+    color: var(--secondary-text-color);
+    font-family: inherit;
+    font-size: 13px;
+    cursor: pointer;
+}
+#stake-pool-dashboard .cv-st-fold:last-child {
+    border-bottom: 0;
+}
+#stake-pool-dashboard .cv-st-fold i {
+    font-size: 10px;
+}
+#stake-pool-dashboard .cv-st-fold:hover {
+    color: var(--header-color);
+}
+@media (max-width: 1023px) {
+    #stake-pool-dashboard .cv-pools-table > .cv-st {
+        /* pool | stake | share | validators | activating | deactivating | change | trend */
+        --cv-st-cols: minmax(150px, 1fr) 84px 50px 78px 80px 94px 66px 84px;
+        --cv-st-min: 754px;
+    }
+    #stake-pool-dashboard .cv-pools-table > .cv-scroll-prev {
+        left: 112px;
+    }
+    #stake-pool-dashboard .cv-st-fold {
+        position: sticky;
+        left: 0;
+        padding: 9px 12px;
+    }
+}
+@media (max-width: 768px) {
+    /* (this table is a block of its own: it keeps its frame, the first
+       columns that fit a phone are the stake, the share and the validators) */
+    #stake-pool-dashboard .cv-pools-table {
+        margin-left: 0;
+        margin-right: 0;
+    }
+    #stake-pool-dashboard .cv-pools-table > .cv-st,
+    #stake-pool-dashboard .cv-pools-table > .cv-st.no-counts {
+        --cv-st-cols: minmax(130px, 1fr) 62px 48px 42px 66px 66px 62px 96px;
+        --cv-st-min: 640px;
+        border-left: 1px solid var(--border-color);
+        border-right: 1px solid var(--border-color);
+        border-radius: 14px;
+    }
+    #stake-pool-dashboard .cv-pools-table .cv-st-source .cv-vd-src-cat {
+        display: block;
+    }
+}
+@media (max-width: 560px) {
+    #stake-pool-dashboard .cv-pools .category-header .title {
+        font-size: 18px;
+    }
+    #stake-pool-dashboard .cv-pager-pos {
+        min-width: 46px;
+    }
+    #stake-pool-dashboard .cv-list-tools {
+        flex-wrap: nowrap;
+        gap: 8px;
+        margin-bottom: 12px;
+    }
+    #stake-pool-dashboard .cv-find {
+        flex: 1 1 0;
+        position: static;
+    }
+    #stake-pool-dashboard .cv-list-tools {
+        position: relative;
+    }
+    /* (16 px: a phone does not zoom into the field) */
+    #stake-pool-dashboard .cv-find-input {
+        padding: 10px 38px 10px 38px;
+        font-size: 16px;
+    }
+    #stake-pool-dashboard .cv-find-ico {
+        left: 15px;
+        font-size: 14px;
+    }
+    #stake-pool-dashboard .cv-find-clear {
+        right: 96px;
+    }
+    #stake-pool-dashboard .cv-find-panel {
+        top: calc(100% + 6px);
+        max-height: min(480px, 60vh);
+        border-radius: 16px;
+    }
+    /* The switch of the views: its signs are enough here. */
+    #stake-pool-dashboard .cv-list-tools > .cv-vd-toggle button {
+        padding: 11px 13px;
+    }
+    #stake-pool-dashboard .cv-list-tools > .cv-vd-toggle button span {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+    }
+    /* A phone shows one card and the edge of the next one. */
+    #stake-pool-dashboard .cv-cats {
+        gap: 16px;
+    }
+    #stake-pool-dashboard .cv-deck-track {
+        --gap: 12px;
+        --side: 10px;
+    }
+    #stake-pool-dashboard .cv-list .cv-deck-track {
+        --side: 0px;
+    }
+    #stake-pool-dashboard .cv-deck-track > .sp-pool-card:not(:only-child) {
+        flex-basis: calc(100% - 26px);
+    }
+    #stake-pool-dashboard .has-pager .category-header .meta {
+        display: none;
+    }
+    #stake-pool-dashboard .cv-tiles {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+    }
+    #stake-pool-dashboard .cv-tile {
+        gap: 8px;
+        padding: 8px;
+        border-radius: 12px;
+    }
+    #stake-pool-dashboard .cv-tile .cv-flow-logo {
+        flex: 0 0 32px;
+        width: 32px;
+        height: 32px;
+    }
+    #stake-pool-dashboard .cv-tile-text b {
+        font-size: 13px;
+    }
+    #stake-pool-dashboard .cv-tile-n {
+        display: none;
+    }
+}
+@media (max-width: 359px) {
+    #stake-pool-dashboard .cv-tiles {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    #stake-pool-dashboard .cv-tile,
+    #stake-pool-dashboard .cv-pager-btn {
+        transition: none;
+    }
+}

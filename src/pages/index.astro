@@ -7,6 +7,9 @@ import { SITE } from '../lib/site';
 // Raw HTML body of the dashboard. It lives in src/lib so Astro does not
 // generate a route of its own for it. Assets come from /dashboard-assets/.
 import dashboardBody from '../lib/dashboard-body.html?raw';
+// Tokens, short and former names of the stakers: one source for the texts of
+// the pages and for the search of the main page.
+import stakerPages from '../lib/page-texts/staker-pages.json';
 
 const publicDir = path.join(process.cwd(), 'public');
 
@@ -45,6 +48,14 @@ const isoConfig = JSON.stringify({
   v: isoHash.digest('hex').slice(0, 8),
   stems: isoStems,
 }).replace(/</g, '\\u003c');
+
+// group -> [token, short name, former names], without repeats.
+const poolNames: Record<string, string[]> = {};
+for (const page of stakerPages as { group?: string; token?: string; short?: string; name: string; former?: string[] }[]) {
+  if (!page.group) continue;
+  poolNames[page.group] = [...new Set([page.token, page.short, page.name, ...(page.former ?? [])].filter((n): n is string => !!n))];
+}
+const poolNamesConfig = JSON.stringify(poolNames).replace(/</g, '\\u003c');
 
 const api = `${SITE.data.apiBase}/mainnet-beta`;
 const builder = {
@@ -154,7 +165,7 @@ const pageJsonLd: object[] = [
   </script>
 
   <!-- The isometric pool sprites this build ships -->
-  <script is:inline set:html={`window.CV_ISO_LOGOS=${isoConfig};`}></script>
+  <script is:inline set:html={`window.CV_ISO_LOGOS=${isoConfig};window.CV_POOL_NAMES=${poolNamesConfig};`}></script>
 
   <Fragment set:html={dashboardBody} />
 
