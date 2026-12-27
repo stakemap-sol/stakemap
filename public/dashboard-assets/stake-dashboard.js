@@ -5,7 +5,7 @@ document.addEventListener('DOMContentLoaded', function () {
     // Dashboard release version, shown in the info line. The wrapper page
     // (src/pages/index.astro) parses this exact
     // line at build time for the JSON-LD softwareVersion: keep the format.
-    const DASHBOARD_VERSION = '3.11.0';
+    const DASHBOARD_VERSION = '3.12.0';
     const FALLBACK_JSON_URL = 'https://raw.githubusercontent.com/stakemap-sol/Solana-Stake-Pools-Research/main/stakepool-data/mainnet-beta/820/mainnet-beta-4.json';
     const MANIFEST_URL = 'https://raw.githubusercontent.com/stakemap-sol/Solana-Stake-Pools-Research/main/stakepool-data/mainnet-beta/manifest.json';
     // Phase 3: R2 live data endpoints. The manifest may carry live_data_url and
@@ -8955,7 +8955,105 @@ document.addEventListener('DOMContentLoaded', function () {
         }
         body.innerHTML = html + listHtml;
     }
+    // ---------- what the stake of a pool is for (v3.12.0) ----------
+    // The shares of a pool by reason, by its own count. A pointer over a share
+    // lights it up, a click keeps it alone: who gets it, how much, and how a
+    // validator gets it.
+    const PW_FILES = { SFDP_STAKE: 'sfdp', JITO_POOL: 'jito', VAULT_POOL: 'vault', JPOOL_POOL: 'jpool', JAG_POOL: 'jag', BLAZESTAKE: 'blaze' };
+    const PW_ROWS = 10;
+    let cvPw = null;                        // { group, epoch, key, d, part, all }
+    function cvPoolShares(group, epoch) {
+        const block = document.getElementById('pool-why');
+        if (!block) return;
+        const key = PW_FILES[group];
+        const live = epoch === Number(latestEpochNumber);
+        if (!key || !cvProgramsUrl) { cvPw = null; block.style.display = 'none'; return; }
+        if (cvPw && cvPw.group === group && cvPw.epoch === epoch && cvPw.d) return;
+        const mine = { group, epoch, key, d: null, part: cvPw && cvPw.group === group ? cvPw.part : '', all: false };
+        cvPw = mine;
+        // (a finished epoch has a file of its own; where there is none the block stays away)
+        const file = live ? cvLoadProgram(key) : cvFetchJsonState(cvProgramsUrl + key + '/' + epoch + '.json').then(r => (r.state === 'ok' && r.data && r.data.validators ? r.data : null)).catch(() => null);
+        Promise.all([file, cvLoadHow()]).then(([d]) => {
+            if (cvPw !== mine) return;
+            const parts = ((d && d.parts_total) || []).filter(p => p.lamports > 0);
+            if (parts.length < 2) { block.style.display = 'none'; return; }
+            mine.d = d;
+            mine.parts = parts;
+            if (!parts.some(p => p.key === mine.part)) mine.part = '';
+            block.style.display = '';
+            cvPoolSharesRender();
+            cvOpenBlock(document.getElementById('pool-detail-view'));
+        });
+    }
+    function cvPoolSharesRender() {
+        const w = cvPw;
+        if (!w || !w.d) return;
+        const sum = w.parts.reduce((a, p) => a + p.lamports, 0);
+        const how = (cvHow[w.key] || {}).parts || {};
+        const share = p => p.lamports / sum * 100;
+        const pct = p => formatNumber(share(p), share(p) < 10 ? 1 : 0) + '%';
+        const cls = (p, i) => 'p' + (i % 4) + (p.kind === 'chain' ? ' is-real' : '');
+        const people = n => formatNumber(n, 0) + (n === 1 ? ' validator' : ' validators');
+        document.getElementById('pool-why-title').innerHTML = 'What the stake is for <small class="cv-pg-lead is-kept">by the count of the pool, epoch ' + w.d.epoch + '</small>';
+        const bar = w.parts.map((p, i) => '<button type="button" class="' + cls(p, i) + '" data-pw="' + escapeHtml(p.key) + '" style="flex-grow:' + Math.max(1, Math.round(share(p) * 10)) + '" aria-pressed="' + (w.part === p.key) + '" aria-label="' +
+            escapeHtml(p.label + ', ' + pgSol(p.lamports) + ', ' + pct(p)) + '"></button>').join('');
+        const keys = w.parts.map((p, i) => '<button type="button" class="cv-pw-key" data-pw="' + escapeHtml(p.key) + '" aria-pressed="' + (w.part === p.key) + '"><i class="' + cls(p, i) + '" aria-hidden="true"></i><span>' + escapeHtml(p.label) +
+            '<small>' + (p.validators ? people(p.validators) : '') + '</small></span><b>' + pgSol(p.lamports) + '<small>' + pct(p) + '</small></b></button>').join('');
+        const real = w.parts.some(p => p.kind === 'chain');
+        let one = '<p class="cv-pw-hint">Choose a share to see who gets it and how.</p>';
+        const at = w.parts.findIndex(p => p.key === w.part);
+        if (at >= 0) {
+            const p = w.parts[at];
+            const h = how[p.key];
+            const names = new Map(latestValidatorRows().map(v => [v.info.vote_pubkey, v.info]));
+            const list = Object.keys(w.d.validators).map(vote => ({ vote, sol: paShare(w.d.validators[vote], p.key), all: (w.d.validators[vote].parts || []).reduce((a, x) => a + (x.lamports || 0), 0) })).filter(x => x.sol > 0).sort((a, b) => b.sol - a.sol);
+            const top = list.length ? list[0].sol : 1;
+            const rows = (w.all ? list : list.slice(0, PW_ROWS)).map(x => {
+                const i = names.get(x.vote) || {};
+                const label = hasRealName(i.name) ? i.name.trim() : shortenPubkey(x.vote);
+                return '<a class="cv-pw-row" data-cv-nav href="' + escapeHtml(validatorHref(x.vote)) + '"><span class="who">' + cvMiniLogoHtml(isValidHttpUrl(i.icon_url) ? i.icon_url : '', label, i.identity_pubkey || x.vote) + '<b>' + escapeHtml(label) + '</b></span>' +
+                    '<span class="bar" aria-hidden="true"><i class="' + cls(p, at) + '" style="width:' + (x.sol / top * 100).toFixed(1) + '%"></i></span><span class="n">' + pgSol(x.sol) + '</span><span class="of">' +
+                    (x.all > x.sol * 1.001 ? 'of ' + shortSol(lamportsToSol(x.all)) : 'all it gets') + '</span></a>';
+            }).join('');
+            one = '<div class="cv-pw-one"><div class="cv-pw-head"><i class="' + cls(p, at) + '" aria-hidden="true"></i><b>' + escapeHtml(p.label) + '</b><span>' + pgSol(p.lamports) + ' on ' + people(list.length) + '</span><button type="button" data-pw-clear>Show all shares</button></div>' +
+                (h ? '<p>' + escapeHtml(h.what) + (h.how ? ' ' + escapeHtml(h.how) : '') + (isValidHttpUrl(h.link || cvHow[w.key].link) ? ' <a href="' + escapeHtml(h.link || cvHow[w.key].link) + '" target="_blank" rel="noopener noreferrer">The rules<i class="fas fa-arrow-up-right-from-square" aria-hidden="true"></i></a>' : '') + '</p>' : '') +
+                '<div class="cv-pw-list">' + rows + '</div>' + (list.length > PW_ROWS ? '<button type="button" class="cv-pw-more" data-pw-more>' + (w.all ? 'Show less' : 'Show all ' + formatNumber(list.length, 0)) + '</button>' : '') + '</div>';
+        }
+        document.getElementById('pool-why-body').innerHTML = '<div class="cv-pw' + (at >= 0 ? ' has-one' : '') + '"><div class="cv-pw-bar" role="group" aria-label="The shares of the pool">' + bar + '</div><div class="cv-pw-keys">' + keys + '</div>' + one +
+            '<small class="cv-pw-note">Hatched: targets by the count of the pool. On the chain a validator has one stake account of it, and the stake follows the targets step by step.' + (real ? ' Full colour: what the chain shows on top of them.' : '') + '</small></div>';
+        cvPoolSharesLight('');
+    }
+    // The share under the pointer, or the chosen one, stays bright.
+    function cvPoolSharesLight(key) {
+        const on = key || (cvPw && cvPw.part) || '';
+        document.querySelectorAll('#pool-why-body [data-pw]').forEach(b => b.classList.toggle('is-off', !!on && b.getAttribute('data-pw') !== on));
+    }
+    function cvPoolSharesInit() {
+        const block = document.getElementById('pool-why');
+        if (!block) return;
+        block.addEventListener('click', (e) => {
+            const b = e.target.closest('[data-pw],[data-pw-clear],[data-pw-more]');
+            if (!b || !cvPw) return;
+            if (b.hasAttribute('data-pw-more')) cvPw.all = !cvPw.all;
+            else {
+                const k = b.getAttribute('data-pw') || '';
+                cvPw.part = cvPw.part === k ? '' : k;
+                cvPw.all = false;
+            }
+            const focus = b.hasAttribute('data-pw') ? (b.classList.contains('cv-pw-key') ? '.cv-pw-key' : '.cv-pw-bar button') + '[data-pw="' + b.getAttribute('data-pw') + '"]' : (b.hasAttribute('data-pw-more') ? '[data-pw-more]' : '');
+            cvPoolSharesRender();
+            const back = focus && block.querySelector(focus);
+            if (back) back.focus({ preventScroll: true });
+        });
+        const over = (e) => { const b = e.target.closest('[data-pw]'); cvPoolSharesLight(b ? b.getAttribute('data-pw') : ''); };
+        block.addEventListener('pointerover', (e) => { if (e.pointerType !== 'touch') over(e); });
+        block.addEventListener('pointerleave', () => cvPoolSharesLight(''));
+        block.addEventListener('focusin', over);
+        block.addEventListener('focusout', () => cvPoolSharesLight(''));
+    }
+
     function cvPoolAheadInit() {
+        cvPoolSharesInit();
         const block = document.getElementById('pool-ahead');
         const page = document.getElementById('pool-detail-view');
         if (!block || !page) return;
@@ -9770,6 +9868,7 @@ document.addEventListener('DOMContentLoaded', function () {
             }
             
             cvPoolAhead(poolGroup, Number(currentEpochNumber));
+            cvPoolShares(poolGroup, Number(currentEpochNumber));
             plotTileSync(poolGroup, Number(currentEpochNumber));
             console.log('Requested epoch:', currentEpochNumber);
             console.log('Latest epoch number:', latestEpochNumber);
