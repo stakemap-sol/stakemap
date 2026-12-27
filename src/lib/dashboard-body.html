@@ -144,6 +144,7 @@
 							  <li><i class="fas fa-server" aria-hidden="true"></i><b>Validators:</b> the whole network in one list. Join several words with + to compare. The two round signs of a validator, a key and a ballot box, copy its identity key and its vote account.</li>
 							  <li><i class="fas fa-timeline" aria-hidden="true"></i><b>Timeline:</b> who came, who left, and why, epoch by epoch. Every pool and every validator has a timeline of its own.</li>
 							  <li><i class="fas fa-id-card" aria-hidden="true"></i><b>The page of a validator:</b> who stakes with it, by which rules, what is expected next, and what a new staker would bring. Table, Cards and Bubbles show the same stakers; a dashed outline with "new" or "leaving" marks stake that is arriving or leaving as a whole.</li>
+							  <li><i class="fas fa-bell" aria-hidden="true"></i><b>Stake alerts:</b> the bell on the page of a validator has a free feed for Discord, Telegram, Slack, e-mail and feed readers. It tells what comes, what leaves and what puts stake at risk, up to a day before it counts.</li>
 							  <li><i class="fas fa-water" aria-hidden="true"></i><b>The page of a pool:</b> its stake over time, what it is given for, who comes next, and all of its validators.</li>
 							  <li><i class="fas fa-seedling" aria-hidden="true"></i><b>Where a validator can get stake:</b> every program and pool with published rules, what it asks for and how to get in, <a href="/delegation-programs/">side by side</a>.</li>
 							</ul>
@@ -366,6 +367,7 @@
 						</div>
 					</div>
 					<div class="pool-header-right">
+						<button type="button" class="cv-share-btn cv-al-btn" id="cv-vd-alerts" aria-label="Stake alerts" hidden><i class="fas fa-bell" aria-hidden="true"></i> Alerts<span class="n" aria-hidden="true"></span></button>
 						<button type="button" class="cv-share-btn" data-share="validator" hidden><i class="fas fa-share-nodes" aria-hidden="true"></i> Share</button>
 						<a id="cv-vd-website" class="pool-official-link" target="_blank" rel="noopener noreferrer">
 							<i class="fas fa-external-link-alt"></i> Website

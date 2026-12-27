@@ -588,7 +588,7 @@
     .eligibility-placeholder-content .coming-soon-note { font-weight: 500; color: var(--text-color); background-color: var(--bg-color); padding: 15px; border-radius: 10px; margin-top: 10px; }
 
     /* --- Docs --- */
-    .docs-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 25px; }
+    .docs-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr)); gap: 25px; }
     .doc-card { background-color: var(--bg-color); padding: 25px; border-radius: 12px; display: flex; flex-direction: column; gap: 15px; border: 1px solid var(--border-color); transition: border-color 0.3s, transform 0.2s ease; }
     .doc-card:hover { transform: translateY(-3px); border-color: var(--header-color); }
     .doc-card h3 { font-size: 18px; font-weight: 600; color: var(--text-color); margin: 0; display: flex; align-items: center; gap: 10px; }
@@ -13502,4 +13502,284 @@ body.dark-theme-body #stake-pool-dashboard .cv-share-row > a:hover {
     margin-left: 5px;
     font-size: 10px;
     opacity: .75;
+}
+
+/* ==========================================================================
+   STAKE ALERTS (v3.20.0)
+   ========================================================================== */
+#stake-pool-dashboard .cv-al-btn .n {
+    min-width: 19px;
+    height: 19px;
+    padding: 0 5px;
+    border-radius: 10px;
+    background: #f0a92b;
+    color: #2a1a00;
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 19px;
+    text-align: center;
+}
+#stake-pool-dashboard .cv-al-btn .n:empty {
+    display: none;
+}
+#stake-pool-dashboard .cv-al p {
+    margin: 0;
+}
+#stake-pool-dashboard .cv-al .cv-al-lead {
+    margin: -6px 0 14px;
+    color: var(--secondary-text-color);
+    font-size: 14px;
+    line-height: 1.5;
+}
+#stake-pool-dashboard .cv-al .cv-al-none {
+    padding: 13px 15px;
+    border: 1px dashed var(--border-color);
+    border-radius: 12px;
+    color: var(--secondary-text-color);
+    font-size: 14px;
+}
+#stake-pool-dashboard .cv-al-list {
+    display: grid;
+    gap: 8px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+#stake-pool-dashboard .cv-al-list li {
+    display: grid;
+    grid-template-columns: 38px minmax(0, 1fr);
+    gap: 14px;
+    padding: 12px 14px;
+    border: 1px solid var(--border-color);
+    border-radius: 12px;
+    outline-offset: -2px;
+}
+#stake-pool-dashboard .cv-al-list li.is-open.is-warning {
+    border-color: #e0a23c;
+    background: rgba(240, 169, 43, .09);
+}
+#stake-pool-dashboard .cv-al-list li.is-open.is-bad {
+    border-color: color-mix(in srgb, var(--cv-out) 60%, transparent);
+    background: color-mix(in srgb, var(--cv-out) 6%, transparent);
+}
+#stake-pool-dashboard .cv-al-list b {
+    display: block;
+    font-size: 14.5px;
+    font-weight: 600;
+    line-height: 1.35;
+}
+#stake-pool-dashboard .cv-al-list p {
+    margin-top: 3px;
+    color: var(--secondary-text-color);
+    font-size: 13px;
+    line-height: 1.45;
+}
+#stake-pool-dashboard .cv-al-list small {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 5px;
+    color: var(--secondary-text-color);
+    font-size: 12px;
+}
+#stake-pool-dashboard .cv-al-list em {
+    padding: 1px 8px;
+    border-radius: 9px;
+    background: color-mix(in srgb, var(--header-color) 12%, transparent);
+    color: var(--header-color);
+    font-style: normal;
+    font-weight: 600;
+}
+#stake-pool-dashboard .cv-al-list .is-warning em {
+    background: rgba(240, 169, 43, .2);
+    color: var(--cv-warn);
+}
+#stake-pool-dashboard .cv-al-list .is-bad em {
+    background: color-mix(in srgb, var(--cv-out) 13%, transparent);
+    color: var(--cv-out);
+}
+#stake-pool-dashboard .cv-al-sign {
+    position: relative;
+    flex: none;
+    width: 38px;
+    height: 38px;
+}
+#stake-pool-dashboard .cv-al-sign .cv-flow-logo {
+    width: 38px;
+    height: 38px;
+}
+#stake-pool-dashboard .cv-al-sign > i {
+    position: absolute;
+    right: -6px;
+    bottom: -5px;
+    display: grid;
+    place-items: center;
+    width: 20px;
+    height: 20px;
+    border: 2px solid var(--card-bg);
+    border-radius: 50%;
+    background: var(--header-color);
+    color: #fff;
+    font-size: 9px;
+}
+#stake-pool-dashboard .cv-al-sign.is-bare > i {
+    position: static;
+    width: 38px;
+    height: 38px;
+    border: 0;
+    font-size: 15px;
+}
+#stake-pool-dashboard .cv-al-list .is-good .cv-al-sign > i {
+    background: #17803a;
+}
+#stake-pool-dashboard .cv-al-list .is-bad .cv-al-sign > i {
+    background: #c22333;
+}
+#stake-pool-dashboard .cv-al-list .is-warning .cv-al-sign > i {
+    background: #f0a92b;
+    color: #2a1a00;
+}
+body.dark-theme-body #stake-pool-dashboard .cv-al-list .is-info .cv-al-sign > i {
+    color: #062a27;
+}
+#stake-pool-dashboard .cv-al-more {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    margin-top: 9px;
+    padding: 6px 2px;
+    border: 0;
+    background: transparent;
+    color: var(--header-color);
+    font: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+}
+#stake-pool-dashboard .cv-al-more i {
+    font-size: 11px;
+}
+#stake-pool-dashboard .cv-al-get {
+    margin-top: 16px;
+    padding: 14px 15px 15px;
+    border-radius: 12px;
+    background: color-mix(in srgb, var(--header-color) 6%, transparent);
+}
+#stake-pool-dashboard .cv-al-get > b {
+    font-size: 15px;
+}
+#stake-pool-dashboard .cv-al-get > p {
+    margin: 12px 0 8px;
+    font-size: 13.5px;
+    line-height: 1.5;
+}
+#stake-pool-dashboard .cv-al a {
+    color: var(--header-color);
+    font-weight: 600;
+    text-decoration: none;
+}
+#stake-pool-dashboard .cv-al a:hover {
+    text-decoration: underline;
+}
+#stake-pool-dashboard .cv-al a i {
+    margin-left: 4px;
+    font-size: 10px;
+    opacity: .75;
+}
+#stake-pool-dashboard .cv-al-ways {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 10px;
+}
+#stake-pool-dashboard .cv-al-ways button {
+    padding: 6px 12px;
+    border: 1px solid var(--border-color);
+    border-radius: 999px;
+    background: var(--card-bg);
+    color: var(--text-color);
+    font: inherit;
+    font-size: 13px;
+    line-height: 1.35;
+    cursor: pointer;
+}
+#stake-pool-dashboard .cv-al-ways button:hover {
+    border-color: var(--header-color);
+}
+#stake-pool-dashboard .cv-al-ways button[aria-pressed="true"] {
+    border-color: var(--header-color);
+    background: var(--header-color);
+    color: #fff;
+}
+body.dark-theme-body #stake-pool-dashboard .cv-al-ways button[aria-pressed="true"] {
+    color: #062a27;
+}
+#stake-pool-dashboard .cv-al-line {
+    display: flex;
+    align-items: stretch;
+    gap: 8px;
+}
+#stake-pool-dashboard .cv-al-line code {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding: 9px 11px;
+    border: 1px solid var(--border-color);
+    border-radius: 9px;
+    background: var(--card-bg);
+    color: var(--text-color);
+    font-size: 12px;
+    line-height: 1.45;
+    word-break: break-all;
+    user-select: all;
+}
+#stake-pool-dashboard .cv-al-line button {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    min-width: 92px;
+    padding: 0 14px;
+    border: 1px solid var(--header-color);
+    border-radius: 9px;
+    background: var(--header-color);
+    color: #fff;
+    font: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+}
+body.dark-theme-body #stake-pool-dashboard .cv-al-line button {
+    color: #062a27;
+}
+#stake-pool-dashboard .cv-al-line .is-done,
+#stake-pool-dashboard .cv-al-line .is-copied > *:not(.is-done) {
+    display: none;
+}
+#stake-pool-dashboard .cv-al-line .is-copied > .is-done {
+    display: inline;
+}
+@media (max-width: 480px) {
+    #stake-pool-dashboard .cv-al-list li {
+        gap: 12px;
+        padding: 11px 12px;
+    }
+    #stake-pool-dashboard .cv-al-line {
+        flex-direction: column;
+    }
+    #stake-pool-dashboard .cv-al-line button {
+        min-height: 40px;
+    }
+}
+
+/* On a phone a name with a long word is written smaller instead of broken in
+   the middle: --len is the length of its longest word (v3.20.0). */
+@media (max-width: 480px) {
+    #stake-pool-dashboard .cv-vd-header #cv-vd-name,
+    #stake-pool-dashboard .cv-vd-header #cv-vd-name .cv-key-name {
+        max-width: 100%;
+    }
+    #stake-pool-dashboard .cv-vd-header #cv-vd-name {
+        font-size: clamp(16px, calc((100vw - 160px) / (var(--len, 10) * .73)), 28px) !important;
+    }
 }
