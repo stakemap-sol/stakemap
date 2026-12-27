@@ -1,0 +1,80 @@
+{
+ "about": "The lands of the large pools and programs on StakeMap: what every picture tells. Pictures: /brand/tiles/pools/<name>/<season>-672.webp, seasons winter, spring, summer, autumn.",
+ "lands": {
+  "solana-foundation": {
+   "title": "The cosmodrome of validators",
+   "text": "The antenna on the right catches a signal from the testnet, and when the checks are passed a lane of mint and violet lights leads to the rocket. This is the way of a new validator in the delegation program, from the testnet to stake on mainnet.",
+   "link": "https://solana.org/delegation-program"
+  },
+  "jito": {
+   "title": "The Jito Express",
+   "text": "A train with green parcels comes out of the tunnel, and its wagons have to reach the station together and in the same order. A bundle in the Jito Block Engine travels like that: all of its transactions run one after another in one slot, or none of them does.",
+   "link": "https://docs.jito.wtf/lowlatencytxnsend/"
+  },
+  "binance": {
+   "title": "The free harbour",
+   "text": "Under the yellow crane the cargo waits on the quay while a tug is already on its way to the other shore. The two shores are Binance and the DeFi apps outside it, and BNSOL moves between them and keeps its staking rewards.",
+   "link": "https://www.binance.com/en/support/announcement/detail/de5969a9c20f42088fcf039101370e15"
+  },
+  "marinade": {
+   "title": "The market of the chef",
+   "text": "Fresh tomatoes go into the pot in summer, pumpkins lie on the counter in autumn, and in winter steam rises from the kitchen. The community of Marinade likes to speak of kitchens and chefs, and the market itself recalls the Stake Auction Market, where validators compete for stake.",
+   "link": "https://docs.marinade.finance/marinade-protocol/faq/"
+  },
+  "jupiter": {
+   "title": "The observatory of the Catdets",
+   "text": "The telescope under the dome is already pointed at the sky, and a small white cat keeps watch on the rock, a bow to the community of the Catdets. When the JupSOL coin stands on this land, the arc of stars below becomes its orbit.",
+   "link": "https://discuss.jup.ag/t/jupsol-jupiter-staked-sol/14666"
+  },
+  "defi-development-corp": {
+   "title": "The flywheel",
+   "text": "Water falls in steps from the right shore and turns the wheel of the mill on the left. The company calls its model a flywheel, in which buying SOL, staking it and running validators drive each other, and its orange sign completes the bridge over the canal.",
+   "link": "https://defidevcorp.com/sol-to-10k"
+  },
+  "dynosol": {
+   "title": "The Dyno expedition",
+   "text": "There are footprints at the edge of the dig and a skull in the rock, and in the tent a researcher waits for the finds. To tell the story of a dinosaur one has to compare many kinds of evidence, and DynoSOL does the same when it weighs the performance of a validator together with its work for the community.",
+   "link": "https://www.dynosol.io/"
+  },
+  "sanctum": {
+   "title": "The nest above the clouds",
+   "text": "A balloon has come to a garden in the clouds, where speckled eggs lie in a nest by the fern. Who will hatch from them is told in Wonderland, where Sanctum gives liquid staking tokens pets of their own.",
+   "link": "https://app.sanctum.so/wonderland"
+  },
+  "phantom": {
+   "title": "The path of the fireflies",
+   "text": "At dusk small lights wake up from mushroom to mushroom and lead to a glowing door in a tree. Phantom wants newcomers to feel welcome, so on this land the friendly ghost of its sign is the guide.",
+   "link": "https://phantom.com/learn/blog/introducing-phantom-s-new-brand-identity"
+  },
+  "vault": {
+   "title": "The mountain posts",
+   "text": "In the documentation of The Vault an experienced operator and a newcomer carry a power cell together, with a map of mountains behind them. The pool supports new and smaller validators, and so one amber line runs here from the vault in the rock to a small radio post.",
+   "link": "https://docs.thevault.finance/"
+  },
+  "jpool": {
+   "title": "Three gates",
+   "text": "Behind the windmill and the flower beds a common canal begins, and three gates in front divide its water. The first stands for stake added to direct delegations, the second for work for the community, and the third for the performance of a validator.",
+   "link": "https://docs.jpool.one/validator-docs/delegation-strategy/stake-distribution"
+  },
+  "shinobi": {
+   "title": "The far pass",
+   "text": "Two lanterns mark the steps to the pass, and a whole valley lies between the torii gate and the lonely post at the far end. Distance matters here, because the pool rates how far a validator stands from the places where stake is concentrated.",
+   "link": "https://xshin.fi/"
+  },
+  "phase": {
+   "title": "The workshop of knowledge",
+   "text": "An open book lies on the stand by the library, and across the yard an arch already rises from its drawings. The land brings together those who teach and those who build for Solana, the teams Phase delegates to.",
+   "link": "https://www.phase.cc/delegation/validators"
+  },
+  "blazestake": {
+   "title": "The basalt delta",
+   "text": "From the flame the stream divides into many waterfalls, as BlazeStake spreads its stake over hundreds of validators. The pink vein on the right shore stands for the holders who choose a validator of their own.",
+   "link": "https://stake-docs.solblaze.org/features/custom-liquid-staking"
+  },
+  "jagpool": {
+   "title": "The trail of the jaguar",
+   "text": "A bridge joins a shore with tropical palms and terraces of bamboo, as JagPool brings together validators of Latin America and Asia-Pacific. By the crossing the jaguar has left its prints.",
+   "link": "https://docs.jagpool.xyz/DELEGATION-STRATEGY/Our-Vision"
+  }
+ }
+}

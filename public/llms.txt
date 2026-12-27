@@ -13,9 +13,14 @@
 ## Links
 
 - App: https://stakemap.info/
+- All validators with stake, each with a page of its own: https://stakemap.info/validators/
+- All stake pools, delegation programs, exchanges and large holders: https://stakemap.info/stakers/
+- Who stakes with one validator, as text: https://stakemap.info/validators/VOTE_ACCOUNT/ (add .json or .md to the key instead of the slash for JSON or Markdown; an identity key leads to the same page)
+- Which validators one pool or program stakes with: https://stakemap.info/stakers/jito/, https://stakemap.info/stakers/sfdp/ and so on, also as .json and .md
 - A pool or a program: https://stakemap.info/?pool=GROUP (GROUP is the "group" column of the registry, for example JITO_POOL)
 - A validator: https://stakemap.info/?validator=VOTE_ACCOUNT (an identity key works too)
 - A past epoch: add &epoch=N to either link
+- How every kind of stake from the large programs is given and what a validator does to get it (JSON): https://stakemap.info/programs-how.json
 - Validators list: https://stakemap.info/?tab=validators
 - Documentation inside the app: https://stakemap.info/?tab=docs
 
@@ -23,6 +28,7 @@
 
 Base: https://data.stakemap.info/v1/ (additive versioning: /v1/ keeps working). The same files are also served from https://data.cryptovik.info/v1/, the earlier address.
 
+- List of all public files with a line about each: https://data.stakemap.info/v1/index.json
 - Live snapshot of the current epoch: https://data.stakemap.info/v1/mainnet-beta/live.json
 - Health and freshness of the pipeline: https://data.stakemap.info/v1/mainnet-beta/status.json
 - Manifest of archived epoch snapshots: https://data.stakemap.info/v1/mainnet-beta/manifest.json
@@ -30,7 +36,9 @@ Base: https://data.stakemap.info/v1/ (additive versioning: /v1/ keeps working). 
 - Index of validators: https://data.stakemap.info/v1/mainnet-beta/validators/index.json
 - History of one validator: https://data.stakemap.info/v1/mainnet-beta/validators/VOTE_ACCOUNT.json
 - Registry of pools, programs and stakeholders (CSV): https://data.stakemap.info/v1/registry/stakepools_list.csv
-- API reference with field descriptions and examples: https://github.com/stakemap-sol/Solana-Stake-Pools-Research/blob/main/DATA_API.md
+- API reference with examples: https://stakemap.info/api/ (as Markdown: https://stakemap.info/api.md)
+- OpenAPI description of the same files: https://stakemap.info/openapi.json
+- Every field and the rules of the data: https://github.com/stakemap-sol/Solana-Stake-Pools-Research/blob/main/DATA_API.md
 - How the pipeline works: https://github.com/stakemap-sol/Solana-Stake-Pools-Research/blob/main/ARCHITECTURE.md
 - Dataset repository with every archived snapshot: https://github.com/stakemap-sol/Solana-Stake-Pools-Research
 

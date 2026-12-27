@@ -5,7 +5,7 @@ document.addEventListener('DOMContentLoaded', function () {
     // Dashboard release version, shown in the info line. The wrapper page
     // (src/pages/index.astro) parses this exact
     // line at build time for the JSON-LD softwareVersion: keep the format.
-    const DASHBOARD_VERSION = '3.2.2';
+    const DASHBOARD_VERSION = '3.12.1';
     const FALLBACK_JSON_URL = 'https://raw.githubusercontent.com/stakemap-sol/Solana-Stake-Pools-Research/main/stakepool-data/mainnet-beta/820/mainnet-beta-4.json';
     const MANIFEST_URL = 'https://raw.githubusercontent.com/stakemap-sol/Solana-Stake-Pools-Research/main/stakepool-data/mainnet-beta/manifest.json';
     // Phase 3: R2 live data endpoints. The manifest may carry live_data_url and
@@ -625,7 +625,7 @@ document.addEventListener('DOMContentLoaded', function () {
         const info = v.info || {};
         const meta = v.meta || {};
         // Former names (validators index, once it has loaded) match as well.
-        const former = cvNamesFor(info.vote_pubkey);
+        const former = cvNamesFor(info.vote_pubkey).concat(cvFormerIds(cvIndexByVote ? cvIndexByVote.get(info.vote_pubkey) : null));
         const base = [info.name || '', info.identity_pubkey || '', info.vote_pubkey || ''].concat(former).join(' ').toLowerCase();
         const extra = [];
         const client = resolveClient(meta.client);
@@ -917,7 +917,8 @@ document.addEventListener('DOMContentLoaded', function () {
 
     function isoStemUrl(stem, isDark, size) {
         if (!ISO_LOGOS || !size || !stem) return null;
-        const variant = stem + (isDark ? '_dark' : '_light');
+        // (on a tile, that is in a large size, the coin of JupSOL reads better than its pale lines)
+        const variant = stem + (isDark || (stem === 'jupsol' && Number(size) > 96) ? '_dark' : '_light');
         const pick = ISO_LOGOS.stems.has(variant) ? variant : (ISO_LOGOS.stems.has(stem) ? stem : null);
         if (!pick) return null;
         const path = ISO_LOGOS.base + (Number(size) > 96 ? '256' : '96') + '/' + encodeURIComponent(pick) + '.webp';
@@ -1018,7 +1019,112 @@ document.addEventListener('DOMContentLoaded', function () {
         const img = e.target;
         if (img && img.tagName === 'IMG' && img.dataset && img.dataset.logoIso && img.parentElement &&
             img.parentElement.classList.contains('cv-plot')) plotPlaceSprite(img);
+        // (a tile of its own is there: the plain one under it steps aside)
+        else if (img && img.classList && img.classList.contains('cv-plot-tile') && img.parentElement) img.parentElement.classList.add('has-tile');
     }, true);
+
+    // ---------- the tiles of the large pools (v3.10.0) ----------
+    // A large pool stands on a tile of its own, in the season of the epoch on
+    // the page: public/brand/tiles/pools/<name>/<season>-<width>.webp. Below
+    // POOL_TILE_MIN it stands on the plain tile (again), like all the others.
+    // The programs of one owner stand on the same land.
+    const POOL_TILES = {
+        SFDP_STAKE: 'solana-foundation', SF_INCENTIVE: 'solana-foundation', SF_DISCRETIONARY: 'solana-foundation', SOLANA_FOUNDATION: 'solana-foundation',
+        MARINADE: 'marinade', MAR_SELECT: 'marinade', BOND_STAKE: 'marinade', MARINADE_DAO: 'marinade',
+        JITO_POOL: 'jito', BINANCE_POOL: 'binance', JUPITER_POOL: 'jupiter', DFDVSOL_POOL: 'defi-development-corp', DYNO_POOL: 'dynosol',
+        SANCTUM_POOL: 'sanctum', PHANTOM_POOL: 'phantom', VAULT_POOL: 'vault', JPOOL_POOL: 'jpool', SHINOBI_POOL: 'shinobi', PHASE_POOL: 'phase',
+        BLAZESTAKE: 'blazestake', JAG_POOL: 'jagpool'
+    };
+    const POOL_TILE_MIN = 5e5;      // SOL
+    const plotTileUrl = (group, season, width) => '/brand/tiles/pools/' + POOL_TILES[group] + '/' + season + '-' + width + '.webp';
+    function seasonOf(epoch) {
+        const ts = Date.parse((((epochMap && epochMap.get(Number(epoch))) || {}).metadata || {}).timestamp_utc);
+        const month = (isFinite(ts) ? new Date(ts) : new Date()).getUTCMonth();
+        return ['winter', 'spring', 'summer', 'autumn'][Math.floor(((month + 1) % 12) / 3)];
+    }
+    // The header of the page of a pool: its tile follows the epoch. A tile of
+    // its own stands there large, and a click shows it as large as it is.
+    function plotTileSync(group, epoch) {
+        const plot = document.getElementById('pool-detail-plot');
+        const old = plot && plot.querySelector(':scope > .cv-plot-tile');
+        if (!plot) return;
+        const html = plotTileHtml(group, epoch, 672);
+        plot.dataset.season = seasonOf(epoch);
+        plot.classList.toggle('is-large', !!html);
+        ['role', 'tabindex', 'aria-label'].forEach((name, i) => { if (html) plot.setAttribute(name, ['button', '0', 'Look at the tile of this pool in all four seasons'][i]); else plot.removeAttribute(name); });
+        plot.dataset.tileOf = html ? group : '';
+        if (old && html.indexOf('"' + old.getAttribute('src') + '"') > 0) return;
+        if (old) old.remove();
+        plot.classList.remove('has-tile');
+        plot.insertAdjacentHTML('afterbegin', html);
+        if (html && !plot.querySelector('.cv-tile-look')) plot.insertAdjacentHTML('beforeend', '<span class="cv-tile-look" aria-hidden="true"><i class="fas fa-expand"></i></span>');
+    }
+    // The tile as large as it is, without the logo on it, in the four seasons.
+    const TILE_SEASONS = [['winter', 'Winter', 'fa-snowflake'], ['spring', 'Spring', 'fa-seedling'], ['summer', 'Summer', 'fa-sun'], ['autumn', 'Autumn', 'fa-leaf']];
+    let cvLandsPromise = null;
+    function plotTileOpen(plot) {
+        const group = plot.dataset.tileOf;
+        const root = document.getElementById('stake-pool-dashboard');
+        if (!group || !root) return;
+        const name = ((document.getElementById('pool-detail-name') || {}).textContent || '').trim();
+        let box = document.getElementById('cv-tile-view');
+        if (!box) {
+            box = document.createElement('dialog');
+            box.id = 'cv-tile-view';
+            box.className = 'cv-tile-view';
+            root.appendChild(box);
+            box.addEventListener('click', (e) => {
+                const pick = e.target.closest('[data-tile-season]');
+                if (pick) show(pick.getAttribute('data-tile-season'));
+                else if (e.target === box || e.target.closest('.cv-tile-x')) box.close();
+            });
+        }
+        const show = season => {
+            const img = box.querySelector('img');
+            const url = plotTileUrl(box.dataset.group, season, 672);
+            if (img.getAttribute('src') !== url) {
+                const next = new Image();
+                next.onload = () => { if (box.dataset.season === season) { img.src = url; if (img.animate) img.animate([{ opacity: 0.25 }, { opacity: 1 }], 260); } };
+                next.src = url;
+            }
+            box.dataset.season = season;
+            box.querySelectorAll('[data-tile-season]').forEach(b => b.setAttribute('aria-pressed', String(b.getAttribute('data-tile-season') === season)));
+        };
+        const now = plot.dataset.season;
+        box.dataset.group = group;
+        box.dataset.season = now;
+        box.setAttribute('aria-label', 'The tile of ' + name);
+        box.innerHTML = '<div class="cv-tile-head"><span><b>' + escapeHtml(name) + '</b><small></small></span><button type="button" class="cv-tile-x" aria-label="Close"><i class="fas fa-xmark" aria-hidden="true"></i></button></div>' +
+            '<img src="' + plotTileUrl(group, now, 672) + '" width="672" height="504" alt="The tile of ' + escapeHtml(name) + ' on the map of Solana stake">' +
+            '<div class="cv-tile-seasons">' + TILE_SEASONS.map(x => '<button type="button" data-tile-season="' + x[0] + '" aria-pressed="' + (x[0] === now) + '"><i class="fas ' + x[2] + '" aria-hidden="true"></i>' + x[1] + '</button>').join('') + '</div>' +
+            '<p class="cv-tile-story"></p>';
+        if (box.showModal) box.showModal(); else box.setAttribute('open', '');
+        // What the picture tells: public/lands.json, read when somebody looks.
+        if (!cvLandsPromise) cvLandsPromise = cvFetchJsonState('/lands.json?v=' + DASHBOARD_VERSION).then(r => (r.state === 'ok' && r.data ? r.data.lands : null)).catch(() => null).then(d => { if (!d) cvLandsPromise = null; return d; });
+        cvLandsPromise.then(lands => {
+            const land = lands && lands[POOL_TILES[group]];
+            if (!land || box.dataset.group !== group) return;
+            box.querySelector('.cv-tile-head small').textContent = land.title;
+            box.querySelector('.cv-tile-story').innerHTML = escapeHtml(land.text) + (isValidHttpUrl(land.link) ? ' <a href="' + escapeHtml(land.link) + '" target="_blank" rel="noopener">Read more<i class="fas fa-arrow-up-right-from-square" aria-hidden="true"></i></a>' : '');
+        });
+    }
+    document.addEventListener('click', (e) => {
+        const plot = e.target && e.target.closest ? e.target.closest('#pool-detail-plot.is-large') : null;
+        if (plot) plotTileOpen(plot);
+    });
+    document.addEventListener('keydown', (e) => {
+        if ((e.key === 'Enter' || e.key === ' ') && e.target && e.target.id === 'pool-detail-plot' && e.target.classList.contains('is-large')) { e.preventDefault(); plotTileOpen(e.target); }
+    });
+    window.addEventListener('popstate', () => { const box = document.getElementById('cv-tile-view'); if (box && box.open) box.close(); });
+    // sol: the stake of the whole pool in that epoch, looked up when it is not given.
+    function plotTileHtml(group, epoch, width, sol, season) {
+        if (!POOL_TILES[group]) return '';
+        if (sol === undefined) {
+            const rows = cvHistoric && cvHistoric.byPool ? cvHistoric.byPool[group] : null;
+            sol = ((rows || []).find(p => Number(p.epoch) === Number(epoch)) || {}).value;
+        }
+        return sol >= POOL_TILE_MIN ? '<img class="cv-plot-tile" src="' + plotTileUrl(group, season || seasonOf(epoch), width) + '" alt="" loading="lazy" decoding="async">' : '';
+    }
 
     // A sprite that fails to load gives its place back to the flat logo.
     document.addEventListener('error', (e) => {
@@ -1117,6 +1223,16 @@ document.addEventListener('DOMContentLoaded', function () {
         brokenImages.add(img.src);
         const face = img.parentNode;
         if (face) face.innerHTML = '<span class="cv-bub-initials">' + escapeHtml(img.dataset.fb || '') + '</span>';
+    }, true);
+    // (the small round logo of the search, of the tooltips and of a validator
+    // without stake: the same)
+    document.addEventListener('error', (e) => {
+        const img = e.target;
+        if (!img || img.tagName !== 'IMG' || img.dataset.mini === undefined) return;
+        brokenImages.add(img.getAttribute('src'));
+        const logo = img.closest('.cv-vd-mini');
+        if (logo) logo.outerHTML = '<span class="cv-flow-logo is-initials">' + escapeHtml(img.dataset.mini) + '</span>';
+        else if (img.parentNode) img.parentNode.textContent = img.dataset.mini;
     }, true);
 
     // ============================================
@@ -1405,6 +1521,7 @@ document.addEventListener('DOMContentLoaded', function () {
     const SUBHEADER_TABS = {
         pools: { title: 'Pools', icon: 'fa-layer-group', kit: ['nav-pools'], epochSelectId: 'epoch-select' },
         validators: { title: 'Validators', icon: 'fa-users', kit: ['building-day', 'building-night'], epochSelectId: 'epoch-select' },
+        timeline: { title: 'Timeline', icon: 'fa-timeline', kit: ['nav-timeline'], epochSelectId: null },
         docs: { title: 'Docs', icon: 'fa-book', kit: ['nav-docs'], epochSelectId: null }
     };
     // The pieces of the map kit that stand for the tabs (the same ones as on
@@ -1533,7 +1650,9 @@ document.addEventListener('DOMContentLoaded', function () {
 
     function subheaderEnsure() {
         if (subheaderEl) return subheaderEl;
-        subheaderEl = document.createElement('div');
+        // Its empty place stands in the page from the first paint (index.astro).
+        const placed = document.getElementById('cv-subheader');
+        subheaderEl = placed || document.createElement('div');
         subheaderEl.id = 'cv-subheader';
         subheaderEl.className = 'cv-subheader';
         subheaderEl.innerHTML = '<div class="cv-subheader-inner">' +
@@ -1600,7 +1719,8 @@ document.addEventListener('DOMContentLoaded', function () {
         // "updated N min ago" keeps counting while the page stays open.
         setInterval(() => { if (subheaderEpochSelect) subheaderSyncEpoch(); }, 30000);
         const anchor = document.getElementById('cv-staleness-banner') || document.querySelector('header');
-        if (anchor && anchor.parentNode) anchor.insertAdjacentElement('afterend', subheaderEl);
+        if (placed) { /* it stands where it belongs */ }
+        else if (anchor && anchor.parentNode) anchor.insertAdjacentElement('afterend', subheaderEl);
         else document.body.insertBefore(subheaderEl, document.body.firstChild);
         window.addEventListener('resize', subheaderPlace);
         requestAnimationFrame(subheaderPlace);
@@ -1860,7 +1980,7 @@ document.addEventListener('DOMContentLoaded', function () {
         if (!el) return;
         e.preventDefault();
         e.stopPropagation();
-        copyText(el.getAttribute('data-cv-copy') || '').then((ok) => {
+        copyText(el.hasAttribute('data-block-link') ? cvBlockUrl(el) : (el.getAttribute('data-cv-copy') || '')).then((ok) => {
             el.classList.remove('is-copied', 'is-copy-failed');
             void el.offsetWidth;
             el.classList.add(ok ? 'is-copied' : 'is-copy-failed');
@@ -3127,15 +3247,15 @@ document.addEventListener('DOMContentLoaded', function () {
 
         const hasChart = !!sparklineData && sparklineData.length >= 1;
         const chartContainerId = `chart-container-${g.name.replace(/\s+/g, '-')}-${Math.random().toString(36).slice(2,7)}`;
-        if (hasChart) chartsToRedraw.push({ id: chartContainerId, data: sparklineData, title: '', highlightEpoch });
+        if (hasChart) chartsToRedraw.push({ id: chartContainerId, data: sparklineData, title: '', highlightEpoch, lazy: true });
 
         // The sprite stands on a plot (see POOL PLOTS); at that size the
         // larger sprite file is needed. data-logo-default lets a theme switch
         // swap the flat logo that stands in when there is no sprite.
         const isDarkTheme = document.body.classList.contains('dark-theme-body');
         const logoHtml = (g.name === 'OTHER' || !g.definition.image)
-            ? `<div class="card-header-logo card-header-logo-svg cv-plot">${g.name === 'OTHER' ? otherIsoImg(256) : ''}${OTHER_GROUP_SVG}</div>`
-            : `<div class="card-header-logo cv-plot"><img src="${resolveLogoUrlSync(g.definition.image, isDarkTheme, 256)}" data-logo-default="${g.definition.image}" data-logo-iso="256" alt="" loading="lazy" decoding="async"></div>`;
+            ? `<div class="card-header-logo card-header-logo-svg cv-plot" data-season="${seasonOf(epoch)}">${g.name === 'OTHER' ? otherIsoImg(256) : ''}${OTHER_GROUP_SVG}</div>`
+            : `<div class="card-header-logo cv-plot" data-season="${seasonOf(epoch)}">${plotTileHtml(g.name, epoch, 256, lamportsToSol(g.total_active_lamports))}<img src="${resolveLogoUrlSync(g.definition.image, isDarkTheme, 256)}" data-logo-default="${g.definition.image}" data-logo-iso="256" alt="" loading="lazy" decoding="async"></div>`;
 
         // Change of the active stake since the epoch before (the history of the pool has it).
         const before = hasChart ? sparklineData.find(d => Number(d.epoch) === epoch - 1) : null;
@@ -3230,6 +3350,463 @@ document.addEventListener('DOMContentLoaded', function () {
         return order;
     }
     
+    // ============================================
+    // THE LIST OF POOLS (v3.3.0): cards that page, small tiles, a table
+    // ============================================
+    // The list has to hold hundreds of pools and stay short. Cards stand in
+    // rows that page sideways (a deck); a pool under SMALL_POOL_SOL is a small
+    // tile; a pool of the registry without stake in the epoch waits behind
+    // one line at the end. The same list as a table is one click away and the
+    // choice is kept.
+    const POOLS_VIEWS = ['cards', 'table', 'map'];
+    // (an address can ask for a view: /?view=map)
+    const poolsViewAsked = new URLSearchParams(window.location.search).get('view');
+    let poolsView = [poolsViewAsked, safeStorage.getItem('poolsView')].find(v => POOLS_VIEWS.indexOf(v) >= 0) || 'cards';
+    const SMALL_POOL_SOL = 1000;
+    const DECK_ROWS = 2;            // rows of a page when the cards are sorted by a measure
+    let poolsLast = null;           // what the list on screen was made of
+    let poolsEmptyOpen = false;     // the pools without stake are unfolded
+    const poolsTilesOpen = new Set();   // places whose tiles are all shown
+
+    const poolTitle = g => (g.name === 'OTHER' ? 'Other Stakes' : (cleanText((g.definition || {}).long_name) || g.name));
+    const categoryTitle = cat => (cat === 'OTHER' ? 'Other' : toTitleCaseKey(cat));
+    const isSmallPool = g => g.name !== 'OTHER' && g.total_active_lamports + g.total_activating_lamports < SMALL_POOL_SOL * 1e9;
+    // (a pool without a picture shows the letters of its name)
+    const poolLogoMini = (g, size) => (g.name !== 'OTHER' && !isValidHttpUrl((g.definition || {}).image)
+        ? '<span class="cv-flow-logo is-initials">' + escapeHtml(getInitials(poolTitle(g), g.name)) + '</span>'
+        : cvSourceLogoMini({ name: g.name, def: g.definition || {}, title: poolTitle(g) }, size || 96));
+    const POOL_MEASURES = {
+        stake: g => g.total_active_lamports,
+        validators: g => g.active_validator_count,
+        activating: g => g.total_activating_lamports,
+        deactivating: g => g.total_deactivating_lamports,
+        change: g => g.delta
+    };
+    // Change of the active stake against the epoch before, null when the
+    // history has no such epoch for the pool.
+    function poolDelta(g, series, epoch) {
+        const before = series ? series.find(d => Number(d.epoch) === epoch - 1) : null;
+        return before ? g.total_active_lamports - Math.round(before.value * 1e9) : null;
+    }
+    function sortPools(list, mode, asc) {
+        const byStake = (a, b) => b.total_active_lamports - a.total_active_lamports;
+        if (mode === 'name') {
+            return list.sort((a, b) => poolTitle(a).localeCompare(poolTitle(b), 'en', { sensitivity: 'base' }) * (asc ? -1 : 1));
+        }
+        const of = POOL_MEASURES[mode] || POOL_MEASURES.stake;
+        if (mode === 'change') {
+            // (a pool without a number to compare with goes to the end)
+            return list.sort((a, b) => ((of(a) === null) - (of(b) === null)) || ((of(b) - of(a)) * (asc ? -1 : 1)) || byStake(a, b));
+        }
+        const min = (mode === 'activating' || mode === 'deactivating') ? MIN_ACTIVE_STAKE : 0;
+        return list.sort((a, b) => sortCmp(of(a), of(b), asc, min) || byStake(a, b));
+    }
+
+    // A deck: cards side by side in a box that scrolls sideways and stops at
+    // a card. When there are more cards than fit, the edge of the next one
+    // stays in sight with an arrow on it, the row moves a little when it is
+    // seen for the first time, and the line under it opens all cards at once.
+    // The pager stands in the header of the same section.
+    const pagerHtml = (cls) => '<span class="cv-pager' + (cls ? ' ' + cls : '') + '" hidden>' +
+        '<button type="button" class="cv-pager-btn is-prev" aria-label="Previous pools"><i class="fas fa-chevron-left" aria-hidden="true"></i></button>' +
+        '<span class="cv-pager-pos" aria-live="polite"></span>' +
+        '<button type="button" class="cv-pager-btn is-next" aria-label="Next pools"><i class="fas fa-chevron-right" aria-hidden="true"></i></button></span>';
+    const poolsDecksOpen = new Set();      // keys of the rows that show all their cards
+    const deckEdgeHtml = (dir) => '<button type="button" class="cv-deck-edge is-' + dir + '" data-deck-go="' + dir + '" tabindex="-1" aria-hidden="true" hidden>' +
+        '<i class="fas fa-chevron-' + (dir === 'prev' ? 'left' : 'right') + '"></i></button>';
+    // total: all cards of the row; more: they do not fit side by side.
+    const deckHtml = (inner, key, label, total, more) => {
+        const open = more && poolsDecksOpen.has(key);
+        return '<div class="cv-deck' + (open ? ' is-open' : (more ? ' is-more' : '')) + '" role="group" aria-label="' + escapeHtml(label) + '"><div class="cv-deck-track" data-deck="' +
+            escapeHtml(key) + '">' + inner + '</div>' + (more && !open ? deckEdgeHtml('prev') + deckEdgeHtml('next') : '') + '</div>' +
+            (more ? '<button type="button" class="cv-more-line cv-deck-all" data-deck-open="' + escapeHtml(key) + '" aria-expanded="' + (open ? 'true' : 'false') + '">' +
+                (open ? 'Show less' : 'Show all ' + total + ' pools') + '<i class="fas fa-chevron-' + (open ? 'up' : 'down') + '" aria-hidden="true"></i></button>' : '');
+    };
+    function deckState(track) {
+        const items = track.children;
+        if (!items.length || !track.clientWidth || track.parentNode.classList.contains('is-open')) return null;
+        const step = items.length > 1 ? items[1].offsetLeft - items[0].offsetLeft : track.clientWidth;
+        const gap = step - items[0].offsetWidth;
+        const per = Math.max(1, Math.round((track.clientWidth - 2 * parseFloat(getComputedStyle(track).paddingLeft || 0) + gap) / step));
+        const first = Math.min(items.length - 1, Math.max(0, Math.round(track.scrollLeft / step)));
+        const left = track.scrollWidth - track.clientWidth - track.scrollLeft;
+        return { items, step, per, first, last: Math.min(items.length, first + per) - 1, prev: track.scrollLeft > 4, next: left > 4 };
+    }
+    function deckSync(track) {
+        const box = track.closest('[data-deck-box]');
+        const s = deckState(track);
+        if (!box || !s) return;
+        const pages = s.items[0].classList.contains('cv-deck-page');
+        const from = pages ? Number(s.items[s.first].dataset.from) : s.first + 1;
+        const to = pages ? Number(s.items[s.last].dataset.to) : s.last + 1;
+        const total = pages ? Number(s.items[s.items.length - 1].dataset.to) : s.items.length;
+        box.querySelectorAll('.cv-pager').forEach(p => {
+            p.hidden = !(s.prev || s.next);
+            const text = (from === to ? String(from) : from + '-' + to) + ' of ' + total;
+            const pos = p.querySelector('.cv-pager-pos');
+            if (pos.textContent !== text) pos.textContent = text;
+            p.querySelector('.is-prev').disabled = !s.prev;
+            p.querySelector('.is-next').disabled = !s.next;
+        });
+        box.classList.toggle('has-pager', s.prev || s.next);
+        const deck = track.parentNode;
+        deck.classList.toggle('has-prev', s.prev);
+        deck.classList.toggle('has-next', s.next);
+        deck.querySelectorAll('.cv-deck-edge').forEach(b => { b.hidden = b.classList.contains('is-prev') ? !s.prev : !s.next; });
+    }
+    const calmMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    function deckGo(track, back) {
+        const s = deckState(track);
+        if (!s) return;
+        deckLearned = true;
+        track.scrollBy({ left: (back ? -1 : 1) * s.per * s.step, behavior: calmMotion() ? 'auto' : 'smooth' });
+    }
+    // The small move of a row that is seen for the first time: until the
+    // visitor has paged a row once, then he knows.
+    let deckLearned = false;
+    const deckNudged = new Set();
+    const deckSeen = ('IntersectionObserver' in window) ? new IntersectionObserver(entries => entries.forEach(en => {
+        if (!en.isIntersecting) return;
+        const track = en.target;
+        deckSeen.unobserve(track);
+        const key = track.dataset.deck;
+        if (deckLearned || deckNudged.has(key) || calmMotion() || track.scrollLeft > 4 || !track.parentNode.classList.contains('has-next') || !track.animate) return;
+        deckNudged.add(key);
+        Array.from(track.children).forEach(el => el.animate([
+            { transform: 'translateX(0)' }, { transform: 'translateX(-34px)', offset: 0.42 }, { transform: 'translateX(5px)', offset: 0.8 }, { transform: 'translateX(0)' }
+        ], { duration: 950, delay: 350, easing: 'ease-in-out' }));
+    }), { threshold: 0.6 }) : null;
+    const decksIn = root => Array.from((root || document).querySelectorAll('.cv-deck-track'));
+    const deckQueue = new Set();
+    function deckSyncSoon(track) {
+        if (deckQueue.has(track)) return;
+        deckQueue.add(track);
+        requestAnimationFrame(() => { deckQueue.delete(track); deckSync(track); });
+    }
+    // (a scroll event does not bubble, but the document sees it on the way down)
+    document.addEventListener('scroll', (e) => {
+        if (e.target && e.target.nodeType === 1 && e.target.classList.contains('cv-deck-track')) deckSyncSoon(e.target);
+    }, { capture: true, passive: true });
+    document.addEventListener('click', (e) => {
+        const at = sel => (e.target && e.target.closest ? e.target.closest(sel) : null);
+        const edge = at('.cv-deck-edge');
+        if (edge) { deckGo(edge.parentNode.querySelector('.cv-deck-track'), edge.dataset.deckGo === 'prev'); return; }
+        const btn = at('.cv-pager-btn');
+        if (!btn) return;
+        const box = btn.closest('[data-deck-box]');
+        const track = box ? box.querySelector('.cv-deck-track') : null;
+        if (!track) return;
+        deckGo(track, btn.classList.contains('is-prev'));
+        // A page of two rows is taller than a phone or a small screen: after
+        // the pager under it the new page starts at its top.
+        if (btn.closest('.cv-pager').classList.contains('is-foot') && box.getBoundingClientRect().top < 0) {
+            box.scrollIntoView({ behavior: calmMotion() ? 'auto' : 'smooth', block: 'start' });
+        }
+    });
+    // A click on a card that only shows its edge brings the card in (the
+    // keyboard, detail 0, opens the card it stands on).
+    document.addEventListener('click', (e) => {
+        if (e.detail === 0) return;
+        const track = e.target && e.target.closest ? e.target.closest('.cv-deck.is-more > .cv-deck-track') : null;
+        const item = track ? Array.from(track.children).find(el => el.contains(e.target)) : null;
+        if (!item || !cvPlainClick(e)) return;
+        const s = deckState(track);
+        const i = s ? Array.prototype.indexOf.call(s.items, item) : -1;
+        if (i < 0 || (i >= s.first && i <= s.last)) return;
+        e.preventDefault();
+        e.stopPropagation();
+        deckGo(track, i < s.first);
+    }, true);
+
+    // A small pool: its logo, name and stake in one line, a link to its page.
+    function poolTileHtml(g, epoch) {
+        const sol = lamportsToSol(g.total_active_lamports);
+        const up = (g.total_activating_lamports || 0) >= MIN_ACTIVE_STAKE;
+        const down = (g.total_deactivating_lamports || 0) >= MIN_ACTIVE_STAKE;
+        const n = g.active_validator_count;
+        return '<a class="cv-tile" data-cv-nav href="' + escapeHtml(poolHref(g.name, epoch)) + '">' + poolLogoMini(g) +
+            '<span class="cv-tile-text"><b>' + escapeHtml(poolTitle(g)) + '</b><small>' + cardSol(sol).text + ' SOL' +
+            '<span class="cv-tile-n">, ' + formatNumber(n) + (n === 1 ? ' validator' : ' validators') + '</span>' +
+            (up ? ' <i class="fas fa-arrow-trend-up cv-vd-pos" aria-label="Stake is activating"></i>' : '') +
+            (down ? ' <i class="fas fa-arrow-trend-down cv-vd-neg" aria-label="Stake is deactivating"></i>' : '') + '</small></span></a>';
+    }
+    // A pool of the registry without stake in the epoch.
+    function poolEmptyTileHtml(g, series, epoch) {
+        const held = (series || []).filter(d => d.value > 0);
+        const before = held.filter(d => Number(d.epoch) < epoch).pop();
+        const after = held.find(d => Number(d.epoch) > epoch);
+        const note = before ? 'Stake until epoch ' + before.epoch : (after ? 'Stake from epoch ' + after.epoch : 'No stake since epoch ' + DATASET_FIRST_EPOCH);
+        const at = before ? before.epoch : (after ? after.epoch : null);
+        return '<a class="cv-tile is-empty" data-cv-nav href="' + escapeHtml(poolHref(g.name, at === null ? latestEpochNumber : at)) + '">' + poolLogoMini(g) +
+            '<span class="cv-tile-text"><b>' + escapeHtml(poolTitle(g)) + '</b><small>' + note + '</small></span></a>';
+    }
+    // Two full rows of tiles (three on a small screen), then "Show more".
+    function tilesHtml(tiles, key, title, width) {
+        if (!tiles.length) return '';
+        const across = Math.max(2, Math.floor((width - 18) / 224));
+        const limit = across * (across > 3 ? 2 : 3);
+        const open = poolsTilesOpen.has(key) || tiles.length <= limit + 1;
+        const shown = open ? tiles : tiles.slice(0, limit);
+        return '<div class="cv-tiles-box">' + (title ? '<div class="cv-tiles-title">' + title + '</div>' : '') +
+            '<div class="cv-tiles">' + shown.join('') + '</div>' +
+            (open ? '' : '<button type="button" class="cv-more-line" data-tiles-open="' + escapeHtml(key) + '">Show ' + (tiles.length - limit) +
+                ' more<i class="fas fa-chevron-down" aria-hidden="true"></i></button>') + '</div>';
+    }
+
+    // Keeps the rows where they are when only the numbers change (another
+    // epoch, a change of the theme): the place of every deck by its key.
+    const deckPlaces = root => new Map(decksIn(root).map(t => [t.dataset.deck, t.scrollLeft]));
+    function deckRestore(root, places) {
+        decksIn(root).forEach(t => {
+            const x = places ? places.get(t.dataset.deck) : 0;
+            if (x) { t.style.scrollBehavior = 'auto'; t.scrollLeft = x; t.style.scrollBehavior = ''; }
+            deckSync(t);
+            if (deckSeen && t.parentNode.classList.contains('is-more')) deckSeen.observe(t);
+        });
+    }
+    // Columns of a page of cards: as many as fit the list, up to three.
+    const poolsColumns = (width) => Math.max(1, Math.min(3, Math.floor((width + 25) / (330 + 25))));
+
+    function poolsCardsHtml(p, columns, width) {
+        const card = g => poolCardHtml(g, p.series(g.name), p.highlightEpoch, p.isStale, p.selEpoch);
+        const small = p.list.filter(isSmallPool);
+        const big = p.list.filter(g => !isSmallPool(g));
+        const smallTitle = 'Small pools <span>under ' + formatNumber(SMALL_POOL_SOL) + ' SOL</span>';
+        if (p.mode !== 'category') {
+            const per = columns > 1 ? columns * DECK_ROWS : 1;
+            let inner = '';
+            if (per === 1) inner = big.map(card).join('');
+            else for (let i = 0; i < big.length; i += per) {
+                inner += '<div class="cv-deck-page" data-from="' + (i + 1) + '" data-to="' + Math.min(big.length, i + per) + '">' + big.slice(i, i + per).map(card).join('') + '</div>';
+            }
+            const head = '<div class="cv-list-head"><span class="cv-list-count">' + big.length + (big.length === 1 ? ' pool' : ' pools') + '</span>' + pagerHtml() + '</div>';
+            return '<div class="cv-list" data-deck-box>' + head + deckHtml(inner, 'measure', 'Pools', big.length, big.length > per) + (per > 1 ? pagerHtml('is-foot') : '') + '</div>' +
+                (small.length ? '<div class="category-section cv-cat cv-cat-tiles">' + tilesHtml(small.map(g => poolTileHtml(g, p.epoch)), 'small', smallTitle, width) + '</div>' : '');
+        }
+        let html = '';
+        p.categories.forEach(cat => {
+            const cards = big.filter(g => (g.category || 'OTHER') === cat);
+            const tiles = small.filter(g => (g.category || 'OTHER') === cat);
+            const n = cards.length + tiles.length;
+            if (!n) return;
+            const title = categoryTitle(cat);
+            const size = cards.length ? ' cv-cat-n' + Math.min(3, cards.length) : ' cv-cat-tiles';
+            html += '<div class="category-section cv-cat' + size + '" data-deck-box data-cat="' + escapeHtml(cat) + '">' +
+                '<div class="category-header"><div class="title">' + escapeHtml(title) + '</div><div class="cv-cat-tools">' +
+                '<div class="meta">' + n + (n === 1 ? ' pool' : ' pools') + '</div>' + (cards.length > 1 ? pagerHtml() : '') + '</div></div>' +
+                (cards.length ? deckHtml(cards.map(card).join(''), cat, title, cards.length, cards.length > columns) : '') +
+                tilesHtml(tiles.map(g => poolTileHtml(g, p.epoch)), cat, cards.length ? smallTitle : '', cards.length && cards.length < columns ? width * cards.length / columns : width) + '</div>';
+        });
+        return '<div class="cv-cats">' + html + '</div>';
+    }
+
+    // The same list as a table. The classes are those of the stakers table of
+    // a validator, so both tables behave alike on a phone (the names stand
+    // still, the numbers scroll sideways).
+    function poolsTableHtml(p) {
+        const E = p.epoch;
+        const mode = p.mode;
+        const head = (key, label, cls, tip, short) => {
+            const on = mode === key;
+            return '<button type="button" class="cv-st-h' + (cls ? ' ' + cls : '') + (short ? ' has-short' : '') + (on ? ' is-sorted' : '') + '" data-pools-sort="' + key + '"' +
+                (tip ? ' data-cv-tip="' + tip + '"' : '') + (short ? ' aria-label="' + label + '"' : '') + '><span class="cv-st-hl">' + label + '</span>' +
+                (short ? '<span class="cv-st-hs">' + short + '</span>' : '') + ' <i class="fas ' +
+                (on ? (currentSortAsc !== (key === 'name') ? 'fa-caret-up' : 'fa-caret-down') : 'fa-sort') + '" aria-hidden="true"></i></button>';
+        };
+        const NONE = '<span class="cv-st-none" role="img" aria-label="none"></span>';
+        const stake = lamports => {
+            const sol = lamportsToSol(lamports);
+            return '<span class="cv-st-c" data-label="Active stake, SOL">' + (sol >= 0.005
+                ? '<span class="cv-st-full">' + formatNumber(sol, sol >= 1000 ? 0 : 2) + '</span><span class="cv-st-short">' + cardSol(sol).text + '</span>'
+                : '<span class="cv-vd-muted">0</span>') + '</span>';
+        };
+        const flow = (label, lamports, up) => {
+            const sol = lamportsToSol(lamports || 0);
+            return '<span class="cv-st-c cv-st-flow" data-label="' + label + '">' + ((lamports || 0) >= MIN_ACTIVE_STAKE
+                ? '<span class="' + (up ? 'cv-vd-pos' : 'cv-vd-neg') + '"><i class="fas ' + (up ? 'fa-arrow-trend-up' : 'fa-arrow-trend-down') + '" aria-hidden="true"></i> ' +
+                  (formatCompact(sol) === '0' ? '&lt;1' : formatCompact(sol)) + '</span>' : NONE) + '</span>';
+        };
+        const change = delta => {
+            const d = delta === null || delta === undefined ? null : cvSignedSol(delta);
+            return '<span class="cv-st-c" data-label="Change vs epoch ' + (E - 1) + '">' +
+                (!d ? '<span class="cv-vd-muted">-</span>' : (d.text === '0' ? NONE : '<span class="' + d.cls + '">' + d.text + '</span>')) + '</span>';
+        };
+        // The bar compares the pools with each other: the largest one fills it.
+        // (stake without a known owner is no pool and has no bar)
+        const top = Math.max(1, ...p.list.filter(g => g.name !== 'OTHER').map(g => g.total_active_lamports));
+        const share = g => {
+            const lamports = g.total_active_lamports;
+            const pct = cvNetworkActive > 0 ? lamports / cvNetworkActive * 100 : 0;
+            return '<span class="cv-st-c cv-st-share" data-label="Share of stake">' + (g.name === 'OTHER' ? '' : '<span class="cv-st-bar">' +
+                (lamports > 0 ? '<i style="width:' + Math.max(1.5, lamports / top * 100).toFixed(1) + '%"></i>' : '') + '</span>') + '<span class="cv-st-pct">' +
+                (pct > 0 ? shareText(pct) : NONE) + '</span></span>';
+        };
+        const row = g => {
+            const href = escapeHtml(poolHref(g.name, E));
+            const title = poolTitle(g);
+            return '<div class="cv-st-row"><span class="cv-st-c cv-st-source"><a class="cv-st-logo" data-cv-nav href="' + href + '" tabindex="-1" aria-hidden="true">' +
+                poolLogoMini(g) + '</a><span class="cv-vd-src-text"><a class="cv-vd-src-name" data-cv-nav href="' + href + '">' + cvLinkLabelHtml(title) + '</a>' +
+                (mode === 'category' ? '' : '<span class="cv-vd-src-cat">' + escapeHtml(categoryTitle(g.category || 'OTHER')) + '</span>') + '</span></span>' +
+                stake(g.total_active_lamports) + share(g) +
+                '<span class="cv-st-c" data-label="Validators">' + (g.active_validator_count ? formatNumber(g.active_validator_count) : NONE) + '</span>' +
+                flow('Activating', g.total_activating_lamports, true) + flow('Deactivating', g.total_deactivating_lamports, false) + change(g.delta) +
+                '<span class="cv-st-c cv-st-trend" data-label="Stake over time">' + cvMiniSpark(p.series(g.name), E) + '</span></div>';
+        };
+        // Small pools fold into one line at the end of their part of the table.
+        const part = (list, key) => {
+            const small = list.filter(isSmallPool);
+            const open = poolsTilesOpen.has('table:' + key) || small.length < 3;
+            return list.filter(g => open || !isSmallPool(g)).map(row).join('') + (open ? ''
+                : '<button type="button" class="cv-st-fold" data-tiles-open="' + escapeHtml('table:' + key) + '">' + small.length + ' small pools under ' +
+                  formatNumber(SMALL_POOL_SOL) + ' SOL<i class="fas fa-chevron-down" aria-hidden="true"></i></button>');
+        };
+        let rows = '';
+        if (mode === 'category') {
+            p.categories.forEach(cat => {
+                const list = p.list.filter(g => (g.category || 'OTHER') === cat);
+                if (!list.length) return;
+                const sum = list.reduce((a, g) => a + g.total_active_lamports, 0);
+                rows += '<div class="cv-st-group"><span>' + escapeHtml(categoryTitle(cat)) + '</span><span class="cv-st-group-meta">' + list.length +
+                    (list.length === 1 ? ' pool' : ' pools') + ', ' + cardSol(lamportsToSol(sum)).text + ' SOL, ' +
+                    shareText(cvNetworkActive > 0 ? sum / cvNetworkActive * 100 : 0) + '</span></div>' + part(list, cat);
+            });
+        } else {
+            rows = part(p.list, 'all');
+        }
+        return '<div class="cv-st-wrap cv-pools-table"><div class="cv-st" data-cv-scroll="x"><div class="cv-st-row cv-st-head">' +
+            head('name', 'Pool', 'cv-st-source') + head('stake', 'Active, SOL', '', '', 'Stake') +
+            '<div class="cv-st-h" data-cv-tip="Share of all the active stake on Solana. The bar is relative to the largest pool"><span class="cv-st-hl">Share</span></div>' +
+            head('validators', 'Validators', '', '', cardIco('people')) + head('activating', 'Activating', '', '', cardIco('activating')) +
+            head('deactivating', 'Deactivating', '', '', cardIco('deactivating')) +
+            head('change', 'vs ' + (E - 1), '', 'Change of the active stake against epoch ' + (E - 1)) +
+            '<div class="cv-st-h cv-st-trend has-short"><span class="cv-st-hl">Stake over time</span><span class="cv-st-hs"><i class="fas fa-chart-line" aria-hidden="true"></i></span></div></div>' +
+            rows + '</div>' + scrollArrowsHtml('x') + '</div>';
+    }
+
+    // ---------- the map (v3.8.0): a third view of the same list ----------
+    // Islands are categories, plots are pools. A picture of 1536 x 1024, one
+    // for every season and all with the same plots, lies under the logos. A
+    // pool takes a plot of its island by its stake, the largest plot first;
+    // how many found none stands on the sign of the island, which opens the
+    // category as cards. The land under the clouds is the stake without a
+    // known owner. The season is the one of the epoch on the page.
+    const MAP_W = 1536;
+    const MAP_H = 1024;
+    // sign: where the name of the island stands (middle of its lower edge);
+    // plots: middle of the top face and width of the tile.
+    const MAP_ISLANDS = {
+        DELEGATION_PROGRAMS: { sign: [332, 180], plots: [[332, 284, 226], [233, 392, 110], [198, 331, 80], [348, 429, 72], [446, 366, 62]] },
+        PERFORMANCE_POOLS: { sign: [608, 60], plots: [[608, 134, 148], [668, 211, 80], [569, 234, 64]] },
+        PRIVATE_STAKEPOOLS: { sign: [1256, 160], plots: [[1340, 345, 108], [1264, 285, 86], [1191, 328, 66], [1156, 288, 48], [1246, 365, 44], [1195, 253, 42], [1321, 253, 42], [1362, 280, 40], [1262, 231, 38]] },
+        PAID_STAKEPOOLS: { sign: [172, 642], plots: [[181, 527, 106]] },
+        DEX_POOL: { sign: [388, 528], plots: [[389, 612, 150], [453, 694, 88], [321, 693, 84]] },
+        MINOR_POOLS: { sign: [600, 640], plots: [[599, 662, 34]] },
+        OWN_STAKES: { sign: [442, 798], plots: [[442, 841, 78], [484, 890, 30]] },
+        CEX_POOL: { sign: [718, 712], plots: [[719, 772, 148], [793, 843, 80], [621, 821, 62], [679, 864, 58]] },
+        COMMUNITY_POOLS: { sign: [1096, 666], plots: [[1190, 804, 112], [1037, 817, 88], [1101, 757, 76], [1165, 719, 70], [1040, 714, 70], [977, 765, 68]] },
+        BIG_OLD_LOCK_STAKES: { sign: [1262, 456], plots: [[1261, 519, 150], [1344, 603, 88]] },
+        OTHER: { sign: [812, 384], plots: [[812, 478, 200]] }
+    };
+    const MAP_SEASONS = [['winter', 'fa-snowflake'], ['spring', 'fa-seedling'], ['summer', 'fa-sun'], ['autumn', 'fa-leaf']];
+    let mapSeason = null;           // chosen by the visitor; without it the epoch decides
+    // The name on a plot: without the words that every pool has.
+    const mapName = g => (poolTitle(g).replace(/^Solana Foundation (?=\S)/, '').replace(/ (liquid staking|stake ?pool|staked sol|wrapped sol|staked|delegation program|delegation pool|performance pool|discretionary stake|stake|pool)$/i, '') || poolTitle(g));
+    function poolsMapHtml(p) {
+        const dark = document.body.classList.contains('dark-theme-body');
+        const season = mapSeason || seasonOf(p.epoch);
+        const x = v => (v / MAP_W * 100).toFixed(3) + '%';
+        const y = v => (v / MAP_H * 100).toFixed(3) + '%';
+        const plot = (g, [cx, cy, w]) => {
+            const sum = cardSol(lamportsToSol(g.total_active_lamports)).text;
+            const n = g.active_validator_count;
+            const img = g.name === 'OTHER' ? otherIsoImg(256)
+                : '<img src="' + escapeHtml(resolveLogoUrlSync((g.definition || {}).image || '', dark, 256)) + '" data-logo-default="' + escapeHtml((g.definition || {}).image || '') + '" data-logo-iso="256" alt="" decoding="async">';
+            // (the middle of the top face stands at 0.5325 of the width of a plot below its top)
+            return '<a class="cv-map-plot cv-plot' + (w < 66 ? ' is-small' : '') + '" data-at="' + [cx, cy, w].join(' ') + '" data-cv-nav href="' + escapeHtml(poolHref(g.name, p.epoch)) + '" style="left:' + x(cx - w / 2) + ';top:' + y(cy - 0.5325 * w) + ';--w:' + (w / MAP_W * 100).toFixed(3) + 'cqw"' +
+                ' data-cv-tip="' + escapeHtml(poolTitle(g) + '\n' + sum + ' SOL, ' + formatNumber(n) + (n === 1 ? ' validator' : ' validators')) + '" aria-label="' + escapeHtml(poolTitle(g) + ', ' + sum + ' SOL') + '">' + plotTileHtml(g.name, p.epoch, w > 160 ? 480 : 256, lamportsToSol(g.total_active_lamports), season) + img +
+                // (the sign says it for the land under the clouds; a tiny plot has a tooltip)
+                (g.name !== 'OTHER' && w > 56 ? '<span class="cv-map-name"><b>' + escapeHtml(mapName(g)) + '</b><small>' + sum + '</small></span>' : '') + '</a>';
+        };
+        let html = '';
+        let homeless = 0;
+        p.categories.concat(p.categories.indexOf('OTHER') < 0 ? ['OTHER'] : []).forEach(cat => {
+            const list = p.list.filter(g => (g.category || 'OTHER') === cat).sort((a, b) => b.total_active_lamports - a.total_active_lamports);
+            const isle = MAP_ISLANDS[cat];
+            if (!list.length) return;
+            if (!isle) { homeless += list.length; return; }
+            const rest = Math.max(0, list.length - isle.plots.length);
+            const sum = list.reduce((a, g) => a + g.total_active_lamports, 0);
+            html += list.slice(0, isle.plots.length).map((g, i) => plot(g, isle.plots[i])).join('') +
+                '<button type="button" class="cv-map-sign' + (cat === 'OTHER' ? ' is-other' : '') + '" data-map-cat="' + escapeHtml(cat) + '" style="left:' + x(isle.sign[0]) + ';top:' + y(isle.sign[1]) + '">' +
+                escapeHtml(cat === 'OTHER' ? 'Stake without a known owner' : categoryTitle(cat)) + ' <b>' + cardSol(lamportsToSol(sum)).text + '</b>' + (rest ? '<em>+' + rest + '</em>' : '') + '</button>';
+        });
+        return '<div class="cv-map-box"><div class="cv-map-scroll" data-cv-scroll="x"><div class="cv-map" data-season="' + season + '">' + html + '</div></div>' +
+            '<div class="cv-map-seasons" role="group" aria-label="Season of the map">' + MAP_SEASONS.map(([key, icon]) => '<button type="button" data-map-season="' + key + '" class="' + (key === season ? 'active' : '') + '" aria-pressed="' + (key === season) + '" aria-label="' +
+                key.charAt(0).toUpperCase() + key.slice(1) + '" data-cv-tip="' + key.charAt(0).toUpperCase() + key.slice(1) + '"><i class="fas ' + icon + '" aria-hidden="true"></i></button>').join('') + '</div></div>' +
+            '<p class="cv-map-note">Islands are categories, plots are pools: the more stake, the larger the plot. A sign opens the whole category.' +
+            (homeless ? ' ' + homeless + (homeless === 1 ? ' more pool stands' : ' more pools stand') + ' in the cards and in the table.' : '') + '</p>';
+    }
+
+    // The names stand under their plots where there is room. A name moves a
+    // little to the side before it touches a logo, a sign or another name,
+    // then it gives up its amount, then it stays away (the tooltip has it).
+    // Counted in the units of the picture, the largest plots first.
+    function mapNamesPlace() {
+        const map = document.querySelector('#groups-grid-container .cv-map');
+        if (!map || !map.clientWidth) return;
+        const unit = MAP_W / map.clientWidth;
+        const plots = Array.from(map.querySelectorAll('.cv-map-plot')).map(el => {
+            const [cx, cy, w] = el.getAttribute('data-at').split(' ').map(Number);
+            const half = w * (w < 66 ? 0.36 : 0.3);
+            return { cx, cy, w, name: el.querySelector('.cv-map-name'), logo: [cx - half, cy - w * (w < 66 ? 0.46 : 0.36), cx + half, cy + w * 0.16] };
+        }).sort((a, b) => b.w - a.w);
+        const signs = Array.from(map.querySelectorAll('.cv-map-sign')).map(el => {
+            const [cx, bottom] = MAP_ISLANDS[el.getAttribute('data-map-cat')].sign;
+            const half = el.offsetWidth * unit / 2;
+            return [cx - half, bottom - el.offsetHeight * unit, cx + half, bottom];
+        });
+        const names = [];
+        // The part of a name that would lie on something else (0 to 1).
+        const covered = (box, own) => {
+            if (box[0] < 4 || box[2] > MAP_W - 4 || box[3] > MAP_H - 4) return 1;
+            const on = o => Math.max(0, Math.min(box[2], o[2]) - Math.max(box[0], o[0])) * Math.max(0, Math.min(box[3], o[3]) - Math.max(box[1], o[1]));
+            const sum = list => list.reduce((a, o) => a + on(o), 0);
+            return (sum(plots.filter(p => p !== own).map(p => p.logo)) + 2 * sum(signs.concat(names))) / ((box[2] - box[0]) * (box[3] - box[1]));
+        };
+        plots.forEach(p => {
+            if (!p.name) return;
+            p.name.classList.remove('is-short', 'is-away');
+            const top = p.cy + 0.2595 * p.w;
+            const reach = Math.max(42, 6 * Math.round(p.w / 15));
+            for (const short of [false, true]) {
+                p.name.classList.toggle('is-short', short);
+                const half = p.name.offsetWidth * unit / 2;
+                const tall = p.name.offsetHeight * unit;
+                const box = dx => [p.cx + dx - half, top, p.cx + dx + half, top + tall];
+                let best = null;
+                for (let dx = -reach; dx <= reach; dx += 6) {
+                    const cost = covered(box(dx), p);
+                    const rank = cost + Math.abs(dx) / reach * 0.04;
+                    if (cost <= 0.14 && (!best || rank < best.rank)) best = { dx, rank };
+                }
+                if (!best) continue;
+                p.name.style.marginLeft = (best.dx / MAP_W * 100).toFixed(3) + 'cqw';
+                names.push(box(best.dx));
+                return;
+            }
+            p.name.classList.add('is-away');
+        });
+    }
+
+    function poolsEmptyHtml(p) {
+        if (!p.empty.length) return '';
+        const n = p.empty.length;
+        return '<div class="cv-empty-pools"><button type="button" class="cv-more-line" data-empty-toggle="1" aria-expanded="' + (poolsEmptyOpen ? 'true' : 'false') + '">' +
+            n + (n === 1 ? ' pool' : ' pools') + (p.isStale ? ' without stake in epoch ' + p.epoch : ' without stake now') +
+            '<i class="fas fa-chevron-' + (poolsEmptyOpen ? 'up' : 'down') + '" aria-hidden="true"></i></button>' +
+            (poolsEmptyOpen ? '<div class="cv-tiles">' + p.empty.map(g => poolEmptyTileHtml(g, p.series(g.name), p.epoch)).join('') + '</div>' : '') + '</div>';
+    }
+
     function populateGroupsBlock(
         aggregatedData,
         historicDataByPool,
@@ -3240,66 +3817,444 @@ document.addEventListener('DOMContentLoaded', function () {
         selEpoch = null
     ) {
         const container = document.getElementById('groups-grid-container');
+        if (!container) return;
+        poolsLast = { aggregatedData, historicDataByPool, categoryOrderInput, highlightEpoch, isStale, selEpoch };
         chartsToRedraw = chartsToRedraw.filter(c => c.id === 'summary-chart-container' || c.id === NET2_ID);
+        poolsViewSync();
 
-        if (!aggregatedData || Object.keys(aggregatedData).length === 0) {
-            container.className = 'sp-groups-grid';
-            container.innerHTML = '<p style="grid-column: 1 / -1; text-align: center;">No pool data available to display.</p>';
+        // (a pool with less than 0.1 SOL on every validator holds nothing: the
+        // rule of every count of the site)
+        const list = Object.values(aggregatedData || {}).filter(g => g.active_validator_count > 0 || (g.total_deactivating_lamports || 0) >= MIN_ACTIVE_STAKE);
+        if (!list.length) {
+            container.innerHTML = '<p style="text-align: center;">No pool data available to display.</p>';
             return;
         }
-
-        const groupsArr = Object.values(aggregatedData).filter(g => g.total_validator_count > 0);
-        const getSparkData = (gname) => historicDataByPool ? historicDataByPool[gname] : null;
-
-        // A measure: one grid, the largest first or (a second click) the smallest first.
-        const measure = {
-            stake: g => g.total_active_lamports,
-            validators: g => g.active_validator_count,
-            activating: g => g.total_activating_lamports,
-            deactivating: g => g.total_deactivating_lamports
-        }[sortMode];
-        if (measure) {
-            container.className = 'sp-groups-grid';
-            const min = (sortMode === 'activating' || sortMode === 'deactivating') ? MIN_ACTIVE_STAKE : 0;
-            const sorted = groupsArr.sort((a, b) => sortCmp(measure(a), measure(b), currentSortAsc, min) ||
-                (b.total_active_lamports - a.total_active_lamports));
-            container.innerHTML = sorted.map(g => 
-                poolCardHtml(g, getSparkData(g.name), highlightEpoch, isStale, selEpoch)
-            ).join('');
-            markShortDescriptions(container);
-            return;
-        }
-
-        // Category mode
-        container.className = '';
-        let html = '';
-        const catOrder = orderedCategories(groupsArr, categoryOrderInput);
-        
-        catOrder.forEach(cat => {
-            const inCat = groupsArr.filter(g => (g.category || 'OTHER') === cat);
-            if (inCat.length === 0) return;
-            
-            inCat.sort((a, b) => b.total_active_lamports - a.total_active_lamports);
-            const title = cat === 'OTHER' ? 'Other' : toTitleCaseKey(cat);
-            const meta = `${inCat.length} pool${inCat.length > 1 ? 's' : ''}`;
-            
-            html += `
-                <div class="category-section">
-                    <div class="category-header">
-                        <div class="title">${title}</div>
-                        <div class="meta">${meta}</div>
-                    </div>
-                    <div class="sp-groups-grid">
-                        ${inCat.map(g => 
-                            poolCardHtml(g, getSparkData(g.name), highlightEpoch, isStale, selEpoch)
-                        ).join('')}
-                    </div>
-                </div>`;
+        const epoch = Number(isStale ? selEpoch : latestEpochNumber);
+        const series = name => (historicDataByPool ? historicDataByPool[name] : null) || null;
+        list.forEach(g => { g.delta = poolDelta(g, series(g.name), epoch); });
+        const mode = (sortMode === 'name' || POOL_MEASURES[sortMode]) ? sortMode : 'category';
+        sortPools(list, mode === 'category' ? 'stake' : mode, mode === 'category' ? false : currentSortAsc);
+        // Pools the registry knows that hold nothing in this epoch.
+        const held = new Set(list.map(g => g.name));
+        const empty = [];
+        latestPoolDefinitions.forEach(def => {
+            if (!def.group || def.group === 'OTHER' || held.has(def.group)) return;
+            held.add(def.group);
+            empty.push({ name: def.group, definition: def, category: def.category });
         });
-        
-        container.innerHTML = html;
+        const p = { list, empty, series, epoch, mode, isStale, selEpoch, highlightEpoch, categories: orderedCategories(list, categoryOrderInput) };
+        const places = deckPlaces(container);
+        const width = container.clientWidth || 1150;
+        const columns = poolsColumns(width);
+        container.dataset.columns = String(columns);
+        const slid = (container.querySelector('.cv-map-scroll') || {}).scrollLeft;
+        container.innerHTML = (poolsView === 'table' ? poolsTableHtml(p) : (poolsView === 'map' ? poolsMapHtml(p) : poolsCardsHtml(p, columns, width))) + poolsEmptyHtml(p);
+        if (slid && container.querySelector('.cv-map-scroll')) container.querySelector('.cv-map-scroll').scrollLeft = slid;
+        // (a picture from the cache may be there before anybody listens)
+        container.querySelectorAll('.cv-map-plot > img[data-logo-iso]').forEach(img => { if (img.complete) plotPlaceSprite(img); });
+        mapNamesPlace();
+        deckRestore(container, places);
+        scrollHint(container.querySelector('.cv-pools-table .cv-st'));
         markShortDescriptions(container);
+        if (poolsWatch && !container.__cvWatched) {
+            container.__cvWatched = true;
+            poolsWatch.observe(container);
+        }
     }
+    // Draws the list again from what it shows (another view, another order, a
+    // fold): the epoch and the data stay the same. top: the rows start at
+    // their first card (after a new order).
+    function rerenderPools(top) {
+        const last = poolsLast;
+        const container = document.getElementById('groups-grid-container');
+        if (!last || !container) return;
+        if (top) decksIn(container).forEach(t => t.removeAttribute('data-deck'));
+        populateGroupsBlock(last.aggregatedData, last.historicDataByPool, currentSortMode, last.categoryOrderInput, last.highlightEpoch, last.isStale, last.selEpoch);
+        requestAnimationFrame(() => drawAllChartsNow());
+    }
+    function poolsViewSync() {
+        const bar = document.getElementById('sorting-bar');
+        if (bar) bar.classList.toggle('is-off', poolsView === 'map');       // (a map has no order)
+        document.querySelectorAll('#pools-view-toggle button').forEach(b => {
+            const on = b.getAttribute('data-view') === poolsView;
+            b.classList.toggle('active', on);
+            b.setAttribute('aria-pressed', on ? 'true' : 'false');
+        });
+    }
+    function setPoolsView(next) {
+        if (POOLS_VIEWS.indexOf(next) < 0 || next === poolsView) return;
+        poolsView = next;
+        safeStorage.setItem('poolsView', poolsView);
+        const url = new URL(window.location);
+        if (next === 'map') url.searchParams.set('view', 'map'); else url.searchParams.delete('view');
+        window.history.replaceState(window.history.state, '', url);
+        rerenderPools();
+    }
+    // A new order of the list (sort bar or a header of the table). A second
+    // click on a measure flips its direction.
+    function setPoolsSort(mode) {
+        if (mode === currentSortMode) {
+            if (mode === 'category') return;
+            currentSortAsc = !currentSortAsc;
+        } else {
+            currentSortMode = mode;
+            currentSortAsc = false;
+        }
+        setActiveSortButton(currentSortMode);
+        const sel = document.getElementById('epoch-select');
+        const epoch = sel && Number(sel.value) !== Number(latestEpochNumber) ? sel.value : 'latest';
+        setUrlState({ tab: 'pools', sort: currentSortMode, epoch, search: searchQuery || null });
+        rerenderPools(true);
+    }
+    // Another number of columns makes other pages; any change of the width
+    // moves the pagers.
+    const poolsWatch = ('ResizeObserver' in window) ? new ResizeObserver(entries => entries.forEach(en => {
+        const box = en.target;
+        const width = box.clientWidth;
+        if (!width) return;
+        if (poolsView === 'cards' && String(poolsColumns(width)) !== box.dataset.columns) rerenderPools();
+        else decksIn(box).forEach(deckSync);
+    })) : null;
+    document.addEventListener('click', (e) => {
+        const at = sel => (e.target && e.target.closest ? e.target.closest(sel) : null);
+        const view = at('#pools-view-toggle button[data-view]');
+        if (view) {
+            setPoolsView(view.getAttribute('data-view'));
+            return;
+        }
+        const season = at('#groups-grid-container [data-map-season]');
+        if (season) {
+            mapSeason = season.getAttribute('data-map-season');
+            // (the picture first, then the change: no empty sea between two seasons)
+            const picture = new Image();
+            const turn = () => {
+                const map = document.querySelector('#groups-grid-container .cv-map');
+                if (!map || mapSeason !== season.getAttribute('data-map-season')) return;
+                map.setAttribute('data-season', mapSeason);
+                map.querySelectorAll('.cv-plot-tile').forEach(t => { t.src = t.getAttribute('src').replace(/[a-z]+(-\d+\.webp)$/, mapSeason + '$1'); });
+            };
+            picture.src = '/brand/map/' + mapSeason + '.webp';
+            picture.decode().then(turn, turn);
+            season.parentNode.querySelectorAll('button').forEach(b => { b.classList.toggle('active', b === season); b.setAttribute('aria-pressed', String(b === season)); });
+            return;
+        }
+        // The sign of an island: its category as cards, all of them.
+        const sign = at('#groups-grid-container [data-map-cat]');
+        if (sign) {
+            const cat = sign.getAttribute('data-map-cat');
+            poolsDecksOpen.add(cat);
+            if (currentSortMode !== 'category') setPoolsSort('category');
+            setPoolsView('cards');
+            const box = document.querySelector('#groups-grid-container [data-cat="' + cat + '"]');
+            if (box) box.scrollIntoView({ block: 'start', behavior: calmMotion() ? 'auto' : 'smooth' });
+            return;
+        }
+        const th = at('[data-pools-sort]');
+        if (th) { setPoolsSort(th.getAttribute('data-pools-sort')); return; }
+        const all = at('#groups-grid-container [data-deck-open]');
+        if (all) {
+            const key = all.getAttribute('data-deck-open');
+            const box = all.closest('[data-deck-box]');
+            const close = poolsDecksOpen.has(key);
+            if (close) poolsDecksOpen.delete(key); else poolsDecksOpen.add(key);
+            const cat = box ? box.dataset.cat : '';
+            rerenderPools();
+            // (after folding, the row comes back into sight)
+            const now = close ? document.querySelector('#groups-grid-container ' + (cat ? '[data-cat="' + cat + '"]' : '.cv-list')) : null;
+            if (now && now.getBoundingClientRect().top < 60) now.scrollIntoView({ block: 'start' });
+            return;
+        }
+        const more = at('#groups-grid-container [data-tiles-open]');
+        if (more) { poolsTilesOpen.add(more.getAttribute('data-tiles-open')); rerenderPools(); return; }
+        if (at('#groups-grid-container [data-empty-toggle]')) { poolsEmptyOpen = !poolsEmptyOpen; rerenderPools(); }
+    });
+
+    // ============================================
+    // FIND (v3.3.0): one field for every pool and every validator
+    // ============================================
+    // Pools: the whole registry, also without stake now, by name, token, a
+    // former name or a key. Validators: by name, vote account or identity;
+    // the index (validators that left, former names) loads on the first use
+    // of the field, and so does the list of all stake pools of the chain: a
+    // pool without a page here leads to its one validator, or to its account
+    // in an explorer. A result is a real link; the arrows move through the
+    // results, Enter opens one, "/" puts the cursor into the field.
+    const FIND_SHOWN = 6;
+    const POOL_NAMES = window.CV_POOL_NAMES || {};    // group -> token, short and former names (built from the texts of the pages)
+    let findActive = -1;
+    let findQuery = '';
+    const findNorm = s => String(s || '').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim();
+    // How well a text answers: 5 it is the text, 4 starts it, 3 starts one of
+    // its words, 2 stands inside it, 1 every word of the query is there, 0 no.
+    function findRate(text, q) {
+        if (!text) return 0;
+        if (text === q) return 5;
+        if (text.startsWith(q)) return 4;
+        if ((' ' + text.replace(/[^a-z0-9.\u00c0-\uffff]+/g, ' ')).includes(' ' + q)) return 3;
+        if (text.includes(q)) return 2;
+        const words = q.split(' ');
+        return words.length > 1 && words.every(w => text.includes(w)) ? 1 : 0;
+    }
+    const findRateKey = (key, q) => (q.length < 4 || !key ? 0 : (key.toLowerCase() === q ? 5 : (key.toLowerCase().startsWith(q) ? 4 : (q.length >= 6 && key.toLowerCase().includes(q) ? 2 : 0))));
+    function findPools(q) {
+        const last = poolsLast ? poolsLast.aggregatedData || {} : {};
+        const groups = new Map();
+        latestPoolDefinitions.forEach(d => {
+            if (!d.group || d.group === 'OTHER') return;
+            if (!groups.has(d.group)) groups.set(d.group, { name: d.group, definition: d, category: d.category, texts: new Set(), keys: [] });
+            const g = groups.get(d.group);
+            [d.long_name, d.short_name].forEach(t => { if (cleanText(t)) g.texts.add(findNorm(cleanText(t).replace(/_/g, ' '))); });
+            if (d.public_key) g.keys.push(d.public_key);
+        });
+        // (the name and the token on the chain, the address of the token)
+        (cvPoolsFile || []).forEach(p => {
+            const g = p.group ? groups.get(p.group) : null;
+            if (!g) return;
+            [p.name, p.symbol].forEach(t => { if (cleanText(t)) g.texts.add(findNorm(cleanText(t))); });
+            g.keys.push(p.pool, p.authority, p.mint);
+        });
+        const hits = [];
+        groups.forEach(g => {
+            const names = [cleanText(g.definition.long_name) || g.name].concat(POOL_NAMES[g.name] || []);
+            let rate = 0;
+            names.forEach(n => { rate = Math.max(rate, findRate(findNorm(n), q)); });
+            // (the short names of the registry are a second choice: JITO_POOL)
+            g.texts.forEach(t => { rate = Math.max(rate, findRate(t, q) - 0.5); });
+            g.keys.forEach(k => { rate = Math.max(rate, findRateKey(k, q)); });
+            if (rate <= 0) return;
+            const now = last[g.name];
+            hits.push({ g, rate, stake: now ? now.total_active_lamports : 0, count: now ? now.active_validator_count : 0, token: (POOL_NAMES[g.name] || [])[0] || '' });
+        });
+        return hits.sort((a, b) => (b.rate - a.rate) || (b.stake - a.stake));
+    }
+    // Every stake pool of the chain with 1 SOL or more, dead ones too, with the
+    // name and the token its maker gave it (app/pools.json, next to the light
+    // files). Here: those without a page of their own.
+    let cvPoolsFile = null;
+    let cvPoolsPromise = null;
+    let poolsFileUrl = '';
+    function loadPoolsFile() {
+        if (!poolsFileUrl) return Promise.resolve(null);
+        if (!cvPoolsPromise) {
+            cvPoolsPromise = cvFetchJsonState(poolsFileUrl).then(r => {
+                if (r.state === 'ok' && r.data && Array.isArray(r.data.pools)) cvPoolsFile = r.data.pools.filter(p => p && p.pool);
+                return cvPoolsFile;
+            }).catch(err => {
+                console.warn('[stake-dashboard] list of all pools unavailable:', err && err.message);
+                cvPoolsPromise = null;
+                return null;
+            });
+        }
+        return cvPoolsPromise;
+    }
+    function findMorePools(q) {
+        const known = new Set(latestPoolDefinitions.map(d => d.group));
+        const hits = [];
+        (cvPoolsFile || []).forEach(p => {
+            if (p.group && known.has(p.group)) return;
+            const name = cleanText(p.name).trim();
+            const token = cleanText(p.symbol).trim();
+            const rate = Math.max(findRate(findNorm(name), q), findRate(findNorm(token), q), findRateKey(p.pool, q), findRateKey(p.mint, q), findRateKey(p.authority, q));
+            if (rate > 0) hits.push({ p, name, token, rate });
+        });
+        return hits.sort((a, b) => (b.rate - a.rate) || ((b.p.active || 0) - (a.p.active || 0)) || ((b.p.lamports || 0) - (a.p.lamports || 0)));
+    }
+    const findFormerId = (row, q) => cvFormerIds(row).find(k => findRateKey(k, q) > 0) || '';
+    function findValidators(q) {
+        const live = cvLiveSnapshot();
+        const hits = [];
+        const seen = new Set();
+        const index = cvIndexData ? new Map(cvIndexData.validators.map(r => [r.vote, r])) : null;
+        (live ? live.validators : []).forEach(v => {
+            const i = v.info || {};
+            seen.add(i.vote_pubkey);
+            const r = index ? index.get(i.vote_pubkey) : null;
+            let rate = Math.max(hasRealName(i.name) ? findRate(findNorm(i.name), q) : 0, findRateKey(i.vote_pubkey, q), findRateKey(i.identity_pubkey, q));
+            let former = '';
+            ((r && r.aliases) || []).forEach(a => {
+                const x = findRate(findNorm(a), q) - 0.5;
+                if (x > rate && findNorm(a) !== findNorm(i.name)) { rate = x; former = a; }
+            });
+            const oldId = rate > 0 ? '' : findFormerId(r, q);
+            if (oldId) rate = findRateKey(oldId, q) - 0.5;
+            if (rate > 0) hits.push({ vote: i.vote_pubkey, identity: i.identity_pubkey, name: i.name, icon: i.icon_url, rate, former, oldId, stake: (v.totals || {}).total_active_lamports || 0 });
+        });
+        if (index) index.forEach((r, vote) => {
+            if (seen.has(vote)) return;
+            let rate = Math.max(hasRealName(r.name) ? findRate(findNorm(r.name), q) : 0, findRateKey(vote, q), findRateKey(r.identity, q));
+            let former = '';
+            (r.aliases || []).forEach(a => { const x = findRate(findNorm(a), q) - 0.5; if (x > rate) { rate = x; former = a; } });
+            const oldId = rate > 0 ? '' : findFormerId(r, q);
+            if (oldId) rate = findRateKey(oldId, q) - 0.5;
+            // (one that left stands under those that hold stake now)
+            if (rate > 0) hits.push({ vote, identity: r.identity, name: r.name, icon: r.icon_url || '', rate: rate - 0.75, former, oldId, stake: 0, gone: r.last_epoch });
+        });
+        return hits.sort((a, b) => (b.rate - a.rate) || (b.stake - a.stake) || ((b.gone || 0) - (a.gone || 0)));
+    }
+    // The part of a name that answers the query, marked.
+    function findMark(text, q) {
+        const at = String(text).toLowerCase().indexOf(q);
+        return at < 0 ? escapeHtml(text) : escapeHtml(text.slice(0, at)) + '<mark>' + escapeHtml(text.slice(at, at + q.length)) + '</mark>' + escapeHtml(text.slice(at + q.length));
+    }
+    // again: the call that comes back with the files of the first use.
+    function findRender(again) {
+        const panel = document.getElementById('cv-find-panel');
+        const input = document.getElementById('cv-find-input');
+        const box = document.getElementById('cv-find');
+        if (!panel || !input || !box) return;
+        const q = findNorm(input.value);
+        findQuery = q;
+        box.classList.toggle('has-value', input.value.length > 0);
+        findActive = -1;
+        input.removeAttribute('aria-activedescendant');
+        if (q.length < 2) { findClose(); return; }
+        const sel = document.getElementById('epoch-select');
+        const epoch = sel ? sel.value : null;
+        const pools = findPools(q);
+        const more = findMorePools(q);
+        const validators = findValidators(q);
+        const complete = !!cvIndexData && (!!cvPoolsFile || !poolsFileUrl);
+        let n = 0;
+        const item = (href, logo, name, note, value, sub, cls) => '<a class="cv-find-item' + (cls ? ' ' + cls : '') + '" role="option" aria-selected="false" id="cv-find-' + (n++) +
+            '" ' + (href.startsWith('https://') ? 'target="_blank" rel="noopener"' : 'data-cv-nav') + ' tabindex="-1" href="' + escapeHtml(href) + '">' + logo +
+            '<span class="cv-find-text"><b>' + name + '</b><small>' + note + '</small></span>' +
+            '<span class="cv-find-num">' + value + (sub ? '<small>' + sub + '</small>' : '') + '</span></a>';
+        let html = '';
+        if (pools.length) {
+            html += '<div class="cv-find-group">Pools<span>' + pools.length + '</span></div>' + pools.slice(0, FIND_SHOWN).map(h => {
+                const title = cleanText(h.g.definition.long_name) || h.g.name;
+                const token = h.token && findNorm(h.token) !== findNorm(title) ? findMark(h.token, q) + ', ' : '';
+                return item(poolHref(h.g.name, h.stake > 0 ? epoch : null), poolLogoMini(h.g), findMark(title, q), token + escapeHtml(categoryTitle(h.g.category || 'OTHER')),
+                    h.stake > 0 ? cardSol(lamportsToSol(h.stake)).text + ' SOL' : 'No stake', h.stake > 0 ? h.count + (h.count === 1 ? ' validator' : ' validators') : 'now', h.stake > 0 ? '' : 'is-gone');
+            }).join('');
+        }
+        if (validators.length) {
+            html += '<div class="cv-find-group">Validators<span>' + validators.length + '</span></div>' + validators.slice(0, FIND_SHOWN).map(h => {
+                const real = hasRealName(h.name);
+                const name = real ? h.name.trim() : shortenPubkey(h.vote);
+                const icon = isValidHttpUrl(h.icon) ? h.icon : '';
+                const note = h.former ? 'Formerly ' + findMark(h.former, q) : h.oldId ? 'Earlier identity ' + escapeHtml(shortenPubkey(h.oldId)) : (findRateKey(h.identity, q) && !findRateKey(h.vote, q) ? 'Identity ' + escapeHtml(shortenPubkey(h.identity)) : escapeHtml(shortenPubkey(h.vote)));
+                return item(validatorHref(h.vote, h.gone ? null : epoch), cvMiniLogoHtml(icon, name, h.identity), findMark(name, q), note,
+                    h.gone ? 'No stake' : cardSol(lamportsToSol(h.stake)).text + ' SOL', h.gone ? 'since epoch ' + (h.gone + 1) : '', h.gone ? 'is-gone' : '');
+            }).join('');
+            if (validators.length > FIND_SHOWN) {
+                html += '<button type="button" class="cv-find-all" data-find-all="1" id="cv-find-' + (n++) + '" role="option" aria-selected="false" tabindex="-1">All ' + validators.length +
+                    ' in the Validators List<i class="fas fa-arrow-right" aria-hidden="true"></i></button>';
+            }
+        }
+        if (more.length) {
+            const live = cvLiveSnapshot();
+            const past = !!epoch && Number(epoch) !== Number(latestEpochNumber);   // (their amounts are those of now)
+            const nameOf = vote => {
+                const v = live ? live.validators.find(x => x.info && x.info.vote_pubkey === vote) : null;
+                return v && hasRealName(v.info.name) ? v.info.name.trim() : shortenPubkey(vote);
+            };
+            html += '<div class="cv-find-group">More pools of Solana<span>' + more.length + '</span></div>' + more.slice(0, FIND_SHOWN).map(h => {
+                const p = h.p;
+                const title = h.name || h.token || shortenPubkey(p.pool);
+                const token = h.token && findNorm(h.token) !== findNorm(title) ? findMark(h.token, q) + ', ' : '';
+                const who = p.vote ? 'stakes with ' + escapeHtml(nameOf(p.vote)) : (p.validators > 1 ? p.validators + ' validators' : 'no validator');
+                return item(p.vote ? validatorHref(p.vote, epoch) : 'https://solscan.io/account/' + encodeURIComponent(p.pool),
+                    '<span class="cv-flow-logo is-initials">' + escapeHtml(getInitials(h.token || h.name, p.pool)) + '</span>', findMark(title, q),
+                    token + who, p.active > 0 ? cardSol(lamportsToSol(p.active)).text + ' SOL' : 'No stake',
+                    p.vote ? (past ? 'now' : '1 validator') : 'Solscan <i class="fas fa-external-link-alt" aria-hidden="true"></i>', p.active > 0 ? '' : 'is-gone');
+            }).join('');
+        }
+        if (!html) {
+            html = '<div class="cv-find-none">' + (complete || again === true ? 'No pool or validator with this name, token or key' : 'Looking further...') + '</div>';
+        }
+        panel.innerHTML = html;
+        panel.hidden = false;
+        input.setAttribute('aria-expanded', 'true');
+        panel.scrollTop = 0;
+        if (!complete && again !== true) Promise.all([loadValidatorsIndex(), loadPoolsFile()]).then(() => { if (findQuery === q && !panel.hidden) findRender(true); });
+    }
+    function findClose() {
+        const panel = document.getElementById('cv-find-panel');
+        const input = document.getElementById('cv-find-input');
+        if (panel) { panel.hidden = true; panel.innerHTML = ''; }
+        if (input) { input.setAttribute('aria-expanded', 'false'); input.removeAttribute('aria-activedescendant'); }
+        findActive = -1;
+    }
+    function findClear() {
+        const input = document.getElementById('cv-find-input');
+        if (!input) return;
+        input.value = '';
+        findQuery = '';
+        const box = document.getElementById('cv-find');
+        if (box) box.classList.remove('has-value');
+        findClose();
+    }
+    function findMove(by) {
+        const panel = document.getElementById('cv-find-panel');
+        const items = panel ? Array.from(panel.querySelectorAll('[role="option"]')) : [];
+        if (!items.length) return;
+        findActive = findActive < 0 && by < 0 ? items.length - 1 : (findActive + by + items.length) % items.length;
+        items.forEach((el, i) => {
+            el.classList.toggle('is-active', i === findActive);
+            el.setAttribute('aria-selected', i === findActive ? 'true' : 'false');
+        });
+        const el = items[findActive];
+        el.scrollIntoView({ block: 'nearest' });
+        document.getElementById('cv-find-input').setAttribute('aria-activedescendant', el.id);
+    }
+    // All validators that answer: the same words in the list of validators.
+    function findAll() {
+        const words = document.getElementById('cv-find-input').value.trim();
+        findClear();
+        activateTab('validators', { scroll: true });
+        const field = document.querySelector('#validators-table-container .validators-search-input');
+        if (field) field.value = words;
+        window.handleValidatorSearch(words);
+    }
+    (() => {
+        const box = document.getElementById('cv-find');
+        const input = document.getElementById('cv-find-input');
+        if (!box || !input) return;
+        let timer = null;
+        // (the narrow field of a phone holds a shorter hint)
+        const narrow = window.matchMedia('(max-width: 560px)');
+        const hint = () => { input.placeholder = narrow.matches ? 'Pool or validator' : 'Find a pool or a validator'; };
+        hint();
+        if (narrow.addEventListener) narrow.addEventListener('change', hint);
+        input.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(findRender, 60); });
+        input.addEventListener('focus', () => {
+            if (latestPoolDefinitions.length) { loadValidatorsIndex(); loadPoolsFile(); }
+            if (findNorm(input.value).length >= 2) findRender();
+        });
+        input.addEventListener('keydown', (e) => {
+            const panel = document.getElementById('cv-find-panel');
+            if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                e.preventDefault();
+                if (panel.hidden) findRender(); else findMove(e.key === 'ArrowDown' ? 1 : -1);
+            } else if (e.key === 'Enter') {
+                clearTimeout(timer);
+                if (panel.hidden || findNorm(input.value) !== findQuery) findRender();
+                const items = panel.querySelectorAll('[role="option"]');
+                const el = items[Math.max(0, findActive)];
+                if (el) { e.preventDefault(); el.click(); }
+            } else if (e.key === 'Escape') {
+                if (!panel.hidden) { e.preventDefault(); findClose(); } else { findClear(); input.blur(); }
+            }
+        });
+        box.addEventListener('click', (e) => {
+            if (e.target.closest('.cv-find-clear')) { findClear(); input.focus(); return; }
+            if (e.target.closest('[data-find-all]')) { findAll(); return; }
+            // (a click with a modifier key opens a new tab and the results stay)
+            if (e.target.closest('a.cv-find-item[data-cv-nav]') && cvPlainClick(e)) { findClear(); input.blur(); }
+        });
+        document.addEventListener('pointerdown', (e) => { if (!box.contains(e.target)) findClose(); }, true);
+        box.addEventListener('focusout', (e) => { if (e.relatedTarget && !box.contains(e.relatedTarget)) findClose(); });
+        document.addEventListener('keydown', (e) => {
+            if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey) return;
+            const t = e.target;
+            if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName || ''))) return;
+            if (!box.offsetParent) return;
+            e.preventDefault();
+            input.focus();
+            input.select();
+        });
+    })();
 
     // A description that fits its one line needs no way to open: one pass
     // reads every card, a second one marks them (no layout in between).
@@ -3428,11 +4383,15 @@ document.addEventListener('DOMContentLoaded', function () {
         if (forced) el.textContent += ' [test view: status_debug is set in the address]';
     }
 
+    let firstStatus = null;     // the first answer of the status file: the loader of the light files reads it too
     async function checkDataStaleness(statusUrl) {
         try {
-            const resp = await fetchWithTimeout(statusUrl, { cache: 'no-store' }, 8000);
-            if (!resp.ok) throw new Error('status endpoint returned ' + resp.status);
-            const st = await resp.json();
+            const asked = fetchWithTimeout(statusUrl, { cache: 'no-store' }, 8000).then(resp => {
+                if (!resp.ok) throw new Error('status endpoint returned ' + resp.status);
+                return resp.json();
+            });
+            if (!firstStatus) firstStatus = asked.catch(() => null);
+            const st = await asked;
             const interval = (st && st.expected_interval_seconds > 0) ? st.expected_interval_seconds : 9000;
             const lastTs = (st && st.last_success_utc) ? Date.parse(st.last_success_utc) : NaN;
             const fails = (st && typeof st.consecutive_failures === 'number') ? st.consecutive_failures : 0;
@@ -3652,6 +4611,8 @@ document.addEventListener('DOMContentLoaded', function () {
     }
     async function correctSnapshot(snapshot, epoch, historyEntry) {
         if (!snapshot || !Array.isArray(snapshot.pool_definitions) || !Array.isArray(snapshot.validators)) return;
+        // (the small snapshots of the light path are written corrected)
+        if (/\/app\/epochs\//.test(historyEntry.__snapshot_source_url || '')) return;
         const known = new Set(snapshot.pool_definitions.map((d) => d && d.short_name));
         const missing = (historyEntry.pool_definitions || []).filter((d) => d && d.short_name && !known.has(d.short_name));
         if (!missing.length) return;
@@ -3779,6 +4740,120 @@ document.addEventListener('DOMContentLoaded', function () {
         return fromGithub;
     }
 
+    // ---------- the light files (v3.3.0) ----------
+    // For this page the server also writes the live snapshot with only the
+    // fields the page reads (live_app_url), the history of all groups in
+    // columns (history_app_url; its name changes with its content, so a
+    // browser keeps it for good) and every past epoch as a small corrected
+    // snapshot (the column "snapshots"). Together about 0.4 MB instead of
+    // 3 MB, and no pretend snapshots have to be made on every visit. When
+    // the manifest has no such addresses or one of the two files cannot be
+    // read, the documented files are taken as before.
+    const LIGHT_BEHIND_MAX_MS = 20 * 60 * 1000;
+    let appHistory = null;
+    function lightEpoch(h, i, defsByGroup) {
+        const epoch = h.epochs[i];
+        const at = (g, key) => ((h.groups[g][key] || [])[i] || 0);
+        const names = Object.keys(h.groups);
+        const sum = key => names.reduce((s, g) => s + at(g, key), 0);
+        let validators = null;
+        let defs = null;
+        return {
+            __aggregated: true,
+            __net: { activating: sum('activating'), deactivating: sum('deactivating'), validators: h.validators[i] || 0 },
+            __snapshot_source_url: (h.snapshots || [])[i] || '',
+            __corrections_url: '',
+            metadata: { epoch, timestamp_utc: h.ts[i], epoch_completed_percent: (h.completed || [])[i], cluster_name: 'mainnet-beta' },
+            // Made only when something asks for them (the numbers of an epoch
+            // whose snapshot cannot be loaded, the epochs of a pool page).
+            get pool_definitions() {
+                if (!defs) {
+                    defs = [];
+                    defsByGroup.forEach((rows, g) => {
+                        const range = (h.defined || {})[g];
+                        if (range ? (epoch >= range[0] && epoch <= range[1]) : (h.groups[g] && at(g, 'active') > 0)) defs.push(...rows);
+                    });
+                }
+                return defs;
+            },
+            get validators() {
+                if (!validators) {
+                    const stats = {};
+                    names.forEach(g => {
+                        const row = { active_lamports: at(g, 'active'), activating_lamports: at(g, 'activating'), deactivating_lamports: at(g, 'deactivating'), validator_count: at(g, 'validators') };
+                        if (row.active_lamports || row.activating_lamports || row.deactivating_lamports || row.validator_count) stats[g] = row;
+                    });
+                    validators = synthesizeSnapshot({ epoch, totals: { active_lamports: h.total_active[i], validator_count: h.validators[i] }, pool_stats: stats }).validators;
+                }
+                return validators;
+            }
+        };
+    }
+    // The past of one group from the columns: only the epochs in which it held something.
+    function appSeries(h, group) {
+        const c = h.groups[group];
+        const out = [];
+        if (c) h.epochs.forEach((epoch, i) => {
+            const row = { epoch, active_lamports: c.active[i] || 0, activating_lamports: (c.activating || [])[i] || 0,
+                deactivating_lamports: (c.deactivating || [])[i] || 0, validator_count: (c.validators || [])[i] || 0 };
+            if (row.active_lamports || row.activating_lamports || row.deactivating_lamports || row.validator_count) out.push(row);
+        });
+        return out;
+    }
+    async function tryFetchFromApp(manifest) {
+        if (!manifest.live_app_url || !manifest.history_app_url) return null;
+        poolsFileUrl = dataApiUrl(manifest.live_app_url).replace(/[^/]*$/, 'pools.json');
+        updateLoaderProgress(15, 'Loading stake data...');
+        const [h, latestData, status] = await Promise.all([
+            fetchJsonWithCache(dataApiUrl(manifest.history_app_url), 'history (columns)'),
+            fetchJsonWithCache(dataApiUrl(manifest.live_app_url), 'live (light)', LIVE_FETCH_TIMEOUT_MS),
+            Promise.race([firstStatus, new Promise(resolve => setTimeout(resolve, 4000, null))])
+        ]);
+        const n = h && Array.isArray(h.epochs) ? h.epochs.length : 0;
+        const whole = n > 0 && h.groups && Array.isArray(h.ts) && h.ts.length === n && Array.isArray(h.total_active) && h.total_active.length === n &&
+            Array.isArray(h.validators) && h.validators.length === n && Object.keys(h.groups).every(g => Array.isArray(h.groups[g].active) && h.groups[g].active.length === n);
+        if (!whole || !latestData || !latestData.metadata || !Array.isArray(latestData.validators) || !latestData.validators.length) {
+            throw new Error('a light file has another shape');
+        }
+        // The light copy is made after the documented file and can stop alone.
+        const behind = Date.parse((status || {}).last_success_utc) - Date.parse(latestData.metadata.timestamp_utc);
+        if (behind > LIGHT_BEHIND_MAX_MS) throw new Error('the light copy is ' + Math.round(behind / 60000) + ' minutes behind');
+        updateLoaderProgress(75, 'Building the page...');
+        validatorsBaseUrl = dataApiUrl(manifest.live_data_url || LIVE_DATA_URL_DEFAULT).replace(/[^/]*$/, 'validators/');
+        buildCanonicalKeyGroup(latestData.pool_definitions);
+        const defsByGroup = new Map();
+        (latestData.pool_definitions || []).forEach(d => {
+            if (!defsByGroup.has(d.group)) defsByGroup.set(d.group, []);
+            defsByGroup.get(d.group).push(d);
+        });
+        const latest = latestData.metadata.epoch;
+        const past = h.epochs.map((e, i) => i).filter(i => h.epochs[i] !== latest);
+        const combined = past.map(i => lightEpoch(h, i, defsByGroup));
+        combined.push(latestData);
+        combined.sort((a, b) => a.metadata.epoch - b.metadata.epoch);
+
+        const overall = past.map(i => ({ epoch: h.epochs[i], value: lamportsToSol(h.total_active[i]) }));
+        overall.push({ epoch: latest, value: lamportsToSol(latestData.validators.reduce((s, v) => s + (v && v.totals ? (v.totals.total_active_lamports || 0) : 0), 0)) });
+        overall.sort((a, b) => a.epoch - b.epoch);
+        const byPool = {};
+        Object.keys(h.groups).forEach(g => {
+            const rows = appSeries(h, g).filter(r => r.epoch !== latest).map(r => ({ epoch: r.epoch, value: lamportsToSol(r.active_lamports) }));
+            if (rows.length) byPool[g] = rows;
+        });
+        const now = aggregatePoolData(latestData.validators, latestData.pool_definitions);
+        for (const g in now) {
+            if (!byPool[g]) byPool[g] = [];
+            byPool[g].push({ epoch: latest, value: lamportsToSol(now[g].total_active_lamports) });
+            byPool[g].sort((a, b) => a.epoch - b.epoch);
+        }
+        appHistory = { h, index: new Map(h.epochs.map((e, i) => [e, i])), latest };
+        allEpochData = combined;
+        epochMap = new Map(combined.map(d => [d.metadata.epoch, d]));
+        latestEpochNumber = Math.max(...epochMap.keys());
+        updateLoaderProgress(100, 'Done');
+        return { latestData: epochMap.get(latestEpochNumber), historicData: { overall, byPool }, epochs: Array.from(epochMap.keys()).sort((a, b) => a - b) };
+    }
+
     // Try to load via aggregated-history.json. Returns the {latestData, historicData, epochs}
     // shape on success, or null if aggregated path is unavailable (caller falls back to old path).
     async function tryFetchFromAggregated(manifest) {
@@ -3888,10 +4963,20 @@ document.addEventListener('DOMContentLoaded', function () {
         try {
             console.log('[stake-dashboard] Fetching manifest from: ' + MANIFEST_URL);
             const manifest = await fetchJsonWithCache(MANIFEST_URL, 'manifest', MANIFEST_TIMEOUT_MS);
+            cvSetEventsUrl(manifest);
+            cvSetProgramsUrl(manifest);
 
             // Phase 3: start the staleness monitor as soon as the manifest is
             // known (it may carry a custom status_url).
             initStalenessMonitor(manifest);
+
+            try {
+                const light = await tryFetchFromApp(manifest);
+                if (light) return light;
+            } catch (appErr) {
+                appHistory = null;
+                console.warn('[stake-dashboard] light files not used, taking the documented ones:', appErr && appErr.message);
+            }
 
             // Block E Phase 3: try aggregated path first. Returns null if manifest
             // doesn't have aggregated_history_url (legacy) or fetch failed - then
@@ -4058,13 +5143,14 @@ document.addEventListener('DOMContentLoaded', function () {
         const item = (key, icon, label) => ({ attr: ' data-sort="' + key + '"', icon, label, active: mode === key, dir: key !== 'category' });
         sortBarRender(bar, [item('category', 'fa-folder-tree', 'Category'), item('stake', 'fa-coins', 'Stake'),
             item('validators', 'fa-user-check', 'Validators'), item('activating', 'fa-arrow-trend-up', 'Activating'),
-            item('deactivating', 'fa-arrow-trend-down', 'Deactivating')], currentSortAsc ? 'asc' : 'desc');
+            item('deactivating', 'fa-arrow-trend-down', 'Deactivating'), item('change', 'fa-arrows-up-down', 'Change')], currentSortAsc ? 'asc' : 'desc');
     }
     
     // Maps tab id to its label as shown in breadcrumbs.
     const tabToBreadcrumb = {
         'pools': 'Pools',
         'validators': 'Validators', 
+        'timeline': 'Timeline',
         'docs': 'Documentation'
     };
     
@@ -4122,6 +5208,7 @@ document.addEventListener('DOMContentLoaded', function () {
         	search: searchQuery || null 
 		});
 		
+		if (targetTab === 'timeline') requestAnimationFrame(cvNetTimeline);
 		if (targetTab === 'pools') {
 			requestAnimationFrame(() => drawAllChartsNow());
 			setTimeout(drawAllChartsNow, 0);
@@ -4146,9 +5233,25 @@ document.addEventListener('DOMContentLoaded', function () {
             if (!container) return;
             const width = container.clientWidth;
             if (width > 0 ? width === container.__cvDrawnWidth : !!container.__cvWait) return;
+            if (chart.lazy && nearWatch && !container.__cvNear) {
+                container.__cvChartEntry = chart;
+                nearWatch.observe(container);
+                return;
+            }
             renderInteractiveChart(container, chart.data, chart.title, chart.highlightEpoch ?? null, chart.opts || null);
         });
     }
+    // The chart of a pool card is drawn when the card comes near the screen,
+    // also sideways in a row that pages: most cards of a long list never do.
+    const nearWatch = ('IntersectionObserver' in window) ? new IntersectionObserver((entries) => entries.forEach((en) => {
+        if (!en.isIntersecting) return;
+        const box = en.target;
+        const chart = box.__cvChartEntry;
+        nearWatch.unobserve(box);
+        box.__cvNear = true;
+        box.__cvChartEntry = null;
+        if (chart) renderInteractiveChart(box, chart.data, chart.title, chart.highlightEpoch ?? null, chart.opts || null);
+    }), { rootMargin: '300px 0px', scrollMargin: '0px 400px' }) : null;
     
     const redrawAllChartsDebounced = debounce(drawAllChartsNow, 200);
 
@@ -4231,7 +5334,6 @@ document.addEventListener('DOMContentLoaded', function () {
     const META_FIRST_EPOCH = 1042;      // commission, version, delinquency are recorded from here
     const CREDITS_FIRST_EPOCH = 1044;   // vote credits per epoch are recorded from here
     const DATASET_FIRST_EPOCH = 820;
-    const CHANGES_VISIBLE = 15;
     let validatorsBaseUrl = LIVE_DATA_URL_DEFAULT.replace(/[^/]*$/, 'validators/');
     // Epoch the main view was last rendered for: returning to it re-renders
     // only when the URL asks for a different epoch.
@@ -4258,7 +5360,6 @@ document.addEventListener('DOMContentLoaded', function () {
     let cvAliasMap = null;      // vote -> former names
     let validatorsSortAsc = false;
     let validatorsHasAge = false;
-    let cvChangesExpanded = false;
     let cvChartSeq = 0;
     let cvIndexPromise = null;
     let cvLiveRanks = null;
@@ -4364,7 +5465,9 @@ document.addEventListener('DOMContentLoaded', function () {
     function cvBuildModel(vote, liveRow, shardRes, indexRow) {
         const shard = shardRes && shardRes.state === 'ok' ? shardRes.data : null;
         const snap = cvLiveSnapshot();
-        const info = liveRow ? (liveRow.info || {}) : (cvFindLoadedInfo(vote) || {});
+        const info = liveRow ? (liveRow.info || {}) : Object.assign({}, cvFindLoadedInfo(vote));
+        // (one without stake keeps the logo, the site and the words of its last epoch)
+        if (!liveRow && shard) ['icon_url', 'website', 'details'].forEach(k => { if (shard[k]) info[k] = shard[k]; });
         const epochs = [];
         if (shard && Array.isArray(shard.epochs)) {
             shard.epochs.forEach(e => {
@@ -4403,12 +5506,14 @@ document.addEventListener('DOMContentLoaded', function () {
             if (at >= 0) epochs[at] = liveEntry; else epochs.push(liveEntry);
         }
         epochs.sort((a, b) => a.epoch - b.epoch);
-        // One colour per staker, given in the order the stakers first appear
-        // in the history (by name inside an epoch): later epochs only add.
+        // One colour per staker; those without a colour of their own get one in
+        // the order they first appear in the history (by name inside an epoch):
+        // later epochs only add.
         const poolColors = new Map();
+        let free = 0;
         epochs.forEach(e => e.groups.slice().sort((a, b) => (a.name < b.name ? -1 : (a.name > b.name ? 1 : 0))).forEach(g => {
             if (g.name === 'OTHER' || poolColors.has(g.name) || !(g.active > 0 || g.activating > 0)) return;
-            poolColors.set(g.name, cvPaletteColor(poolColors.size));
+            poolColors.set(g.name, STAKER_COLORS[g.name] || cvPaletteColor(free++));
         }));
         const rawName = String((liveRow ? info.name : (shard ? shard.name : (indexRow ? indexRow.name : ''))) || '').trim();
         const realName = hasRealName(rawName);
@@ -4423,7 +5528,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 isMin: ageSrc.validator_age_is_min === true };
         }
         return {
-            vote, identity, rawName, realName,
+            vote, identity, rawName, realName, nameFromHistory: !!(liveRow && info.name_from_history),
             displayName: realName ? rawName : shortenPubkey(rawName || vote),
             iconUrl: isValidHttpUrl(info.icon_url) ? info.icon_url : '',
             website: isValidHttpUrl(info.website) ? info.website : '',
@@ -4781,6 +5886,7 @@ document.addEventListener('DOMContentLoaded', function () {
         view.querySelectorAll('.interactive-chart-container').forEach(c => {
             if (c.__cvChart) cvRenderEpochChart(c, c.__cvChart.points, c.__cvChart.opts);
         });
+        if (cvVd && cvVd.historyState === 'ok') cvRenderLayers(document.getElementById('cv-tl-chart'), cvVd, { pick: cvTl.pick, onEpoch: cvVdSelectEpoch });
     }
     window.addEventListener('resize', debounce(cvRedrawCharts, 200));
 
@@ -4855,7 +5961,7 @@ document.addEventListener('DOMContentLoaded', function () {
     async function showValidatorDetail(key, fresh) {
         const seq = ++cvVdSeq;
         cvVd = null;
-        cvChangesExpanded = false;
+        cvTl = { filter: 'all', pick: null, shown: TL_FIRST };
         cvCardOrder = null;
         cvPoolFilter = null;
         cvVdShowView();
@@ -4881,7 +5987,7 @@ document.addEventListener('DOMContentLoaded', function () {
             const index = await loadValidatorsIndex();
             if (seq !== cvVdSeq) return;
             indexLoaded = !!index;
-            indexRow = index ? (index.validators.find(r => r.vote === key || r.identity === key) || null) : null;
+            indexRow = index ? (index.validators.find(r => r.vote === key || r.identity === key) || index.validators.find(r => cvFormerIds(r).includes(key)) || null) : null;
             if (indexLoaded && !indexRow) { cvVdMessage('notfound', key); return; }
             if (indexRow && indexRow.vote !== key) {
                 vote = indexRow.vote;
@@ -4977,7 +6083,7 @@ document.addEventListener('DOMContentLoaded', function () {
         $('cv-vd-dyn-title').innerHTML = 'Epoch Dynamics' + small;
         $('cv-vd-sources-title').innerHTML = 'Stakers' + small;
         $('cv-vd-donut-title').innerHTML = 'Stake Distribution' + small;
-        $('cv-vd-changes-title').innerHTML = 'Changes' + small;
+        $('cv-vd-changes-title').innerHTML = 'Timeline' + small;
         $('validator-detail-view').classList.toggle('is-inactive', !m.isActive);
     }
     // Value of a name_changes / identity_changes list as of an epoch.
@@ -5051,12 +6157,15 @@ document.addEventListener('DOMContentLoaded', function () {
         m.shownIcon = shownIcon;
         m.shownIdentity = shownIdentity;
         cvVdSetName(shownName, hasRealName(shownRaw) ? shownRaw : '', m.vote);
-        // On a past epoch a yellow pill marks a name that is not the current one.
+        // A yellow pill marks a name of the past: the one of the epoch on the
+        // page, or the last one of a validator that publishes none now.
         const namePill = $('cv-vd-namepill');
         if (namePill) {
             namePill.innerHTML = nameDiffers
                 ? '<span class="cv-vd-asof" data-cv-tip="The name of this validator in epoch ' + E + '"><i class="fas fa-hourglass-half" aria-hidden="true"></i>name in epoch ' + E + '</span>'
-                : '';
+                : (m.nameFromHistory && E === m.lastEpoch
+                    ? '<span class="cv-vd-asof" data-cv-tip="This validator publishes no name now. This is the last one it had."><i class="fas fa-hourglass-half" aria-hidden="true"></i>last known name</span>'
+                    : '');
         }
         $('cv-vd-keys').innerHTML = validatorKeyChipsHtml(shownIdentity, m.vote);
         $('cv-vd-avatar').innerHTML = avatarHtml;
@@ -5143,7 +6252,7 @@ document.addEventListener('DOMContentLoaded', function () {
         $('cv-vd-stake-title').innerHTML = 'Stake History' + small;
         $('cv-vd-dyn-title').innerHTML = 'Epoch Dynamics' + small;
         $('cv-vd-donut-title').innerHTML = 'Stake Distribution' + small;
-        $('cv-vd-changes-title').innerHTML = 'Changes' + small;
+        $('cv-vd-changes-title').innerHTML = 'Timeline' + small;
         $('cv-vd-aux-title').innerHTML = (rankMode ? 'Stake Rank' : 'Stake Accounts') + small;
         $('cv-vd-aux-icon').className = 'fas ' + (rankMode ? 'fa-ranking-star' : 'fa-wallet');
         if (m.historyState === 'ok') {
@@ -5173,6 +6282,9 @@ document.addEventListener('DOMContentLoaded', function () {
         cvRenderDonut(m, entry, avatarHtml);
         cvVdRenderSources(m, entry, idx);
         cvVdRenderChanges(m);
+        if (m.historyState === 'ok') cvOpenBlock(document.getElementById('validator-detail-view'));
+        cvVdRenderLastMove(m, E);
+        cvVdRenderPrograms(m, E);
     }
     function cvHistoryStateText(m) {
         if (m.historyState === 'loading') return 'Loading history...';
@@ -5616,9 +6728,9 @@ document.addEventListener('DOMContentLoaded', function () {
               cvCardOrder.epoch + '</span>' : '');
         const charts = [];
         const logoHtml = g => ((g.name === 'OTHER' || !isValidHttpUrl(g.def.image))
-            ? '<div class="card-header-logo card-header-logo-svg cv-plot">' + (g.name === 'OTHER' ? otherIsoImg(256) + OTHER_GROUP_SVG
+            ? '<div class="card-header-logo card-header-logo-svg cv-plot" data-season="' + seasonOf(E) + '">' + (g.name === 'OTHER' ? otherIsoImg(256) + OTHER_GROUP_SVG
                 : '<span class="cv-src-initials">' + escapeHtml(getInitials(g.title)) + '</span>') + '</div>'
-            : '<div class="card-header-logo cv-plot"><img src="' + escapeHtml(resolveLogoUrlSync(g.def.image,
+            : '<div class="card-header-logo cv-plot" data-season="' + seasonOf(E) + '">' + plotTileHtml(g.name, E, 256) + '<img src="' + escapeHtml(resolveLogoUrlSync(g.def.image,
                 document.body.classList.contains('dark-theme-body'), 256)) + '" data-logo-default="' + escapeHtml(g.def.image) + '" data-logo-iso="256" alt=""></div>');
         const chartHtml = name => {
             if (m.historyState !== 'ok') return '';
@@ -5779,11 +6891,21 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     // ---------- donut: where the stake comes from ----------
-    // Colours of the stakers in the donut. Each staker of a validator gets
-    // one for the whole page (see poolColors in cvBuildModel), so a colour
-    // never changes from epoch to epoch.
-    const CV_PALETTE = ['#4C8DF6', '#F5A524', '#14C99B', '#EC5F8A', '#9945FF', '#8BC34A', '#22B8CF', '#FF8A4C', '#C9A227', '#E055C8',
-        '#7C6CF2', '#2FA37C', '#D9534F', '#A3A948', '#B07AA1', '#6B8E9F', '#F28E9C', '#86BCB6', '#9C755F', '#D4A6C8'];
+    // Colours of the stakers: the same staker has the same colour on the page
+    // of every validator, near to the colour of its logo and apart from the
+    // others it meets most often. A staker without a colour of its own takes
+    // the next free one of the palette, in the order the stakers first appear
+    // (see poolColors in cvBuildModel), so a colour never changes with the epoch.
+    const STAKER_COLORS = {
+        SFDP_STAKE: '#9945FF', SF_INCENTIVE: '#6D5DF6', SF_DISCRETIONARY: '#C58CFF', JITO_POOL: '#14C99B',
+        MARINADE: '#0E9AA7', MAR_SELECT: '#6CCFD6', BLAZESTAKE: '#22B8FF', VAULT_POOL: '#FF6A1F', JPOOL_POOL: '#F7C81E',
+        PHASE_POOL: '#5B8CFF', STKE_POOL: '#FF5C8A', JAG_POOL: '#C98A1B', DYNO_POOL: '#8C5A3C', SHINOBI_POOL: '#D64545',
+        DEFIN_POOL: '#E055C8', FIREDANCER: '#7BC043', DOUBLEZERO: '#4A5FA5', EDGEVANA: '#1F5FBF', SELF_STAKE: '#9A8F3C', BOND_STAKE: '#6B8E9F',
+        BINANCE_POOL: '#F0B90B', JUPITER_POOL: '#8BC34A', BIG_CURRENT_LOCKED: '#5D7183', BIG_OLD_ONCE_LOCKED: '#A9B7C2', DFDVSOL_POOL: '#D97757', SANCTUM_POOL: '#FF5A5A',
+        PHANTOM_POOL: '#AB9FF2', BYBIT_POOL: '#F79A3E', HELIUS_POOL: '#FF7A45', MEXC_POOL: '#3355CC', BITGET_POOL: '#3FD0D8'
+    };
+    const CV_PALETTE = ['#FF8A4C', '#2FA37C', '#EC5F8A', '#8BC34A', '#B07AA1', '#5AA9A1', '#A3714F', '#7C6CF2', '#C2B23A', '#F28E9C',
+        '#86BCB6', '#D9534F', '#6C8EF5', '#D4A6C8', '#9C755F', '#A3A948'];
     function cvPaletteColor(i) {
         if (i < CV_PALETTE.length) return CV_PALETTE[i];
         return 'hsl(' + Math.round((i * 137.508) % 360) + ', 62%, ' + (i % 2 ? 58 : 46) + '%)';
@@ -5974,7 +7096,7 @@ document.addEventListener('DOMContentLoaded', function () {
         const liveVotes = new Set(live ? live.validators.map(v => (v.info ? v.info.vote_pubkey : '')) : []);
         const hits = cvIndexData.validators.filter(r => {
             if (shown.has(r.vote) || liveVotes.has(r.vote)) return false;
-            const text = [r.name || '', r.vote || '', r.identity || ''].concat(r.aliases || []).join(' ').toLowerCase();
+            const text = [r.name || '', r.vote || '', r.identity || ''].concat(r.aliases || [], cvFormerIds(r)).join(' ').toLowerCase();
             return terms.some(t => text.includes(t));
         }).sort((a, b) => (b.last_epoch - a.last_epoch) || ((b.active_lamports || 0) - (a.active_lamports || 0)));
         if (!hits.length) return '';
@@ -5985,17 +7107,18 @@ document.addEventListener('DOMContentLoaded', function () {
             const hit = cvNameHit(r.vote, raw, true);
             const href = escapeHtml(validatorHref(r.vote, null));
             const info = cvFindLoadedInfo(r.vote);
-            const icon = info && isValidHttpUrl(info.icon_url) && !brokenImages.has(info.icon_url) ? info.icon_url : '';
+            const icon = [(info || {}).icon_url, r.icon_url].find(u => isValidHttpUrl(u) && !brokenImages.has(u)) || '';
+            const initials = escapeHtml(getInitials(name, r.identity));
             return '<div class="cv-inactive-row">' +
                 '<a class="cv-inactive-avatar" data-cv-nav href="' + href + '" tabindex="-1" aria-hidden="true">' +
-                (icon ? '<img src="' + escapeHtml(icon) + '" alt="">' : escapeHtml(getInitials(name, r.identity))) + '</a>' +
+                (icon ? '<img src="' + escapeHtml(icon) + '" data-mini="' + initials + '" alt="">' : initials) + '</a>' +
                 '<div class="cv-inactive-main"><a class="cv-inactive-name cv-vlink" data-cv-nav href="' + href + '">' + escapeHtml(name) +
                 CV_GO_SVG + '</a>' +
                 (hit ? '<span class="cv-formerly">' + hit.label + ' <b>' + escapeHtml(hit.name) + '</b></span>' : '') +
                 '<div class="cv-chipline">' + validatorKeySignsHtml(r.identity, r.vote) +
                 '<div class="cv-inactive-chips"' + (r.last_epoch >= META_FIRST_EPOCH ? ' data-vote="' + escapeHtml(r.vote) + '"' : '') + '></div></div></div>' +
                 '<span class="cv-inactive-meta">Inactive since epoch ' + (r.last_epoch + 1) + '</span>' +
-                '<span class="cv-inactive-stake">' + formatCompact(lamportsToSol(r.active_lamports || 0)) + ' SOL in epoch ' + r.last_epoch + '</span></div>';
+                (r.active_lamports > 0 ? '<span class="cv-inactive-stake">' + (r.active_lamports >= 5e8 ? formatCompact(lamportsToSol(r.active_lamports)) : '&lt;1') + ' SOL in epoch ' + r.last_epoch + '</span>' : '') + '</div>';
         }).join('');
         return '<div class="cv-inactive-block"><div class="cv-inactive-head"><i class="fas fa-power-off" aria-hidden="true"></i>Inactive validators (' +
             hits.length + ')<span>no stake in the current epoch; each page keeps the history</span></div>' + rows +
@@ -6404,6 +7527,8 @@ document.addEventListener('DOMContentLoaded', function () {
         const map = en.target;
         if (map.isConnected && Math.abs((map.__cvW || 0) - map.clientWidth) > 3) cvBubblesLayout(map);
     })) : null;
+    // Identity keys a validator had before (the index knows them).
+    const cvFormerIds = row => (row && Array.isArray(row.former_identities) ? row.former_identities.filter(k => typeof k === 'string') : []);
     // Names a validator can be found by: former names and, on a past epoch
     // where the list shows the old name, the current one.
     function cvNamesFor(vote) {
@@ -6506,7 +7631,7 @@ document.addEventListener('DOMContentLoaded', function () {
     }
     function cvMiniLogoHtml(iconUrl, name, key) {
         return (iconUrl && !brokenImages.has(iconUrl))
-            ? '<span class="cv-flow-logo cv-vd-mini"><img src="' + escapeHtml(iconUrl) + '" alt=""></span>'
+            ? '<span class="cv-flow-logo cv-vd-mini"><img src="' + escapeHtml(iconUrl) + '" data-mini="' + escapeHtml(getInitials(name, key || '')) + '" alt=""></span>'
             : '<span class="cv-flow-logo is-initials">' + escapeHtml(getInitials(name, key || '')) + '</span>';
     }
     // ---------- validators list: tooltips, inactive mark, age on old epochs ----------
@@ -6570,13 +7695,8 @@ document.addEventListener('DOMContentLoaded', function () {
         if (!meta.jito) return 'not running Jito';
         return typeof meta.jito.mev_commission_bps === 'number' ? formatBpsPercent(meta.jito.mev_commission_bps) : null;
     }
-    function cvVdRenderChanges(m) {
-        const body = document.getElementById('cv-vd-changes-body');
-        if (!body) return;
-        if (m.historyState !== 'ok') {
-            body.innerHTML = '<div class="chart-no-data">' + escapeHtml(cvHistoryStateText(m)) + '</div>';
-            return;
-        }
+    // Name, identity, commission, client and version: what the operator changed.
+    function cvSetupChanges(m) {
         const ORDER = { Name: 0, Identity: 1, Commission: 2, 'MEV commission': 3, Client: 4, Version: 5 };
         const arrow = '<i class="fas fa-arrow-right cv-vd-arrow" aria-hidden="true"></i>';
         const rows = [];
@@ -6620,20 +7740,1403 @@ document.addEventListener('DOMContentLoaded', function () {
             prev = e;
         });
         rows.sort((a, b) => (b.epoch - a.epoch) || (ORDER[a.kind] - ORDER[b.kind]));
-        const firstEpoch = m.epochs.length ? m.epochs[0].epoch : DATASET_FIRST_EPOCH;
-        const foot = '<p class="cv-vd-changes-foot">Name and identity are tracked since epoch ' + firstEpoch +
-            '; commission, client and version since epoch ' + Math.max(META_FIRST_EPOCH, firstEpoch) + '.</p>';
-        if (rows.length === 0) {
-            body.innerHTML = '<div class="cv-vd-changes-empty">No changes recorded.</div>' + foot;
+        const at = new Map(m.epochs.map(e => [e.epoch, e.ts]));
+        rows.forEach(r => { r.ts = at.get(r.epoch) || null; });
+        return rows;
+    }
+
+    // ---------- the timeline of a validator ----------
+    // A move: the stake of one staker changed enough to matter.
+    //   here    from this amount on a staker counts as being with the validator:
+    //           0.1% of the largest stake the validator ever had, 10 to 100 SOL
+    //   change  more than 10% of what the staker had, and more than 1% of the
+    //           validator (never less than `here`, never more than 1,000 SOL)
+    // The epoch of a move is the one in which the stake was ordered to move:
+    // the active amount changes with the epoch after it. `until` is the last
+    // epoch of a move that took several in a row. `began`: the validator appeared
+    // after the record did, so nobody was there before its first epoch; `gone`: it
+    // is not in the current epoch any more, so its record ends with nobody left.
+    // Pure: epochs in, moves out.
+    const MOVE_HERE_MIN = 10e9;
+    const MOVE_HERE_MAX = 100e9;
+    const MOVE_CHANGE_MAX = 1000e9;
+    function cvStakeMoves(epochs, gone, began) {
+        const past = epochs.filter(e => e && Array.isArray(e.groups));
+        if (past.length < 1) return [];
+        const e0 = past[0].epoch - (began ? 1 : 0);
+        const n = past[past.length - 1].epoch - e0 + 1 + (gone ? 1 : 0);
+        const total = new Float64Array(n);     // (an epoch without the validator = no stake)
+        const known = new Array(n).fill(null);
+        const rows = new Map();
+        past.forEach(e => {
+            const i = e.epoch - e0;
+            known[i] = e;
+            total[i] = e.active;
+            e.groups.forEach(g => {
+                let r = rows.get(g.name);
+                if (!r) rows.set(g.name, r = { act: new Float64Array(n), coming: new Float64Array(n), going: new Float64Array(n) });
+                r.act[i] += g.active || 0;
+                r.coming[i] += g.activating || 0;
+                r.going[i] += g.deactivating || 0;
+            });
+        });
+        const here = Math.min(MOVE_HERE_MAX, Math.max(MOVE_HERE_MIN, total.reduce((a, b) => Math.max(a, b), 0) * 0.001));
+        const steps = Array.from({ length: n }, () => []);
+        rows.forEach((r, name) => {
+            const a = r.act;
+            // A hole of one or two epochs with about the same stake on both
+            // sides is a gap in the record or a redelegation, not a move.
+            for (let i = 1; i < n - 1; i++) {
+                if (!(a[i - 1] >= here && a[i] < 0.9 * a[i - 1])) continue;
+                for (let w = 1; w <= 2 && i + w < n; w++) {
+                    if (Math.abs(a[i + w] - a[i - 1]) > 0.1 * a[i - 1]) continue;
+                    for (let k = 0; k < w; k++) a[i + k] = a[i - 1];
+                    break;
+                }
+            }
+            let isHere = a[0] >= here;
+            let was = isHere;
+            for (let i = 1; i < n; i++) {
+                const b = a[i - 1];
+                const c = a[i];
+                let type = null;
+                if (!isHere && c >= here) { type = was ? 'back' : 'came'; isHere = true; was = true; }
+                else if (isHere && c < here / 2) { type = 'left'; isHere = false; }
+                else if (isHere && Math.abs(c - b) > 0.1 * b &&
+                    Math.abs(c - b) > Math.min(MOVE_CHANGE_MAX, Math.max(here, 0.01 * Math.max(total[i - 1], total[i])))) type = c > b ? 'more' : 'less';
+                if (type) steps[i].push({ type, name, before: b, after: c, up: c > b, ordered: c > b ? r.coming[i - 1] : r.going[i - 1] });
+            }
+        });
+        const moves = [];
+        const open = new Map();     // staker -> its last move, still open for the next epoch
+        steps.forEach((list, i) => {
+            // Stake that changed hands without being unstaked: one staker has
+            // less, another one more by the same amount, nothing was ordered.
+            const free = list.filter(s => s.ordered < 0.5 * Math.abs(s.after - s.before));
+            free.filter(s => !s.up).forEach(d => {
+                const x = d.before - d.after;
+                const u = free.find(s => s.up && !s.used && Math.abs((s.after - s.before) - x) <= 0.05 * x);
+                if (!u) return;
+                d.used = u.used = true;
+                moves.push({ type: 'passed', name: d.name, to: u.name, epoch: e0 + i - 1, until: e0 + i - 1, change: x,
+                    before: d.before, after: d.after, toBefore: u.before, toAfter: u.after, up: null });
+                open.delete(d.name);
+                open.delete(u.name);
+            });
+            list.forEach(s => {
+                if (s.used) return;
+                const last = open.get(s.name);
+                if (last && last.up === s.up && last.until === e0 + i - 2) {
+                    last.until = e0 + i - 1;
+                    last.after = s.after;
+                    last.change = Math.abs(last.after - last.before);
+                    if (s.type === 'left') last.type = 'left';
+                    return;
+                }
+                const mv = { type: s.type, name: s.name, epoch: e0 + i - 1, until: e0 + i - 1, before: s.before, after: s.after,
+                    change: Math.abs(s.after - s.before), up: s.up };
+                moves.push(mv);
+                open.set(s.name, mv);
+            });
+        });
+        // What was ordered in the current epoch is still on its way.
+        const now = known[n - 1];
+        if (now && now.isLive) rows.forEach((r, name) => {
+            const a = r.act[n - 1];
+            const limit = Math.max(0.1 * a, Math.min(MOVE_CHANGE_MAX, Math.max(here, 0.01 * total[n - 1])));
+            [[r.coming[n - 1], true], [r.going[n - 1], false]].forEach(([x, up]) => {
+                if (!(x > limit)) return;
+                const after = Math.max(0, up ? a + x : a - x);
+                const type = up ? (a >= here ? 'more' : (r.act.some(v => v >= here) ? 'back' : 'came')) : (after < here / 2 ? 'left' : 'less');
+                moves.push({ type, name, epoch: now.epoch, until: now.epoch, before: a, after, change: x, up, now: true });
+            });
+        });
+        const at = new Map(past.map(e => [e.epoch, e]));
+        moves.forEach(mv => { mv.ts = (at.get(mv.until) || at.get(mv.epoch) || {}).ts || null; });
+        return moves.sort((a, b) => (b.until - a.until) || (b.change - a.change));
+    }
+
+    const TL_WORDS = { came: 'came', back: 'came back', left: 'left', more: 'added', less: 'took back', passed: 'changed hands, stayed active' };
+    const TL_NOW = { came: 'is coming', back: 'is coming back', left: 'is leaving', more: 'is adding', less: 'is taking back' };
+    const TL_FILTERS = [
+        ['all', 'All', () => true],
+        ['came', 'Came', r => r.move && (r.move.type === 'came' || r.move.type === 'back')],
+        ['left', 'Left', r => r.move && r.move.type === 'left'],
+        ['setup', 'Setup', r => !r.move]
+    ];
+    const TL_SETUP_ICONS = { Name: 'fa-signature', Identity: 'fa-key', Commission: 'fa-percent', 'MEV commission': 'fa-percent', Client: 'fa-microchip', Version: 'fa-code-branch' };
+    const TL_FIRST = 12;
+    let cvTl = { filter: 'all', pick: null, shown: TL_FIRST };
+    // The moves and the setup changes of a validator in one list, newest first.
+    // It is worked out once per model: the epoch on screen does not change it.
+    function cvTlRows(m) {
+        if (m.timeline) return m.timeline;
+        const latest = Number(latestEpochNumber);
+        const moves = cvStakeMoves(m.epochs, !m.isActive && m.lastEpoch !== null && m.lastEpoch < latest, m.epochs.length > 0 && m.epochs[0].epoch > DATASET_FIRST_EPOCH);
+        // (the epoch before the first one of a validator is not in its own file)
+        moves.forEach(mv => { if (!mv.ts) mv.ts = ((epochMap.get(mv.until) || {}).metadata || {}).timestamp_utc || null; });
+        const rows = moves.map(mv => ({ epoch: mv.until, ts: mv.ts, move: mv }))
+            .concat(cvSetupChanges(m).map(c => ({ epoch: c.epoch, ts: c.ts, setup: c })));
+        // (a new version is routine: it stands under Setup, not among the moves of stake)
+        rows.forEach(r => { r.quiet = !!r.setup && (r.setup.kind === 'Version' || r.setup.kind === 'Client'); });
+        rows.sort((a, b) => (b.epoch - a.epoch) || ((b.move ? b.move.change : 0) - (a.move ? a.move.change : 0)));
+        m.timeline = rows;
+        return rows;
+    }
+    function cvTlSource(name) {
+        const def = cvSourceDef(name);
+        return { name, def, title: cvSourceTitle(name, def) };
+    }
+    function cvTlMonth(ts) {
+        const d = new Date(ts || NaN);
+        return isNaN(d.getTime()) ? null : { key: d.getFullYear() * 12 + d.getMonth(),
+            text: new Intl.DateTimeFormat('en-GB', { month: 'long', year: 'numeric' }).format(d) };
+    }
+    function cvTlDay(ts) {
+        const d = new Date(ts || NaN);
+        return isNaN(d.getTime()) ? '' : new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' }).format(d);
+    }
+    const cvTlSol = lamports => {
+        const sol = lamportsToSol(lamports);
+        return '<span class="cv-num-full">' + formatNumber(sol, sol < 1000 ? 2 : 0) + '</span><span class="cv-num-short">' + shortSol(sol) + '</span>';
+    };
+    const cvTlShort = lamports => { const sol = lamportsToSol(lamports); return sol < 0.005 ? '0' : (sol < 1000 ? formatNumber(sol, sol < 10 ? 1 : 0).replace(/\.0$/, '') : shortSol(sol)); };
+    function cvTlMoveHtml(m, r, i) {
+        const mv = r.move;
+        const g = cvTlSource(mv.name);
+        const to = mv.to ? cvTlSource(mv.to) : null;
+        const tone = mv.type === 'passed' ? 'is-same' : (mv.up ? 'is-in' : 'is-out');
+        const icon = mv.type === 'passed' ? 'fa-right-left' : (mv.up ? 'fa-arrow-trend-up' : 'fa-arrow-trend-down');
+        const link = x => '<a class="cv-tl-name" data-cv-nav href="' + escapeHtml(poolHref(x.name, null, m.vote)) + '">' + cvLinkLabelHtml(x.title) + '</a>';
+        const when = mv.until > mv.epoch ? 'Epochs ' + mv.epoch + '-' + mv.until : 'Epoch ' + mv.epoch;
+        return '<div class="cv-tl-row ' + tone + (mv.now ? ' is-now' : '') + '" data-tl-epoch="' + mv.until + '" data-tl-name="' + escapeHtml(mv.name) + '">' +
+            '<span class="cv-tl-dot"><i class="fas ' + icon + '" aria-hidden="true"></i></span>' +
+            '<span class="cv-tl-date">' + (mv.now ? 'now' : escapeHtml(cvTlDay(r.ts))) + '</span>' +
+            '<span class="cv-tl-logo">' + cvSourceLogoMini(g, 96) + '</span>' +
+            '<span class="cv-tl-what">' + link(g) + (to ? '<i class="fas fa-arrow-right cv-vd-arrow" aria-hidden="true"></i>' + link(to) : '') +
+            '<small>' + escapeHtml((mv.now ? TL_NOW : TL_WORDS)[mv.type]) + (mv.now ? '' : '<span class="cv-tl-on">' + escapeHtml(cvTlDay(r.ts)) + '</span>') + '</small></span>' +
+            '<span class="cv-tl-sum">' + (mv.up === null ? '' : (mv.up ? '+' : '-')) + cvTlSol(mv.change) + '<small> SOL</small></span>' +
+            '<span class="cv-tl-then">' + cvTlShort(mv.before) + '<i class="fas fa-arrow-right" aria-hidden="true"></i>' + cvTlShort(mv.after) + '</span>' +
+            '<button type="button" class="cv-vd-change-epoch" data-cv-epoch="' + mv.until + '" data-cv-tip="Open epoch ' + mv.until + '">' + when + '</button></div>';
+    }
+    function cvTlSetupHtml(r) {
+        const c = r.setup;
+        return '<div class="cv-tl-row is-setup" data-tl-epoch="' + c.epoch + '"><span class="cv-tl-dot"><i class="fas ' + (TL_SETUP_ICONS[c.kind] || 'fa-gear') +
+            '" aria-hidden="true"></i></span><span class="cv-tl-date">' + escapeHtml(cvTlDay(r.ts)) + '</span><span class="cv-tl-what"><b>' + c.kind + '</b><span class="cv-vd-change-text">' + c.html +
+            '</span></span><button type="button" class="cv-vd-change-epoch" data-cv-epoch="' + c.epoch + '" data-cv-tip="Open epoch ' + c.epoch + '">Epoch ' + c.epoch + '</button></div>';
+    }
+    function cvVdRenderChanges(m) {
+        const body = document.getElementById('cv-vd-changes-body');
+        const chart = document.getElementById('cv-tl-chart');
+        const tools = document.getElementById('cv-tl-filter');
+        if (!body) return;
+        if (m.historyState !== 'ok') {
+            if (chart) chart.style.display = 'none';
+            if (tools) tools.innerHTML = '';
+            body.innerHTML = '<div class="chart-no-data">' + escapeHtml(cvHistoryStateText(m)) + '</div>';
             return;
         }
-        const visible = cvChangesExpanded ? rows : rows.slice(0, CHANGES_VISIBLE);
-        body.innerHTML = '<div class="cv-vd-changes-list">' + visible.map(r =>
-            '<div class="cv-vd-change"><button type="button" class="cv-vd-change-epoch" data-cv-epoch="' + r.epoch +
-            '" data-cv-tip="Open epoch ' + r.epoch + '">Epoch ' + r.epoch + '</button><span class="cv-vd-change-kind">' + r.kind +
-            '</span><span class="cv-vd-change-text">' + r.html + '</span></div>').join('') + '</div>' +
-            (rows.length > visible.length ? '<button type="button" class="cv-vd-more" id="cv-vd-changes-more">Show all ' +
-                rows.length + ' changes</button>' : '') + foot;
+        cvRenderLayers(chart, m, { pick: cvTl.pick, onEpoch: cvVdSelectEpoch });
+        const all = cvTlRows(m).filter(r => !cvTl.pick || (r.move && (r.move.name === cvTl.pick || r.move.to === cvTl.pick)));
+        const test = key => TL_FILTERS.find(f => f[0] === key)[2];
+        const inFilter = key => all.filter(r => test(key)(r) && (key !== 'all' || !r.quiet));
+        if (cvTl.filter !== 'all' && !inFilter(cvTl.filter).length) cvTl.filter = 'all';
+        if (tools) {
+            tools.innerHTML = TL_FILTERS.map(f => [f, inFilter(f[0]).length]).filter(x => x[1] > 0 || x[0][0] === 'all').map(x =>
+                '<button type="button" data-tl-filter="' + x[0][0] + '"' + (cvTl.filter === x[0][0] ? ' class="active"' : '') + ' aria-pressed="' + (cvTl.filter === x[0][0]) + '">' +
+                x[0][1] + '<span class="cv-vd-count">' + x[1] + '</span></button>').join('');
+        }
+        const rows = inFilter(cvTl.filter);
+        const visible = rows.slice(0, cvTl.shown);
+        const firstEpoch = m.epochs.length ? m.epochs[0].epoch : DATASET_FIRST_EPOCH;
+        const foot = '<p class="cv-vd-changes-foot">' + (cvTl.filter === 'setup'
+            ? 'Name and identity are tracked since epoch ' + firstEpoch + '; commission, client and version since epoch ' + Math.max(META_FIRST_EPOCH, firstEpoch) + '.'
+            : 'Moves of stake since epoch ' + firstEpoch + ', the small ones left out. The date is the day the new amount became active.') + '</p>';
+        const picked = cvTl.pick ? '<div class="cv-vd-filter">Showing only <b>' + escapeHtml(cvTlSource(cvTl.pick).title) +
+            '</b> <button type="button" class="cv-vd-linkbtn" data-tl-pick="">Show all</button></div>' : '';
+        if (!rows.length) {
+            body.innerHTML = picked + '<div class="cv-vd-changes-empty">No changes recorded.</div>' + foot;
+            return;
+        }
+        // The stake at the end of every month stands in the heading of the
+        // month: that of the validator, or of the one staker that is shown.
+        const ends = new Map();
+        const held = e => (cvTl.pick ? (e.groups.find(g => g.name === cvTl.pick) || { active: 0 }).active : e.active);
+        m.epochs.forEach(e => { const k = cvTlMonth(e.ts); if (k) ends.set(k.key, held(e)); });
+        let month = null;
+        let html = '';
+        visible.forEach((r, i) => {
+            const k = r.move && r.move.now ? { key: 'now', text: 'On the way' } : cvTlMonth(r.ts);
+            if (k && k.key !== month) {
+                month = k.key;
+                html += '<div class="cv-tl-month"><b>' + k.text + '</b><span>' + (month === 'now' ? 'active from epoch ' + (Number(latestEpochNumber) + 1)
+                    : (ends.has(month) ? cvTlShort(ends.get(month)) + ' SOL' : '')) + '</span></div>';
+            }
+            html += r.move ? cvTlMoveHtml(m, r, i) : cvTlSetupHtml(r);
+        });
+        body.innerHTML = picked + '<div class="cv-tl-list">' + html + '</div>' +
+            (rows.length > visible.length ? '<button type="button" class="cv-vd-more" id="cv-vd-changes-more">Show ' +
+                (rows.length - visible.length > 40 ? '40 more' : 'the other ' + (rows.length - visible.length)) + '</button>' : '') + foot;
+    }
+
+    // The newest move up to the epoch on screen stands in the head of the page
+    // and leads to the timeline; stake that is on its way comes first.
+    function cvVdRenderLastMove(m, E) {
+        const box = document.getElementById('cv-vd-lastmove');
+        if (!box) return;
+        const r = m.historyState === 'ok' ? cvTlRows(m).find(x => x.move && x.move.until <= E && (!x.move.now || E === m.lastEpoch)) : null;
+        // While the record is on its way the line keeps its place, so the charts do not jump.
+        const waits = m.historyState === 'loading';
+        box.style.display = r || waits ? '' : 'none';
+        if (!r) { box.innerHTML = waits ? '<div class="cv-lastmove is-waiting" aria-hidden="true"></div>' : ''; return; }
+        const mv = r.move;
+        const g = cvTlSource(mv.name);
+        const sum = '<b class="' + (mv.up === null ? '' : (mv.up ? 'cv-vd-pos' : 'cv-vd-neg')) + '">' + (mv.up === null ? '' : (mv.up ? '+' : '-')) + shortSol(lamportsToSol(mv.change)) + ' SOL</b>';
+        box.innerHTML = '<button type="button" class="cv-lastmove" data-tl-go="1">' + cvSourceLogoMini(g, 96) + '<span class="cv-lastmove-text">' + sum + '<span>' + escapeHtml(g.title) + ' ' +
+            escapeHtml((mv.now ? TL_NOW : TL_WORDS)[mv.type]) + '</span><small>' + (mv.now ? 'active from epoch ' + (mv.epoch + 1) : escapeHtml(cvEpochDate(r.ts))) + '</small></span>' +
+            '<span class="cv-lastmove-go">Timeline<i class="fas fa-arrow-down" aria-hidden="true"></i></span></button>';
+    }
+
+    // ---------- the stake of a validator, layer by layer ----------
+    // One band per staker over the whole record, in the colour it has in the
+    // donut; the name stands in the band where it is thickest. A click on a
+    // name keeps only the moves of that staker in the list below, a click on
+    // the chart opens the epoch, as on every other chart of the page.
+    const LAYERS_MAX = 9;
+    function cvLayersData(m) {
+        if (m.layers) return m.layers;
+        const e0 = m.epochs[0].epoch;
+        const n = m.epochs[m.epochs.length - 1].epoch - e0 + 1;
+        const sums = new Map();
+        m.epochs.forEach(e => e.groups.forEach(g => sums.set(g.name, (sums.get(g.name) || 0) + g.active)));
+        const whole = Array.from(sums.values()).reduce((a, b) => a + b, 0) || 1;
+        const ranked = Array.from(sums.keys()).filter(k => k !== 'OTHER').sort((a, b) => sums.get(b) - sums.get(a));
+        const named = ranked.filter((k, i) => i < LAYERS_MAX && sums.get(k) / whole > 0.003);
+        const few = new Set(ranked.filter(k => named.indexOf(k) < 0));
+        const list = named.map(name => ({ name, color: cvPoolColor(m, name), v: new Float64Array(n) }));
+        if (sums.has('OTHER')) list.push({ name: 'OTHER', color: cvPoolColor(m, 'OTHER'), v: new Float64Array(n) });
+        if (few.size) list.push({ name: null, color: '#B8C0CC', v: new Float64Array(n) });
+        const place = new Map(list.map((l, i) => [l.name, i]));
+        const by = new Array(n).fill(null);
+        m.epochs.forEach(e => {
+            by[e.epoch - e0] = e;
+            e.groups.forEach(g => { const at = place.has(g.name) ? place.get(g.name) : place.get(null); if (at !== undefined) list[at].v[e.epoch - e0] += g.active; });
+        });
+        m.layers = { e0, n, list, by };
+        return m.layers;
+    }
+    // opts: { pick: the staker shown alone, onEpoch: what a click on the chart does }
+    function cvRenderLayers(box, m, opts) {
+        if (!box) return;
+        const pick = opts && opts.pick;
+        const many = m.epochs.length > 2 && m.epochs.some(e => e.active > 0);
+        box.style.display = many ? 'block' : 'none';
+        if (!many) { box.innerHTML = ''; return; }
+        const W = box.clientWidth;
+        if (!W) return;
+        const H = W < 600 ? 180 : 250;
+        const { e0, n, list, by } = cvLayersData(m);
+        // One staker chosen: its band alone, on a scale of its own.
+        const lone = pick ? list.find(l => l.name === pick) || null : null;
+        const drawn = lone ? [lone] : list;
+        const top = new Float64Array(n);
+        let max = 0;
+        for (let i = 0; i < n; i++) { let t = 0; drawn.forEach(l => { t += l.v[i]; }); if (t > max) max = t; }
+        const X = i => (n > 1 ? i / (n - 1) * W : W / 2);
+        const Y = v => H - v / (max || 1) * (H - 8);
+        let paths = '';
+        let tags = '';
+        drawn.forEach(l => {
+            const k = list.indexOf(l);
+            const lo = new Float64Array(n);
+            const hi = new Float64Array(n);
+            for (let i = 0; i < n; i++) { lo[i] = Y(top[i]); top[i] += l.v[i]; hi[i] = Y(top[i]); }
+            let d = '';
+            for (let i = 0; i < n; i++) d += (i ? 'L' : 'M') + X(i).toFixed(1) + ',' + hi[i].toFixed(1);
+            for (let i = n - 1; i >= 0; i--) d += 'L' + X(i).toFixed(1) + ',' + lo[i].toFixed(1);
+            paths += '<path class="cv-ly" data-ly="' + k + '" fill="' + l.color + '" d="' + d + 'Z"/>';
+            if (!l.name || lone) return;
+            // The place of the name: the window of its width in which the band is thickest.
+            const g = cvTlSource(l.name);
+            const room = width => {
+                const w = Math.max(1, Math.ceil(width / (W / Math.max(1, n - 1))));
+                let best = null;
+                for (let i = 0; i + w < n; i++) {
+                    let a = -Infinity;
+                    let b = Infinity;
+                    for (let j = i; j <= i + w; j++) { if (hi[j] > a) a = hi[j]; if (lo[j] < b) b = lo[j]; }
+                    if (b - a > 0 && (!best || (b - a) * (1 + 0.2 * i / n) > best.score)) best = { score: (b - a) * (1 + 0.2 * i / n), h: b - a, x: X(i + w / 2), y: (a + b) / 2 };
+                }
+                return best;
+            };
+            const full = room(40 + g.title.length * 6.9);
+            const small = full && full.h >= 23 ? null : room(22);
+            const spot = full && full.h >= 23 ? full : (small && small.h >= 17 ? small : null);
+            if (spot) {
+                tags += '<button type="button" class="cv-ly-tag' + (spot === full ? '' : ' is-small') + '" data-tl-pick="' + escapeHtml(l.name) + '" data-ly="' + k +
+                    '" style="left:' + (spot.x / W * 100).toFixed(2) + '%;top:' + spot.y.toFixed(1) + 'px"' + (spot === full ? '' : ' data-cv-tip="' + escapeHtml(g.title) + '"') +
+                    ' aria-label="Only ' + escapeHtml(g.title) + '">' + cvSourceLogoMini(g, 96) + (spot === full ? '<span>' + escapeHtml(g.title) + '</span>' : '') + '</button>';
+            }
+        });
+        const E = m.selectedEpoch;
+        const mark = E !== null && E >= e0 && E < e0 + n - 1 ? '<line class="selected-epoch-line" x1="' + X(E - e0).toFixed(1) + '" x2="' + X(E - e0).toFixed(1) + '" y1="0" y2="' + H + '"></line>' : '';
+        const end = i => { const e = by[i]; return '<span>' + (e0 + i) + ': <span class="value">' + cvTlShort(lone ? lone.v[i] : (e ? e.active : 0)) + '</span></span>'; };
+        const legend = box.querySelector('.cv-ly-legend');
+        const slid = legend ? legend.scrollLeft : 0;
+        box.__cvLayers = m;
+        box.__cvLayersLone = lone;
+        box.__cvLayersPick = opts && opts.onEpoch;
+        box.innerHTML = cvLayersLegendHtml(list, E !== null && E >= e0 && E < e0 + n ? E - e0 : n - 1, lone) + '<div class="cv-ly-plot" style="height:' + H + 'px"><svg viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" aria-hidden="true">' + paths + mark +
+            '<line class="tracker-line-svg" x1="-999" x2="-999" y1="0" y2="' + H + '"></line></svg>' + tags + '<div class="pool-tooltip cv-flow-tip cv-ly-tip" aria-hidden="true"></div></div>' +
+            '<div class="chart-range-labels">' + end(0) + end(n - 1) + '</div>';
+        if (slid) box.querySelector('.cv-ly-legend').scrollLeft = slid;
+        cvLayersWire(box);
+    }
+    // Who is who, above the layers: the ring of a logo has the colour of its
+    // band. The largest first, by the epoch on the page, then what has no name;
+    // those without stake in that epoch stand at the end, paler. A click keeps
+    // one staker alone, in the layers and in the list of moves; a second click
+    // brings all back.
+    function cvLayersLegendHtml(list, at, lone) {
+        const known = l => (l.name === null ? 2 : (l.name === 'OTHER' ? 1 : 0));
+        const items = list.map((l, k) => ({ l, k, v: l.v[at] >= MIN_ACTIVE_STAKE ? l.v[at] : 0 }))
+            .sort((a, b) => ((b.v > 0) - (a.v > 0)) || (known(a.l) - known(b.l)) || (b.v - a.v) || (a.k - b.k));
+        return '<div class="cv-ly-legend' + (lone ? ' has-pick' : '') + '" role="group" aria-label="Stakers: choose one to see it alone">' + items.map(x => {
+            const gone = x.v > 0 ? '' : ' is-gone';
+            const value = '<b>' + cvTlShort(x.v) + '</b>';
+            if (!x.l.name) return '<span class="cv-ly-chip is-few' + gone + '" data-ly-chip="' + x.k + '" style="--c:' + x.l.color + '"><i></i><span>Smaller ones</span>' + value + '</span>';
+            const g = cvTlSource(x.l.name);
+            const on = lone === x.l;
+            return '<button type="button" class="cv-ly-chip' + (on ? ' is-on' : '') + gone + '" data-tl-pick="' + escapeHtml(x.l.name) + '" data-ly-chip="' + x.k + '" aria-pressed="' + on + '" style="--c:' + x.l.color + '">' +
+                cvSourceLogoMini(g, 96) + '<span>' + escapeHtml(g.title) + '</span>' + value + (on ? '<i class="fas fa-xmark" aria-hidden="true"></i>' : '') + '</button>';
+        }).join('') + '</div>';
+    }
+    // The epoch under the pointer: a line and the stakers of that epoch. A row of
+    // the list shows its epoch and its staker the same way, without the tooltip.
+    function cvLayersAt(box, i, layer, quiet) {
+        const m = box.__cvLayers;
+        const plot = box.querySelector('.cv-ly-plot');
+        if (!m || !plot) return;
+        const line = plot.querySelector('.tracker-line-svg');
+        const tip = plot.querySelector('.cv-ly-tip');
+        const { e0, n, list, by } = m.layers;
+        box.classList.toggle('has-hover', layer !== null && layer !== undefined && i !== null);
+        plot.querySelectorAll('.cv-ly').forEach(p => p.classList.toggle('is-hover', Number(p.getAttribute('data-ly')) === layer));
+        box.querySelectorAll('.cv-ly-chip').forEach(c => c.classList.toggle('is-lit', Number(c.getAttribute('data-ly-chip')) === layer));
+        if (i === null) {
+            line.setAttribute('x1', -999);
+            line.setAttribute('x2', -999);
+            line.style.opacity = '';
+            tip.classList.remove('visible');
+            return;
+        }
+        const W = plot.clientWidth;
+        const x = n > 1 ? i / (n - 1) * W : W / 2;
+        line.setAttribute('x1', x);
+        line.setAttribute('x2', x);
+        line.style.opacity = '1';
+        if (quiet) return;
+        const e = by[i];
+        const date = e ? cvEpochDate(e.ts) : '';
+        const lone = box.__cvLayersLone;
+        const rows = list.map((l, k) => ({ l, k, v: l.v[i] })).filter(r => (!lone || r.l === lone) && r.v >= MIN_ACTIVE_STAKE).sort((a, b) => b.v - a.v);
+        tip.innerHTML = '<div class="pool-tooltip-title">Epoch ' + (e0 + i) + (date ? '<span class="cv-tip-dim">' + escapeHtml(date) + '</span>' : '') +
+            (lone ? '' : '<b class="cv-ly-total">' + cvTlShort(e ? e.active : 0) + '</b>') + '</div>' +
+            (rows.length ? rows.slice(0, 8).map(r => '<div class="cv-flow-row' + (r.k === layer ? ' is-on' : '') + '"><i class="cv-ly-key" style="background:' + r.l.color + '"></i><span class="cv-flow-name">' +
+                escapeHtml(r.l.name ? cvTlSource(r.l.name).title : 'Smaller ones') + '</span><span class="cv-flow-val">' + cvTlShort(r.v) + '</span></div>').join('') +
+                (rows.length > 8 ? '<div class="cv-flow-more">and ' + (rows.length - 8) + ' more</div>' : '') : '<div class="cv-flow-more">No stake</div>');
+        tip.classList.add('visible');
+        const w = tip.offsetWidth;
+        tip.style.left = Math.round(x + 16 + w > W ? Math.max(0, x - 16 - w) : x + 16) + 'px';
+    }
+    function cvLayersWire(box) {
+        const plot = box.querySelector('.cv-ly-plot');
+        const at = (ev) => {
+            const r = plot.getBoundingClientRect();
+            const n = box.__cvLayers.layers.n;
+            return Math.max(0, Math.min(n - 1, Math.round((ev.clientX - r.left) / (r.width || 1) * (n - 1))));
+        };
+        plot.addEventListener('pointermove', ev => {
+            const on = ev.target.closest ? ev.target.closest('[data-ly]') : null;
+            cvLayersAt(box, at(ev), on ? Number(on.getAttribute('data-ly')) : null);
+        });
+        plot.addEventListener('pointerleave', () => cvLayersAt(box, null));
+        // A name of the legend under the pointer lights its band.
+        const legend = box.querySelector('.cv-ly-legend');
+        const light = k => {
+            box.classList.toggle('has-hover', k !== null && !box.__cvLayersLone);
+            plot.querySelectorAll('.cv-ly').forEach(p => p.classList.toggle('is-hover', Number(p.getAttribute('data-ly')) === k));
+        };
+        legend.addEventListener('pointerover', ev => {
+            const chip = ev.pointerType === 'mouse' && ev.target.closest ? ev.target.closest('[data-ly-chip]') : null;
+            light(chip ? Number(chip.getAttribute('data-ly-chip')) : null);
+        });
+        legend.addEventListener('pointerleave', () => light(null));
+        plot.addEventListener('click', ev => {
+            if (ev.target.closest('.cv-ly-tag')) return;
+            const m = box.__cvLayers;
+            const e = m.layers.by[at(ev)];
+            if (e && box.__cvLayersPick) box.__cvLayersPick(e.epoch);
+        });
+    }
+
+    // ---------- a block of a page has an address: /?validator=...#timeline ----------
+    // The button next to the heading copies it. A page opened with such an
+    // address shows that block; the blocks above it arrive one after another,
+    // so its place is taken again for a moment, until the visitor moves.
+    function cvBlockUrl(el) {
+        const key = el.getAttribute('data-block-link');
+        return window.location.origin + window.location.pathname + window.location.search + (key ? '#' + key : '');
+    }
+    let cvBlockWanted = /^#[a-z-]{3,24}$/.test(window.location.hash) ? window.location.hash.slice(1) : '';
+    function cvOpenBlock(view) {
+        const block = view && cvBlockWanted ? view.querySelector('[data-block="' + cvBlockWanted + '"]') : null;
+        if (!block || !block.offsetParent) return;
+        window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search + '#' + cvBlockWanted);
+        cvBlockWanted = '';
+        let left = 14;
+        const signs = ['wheel', 'touchstart', 'pointerdown', 'keydown'];
+        const stop = () => { left = 0; signs.forEach(n => window.removeEventListener(n, stop)); };
+        signs.forEach(n => window.addEventListener(n, stop, { passive: true }));
+        const take = () => {
+            if (left <= 0) return;
+            left -= 1;
+            block.scrollIntoView({ block: 'start', behavior: 'auto' });
+            if (left > 0) setTimeout(take, 150); else stop();
+        };
+        take();
+    }
+
+    // ============================================================
+    // MOVES OF STAKE (v3.5.0): who came to a pool and who left it,
+    // and the largest moves of the network, epoch by epoch. The
+    // files are written by the server once per epoch with the rule
+    // of cvStakeMoves; the manifest names their folder (events_url),
+    // without it the blocks and the tab stay away.
+    // ============================================================
+    let cvEventsUrl = null;
+    let cvHistoric = null;                  // { overall, byPool }: the series behind the charts of the pools
+    const cvMovesCache = new Map();
+    function cvSetEventsUrl(manifest) {
+        cvEventsUrl = manifest && typeof manifest.events_url === 'string' && manifest.events_url ? dataApiUrl(manifest.events_url).replace(/\/?$/, '/') : null;
+        const tab = document.querySelector('.sp-tab-link[data-tab="timeline"]');
+        if (tab) tab.hidden = !cvEventsUrl;
+        const nav = document.querySelector('.sp-tabs-nav');
+        if (nav) nav.classList.toggle('has-four', !!cvEventsUrl);
+    }
+    // name: "latest" or "by-group/<GROUP>". Resolves to { names, moves } or null.
+    function cvLoadMoves(name) {
+        if (!cvEventsUrl) return Promise.resolve(null);
+        if (!cvMovesCache.has(name)) {
+            const p = cvFetchJsonState(cvEventsUrl + name + '.json').then(r => {
+                const d = r.data;
+                if (r.state !== 'ok' || !d || !Array.isArray(d.fields) || !Array.isArray(d.events)) return null;
+                const at = {};
+                d.fields.forEach((f, i) => { at[f] = i; });
+                const moves = d.events.map(e => ({ epoch: e[at.epoch], until: e[at.until] || e[at.epoch], vote: e[at.vote], type: e[at.type], before: e[at.before] || 0,
+                    after: e[at.after] || 0, other: at.other === undefined ? null : e[at.other], group: at.group === undefined ? d.group : e[at.group] }));
+                return { names: d.names || {}, moves };
+            }).catch(err => {
+                console.warn('[stake-dashboard] moves unavailable:', err && err.message);
+                cvMovesCache.delete(name);
+                return null;
+            });
+            cvMovesCache.set(name, p);
+        }
+        return cvMovesCache.get(name);
+    }
+    // On the page of a pool the row is about the validator, so the words are its own.
+    const MV_WORDS = { came: 'joined', back: 'joined again', left: 'left', more: 'got more', less: 'got less' };
+    const cvMoveKind = mv => (mv.type === 'passed' ? 'passed' : (mv.type === 'came' || mv.type === 'back' ? 'came' : mv.type));
+    const cvSnapshotDate = epoch => { const d = epochMap && epochMap.get(Number(epoch)); return d && d.metadata ? cvEpochDate(d.metadata.timestamp_utc) : ''; };
+    // "18 left, 2 came": the counts of an epoch in words, the largest group first.
+    function cvMoveCounts(list, net) {
+        const n = { came: 0, left: 0, more: 0, less: 0, passed: 0 };
+        list.forEach(mv => { n[cvMoveKind(mv)]++; });
+        const words = net ? { came: 'came', left: 'left', more: 'added', less: 'took back', passed: 'changed hands' }
+            : { came: 'joined', left: 'left', more: 'got more', less: 'got less', passed: 'changed hands' };
+        return Object.keys(n).filter(k => n[k] > 0).sort((a, b) => n[b] - n[a]).map(k => n[k] + ' ' + words[k]).join(', ');
+    }
+    const cvMoveNet = list => list.reduce((s, mv) => s + (mv.after - mv.before), 0);
+    const cvSignedShort = lamports => (lamports > 0 ? '+' : (lamports < 0 ? '-' : '')) + shortSol(Math.abs(lamportsToSol(lamports))) + ' SOL';
+    function cvMoveRowHtml(mv, names, net) {
+        const info = cvFindLoadedInfo(mv.vote) || {};
+        const raw = String(info.name || names[mv.vote] || '').trim();
+        const name = hasRealName(raw) ? raw : shortenPubkey(mv.vote);
+        const up = mv.after > mv.before;
+        const passed = mv.type === 'passed';
+        const tone = passed ? 'is-same' : (up ? 'is-in' : 'is-out');
+        const avatar = cvMiniLogoHtml(info.icon_url, name, info.identity_pubkey || mv.vote);
+        const validator = '<a class="cv-tl-name" data-cv-nav href="' + escapeHtml(validatorHref(mv.vote)) + '">' + cvLinkLabelHtml(name) + '</a>';
+        let what;
+        if (net) {
+            const g = cvTlSource(mv.group);
+            what = '<a class="cv-tl-name" data-cv-nav href="' + escapeHtml(poolHref(mv.group, null, mv.vote)) + '">' + cvLinkLabelHtml(g.title) + '</a><small>' +
+                (passed ? 'changed hands at ' : (mv.type === 'less' ? 'took back from ' : (mv.type === 'left' ? 'left ' : (mv.type === 'back' ? 'came back to ' : (mv.type === 'came' ? 'came to ' : 'added to '))))) +
+                '<a class="cv-mv-at" data-cv-nav href="' + escapeHtml(validatorHref(mv.vote)) + '">' + escapeHtml(name) + '</a></small>';
+        } else {
+            what = validator + '<small>' + (passed ? 'changed hands, ' + (up ? 'was ' : 'now ') + escapeHtml(mv.other ? cvTlSource(mv.other).title : 'another owner') : MV_WORDS[mv.type]) + '</small>';
+        }
+        return '<div class="cv-tl-row is-mv ' + tone + '"><span class="cv-tl-dot"><i class="fas ' + (passed ? 'fa-right-left' : (up ? 'fa-arrow-trend-up' : 'fa-arrow-trend-down')) + '" aria-hidden="true"></i></span>' +
+            '<span class="cv-tl-logo' + (net ? ' is-pair' : '') + '">' + (net ? cvSourceLogoMini(cvTlSource(mv.group), 96) : '') + '<span class="cv-mv-face" data-initials="' + escapeHtml(getInitials(name, mv.vote)) + '">' + avatar + '</span></span><span class="cv-tl-what">' + what + '</span>' +
+            '<span class="cv-tl-sum">' + (passed ? '' : (up ? '+' : '-')) + cvTlSol(Math.abs(mv.after - mv.before)) + '<small> SOL</small></span>' +
+            '<span class="cv-tl-then">' + cvTlShort(mv.before) + '<i class="fas fa-arrow-right" aria-hidden="true"></i>' + cvTlShort(mv.after) + '</span></div>';
+    }
+    // The list of a pool or of the network. st: { filter, pick, epochs, open }.
+    const MV_ROWS = 6;
+    function cvMovesListHtml(data, st, net) {
+        const list = data.moves.filter(mv => (!st.pick || mv.group === st.pick) && (st.filter === 'all' || cvMoveKind(mv) === st.filter));
+        const by = new Map();
+        list.forEach(mv => { if (!by.has(mv.until)) by.set(mv.until, []); by.get(mv.until).push(mv); });
+        const epochs = Array.from(by.keys()).sort((a, b) => b - a);
+        const picked = st.pick ? '<div class="cv-vd-filter">Showing only <b>' + escapeHtml(cvTlSource(st.pick).title) + '</b> <a class="cv-vd-linkbtn" data-cv-nav href="' + escapeHtml(poolHref(st.pick)) +
+            '">Open its page</a> <button type="button" class="cv-vd-linkbtn" data-tl-pick="">Show all</button></div>' : '';
+        if (!epochs.length) return picked + '<div class="cv-vd-changes-empty">No moves recorded.</div>';
+        return picked + '<div class="cv-tl-list">' + epochs.slice(0, st.epochs).map(e => {
+            const rows = by.get(e).sort((a, b) => Math.abs(b.after - b.before) - Math.abs(a.after - a.before));
+            const whole = st.open.has(e) || rows.length <= MV_ROWS + 1;
+            const sum = cvMoveNet(rows.filter(mv => mv.type !== 'passed' || !net));
+            const date = cvSnapshotDate(e);
+            return '<div class="cv-tl-month cv-mv-epoch"><b>Epoch ' + e + '</b>' + (date ? '<small>' + escapeHtml(date) + '</small>' : '') + '<span>' + cvMoveCounts(rows, net) + '</span><b class="cv-mv-net ' +
+                (sum > 0 ? 'cv-vd-pos' : (sum < 0 ? 'cv-vd-neg' : '')) + '">' + cvSignedShort(sum) + '</b></div>' +
+                (whole ? rows : rows.slice(0, MV_ROWS)).map(mv => cvMoveRowHtml(mv, data.names, net)).join('') +
+                (whole ? '' : '<button type="button" class="cv-mv-rest" data-mv-open="' + e + '">and ' + (rows.length - MV_ROWS) + ' more in this epoch</button>');
+        }).join('') + '</div>' + (epochs.length > st.epochs ? '<button type="button" class="cv-vd-more" data-mv-more="1">Show earlier epochs</button>' : '');
+    }
+    function cvMovesFilterHtml(data, st, net) {
+        const list = data.moves.filter(mv => !st.pick || mv.group === st.pick);
+        const n = k => (k === 'all' ? list.length : list.filter(mv => cvMoveKind(mv) === k).length);
+        return [['all', 'All'], ['came', net ? 'Came' : 'Joined'], ['left', 'Left']].filter(f => f[0] === 'all' || n(f[0]) > 0).map(f => '<button type="button" data-tl-filter="' + f[0] + '"' + (st.filter === f[0] ? ' class="active"' : '') +
+            ' aria-pressed="' + (st.filter === f[0]) + '">' + f[1] + '<span class="cv-vd-count">' + formatNumber(n(f[0])) + '</span></button>').join('');
+    }
+    // One click handler for both lists; true = the state changed.
+    function cvMovesClick(t, st) {
+        const f = t.closest('[data-tl-filter]');
+        const p = t.closest('[data-tl-pick]');
+        const o = t.closest('[data-mv-open]');
+        if (f) { st.filter = f.getAttribute('data-tl-filter'); st.epochs = st.first; st.open.clear(); }
+        else if (p) { const v = p.getAttribute('data-tl-pick'); st.pick = v && v !== st.pick ? v : null; st.filter = 'all'; st.epochs = st.first; st.open.clear(); }
+        else if (o) st.open.add(Number(o.getAttribute('data-mv-open')));
+        else if (t.closest('[data-mv-more]')) st.epochs += 10;
+        else return false;
+        return true;
+    }
+    const cvMovesState = first => ({ filter: 'all', pick: null, epochs: first, first, open: new Set() });
+
+    // ---------- the page of a pool ----------
+    let cvPoolMoves = null;                 // { group, data, st }
+    function cvPoolMovesRender() {
+        const P = cvPoolMoves;
+        const block = document.getElementById('pool-timeline');
+        if (!P || !P.data || !block) return;
+        document.getElementById('pool-tl-filter').innerHTML = cvMovesFilterHtml(P.data, P.st, false);
+        document.getElementById('pool-tl-body').innerHTML = cvMovesListHtml(P.data, P.st, false) +
+            '<p class="cv-vd-changes-foot">Moves since epoch ' + DATASET_FIRST_EPOCH + ', the small ones left out. An epoch is the one in which the stake was ordered to move; the new amount is active from the next one.</p>';
+    }
+    function cvPoolTimeline(group) {
+        const block = document.getElementById('pool-timeline');
+        const line = document.getElementById('pool-lastmove');
+        if (!block || !line) return;
+        if (cvPoolMoves && cvPoolMoves.group === group && cvPoolMoves.data) return;
+        block.style.display = 'none';
+        line.innerHTML = '';
+        cvPoolMoves = { group, data: null, st: cvMovesState(4) };
+        if (group === 'OTHER') return;
+        const mine = cvPoolMoves;
+        cvLoadMoves('by-group/' + encodeURIComponent(group)).then(data => {
+            if (cvPoolMoves !== mine || !data || !data.moves.length) return;
+            mine.data = data;
+            block.style.display = '';
+            cvPoolMovesRender();
+            cvOpenBlock(document.getElementById('pool-detail-view'));
+            const last = data.moves.reduce((a, mv) => Math.max(a, mv.until), 0);
+            const rows = data.moves.filter(mv => mv.until === last);
+            const net = cvMoveNet(rows);
+            line.innerHTML = '<button type="button" class="cv-lastmove" data-mv-go="1"><span class="cv-lastmove-ico">' + cardIco(net < 0 ? 'deactivating' : 'activating') + '</span><span class="cv-lastmove-text"><b class="' + (net > 0 ? 'cv-vd-pos' : (net < 0 ? 'cv-vd-neg' : '')) +
+                '">' + cvSignedShort(net) + '</b><span>' + cvMoveCounts(rows) + '</span><small>epoch ' + last + (cvSnapshotDate(last) ? ', ' + escapeHtml(cvSnapshotDate(last)) : '') +
+                '</small></span><span class="cv-lastmove-go">Timeline<i class="fas fa-arrow-down" aria-hidden="true"></i></span></button>';
+        });
+    }
+
+    // ---------- the tab of the network ----------
+    // The largest holders (the locked stakes, two exchanges) have names in the
+    // record from epoch 832 on: before it the sum grew by names, not by stake.
+    const NET_NAMED_FROM = 832;
+    let cvNetModelMemo = null;
+    const cvNetSt = cvMovesState(3);
+    // All stake that has a name, in the shape the chart of layers reads.
+    function cvNetModel() {
+        if (!cvHistoric || !cvHistoric.byPool) return null;
+        if (cvNetModelMemo && cvNetModelMemo.src === cvHistoric) return cvNetModelMemo;
+        const by = new Map();
+        const sums = [];
+        Object.keys(cvHistoric.byPool).forEach(name => {
+            if (name === 'OTHER') return;
+            let sum = 0;
+            cvHistoric.byPool[name].forEach(p => {
+                const epoch = Number(p.epoch);
+                if (epoch < NET_NAMED_FROM) return;
+                if (!by.has(epoch)) by.set(epoch, { epoch, ts: ((epochMap.get(epoch) || {}).metadata || {}).timestamp_utc || null, active: 0, groups: [] });
+                const e = by.get(epoch);
+                e.active += p.value * 1e9;
+                e.groups.push({ name, active: p.value * 1e9 });
+                sum += p.value;
+            });
+            sums.push([name, sum]);
+        });
+        let free = 0;
+        const poolColors = new Map(sums.sort((a, b) => b[1] - a[1]).map(x => [x[0], STAKER_COLORS[x[0]] || cvPaletteColor(free++)]));
+        cvNetModelMemo = { src: cvHistoric, epochs: Array.from(by.values()).sort((a, b) => a.epoch - b.epoch), poolColors, selectedEpoch: null };
+        return cvNetModelMemo;
+    }
+    function cvNetDraw() {
+        const m = cvNetModel();
+        const box = document.getElementById('cv-net-layers');
+        if (m && m.epochs.length && box) cvRenderLayers(box, m, { pick: cvNetSt.pick, onEpoch: null });
+    }
+    function cvNetTimeline() {
+        const body = document.getElementById('cv-net-moves');
+        if (!body || !cvEventsUrl) return;
+        cvNetDraw();
+        if (!body.innerHTML) body.innerHTML = '<div class="chart-no-data">Loading the latest moves...</div>';
+        cvLoadMoves('latest').then(data => {
+            if (!data) { body.innerHTML = '<div class="chart-no-data">The latest moves are unavailable right now</div>'; return; }
+            document.getElementById('cv-net-filter').innerHTML = cvMovesFilterHtml(data, cvNetSt, true);
+            body.innerHTML = cvMovesListHtml(data, cvNetSt, true) + '<p class="cv-vd-changes-foot">The last ten epochs, moves of 1,000 SOL and more. Older ones stand on the pages of the pools and of the validators.</p>';
+        });
+    }
+    function cvMovesInit() {
+        const go = el => { if (el) el.scrollIntoView({ block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); };
+        const pool = document.getElementById('pool-detail-view');
+        if (pool) pool.addEventListener('click', (e) => {
+            if (!e.target.closest || !cvPoolMoves) return;
+            if (e.target.closest('[data-mv-go]')) { go(document.getElementById('pool-timeline')); return; }
+            if (e.target.closest('#pool-timeline') && cvMovesClick(e.target, cvPoolMoves.st)) cvPoolMovesRender();
+        });
+        const tab = document.getElementById('tab-content-timeline');
+        if (tab) tab.addEventListener('click', (e) => { if (e.target.closest && cvMovesClick(e.target, cvNetSt)) cvNetTimeline(); });
+        document.addEventListener('error', (e) => {
+            const face = e.target && e.target.tagName === 'IMG' && e.target.closest ? e.target.closest('.cv-mv-face') : null;
+            if (face) face.innerHTML = '<span class="cv-flow-logo is-initials">' + escapeHtml(face.getAttribute('data-initials')) + '</span>';
+        }, true);
+        window.addEventListener('resize', debounce(() => { if (tab && tab.classList.contains('active') && tab.offsetParent) cvNetDraw(); }, 200));
+    }
+
+    // ============================================================
+    // PROGRAMS (v3.7.0): by which rules a validator gets its stake
+    // and what comes next: its place for the seats of the Jito pool,
+    // the client version the Foundation asks for, what each program
+    // checks. One small file per validator, written by the server
+    // once per epoch. What a program means to give is called its target
+    // everywhere, what lies on the chain is called stake.
+    // ============================================================
+    let cvProgramsUrl = null;
+    let cvVersions = [];                    // the client versions the Foundation asks for, epoch by epoch
+    let cvVersionsPromise = null;
+    const cvProgramsCache = new Map();      // vote -> { state, programs }
+    let cvHow = {};                         // how every kind of stake is given (/programs-how.json)
+    let cvHowPromise = null;
+    function cvLoadHow() {
+        if (!cvHowPromise) {
+            cvHowPromise = fetch('/programs-how.json?v=' + DASHBOARD_VERSION).then(r => (r.ok ? r.json() : null))
+                .then(d => { if (d && d.programs) cvHow = d.programs; else cvHowPromise = null; }).catch(() => { cvHowPromise = null; });
+        }
+        return cvHowPromise;
+    }
+    const PG_ORDER = ['jito', 'sfdp', 'vault', 'jpool', 'jag', 'blaze', 'shinobi'];
+    const PG_LAG = 3;                       // a record this many epochs old still speaks for today
+    const PG_GOOD = ['Bonus', 'Approved', 'Has a seat', 'In the plan', 'Community Good slot', 'Performance slot', 'Direct Stake slot', 'Staked', 'Joining', 'Verified', 'Chosen by holders', 'In the pool'];
+    const pgLabel = s => ({ 'In the plan': 'In the pool', 'Not in the plan': 'Leaves the pool' }[s] || s);
+    const PG_SOFT = ['Baseline', 'Direct stake only', 'Leaving', 'In the set'];
+    const PG_ISSUES = {
+        ineligible_version: 'client version below the minimum',
+        high_third_party_stake: 'more stake of others than the program allows',
+        ineligibile_testnet_history: 'too few good epochs on testnet',
+        ineligible_testnet_history: 'too few good epochs on testnet',
+        high_skip_rate: 'too many skipped blocks',
+        high_company_concentration: 'too much stake with one hosting company',
+        high_data_center_concentration: 'too much stake in one data center',
+        high_commission: 'commission above the limit',
+        high_mev_commission: 'MEV commission above the limit',
+        history_commission: 'commission above the limit in the past',
+        superminority: 'one of the largest validators',
+        performance: 'performance below the limit',
+        other: 'by another rule of the pool'
+    };
+    const PG_MOVES = {
+        deposit: 'stake above the equal share goes back',
+        up: 'filled up to the equal share',
+        directed_up: 'more directed stake',
+        directed_down: 'less directed stake'
+    };
+    function cvSetProgramsUrl(manifest) {
+        const named = manifest && typeof manifest.programs_url === 'string' ? manifest.programs_url : '';
+        // (the files of the programs lie next to the ones of the moves)
+        cvProgramsUrl = named ? dataApiUrl(named).replace(/\/?$/, '/') : (cvEventsUrl ? cvEventsUrl.replace(/events\/$/, 'programs/') : null);
+    }
+    function cvLoadPrograms(vote) {
+        if (!cvProgramsUrl) return null;
+        if (!cvProgramsCache.has(vote)) {
+            const slot = { state: 'loading', programs: null };
+            cvProgramsCache.set(vote, slot);
+            if (!cvVersionsPromise) {
+                cvVersionsPromise = cvFetchJsonState(cvProgramsUrl + 'sfdp/versions.json').then(r => {
+                    if (r.state === 'ok' && r.data && Array.isArray(r.data.epochs)) cvVersions = r.data.epochs;
+                    else cvVersionsPromise = null;
+                }).catch(() => { cvVersionsPromise = null; });
+            }
+            Promise.all([cvFetchJsonState(cvProgramsUrl + 'by-validator/' + encodeURIComponent(vote) + '.json'), cvVersionsPromise, cvLoadHow()]).then(([r]) => {
+                const ok = r.state === 'ok' && r.data && r.data.programs && typeof r.data.programs === 'object';
+                slot.state = ok ? 'ok' : 'none';
+                slot.programs = ok ? r.data.programs : null;
+                if (r.state === 'error') cvProgramsCache.delete(vote);
+            }).catch(() => {
+                slot.state = 'none';
+                cvProgramsCache.delete(vote);
+            }).then(() => { if (cvVd && cvVd.vote === vote && cvVd.selectedEpoch !== null) cvVdRenderPrograms(cvVd, cvVd.selectedEpoch); });
+        }
+        return cvProgramsCache.get(vote);
+    }
+    // When a coming moment falls (1130.5 = the middle of epoch 1130), by the pace of the last five epochs.
+    function cvEpochPace() {
+        const now = Number(latestEpochNumber);
+        const end = n => Date.parse((((epochMap && epochMap.get(n)) || {}).metadata || {}).timestamp_utc);
+        const step = (end(now - 1) - end(now - 6)) / 5;
+        return step > 12 * 36e5 && step < 96 * 36e5 ? step : 0;
+    }
+    function cvEpochWhen(at) {
+        const now = Number(latestEpochNumber);
+        const md = ((epochMap && epochMap.get(now)) || {}).metadata;
+        const step = cvEpochPace();
+        const t = md && step ? Date.parse(md.timestamp_utc) + (at - now - Number(md.epoch_completed_percent) / 100) * step : NaN;
+        return isFinite(t) ? new Date(t) : null;
+    }
+    const cvAbout = at => {
+        const d = cvEpochWhen(at);
+        return d ? ', about ' + new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' }).format(d) : '';
+    };
+    // 4.5.0-rc.1 < 4.5.0 < 4.5.2
+    function cvVersionBelow(a, b) {
+        const read = v => { const i = String(v).indexOf('-'); return { n: (i < 0 ? String(v) : String(v).slice(0, i)).split('.').map(Number), pre: i < 0 ? '' : String(v).slice(i + 1) }; };
+        const x = read(a), y = read(b);
+        for (let i = 0; i < Math.max(x.n.length, y.n.length); i++) {
+            const d = (x.n[i] || 0) - (y.n[i] || 0);
+            if (d) return d < 0;
+        }
+        if (!x.pre || !y.pre) return !!x.pre && !y.pre;
+        return x.pre.localeCompare(y.pre, undefined, { numeric: true }) < 0;
+    }
+    // The client version the Foundation asks for: the first coming epoch whose
+    // rule the running version does not meet, else the next change of the rule.
+    function cvVersionAhead(version) {
+        const major = parseInt(version, 10);
+        if (!isFinite(major)) return null;
+        const [key, client] = major >= 20 ? ['firedancer_min', 'Firedancer'] : (major === 0 ? ['frankendancer_min', 'Frankendancer'] : ['agave_min', 'Agave']);
+        const now = Number(latestEpochNumber);
+        const rows = cvVersions.filter(r => r && r.epoch >= now && r[key]).sort((a, b) => a.epoch - b.epoch);
+        if (!rows.length) return null;
+        const allowed = r => /^\d/.test(r[key]);
+        const miss = rows.find(r => !allowed(r) || cvVersionBelow(version, r[key]));
+        const row = miss || rows.find(r => r[key] !== rows[0][key]) || rows[0];
+        return { ok: !miss, now: row.epoch <= now, epoch: row.epoch, client, min: allowed(row) ? row[key] : null, version };
+    }
+
+    // ---------- what is expected ----------
+    // Lamports from what lies there now to what the program means to give;
+    // 0 when both are about the same (2 percent, 100 SOL).
+    const pgGap = (now, next) => (Math.abs(next - now) > Math.max(0.02 * Math.max(now, next), 1e11) ? next - now : 0);
+    // The epoch in which a target took its present size, and the part that made it.
+    function pgPlanTurn(list) {
+        const goal = list.length ? list[list.length - 1].target || 0 : 0;
+        const far = r => Math.abs((r.target || 0) - goal) > 0.2 * Math.max(r.target || 0, goal);
+        let i = list.length - 2;
+        while (i >= 0 && !far(list[i])) i -= 1;
+        if (i < 0) return null;
+        const was = list[i], is = list[i + 1];
+        const of = (r, key) => ((r.parts || []).find(p => p.key === key) || {}).lamports || 0;
+        const part = (was.parts || []).concat(is.parts || []).map(p => ({ key: p.key, label: p.label, was: of(was, p.key), is: of(is, p.key) }))
+            .sort((a, b) => Math.abs(b.is - b.was) - Math.abs(a.is - a.was))[0];
+        const whole = Math.abs((is.target || 0) - (was.target || 0));
+        return { epoch: is.epoch, was: was.target || 0, is: is.target || 0, part: part && Math.abs(part.is - part.was) > 0.5 * whole ? part : null };
+    }
+    // One line of a card: how much more or less, and why.
+    const pgExpectHtml = x => '<div class="cv-pg-expect ' + (x.delta < 0 ? 'is-down' : 'is-up') + (x.cond ? ' is-cond' : '') + '"><i class="fas ' + (x.delta < 0 ? 'fa-arrow-trend-down' : 'fa-arrow-trend-up') + '" aria-hidden="true"></i>' +
+        '<p><b>' + (x.delta < 0 ? '-' : '+') + pgSol(Math.abs(x.delta)) + '</b> ' + (x.cond ? x.cond : 'expected') + '<small>' + x.why + '.</small></p></div>';
+
+    // ---------- the pieces of a card ----------
+    const pgSol = lamports => shortSol(lamportsToSol(lamports)) + ' SOL';
+    const pgWord = s => (/^[A-Z0-9_]+$/.test(s) ? s.toLowerCase().replace(/_/g, ' ') : s);
+    // (a proper name of two words, "Frontier Score", keeps its capital)
+    const pgLow = s => (/^[A-Z][a-z]/.test(s) && !/^[A-Z][a-z]+ [A-Z][a-z]/.test(s) ? s.charAt(0).toLowerCase() + s.slice(1) : s);
+    const pgIssue = i => PG_ISSUES[i.key] || pgLow(pgWord(String(i.label || i.key).replace(/^No slot: /, '')));
+    const pgIssues = list => (list || []).map(pgIssue).join(', ');
+    const pgMark = ok => '<i class="fas ' + (ok ? 'fa-check' : 'fa-xmark') + '" aria-hidden="true"></i>';
+    // Shares by the count of a pool are hatched, shares that lie on the chain
+    // as accounts of their own are full.
+    function pgParts(parts, plan) {
+        const list = (parts || []).filter(p => p.lamports > 0);
+        if (list.length < 2) return '';
+        const cls = (p, i) => 'p' + (i % 4) + (p.kind === 'chain' ? ' is-real' : '');
+        return '<div class="cv-pg-parts' + (plan ? ' is-plan' : '') + '"><div class="cv-pg-bar" aria-hidden="true">' +
+            list.map((p, i) => '<i class="' + cls(p, i) + '" style="flex-grow:' + Math.round(lamportsToSol(p.lamports)) + '"></i>').join('') + '</div><div class="cv-pg-keys">' +
+            list.map((p, i) => '<span><i class="' + cls(p, i) + '" aria-hidden="true"></i>' + escapeHtml(p.label) + ' <b>' + shortSol(lamportsToSol(p.lamports)) + '</b></span>').join('') + '</div></div>';
+    }
+    function pgCheckList(list) {
+        const num = (v, unit) => (v === null || v === undefined ? 'not set' : unit === 'SOL' ? shortSol(Number(v)).replace(/\.0+(?=[MK]|$)/, '') + ' SOL'
+            : unit === 'version' ? escapeHtml(String(v)) : formatNumber(Number(v), Number(v) % 1 ? 2 : 0) + (unit === '%' ? '%' : ''));
+        return '<ul>' + list.slice().sort((a, b) => Number(a.ok) - Number(b.ok) || Number(pgNear(b)) - Number(pgNear(a))).map(c => '<li class="' + (c.ok ? (pgNear(c) ? 'near' : 'ok') : 'no') + '">' + pgMark(c.ok) + '<span>' + escapeHtml(c.label) +
+                (c.ok && pgNear(c) ? '<em>close to the limit</em>' : '') + '</span><b>' + num(c.value, c.unit) +
+                '</b><small>' + (c.rule === 'min' ? 'min ' : 'max ') + num(c.limit, c.unit) + '</small></li>').join('') + '</ul>';
+    }
+    const pgDots = list => '<span class="cv-pg-dots" aria-hidden="true">' + list.map(c => '<i class="' + (c.ok ? 'ok' : 'no') + '"></i>').join('') + '</span>';
+    const pgMet = list => list.filter(c => c.ok).length + ' of ' + list.length + ' rules met';
+    const pgChecks = list => (!list || !list.length ? '' : '<details class="cv-pg-checks"><summary>' + pgDots(list) + pgMet(list) + '<i class="fas fa-chevron-down" aria-hidden="true"></i></summary>' + pgCheckList(list) + '</details>');
+    // A rule that moves by itself (the stake of others, a hosting company, a
+    // data center, skipped blocks) and has less than a tenth of room left.
+    const PG_MOVING = ['third_party_stake', 'company', 'data_center', 'skip_rate', 'other_stake'];
+    const pgNear = c => c.ok && PG_MOVING.indexOf(c.key) >= 0 && Number(c.limit) > 0 && Number(c.value) >= 0.9 * Number(c.limit);
+    // The place of a validator at every choice of the pool, the coming one last.
+    function pgPlaces(list, next) {
+        const by = new Map();
+        list.forEach(e => { if (e.epoch % 10 !== 0) by.set(Math.floor(e.epoch / 10) * 10, e.rank || null); });
+        const rows = Array.from(by, ([epoch, rank]) => ({ epoch, rank })).filter(x => x.rank || by.size > 1).slice(-6);
+        if (next && next.place) rows.push({ epoch: next.epoch, rank: next.place, next: true });
+        if (rows.filter(x => x.rank).length < 2) return '';
+        return '<div class="cv-pg-places"><small>Its place in every selection, by epoch</small><div>' + rows.map((x, i) => {
+            const was = i ? rows[i - 1].rank : null;
+            const way = x.rank && was && x.rank !== was ? (x.rank < was ? ' is-up' : ' is-down') : '';
+            return '<span class="' + (x.next ? 'is-next' : '') + way + '"><b>' + (x.rank || '-') + '</b><small>' + x.epoch + '</small></span>';
+        }).join('') + '</div></div>';
+    }
+    // The verdicts of a program, epoch by epoch, as one strip.
+    function pgStrip(runs) {
+        if (!runs || !runs.length) return '';
+        const from = runs[0][0];
+        const span = runs[runs.length - 1][1] - from + 1;
+        if (span < 10) return '';
+        const sum = {};
+        let all = 0;
+        runs.forEach(([a, b, w]) => { sum[w] = (sum[w] || 0) + b - a + 1; all += b - a + 1; });
+        const cls = w => (PG_GOOD.indexOf(w) >= 0 ? 'good' : (PG_SOFT.indexOf(w) >= 0 ? 'soft' : 'none'));
+        const top = Object.keys(sum).filter(w => cls(w) === 'good').sort((a, b) => sum[b] - sum[a])[0];
+        const text = (top ? pgWord(pgLabel(top)) + ' in ' + formatNumber(sum[top], 0) + ' of ' + formatNumber(all, 0) + ' epochs' : 'Out in all ' + formatNumber(all, 0) + ' epochs') + ' since ' + from;
+        return '<div class="cv-pg-strip"><svg viewBox="0 0 ' + span + ' 10" preserveAspectRatio="none" aria-hidden="true">' +
+            runs.map(([a, b, w]) => '<rect class="' + cls(w) + '" x="' + (a - from) + '" y="0" width="' + (b - a + 1) + '" height="10"/>').join('') + '</svg><small>' + escapeHtml(text) + '</small></div>';
+    }
+    // Every card: pill = [good | bad | mute, words], sum = [stake now, its plan in words], next = what comes, ahead = the line for the head of the page.
+    const PG_CARDS = {
+        jito: (r) => {
+            const rec = r.rec;
+            const seat = rec.state === 'in';
+            const directed = (rec.parts || []).some(p => p.key === 'directed' && p.lamports > 0);
+            const out = { pill: seat ? ['good', 'Seat ' + rec.rank + ' of ' + rec.of] : ['mute', 'No seat'],
+                plan: seat && rec.target > 0 ? (directed ? 'directed stake ' : 'equal share ') + shortSol(lamportsToSol(rec.target)) : '', next: '', ahead: null };
+            const a = r.live ? rec.ahead : null;
+            const move = (rec.moves || []).slice().sort((x, y) => Math.abs(y.lamports) - Math.abs(x.lamports))[0];
+            if (move) out.move = '<b class="' + (move.lamports > 0 ? 'cv-vd-pos">+' : 'cv-vd-neg">-') + pgSol(Math.abs(move.lamports)) + '</b> in epoch ' + rec.epoch + ': ' +
+                escapeHtml(PG_MOVES[move.key] || pgWord(move.label || ''));
+            if (!a) { if (!seat && (rec.issues || []).length) out.why = pgIssues(rec.issues); return out; }
+            const epoch = a.epoch || (Math.floor(rec.epoch / 10) + 1) * 10;
+            const when = 'Next selection in epoch ' + epoch + cvAbout(epoch + 0.5) + '.';
+            if (!a.place) {
+                out.why = pgIssues(a.issues && a.issues.length ? a.issues : rec.issues);
+                out.next = '<p>' + when + ' By the data of epoch ' + rec.epoch + ' it does not pass.</p>';
+                if (seat) out.ahead = { ok: false, text: '<b>Does not pass</b> the next selection of the Jito pool' };
+                if (seat && !directed && r.now > 1e11) out.expect = { delta: -r.now, why: 'From epoch ' + epoch + cvAbout(epoch + 0.5) + ', its equal share goes back step by step' };
+                out.places = pgPlaces(r.prog.epochs, null);
+                return out;
+            }
+            const ok = a.place <= a.seats;
+            const short = a.place - a.seats;
+            const score = rec.score || {};
+            const mev = a.mev_commission === undefined ? score.mev_commission : a.mev_commission;
+            out.next = '<div class="cv-pg-ladder ' + (ok ? 'is-ok' : 'is-no') + '" style="--seats:' + (a.seats / Math.max(a.of, a.seats) * 100).toFixed(2) + '%;--at:' + ((a.place - 0.5) / Math.max(a.of, a.seats) * 100).toFixed(2) + '%">' +
+                '<div class="cv-pg-rail" aria-hidden="true"><i></i></div><div class="cv-pg-rail-text"><span>1</span><span class="seats">' + a.seats + ' seats</span><span>' + a.of + '</span></div></div>' +
+                '<p><b>Place ' + a.place + ' of ' + a.of + '.</b> ' + when + ' By the data of epoch ' + rec.epoch + ' it ' +
+                (ok ? (seat ? 'keeps its seat' : 'gets a seat') : 'is ' + short + (short === 1 ? ' place' : ' places') + ' short of a seat') + '.</p>' +
+                '<small>Ranked by commission (' + formatNumber(a.commission === undefined ? score.commission : a.commission, 0) + '%), MEV commission (' + formatNumber(mev || 0, (mev || 0) % 1 ? 2 : 0) + '%) and age (' +
+                formatNumber(score.age || 0, 0) + ' epochs)</small>';
+            out.ahead = { ok, text: '<b>Place ' + a.place + ' of ' + a.of + '</b>' + (ok ? ' for ' + a.seats + ' Jito seats' : ', the Jito pool takes ' + a.seats) };
+            out.places = pgPlaces(r.prog.epochs, { epoch, place: a.place });
+            // Fewer seats share the same pool: the equal share of the coming choice.
+            const share = a.share || (seat && !directed && rec.target > 0 && rec.of > 0 ? rec.target * rec.of / a.seats : 0);
+            const from = 'From epoch ' + epoch + cvAbout(epoch + 0.5) + ', ';
+            if (!ok && seat && !directed && r.now > 1e11) out.expect = { delta: -r.now, why: from + 'its equal share goes back step by step, the last places first' };
+            else if (ok && share && !directed && pgGap(r.now, share)) out.expect = { delta: share - r.now, why: from + a.seats + ' seats share the pool: about ' + pgSol(share) + ' each, step by step' };
+            return out;
+        },
+        sfdp: (r) => {
+            const rec = r.rec;
+            const none = !(rec.target > 0);
+            const out = { pill: [none ? 'bad' : 'good', rec.label], plan: none ? '' : 'target ' + shortSol(lamportsToSol(rec.target)), parts: pgParts(rec.parts, true), next: '', ahead: null };
+            if (none || (rec.issues || []).length) out.why = (none ? 'Nothing for epoch ' : 'Epoch ') + rec.epoch + ((rec.issues || []).length ? ': ' + pgIssues(rec.issues) : '');
+            const v = r.live && r.version ? cvVersionAhead(r.version) : null;
+            if (r.live && r.now > 1e11 && v && !v.ok) {
+                out.expect = { delta: -r.now, cond: v.now ? 'while it runs ' + escapeHtml(v.version) : 'if it still runs ' + escapeHtml(v.version) + ' in epoch ' + v.epoch,
+                    why: 'Below the minimum the program gives nothing for the epoch, and comes back after the update' };
+            } else if (r.live && pgGap(r.now, rec.target || 0)) {
+                out.expect = { delta: (rec.target || 0) - r.now, why: none ? 'The target of epoch ' + rec.epoch + ' is zero' + ((rec.issues || []).length ? ': ' + pgIssues(rec.issues) : '')
+                    : 'The target of epoch ' + rec.epoch + ' is ' + pgSol(rec.target) + '. The program moves its stake step by step' };
+            }
+            if (v) {
+                const rule = v.min ? v.client + ' ' + escapeHtml(v.min) : 'another client than ' + v.client;
+                out.next = '<p class="cv-pg-rule ' + (v.ok ? 'is-ok' : 'is-no') + '">' + pgMark(v.ok) + '<span>' + (v.now ? 'The program asks for <b>' + rule + '</b>' + (v.min ? ' or newer' : '') + '.'
+                    : 'From epoch ' + v.epoch + cvAbout(v.epoch) + ', the program asks for <b>' + rule + '</b>' + (v.min ? ' or newer' : '') + '.') + ' This validator runs ' + escapeHtml(v.version) + '.</span></p>';
+                const from = v.now ? '' : ' from epoch ' + v.epoch;
+                out.ahead = { ok: v.ok, text: v.ok ? '<b>Ready for ' + rule + '</b>' + (v.now ? '' : ', the Foundation asks for it' + from)
+                    : '<b>Runs ' + escapeHtml(v.version) + '</b>, the Foundation asks for ' + (v.min ? escapeHtml(v.min) : rule) + from };
+            }
+            // What an outage costs: the rule counts the skipped blocks of five epochs.
+            const skip = r.live ? (rec.checks || []).find(c => c.key === 'skip_rate') : null;
+            const hours = skip && skip.ok ? (Number(skip.limit) - Number(skip.value || 0)) / 100 * 5 * cvEpochPace() / 36e5 : 0;
+            if (r.offline) out.next += '<p class="cv-pg-rule is-no">' + pgMark(false) + '<span><b>It is offline now.</b>' + (hours >= 1 ? ' About ' + formatNumber(hours, 0) + ' hours within five epochs are too many for the program.' : '') + '</span></p>';
+            else if (hours >= 1) out.next += '<p class="cv-pg-rule is-ok">' + pgMark(true) + '<span>Room for about <b>' + formatNumber(hours, 0) + (Math.round(hours) === 1 ? ' hour' : ' hours') + ' offline</b> within five epochs: it skipped ' +
+                formatNumber(Number(skip.value || 0), Number(skip.value || 0) % 1 ? 2 : 0) + '% of its blocks, ' + formatNumber(Number(skip.limit), 0) + '% are allowed.</span></p>';
+            return out;
+        },
+        vault: r => pgPlanCard(r, r.rec.state === 'in' ? 'good' : 'mute', ', without a date'),
+        jpool: (r) => {
+            const rec = r.rec;
+            const out = pgPlanCard(r, / slot$/.test(rec.label) && rec.state === 'in' && !/^No /.test(rec.label) ? 'good' : 'mute', '');
+            if (rec.rank) out.next = '<p><b>Place ' + rec.rank + '</b> for ' + rec.of + ' ' + escapeHtml(rec.rank_in || '') + ' slots, by the data of epoch ' + rec.epoch + '.</p>';
+            return out;
+        },
+        jag: r => pgPlanCard(r, r.rec.state === 'in' ? 'good' : 'mute', ''),
+        blaze: r => pgPlanCard(r, r.rec.label === 'Not eligible at the moment' ? 'bad' : (PG_GOOD.indexOf(r.rec.label) >= 0 ? 'good' : 'mute'), ''),
+        // Forty seats by one score, with rules about places and hosting around it.
+        shinobi: (r) => {
+            const rec = r.rec;
+            const plan = rec.target || 0;
+            const last = (rec.checks || []).find(c => c.key === 'last_seat');
+            const others = (rec.issues || []).filter(i => i.key !== 'below' || !last);
+            const out = { pill: [rec.label === 'Leaving' ? 'bad' : (rec.state === 'in' ? 'good' : 'mute'), rec.state === 'in' ? rec.label : 'No seat'], plan: plan > 0 ? 'target ' + shortSol(lamportsToSol(plan)) : '', next: '', ahead: null, why: pgIssues(others) };
+            const say = rec.rank && last ? '<b>Place ' + rec.rank + ' of ' + rec.of + '</b> by its ' + escapeHtml(rec.rank_in || 'score') + ': ' + formatNumber(Number(last.value), 2) + ' points, the last seat has ' + formatNumber(Number(last.limit), 2) + '.' : '';
+            if (say) {
+                // (a rail of points: the best on the left, like the places of the Jito pool)
+                const at = v => Math.min(100, Math.max(0, 100 - Number(v)));
+                out.next = '<div class="cv-pg-ladder is-points ' + (last.ok ? 'is-ok' : 'is-no') + '" style="--seats:' + at(last.limit).toFixed(2) + '%;--at:' + at(last.value).toFixed(2) + '%"><div class="cv-pg-rail" aria-hidden="true"><i></i></div>' +
+                    '<div class="cv-pg-rail-text"><span>100</span><span class="seats">last seat ' + formatNumber(Number(last.limit), 2) + '</span><span>0</span></div></div><p>' + say + '</p>';
+                if (!out.why && rec.state !== 'in') out.say = say;
+            }
+            const gap = r.live ? pgGap(r.now, plan) : 0;
+            if (gap) {
+                out.expect = { delta: gap, why: (rec.label === 'Leaving' ? 'It lost its seat in epoch ' + rec.epoch + (out.why ? ': ' + out.why : '') : (rec.label === 'Joining' ? 'It has a seat since epoch ' + rec.epoch : 'The target of epoch ' + rec.epoch + ' is ' + pgSol(plan))) + '. The pool moves its stake step by step' };
+                if (rec.label === 'Leaving') out.why = '';
+            }
+            return out;
+        }
+    };
+    // The part of a program that asks for blocks of one's own: BAM and Harmonic
+    // build the blocks elsewhere.
+    const PG_BUILDERS = { AgaveBam: 'BAM', FireBam: 'BAM', FiredancerBam: 'BAM', HarmonicAgave: 'Harmonic', HarmonicFiredancer: 'Harmonic' };
+    function pgBuilder(r, key) {
+        const h = ((cvHow[r.key] || {}).parts || {})[key];
+        return h && Array.isArray(h.not_clients) && h.not_clients.indexOf(r.client) >= 0 ? PG_BUILDERS[r.client] || r.client : '';
+    }
+    function pgClientWhy(r, key) {
+        const builder = pgBuilder(r, key);
+        return builder ? '. ' + escapeHtml(cvHow[r.key].parts[key].not_clients_since) + ', and this one runs ' + escapeHtml(builder) : '';
+    }
+    // How to get it: every kind of stake of a program, what it is for and what
+    // a validator does, with what this one has of it.
+    function pgHowHtml(r, all) {
+        const how = cvHow[r.key];
+        if (!how || !how.parts) return '';
+        const have = new Map((r.rec.parts || []).map(p => [p.key, p.lamports]));
+        const link = (url, words) => (isValidHttpUrl(url) ? '<a href="' + escapeHtml(url) + '" target="_blank" rel="noopener noreferrer">' + words + '<i class="fas fa-arrow-up-right-from-square" aria-hidden="true"></i></a>' : '');
+        const rows = Object.keys(how.parts).map(key => {
+            const h = how.parts[key];
+            const got = have.get(key) || 0;
+            const notes = [];
+            // Matching stake: how much more the stake of others would bring.
+            if (r.live && h.ratio && h.cap) {
+                const room = h.cap * 1e9 - got;
+                if (got > 0 && room > 1e12) notes.push('<p class="is-note"><b>' + pgSol(room / h.ratio) + '</b> more from others would bring <b>' + pgSol(room) + '</b> more.</p>');
+                else if (got > 0) notes.push('<p class="is-note">This validator has the whole amount.</p>');
+            }
+            const builder = r.live ? pgBuilder(r, key) : '';
+            if (builder) {
+                const jito = r.programs && r.programs.jito && r.programs.jito.epochs ? r.programs.jito.epochs[r.programs.jito.epochs.length - 1] : null;
+                notes.push('<p class="is-note is-no">This validator runs ' + escapeHtml(builder) + ', which builds the blocks for it.' + (builder === 'BAM' && jito && jito.state === 'in' && jito.target > 0
+                    ? ' The Jito pool asks for BAM: without it the seat there would go, ' + pgSol(jito.target) + ' today.' : '') + '</p>');
+            }
+            return '<li><div><b>' + escapeHtml(h.label) + '</b>' + (have.size ? '<span class="' + (got > 0 ? '' : 'is-none') + '">' + (got > 0 ? pgSol(got) : 'none') + '</span>' : '') + '</div>' +
+                '<p>' + escapeHtml(h.what) + (h.how ? ' ' + escapeHtml(h.how) : '') + '</p>' + notes.join('') + (how.live ? '<p class="is-now" data-how-now="' + escapeHtml(key) + '"></p>' : '') + link(h.link, 'More about it') + '</li>';
+        }).join('');
+        const read = /^\d{4}-\d\d-\d\d$/.test(how.checked || '') ? '<small>read on ' + new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(how.checked + 'T00:00:00Z')) + '</small>' : '';
+        const body = (how.first ? '<p>' + escapeHtml(how.first) + '</p>' : '') + '<ul>' + rows + '</ul><div class="cv-pg-how-foot">' + link(how.link, 'The rules in their words') + read + '</div>';
+        return all ? '<div class="cv-pg-how is-open"' + (how.live ? ' data-how-live="' + r.key + '"' : '') + '><h5>How to get it</h5>' + body + '</div>'
+            : '<details class="cv-pg-how"' + (how.live ? ' data-how-live="' + r.key + '"' : '') + '><summary><i class="fas fa-seedling" aria-hidden="true"></i>How to get more<i class="fas fa-chevron-down" aria-hidden="true"></i></summary>' + body + '</details>';
+    }
+    // How many share each part now (the file of the whole pool, read when somebody opens the lines).
+    function pgHowLive(box) {
+        const key = box.getAttribute('data-how-live');
+        if (!key || box.getAttribute('data-how-done')) return;
+        box.setAttribute('data-how-done', '1');
+        cvLoadProgram(key).then(d => ((d && d.parts_total) || []).forEach(p => {
+            const el = box.querySelector('[data-how-now="' + p.key + '"]');
+            if (!el || !p.validators) return;
+            const sizes = Object.keys(d.validators).map(v => paShare(d.validators[v], p.key)).filter(x => x > 0);
+            const same = sizes.length > 1 && Math.max.apply(null, sizes) - Math.min.apply(null, sizes) < 1e9;
+            el.innerHTML = 'Now <b>' + pgSol(p.lamports) + '</b> on ' + formatNumber(p.validators, 0) + (p.validators === 1 ? ' validator' : ' validators') + (same ? ', ' + pgSol(sizes[0]) + ' each' : '') + '.';
+        })).catch(() => {});
+    }
+    // A pool that publishes a target for every validator, in parts. A part of
+    // the kind "chain" is what lies there above the target.
+    function pgPlanCard(r, tone, when) {
+        const rec = r.rec;
+        const plan = rec.target || 0;
+        const real = (rec.parts || []).filter(p => p.kind === 'chain').reduce((a, p) => a + p.lamports, 0);
+        const out = { pill: [tone, rec.label], plan: plan > 0 || r.now >= 1e10 ? 'target ' + shortSol(lamportsToSol(plan)) : '', parts: pgParts(rec.parts, true), ahead: null, next: '', why: pgIssues(rec.issues) };
+        const gap = r.live ? pgGap(r.now, plan + real) : 0;
+        if (gap) {
+            const turn = pgPlanTurn(r.prog.epochs);
+            const cause = turn && (turn.is - turn.was) * gap > 0 ? turn : null;
+            const part = cause && cause.part;
+            out.expect = { delta: gap, why: (cause ? 'In epoch ' + cause.epoch + ' its target went from ' + shortSol(lamportsToSol(cause.was)) + ' to ' + pgSol(cause.is) +
+                (part ? ': ' + escapeHtml(pgLow(part.label)) + ' ' + (part.is > 0 ? 'from ' + (part.was > 0 ? shortSol(lamportsToSol(part.was)) : '0') + ' to ' + shortSol(lamportsToSol(part.is)) : 'fell from ' + shortSol(lamportsToSol(part.was)) + ' to 0' + pgClientWhy(r, part.key)) : '')
+                : 'The target of epoch ' + rec.epoch + ' is ' + pgSol(plan)) + '. The pool moves its stake step by step' + when };
+        }
+        return out;
+    }
+    // How many rules keep a validator out.
+    const pgShort = x => (x.r.rec.checks || []).filter(c => !c.ok).length || (x.r.rec.issues || []).length || 9;
+    // The programs that say something about a validator in an epoch.
+    function cvProgramRows(m, E) {
+        const slot = cvLoadPrograms(m.vote);
+        if (!slot || !slot.programs) return [];
+        const live = E === Number(latestEpochNumber);
+        const entry = m.epochs.find(e => e.epoch === E);
+        const row = live ? cvFindLiveRow(m.vote) : null;
+        return PG_ORDER.map(key => {
+            const prog = slot.programs[key];
+            const list = prog && Array.isArray(prog.epochs) ? prog.epochs : [];
+            const last = list[list.length - 1];
+            const rec = live ? (last && last.epoch >= E - PG_LAG ? last : null) : list.find(x => x.epoch === E);
+            if (!rec) return null;
+            const g = entry && entry.groups.find(x => x.name === prog.group);
+            const now = live ? (g ? g.active : 0) : (rec.actual || 0);
+            const r = { key, prog, rec, live, now, version: row && row.meta ? row.meta.version : null, client: row && row.meta ? row.meta.client : null, programs: slot.programs, offline: !!(row && row.meta && row.meta.delinquent) };
+            const card = PG_CARDS[key](r);
+            // No stake and none planned: one line with the reason instead of a card.
+            // (a pool keeps 1 SOL with everybody it once staked with)
+            const out = (rec.state !== 'in' || (key !== 'sfdp' && !(rec.target > 0))) && !(now >= 1e10) && !card.expect && !card.ahead;
+            return out && !card.why && !card.say ? null : { r, card, out, src: cvTlSource(prog.group) };
+        }).filter(Boolean).sort((a, b) => Number(a.out) - Number(b.out) || (a.out ? pgShort(a) - pgShort(b) : (b.r.rec.state === 'in') - (a.r.rec.state === 'in') || b.r.now - a.r.now));
+    }
+    function cvVdRenderPrograms(m, E) {
+        const block = document.getElementById('cv-vd-programs');
+        const line = document.getElementById('cv-vd-ahead');
+        if (!block || !line) return;
+        const all = cvProgramRows(m, E);
+        const rows = all.filter(x => !x.out);
+        const outs = all.filter(x => x.out);
+        block.style.display = all.length ? '' : 'none';
+        const open = Array.from(block.querySelectorAll('details[open]')).map(d => [d.closest('[data-pg]').getAttribute('data-pg'), d.className]);
+        // Everything together: the stake of now and what the targets make of it.
+        const entry = m.epochs.find(e => e.epoch === E);
+        const total = entry ? entry.active : 0;
+        const sure = rows.filter(x => x.card.expect && !x.card.expect.cond);
+        const sum = sure.reduce((a, x) => a + x.card.expect.delta, 0);
+        const together = sure.length && total > 0 ? '<div class="cv-pg-total ' + (sum < 0 ? 'is-down' : 'is-up') + '"><span class="then"><small>Now</small><b>' + pgSol(total) + '</b></span><i class="fas fa-arrow-right" aria-hidden="true"></i>' +
+            '<span class="then"><small>Expected</small><b>' + pgSol(Math.max(0, total + sum)) + '</b></span><span class="diff">' + (sum < 0 ? '-' : '+') + pgSol(Math.abs(sum)) + '</span>' +
+            '<span class="of">' + sure.map(x => '<span class="' + (x.card.expect.delta < 0 ? 'cv-vd-neg' : 'cv-vd-pos') + '">' + cvSourceLogoMini(x.src, 96) + (x.card.expect.delta < 0 ? '-' : '+') + shortSol(lamportsToSol(Math.abs(x.card.expect.delta))) + '</span>').join('') + '</span></div>' : '';
+        const cards = !rows.length ? '' : together + '<div class="cv-pg-grid">' + rows.map(({ r, card, src }) =>
+            '<article class="cv-pg-card" data-pg="' + r.key + '"><header>' + cvSourceLogoMini(src, 96) + '<a class="cv-pg-name" data-cv-nav href="' + escapeHtml(poolHref(r.prog.group, E, m.vote)) + '">' + escapeHtml(src.title) + '</a>' +
+            '<span class="cv-pg-pill is-' + card.pill[0] + '">' + escapeHtml(pgLabel(card.pill[1])) + '</span></header>' +
+            '<div class="cv-pg-sum"><b>' + (r.now >= 1e8 ? pgSol(r.now) : 'No stake') + '</b>' + (card.plan ? '<span>' + escapeHtml(card.plan) + '</span>' : '') + '</div>' +
+            (card.why ? '<p class="cv-pg-why">' + escapeHtml(card.why.charAt(0).toUpperCase() + card.why.slice(1)) + '</p>' : '') + (card.expect ? pgExpectHtml(card.expect) : '') +
+            (card.parts || '') + (card.next ? '<div class="cv-pg-next">' + card.next + '</div>' : '') + (card.places || '') + (card.move ? '<p class="cv-pg-move">' + card.move + '</p>' : '') +
+            pgChecks(r.rec.checks) + pgHowHtml(r) + pgStrip(r.prog.timeline) + '</article>').join('') + '</div>';
+        // Those that give nothing: one line each, the rules and the past inside.
+        const lines = !outs.length ? '' : '<div class="cv-pg-outs"><h4>' + (rows.length ? 'No stake from these, and why' : 'No stake from any of these, and why') + '</h4>' + outs.map(({ r, card, src }) => {
+            const checks = r.rec.checks || [];
+            const missing = checks.filter(c => !c.ok).length;
+            const why = card.why ? escapeHtml(card.why.charAt(0).toUpperCase() + card.why.slice(1)) : card.say;
+            return '<details class="cv-pg-out" data-pg="' + r.key + '"><summary>' + cvSourceLogoMini(src, 96) + '<b>' + escapeHtml(src.title) + '</b><span>' + why + '</span>' +
+                (checks.length ? '<em class="' + (missing === 1 ? 'is-near' : '') + '">' + pgDots(checks) + '<span>' + pgMet(checks).replace(' rules met', '<span> rules met</span>') + '</span></em>' : '<em></em>') + '<i class="fas fa-chevron-down" aria-hidden="true"></i></summary><div class="cv-pg-out-body">' +
+                (card.next ? '<div class="cv-pg-next">' + card.next + '</div>' : '') + (card.places || '') + (checks.length ? '<div class="cv-pg-checks">' + pgCheckList(checks) + '</div>' : '') + pgHowHtml(r, true) + pgStrip(r.prog.timeline) +
+                '<a class="cv-pg-to" data-cv-nav href="' + escapeHtml(poolHref(r.prog.group, E, m.vote)) + '">' + escapeHtml(src.title) + ', its validators and its timeline</a></div></details>';
+        }).join('') + '</div>';
+        document.getElementById('cv-vd-programs-body').innerHTML = cards + lines;
+        open.forEach(([k, cls]) => { const card = block.querySelector('[data-pg="' + k + '"]'); const d = card && (card.matches('details') ? card : Array.from(card.querySelectorAll('details')).find(x => x.className === cls)); if (d) d.open = true; });
+        if (!block.hasAttribute('data-how')) {
+            block.setAttribute('data-how', '1');
+            block.addEventListener('toggle', (e) => { if (e.target.open) [e.target].concat(Array.from(e.target.querySelectorAll('[data-how-live]'))).forEach(b => { if (b.hasAttribute('data-how-live')) pgHowLive(b); }); }, true);
+        }
+        // (a loss of a twentieth of all its stake is told in the head of the page as well)
+        const losses = sure.filter(x => -x.card.expect.delta > 0.05 * total && !(x.card.ahead && !x.card.ahead.ok)).map(x => ({ r: x.r, src: x.src,
+            card: { ahead: { ok: false, text: '<b>-' + pgSol(-x.card.expect.delta) + '</b> expected from ' + escapeHtml(x.src.title) } } }));
+        const ahead = rows.filter(x => x.card.ahead).concat(losses).sort((a, b) => Number(a.card.ahead.ok) - Number(b.card.ahead.ok));
+        line.style.display = ahead.length ? '' : 'none';
+        line.innerHTML = ahead.map(({ r, card, src }) => '<button type="button" class="cv-ahead ' + (card.ahead.ok ? 'is-ok' : 'is-no') + '" data-pg-go="' + r.key + '">' + cvSourceLogoMini(src, 96) +
+            '<span>' + card.ahead.text + '</span>' + pgMark(card.ahead.ok) + '<span class="cv-sr-only">' + (card.ahead.ok ? 'in order' : 'needs attention') + '</span></button>').join('');
+        if (all.length) cvOpenBlock(document.getElementById('validator-detail-view'));
+    }
+
+    // ---------- the page of a program: what comes next for everybody in it ----------
+    // The Jito pool: who gets one of the seats of the next choice. The program
+    // of the Foundation: who runs the client version it asks for next.
+    const cvProgramFiles = new Map();
+    const latestValidatorRows = () => { const s = cvLiveSnapshot(); return s && Array.isArray(s.validators) ? s.validators : []; };
+    const PA_FILES = { JITO_POOL: 'jito', SFDP_STAKE: 'sfdp' };
+    let cvPa = null;                        // { group, view, words, model }
+    function cvLoadProgram(key) {
+        if (!cvProgramsUrl) return Promise.resolve(null);
+        if (!cvProgramFiles.has(key)) {
+            const p = Promise.all([cvFetchJsonState(cvProgramsUrl + key + '/latest.json'), key === 'sfdp' && !cvVersions.length
+                ? cvFetchJsonState(cvProgramsUrl + 'sfdp/versions.json').then(r => { if (r.state === 'ok' && r.data && Array.isArray(r.data.epochs)) cvVersions = r.data.epochs; }).catch(() => {}) : null])
+                .then(([r]) => (r.state === 'ok' && r.data && r.data.validators ? r.data : null)).catch(() => null)
+                .then(d => { if (!d) cvProgramFiles.delete(key); return d; });
+            cvProgramFiles.set(key, p);
+        }
+        return cvProgramFiles.get(key);
+    }
+    // Those a program leaves out, with its reasons: who holds something of it first.
+    function paOut(d, test, own) {
+        return Object.keys(d.validators).map(vote => ({ vote, v: d.validators[vote] })).filter(x => test(x.v)).map(({ vote, v }) => ({ vote, ok: false, out: true, seat: own(v), stake: v.actual || 0,
+            why: ((v.ahead && v.ahead.issues && v.ahead.issues.length ? v.ahead.issues : v.issues) || []).map(i => ({ key: i.key, text: pgIssue(i) })) }))
+            .sort((x, y) => (y.seat - x.seat) || (y.stake - x.stake));
+    }
+    const paShare = (v, key) => ((v.parts || []).find(p => p.key === key) || {}).lamports || 0;
+    // Both programs in one shape: a rail with a line on it, a sentence, rows with a verdict.
+    const PA_MODELS = {
+        jito: (d) => {
+            const a = d.ahead;
+            if (!a || !a.seats) return null;
+            const list = Object.keys(d.validators).map(vote => ({ vote, v: d.validators[vote] })).filter(x => x.v.ahead && x.v.ahead.place)
+                .sort((x, y) => x.v.ahead.place - y.v.ahead.place);
+            if (list.length < 10) return null;
+            const rows = list.map(({ vote, v }) => ({ vote, no: v.ahead.place, ok: v.ahead.place <= a.seats, stake: v.actual || 0, move: v.rank ? v.rank - v.ahead.place : null,
+                note: formatNumber(v.ahead.commission || 0, 0) + '% / ' + formatNumber(v.ahead.mev_commission || 0, (v.ahead.mev_commission || 0) % 1 ? 2 : 0) + '%', extra: formatNumber((v.score || {}).age || 0, 0) }));
+            const lose = Object.keys(d.validators).map(k => d.validators[k]).filter(v => v.state === 'in' && !(v.ahead && v.ahead.ok));
+            const sum = lose.reduce((s, v) => s + paShare(v, 'share'), 0);
+            const last = a.last_seat || {};
+            const out = paOut(d, v => !(v.ahead && v.ahead.place), v => v.state === 'in');
+            const before = d.seats && d.seats !== a.seats ? 'The last selection had ' + d.seats + ' seats. ' : '';
+            return { rows, out, outHead: ['Do not pass', 'What keeps it out', 'Stake from the pool, SOL'], seats: a.seats, all: list.length, title: 'The next selection', lead: 'epoch ' + a.epoch + cvAbout(a.epoch + 0.5) + ', by the data of epoch ' + (a.made_after_epoch || d.epoch),
+                rail: [a.seats + ' seats', formatNumber(list.length, 0)],
+                text: '<b>' + formatNumber(list.length, 0) + ' validators pass the rules, ' + a.seats + ' get a seat.</b> ' + before + (lose.length ? formatNumber(lose.length, 0) + ' of the ' + formatNumber(d.passed || lose.length, 0) + ' that have one today would be without it, with ' + pgSol(sum) + ' of equal shares. ' : '') +
+                    (last.commission !== undefined ? 'The last seat goes to ' + formatNumber(last.commission, 0) + '% commission and ' + formatNumber(last.mev_commission || 0, (last.mev_commission || 0) % 1 ? 2 : 0) + '% MEV commission.' : ''),
+                small: 'Ranked by commission, then MEV commission, then age of the vote account. The arrow compares with the last selection, in epoch ' + (d.chosen_in_epoch || a.epoch - 10) + '. Places move until the selection is made.',
+                heads: ['Place', 'Validator', 'Commission / MEV', 'Age, epochs', 'Stake, SOL'], yes: 'a seat', no: 'no seat', line: a.seats + ' seats', outside: 'Outside', from: '1',
+                strip: { ok: false, text: '<b>' + a.seats + ' seats</b> from epoch ' + a.epoch + ', ' + formatNumber(list.length, 0) + ' validators pass the rules' } };
+        },
+        sfdp: (d) => {
+            const live = new Map(latestValidatorRows().map(v => [v.info.vote_pubkey, v]));
+            const rows = Object.keys(d.validators).map(vote => {
+                const v = d.validators[vote];
+                const row = live.get(vote);
+                const version = row && row.meta && row.meta.version;
+                if (v.state !== 'in' || !(v.target > 0) || !version) return null;
+                const now = (getResolvedGroups(row, cvLiveSnapshot().pool_definitions).find(g => g.name === d.group) || {}).active_lamports || 0;
+                const a = cvVersionAhead(version);
+                return a && { vote, ok: a.ok, a, stake: Math.min(v.actual || 0, now), note: version, extra: a.min ? 'min ' + a.min : 'not allowed' };
+            }).filter(Boolean);
+            const old = rows.filter(r => !r.ok).sort((x, y) => y.stake - x.stake);
+            const next = old.length ? old[0].a : (rows.find(r => r.a.client === 'Agave' && !r.a.now) || {}).a;
+            if (!rows.length || !next) return null;
+            const good = rows.filter(r => r.ok).sort((x, y) => y.stake - x.stake);
+            const sum = old.reduce((s, r) => s + r.stake, 0);
+            const list = good.concat(old).map((r, i) => ({ ...r, no: i + 1 }));
+            const when = next.now ? 'now' : 'epoch ' + next.epoch + cvAbout(next.epoch);
+            const out = paOut(d, v => v.state === 'in' && !(v.target > 0), () => false);
+            return { rows: list, out, outHead: ['Got nothing in ' + d.epoch, 'Why', 'Stake, SOL'], seats: good.length, all: rows.length, title: 'The next client version', lead: when,
+                rail: [formatNumber(good.length, 0) + ' ready', formatNumber(rows.length, 0)],
+                text: '<b>' + (next.now ? 'The program asks for ' : 'From epoch ' + next.epoch + ' the program asks for ') + next.client + ' ' + escapeHtml(next.min || '') + ' or newer.</b> ' +
+                    (old.length ? formatNumber(old.length, 0) + ' of its ' + formatNumber(rows.length, 0) + ' validators run an older client and hold ' + pgSol(sum) + ' of its stake.' : 'All ' + formatNumber(rows.length, 0) + ' of its validators are ready.'),
+                small: 'A validator below the minimum gets nothing from the program for that epoch. The versions shown here are live.',
+                heads: ['', 'Validator', 'Runs', 'Asked for', 'Stake, SOL'], yes: 'ready', no: 'older client', line: formatNumber(good.length, 0) + ' ready', outside: 'Older client', from: '', first: 'no',
+                strip: { ok: !old.length, text: '<b>' + next.client + ' ' + escapeHtml(next.min || '') + '</b> ' + (next.now ? 'asked for now' : 'from epoch ' + next.epoch) + ', ' + (old.length ? formatNumber(old.length, 0) + ' validators run an older one' : 'all are ready') } };
+        }
+    };
+    function cvPoolAhead(group, epoch) {
+        const block = document.getElementById('pool-ahead');
+        const line = document.getElementById('pool-ahead-line');
+        if (!block || !line) return;
+        const key = PA_FILES[group];
+        const hide = () => { block.style.display = 'none'; line.style.display = 'none'; line.innerHTML = ''; };
+        if (!key || epoch !== Number(latestEpochNumber)) { hide(); cvPa = null; return; }
+        if (cvPa && cvPa.group === group && cvPa.model) return;
+        hide();
+        const mine = cvPa = { group, key, view: 'line', words: '', reason: '', model: null };
+        cvLoadProgram(key).then(d => {
+            if (cvPa !== mine || !d) return;
+            mine.model = PA_MODELS[key](d);
+            if (!mine.model) return;
+            if (mine.model.first) mine.view = mine.model.rows.some(r => !r.ok) ? 'no' : 'all';
+            block.style.display = '';
+            line.style.display = '';
+            line.innerHTML = '<button type="button" class="cv-ahead ' + (mine.model.strip.ok ? 'is-ok' : 'is-note') + '" data-pa-go="1"><span class="cv-lastmove-ico">' + cardIco('vote-account-age') + '</span><span>' + mine.model.strip.text +
+                '</span><span class="cv-lastmove-go">' + escapeHtml(mine.model.title) + '<i class="fas fa-arrow-down" aria-hidden="true"></i></span></button>';
+            cvPoolAheadRender();
+            cvOpenBlock(document.getElementById('pool-detail-view'));
+        });
+    }
+    function cvPoolAheadRender() {
+        const p = cvPa, M = p && p.model;
+        if (!M) return;
+        const names = new Map(latestValidatorRows().map(v => [v.info.vote_pubkey, v.info]));
+        const info = vote => names.get(vote) || {};
+        const label = vote => { const i = info(vote); return hasRealName(i.name) ? i.name.trim() : shortenPubkey(vote); };
+        const words = p.words.trim().toLowerCase();
+        const out = M.out || [];
+        const found = words ? M.rows.concat(out).filter(r => label(r.vote).toLowerCase().indexOf(words) >= 0 || r.vote.toLowerCase().indexOf(words) === 0 || String(info(r.vote).identity_pubkey || '').toLowerCase().indexOf(words) === 0) : null;
+        const no = M.rows.filter(r => !r.ok);
+        const list = found || (p.view === 'all' ? M.rows : (p.view === 'no' ? no : (p.view === 'out' ? out.filter(r => !p.reason || r.why.some(w => w.key === p.reason)) : M.rows.slice(Math.max(0, M.seats - 6), M.seats + 6))));
+        document.getElementById('pool-ahead-title').innerHTML = escapeHtml(M.title) + ' <small class="cv-pg-lead is-kept">' + escapeHtml(M.lead) + '</small>';
+        const views = (M.first ? ['no', 'all'] : ['line', 'no', 'all']).concat(out.length ? ['out'] : []);
+        const names4 = { line: ['At the line', 0], no: [M.outside, no.length], all: ['All', M.rows.length], out: [M.outHead ? M.outHead[0] : '', out.length] };
+        const body = document.getElementById('pool-ahead-body');
+        const html = '<div class="cv-pa-top"><div class="cv-pg-ladder is-ok is-wide" style="--seats:' + (M.seats / M.all * 100).toFixed(2) + '%"><div class="cv-pg-rail" aria-hidden="true"></div>' +
+            '<div class="cv-pg-rail-text"><span>' + M.from + '</span><span class="seats">' + escapeHtml(M.rail[0]) + '</span><span>' + escapeHtml(M.rail[1]) + '</span></div></div>' +
+            '<p>' + M.text + '</p><small>' + escapeHtml(M.small) + '</small></div>' +
+            '<div class="cv-pa-tools"><label class="cv-pa-find"><i class="fas fa-search" aria-hidden="true"></i><input type="search" id="pool-ahead-find" placeholder="Find a validator" aria-label="Find a validator in this list" value="' + escapeHtml(p.words) + '"></label>' +
+            '<div class="cv-vd-toggle" role="group" aria-label="What the list shows">' + views.map(k => '<button type="button" data-pa-view="' + k + '" class="' + (!found && p.view === k ? 'active' : '') + '">' + escapeHtml(names4[k][0]) +
+                (k === 'line' ? '' : ' <span class="cv-tl-count">' + names4[k][1] + '</span>') + '</button>').join('') + '</div></div>';
+        const who = r => '<span class="who">' + cvMiniLogoHtml(isValidHttpUrl(info(r.vote).icon_url) ? info(r.vote).icon_url : '', label(r.vote), info(r.vote).identity_pubkey || r.vote) + '<b>' + escapeHtml(label(r.vote)) + '</b></span>';
+        const amount = r => '<span class="n s">' + (r.stake >= 1e8 ? shortSol(lamportsToSol(r.stake)) : '0') + '</span>';
+        const step = r => (r.move === undefined ? '' : (r.move === null ? '<small class="new">new</small>' : (r.move ? '<small class="' + (r.move > 0 ? 'up' : 'down') + '"><i class="fas fa-caret-' + (r.move > 0 ? 'up' : 'down') + '" aria-hidden="true"></i>' + Math.abs(r.move) + '</small>' : '')));
+        const whyRow = r => '<a class="cv-pa-row is-why" data-cv-nav href="' + escapeHtml(validatorHref(r.vote)) + '">' + who(r) + '<span class="why">' + (r.seat ? '<em class="seat">has a seat today</em>' : '') +
+            (r.why.length ? r.why.map(w => '<em>' + escapeHtml(w.text) + '</em>').join('') : '<em>no reason given</em>') + '</span>' + amount(r) + '</a>';
+        const row = r => (r.out ? whyRow(r) : '<a class="cv-pa-row ' + (r.ok ? 'is-ok' : 'is-no') + '" data-cv-nav href="' + escapeHtml(validatorHref(r.vote)) + '"><span class="no">' + (M.heads[0] ? r.no + step(r) : pgMark(r.ok)) + '</span>' + who(r) +
+            '<span class="n" data-h="' + escapeHtml(M.heads[2]) + '">' + escapeHtml(r.note) + '</span><span class="n x" data-h="' + escapeHtml(M.heads[3]) + '">' + escapeHtml(r.extra) + '</span>' +
+            amount(r) + '<span class="cv-sr-only">' + (r.ok ? M.yes : M.no) + '</span></a>');
+        let mark = false;
+        const rows = list.map((r, i) => {
+            const cut = !found && !mark && !r.out && !r.ok && i > 0 && list[i - 1].ok ? '<div class="cv-pa-cut"><span>' + escapeHtml(M.line) + '</span></div>' : '';
+            if (cut) mark = true;
+            return cut + row(r);
+        }).join('');
+        const onlyOut = list.length > 0 && list.every(r => r.out);
+        // The reasons with their counts: one chosen keeps those it holds back.
+        const reasons = new Map();
+        out.forEach(r => r.why.forEach(w => reasons.set(w.key, { text: w.text, n: (reasons.get(w.key) || { n: 0 }).n + 1 })));
+        const filter = !found && p.view === 'out' && reasons.size > 1 ? '<div class="cv-pa-reasons" role="group" aria-label="Show one reason">' + Array.from(reasons, ([key, x]) => ({ key, ...x })).sort((a, b) => b.n - a.n).map(x =>
+            '<button type="button" data-pa-reason="' + escapeHtml(x.key) + '" class="' + (p.reason === x.key ? 'active' : '') + '" aria-pressed="' + (p.reason === x.key) + '">' + escapeHtml(x.text) + ' <b>' + x.n + '</b></button>').join('') + '</div>' : '';
+        const head = onlyOut ? '<div class="cv-pa-row is-why is-head" aria-hidden="true"><span class="who">Validator</span><span class="why">' + escapeHtml(M.outHead[1]) + '</span><span class="n s">' + escapeHtml(M.outHead[2]) + '</span></div>'
+            : '<div class="cv-pa-row is-head" aria-hidden="true"><span class="no">' + escapeHtml(M.heads[0]) + '</span><span class="who">' + escapeHtml(M.heads[1]) + '</span><span class="n">' + escapeHtml(M.heads[2]) + '</span><span class="n x">' + escapeHtml(M.heads[3]) + '</span><span class="n s">' + escapeHtml(M.heads[4]) + '</span></div>';
+        const listHtml = '<div class="cv-pa-list' + (M.heads[0] ? '' : ' is-plain') + '">' + filter + head + (rows || '<p class="cv-pa-none">Not in this list. The page of the validator says why.</p>') + '</div>';
+        const typing = document.activeElement && document.activeElement.id === 'pool-ahead-find';
+        if (typing) {
+            // (while somebody types only the list changes, the field keeps its cursor)
+            body.querySelector('.cv-pa-list').outerHTML = listHtml;
+            body.querySelectorAll('[data-pa-view]').forEach(b => b.classList.toggle('active', !found && b.getAttribute('data-pa-view') === p.view));
+            return;
+        }
+        body.innerHTML = html + listHtml;
+    }
+    // ---------- what the stake of a pool is for (v3.12.0) ----------
+    // The shares of a pool by reason, by its own count. A pointer over a share
+    // lights it up, a click keeps it alone: who gets it, how much, and how a
+    // validator gets it.
+    const PW_FILES = { SFDP_STAKE: 'sfdp', JITO_POOL: 'jito', VAULT_POOL: 'vault', JPOOL_POOL: 'jpool', JAG_POOL: 'jag', BLAZESTAKE: 'blaze' };
+    const PW_ROWS = 10;
+    let cvPw = null;                        // { group, epoch, key, d, part, all }
+    function cvPoolShares(group, epoch) {
+        const block = document.getElementById('pool-why');
+        if (!block) return;
+        const key = PW_FILES[group];
+        const live = epoch === Number(latestEpochNumber);
+        if (!key || !cvProgramsUrl) { cvPw = null; block.style.display = 'none'; return; }
+        if (cvPw && cvPw.group === group && cvPw.epoch === epoch && cvPw.d) return;
+        const mine = { group, epoch, key, d: null, part: cvPw && cvPw.group === group ? cvPw.part : '', all: false };
+        cvPw = mine;
+        // (a finished epoch has a file of its own; where there is none the block stays away)
+        const file = live ? cvLoadProgram(key) : cvFetchJsonState(cvProgramsUrl + key + '/' + epoch + '.json').then(r => (r.state === 'ok' && r.data && r.data.validators ? r.data : null)).catch(() => null);
+        Promise.all([file, cvLoadHow()]).then(([d]) => {
+            if (cvPw !== mine) return;
+            const parts = ((d && d.parts_total) || []).filter(p => p.lamports > 0);
+            if (parts.length < 2) { block.style.display = 'none'; return; }
+            mine.d = d;
+            mine.parts = parts;
+            if (!parts.some(p => p.key === mine.part)) mine.part = '';
+            block.style.display = '';
+            cvPoolSharesRender();
+            cvOpenBlock(document.getElementById('pool-detail-view'));
+        });
+    }
+    function cvPoolSharesRender() {
+        const w = cvPw;
+        if (!w || !w.d) return;
+        const sum = w.parts.reduce((a, p) => a + p.lamports, 0);
+        const how = (cvHow[w.key] || {}).parts || {};
+        const share = p => p.lamports / sum * 100;
+        const pct = p => formatNumber(share(p), share(p) < 10 ? 1 : 0) + '%';
+        const cls = (p, i) => 'p' + (i % 4) + (p.kind === 'chain' ? ' is-real' : '');
+        const people = n => formatNumber(n, 0) + (n === 1 ? ' validator' : ' validators');
+        document.getElementById('pool-why-title').innerHTML = 'What the stake is for <small class="cv-pg-lead is-kept">targets of epoch ' + w.d.epoch + '</small>';
+        const bar = w.parts.map((p, i) => '<button type="button" class="' + cls(p, i) + '" data-pw="' + escapeHtml(p.key) + '" style="flex-grow:' + Math.max(1, Math.round(share(p) * 10)) + '" aria-pressed="' + (w.part === p.key) + '" aria-label="' +
+            escapeHtml(p.label + ', ' + pgSol(p.lamports) + ', ' + pct(p)) + '"></button>').join('');
+        const keys = w.parts.map((p, i) => '<button type="button" class="cv-pw-key" data-pw="' + escapeHtml(p.key) + '" aria-pressed="' + (w.part === p.key) + '"><i class="' + cls(p, i) + '" aria-hidden="true"></i><span>' + escapeHtml(p.label) +
+            '<small>' + (p.validators ? people(p.validators) : '') + '</small></span><b>' + pgSol(p.lamports) + '<small>' + pct(p) + '</small></b></button>').join('');
+        const real = w.parts.some(p => p.kind === 'chain');
+        let one = '<p class="cv-pw-hint">Choose a share to see who gets it and how.</p>';
+        const at = w.parts.findIndex(p => p.key === w.part);
+        if (at >= 0) {
+            const p = w.parts[at];
+            const h = how[p.key];
+            const names = new Map(latestValidatorRows().map(v => [v.info.vote_pubkey, v.info]));
+            const list = Object.keys(w.d.validators).map(vote => ({ vote, sol: paShare(w.d.validators[vote], p.key), all: (w.d.validators[vote].parts || []).reduce((a, x) => a + (x.lamports || 0), 0) })).filter(x => x.sol > 0).sort((a, b) => b.sol - a.sol);
+            const top = list.length ? list[0].sol : 1;
+            const rows = (w.all ? list : list.slice(0, PW_ROWS)).map(x => {
+                const i = names.get(x.vote) || {};
+                const label = hasRealName(i.name) ? i.name.trim() : shortenPubkey(x.vote);
+                return '<a class="cv-pw-row" data-cv-nav href="' + escapeHtml(validatorHref(x.vote)) + '"><span class="who">' + cvMiniLogoHtml(isValidHttpUrl(i.icon_url) ? i.icon_url : '', label, i.identity_pubkey || x.vote) + '<b>' + escapeHtml(label) + '</b></span>' +
+                    '<span class="bar" aria-hidden="true"><i class="' + cls(p, at) + '" style="width:' + (x.sol / top * 100).toFixed(1) + '%"></i></span><span class="n">' + pgSol(x.sol) + '</span><span class="of">' +
+                    (x.all > x.sol * 1.001 ? 'of ' + shortSol(lamportsToSol(x.all)) : 'all it gets') + '</span></a>';
+            }).join('');
+            one = '<div class="cv-pw-one"><div class="cv-pw-head"><i class="' + cls(p, at) + '" aria-hidden="true"></i><b>' + escapeHtml(p.label) + '</b><span>' + pgSol(p.lamports) + ' on ' + people(list.length) + '</span><button type="button" data-pw-clear>Show all shares</button></div>' +
+                (h ? '<p>' + escapeHtml(h.what) + (h.how ? ' ' + escapeHtml(h.how) : '') + (isValidHttpUrl(h.link || cvHow[w.key].link) ? ' <a href="' + escapeHtml(h.link || cvHow[w.key].link) + '" target="_blank" rel="noopener noreferrer">The rules<i class="fas fa-arrow-up-right-from-square" aria-hidden="true"></i></a>' : '') + '</p>' : '') +
+                '<div class="cv-pw-list">' + rows + '</div>' + (list.length > PW_ROWS ? '<button type="button" class="cv-pw-more" data-pw-more>' + (w.all ? 'Show less' : 'Show all ' + formatNumber(list.length, 0)) + '</button>' : '') + '</div>';
+        }
+        document.getElementById('pool-why-body').innerHTML = '<div class="cv-pw' + (at >= 0 ? ' has-one' : '') + '"><div class="cv-pw-bar" role="group" aria-label="The shares of the pool">' + bar + '</div><div class="cv-pw-keys">' + keys + '</div>' + one +
+            '<small class="cv-pw-note">Hatched: targets set by the program. On chain the stake is not divided into these shares; it follows the targets step by step.' + (real ? ' Full colour: what the chain shows on top of them.' : '') + '</small></div>';
+        cvPoolSharesLight('');
+    }
+    // The share under the pointer, or the chosen one, stays bright.
+    function cvPoolSharesLight(key) {
+        const on = key || (cvPw && cvPw.part) || '';
+        document.querySelectorAll('#pool-why-body [data-pw]').forEach(b => b.classList.toggle('is-off', !!on && b.getAttribute('data-pw') !== on));
+    }
+    function cvPoolSharesInit() {
+        const block = document.getElementById('pool-why');
+        if (!block) return;
+        block.addEventListener('click', (e) => {
+            const b = e.target.closest('[data-pw],[data-pw-clear],[data-pw-more]');
+            if (!b || !cvPw) return;
+            if (b.hasAttribute('data-pw-more')) cvPw.all = !cvPw.all;
+            else {
+                const k = b.getAttribute('data-pw') || '';
+                cvPw.part = cvPw.part === k ? '' : k;
+                cvPw.all = false;
+            }
+            const focus = b.hasAttribute('data-pw') ? (b.classList.contains('cv-pw-key') ? '.cv-pw-key' : '.cv-pw-bar button') + '[data-pw="' + b.getAttribute('data-pw') + '"]' : (b.hasAttribute('data-pw-more') ? '[data-pw-more]' : '');
+            cvPoolSharesRender();
+            const back = focus && block.querySelector(focus);
+            if (back) back.focus({ preventScroll: true });
+        });
+        const over = (e) => { const b = e.target.closest('[data-pw]'); cvPoolSharesLight(b ? b.getAttribute('data-pw') : ''); };
+        block.addEventListener('pointerover', (e) => { if (e.pointerType !== 'touch') over(e); });
+        block.addEventListener('pointerleave', () => cvPoolSharesLight(''));
+        block.addEventListener('focusin', over);
+        block.addEventListener('focusout', () => cvPoolSharesLight(''));
+    }
+
+    function cvPoolAheadInit() {
+        cvPoolSharesInit();
+        const block = document.getElementById('pool-ahead');
+        const page = document.getElementById('pool-detail-view');
+        if (!block || !page) return;
+        page.addEventListener('click', (e) => {
+            const go = e.target.closest('[data-pa-go]');
+            if (go) { block.scrollIntoView({ block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); return; }
+            const v = e.target.closest('[data-pa-view]');
+            if (v && cvPa) { cvPa.view = v.getAttribute('data-pa-view'); cvPa.words = ''; cvPa.reason = ''; cvPoolAheadRender(); return; }
+            const why = e.target.closest('[data-pa-reason]');
+            if (why && cvPa) { const k = why.getAttribute('data-pa-reason'); cvPa.reason = cvPa.reason === k ? '' : k; cvPoolAheadRender(); }
+        });
+        block.addEventListener('input', debounce((e) => { if (cvPa && e.target.id === 'pool-ahead-find') { cvPa.words = e.target.value; cvPoolAheadRender(); } }, 80));
     }
 
     // ---------- wiring (called once from main) ----------
@@ -6742,8 +9245,26 @@ document.addEventListener('DOMContentLoaded', function () {
                 });
                 return;
             }
-            if (t.closest('#cv-vd-changes-more')) {
-                cvChangesExpanded = true;
+            const pgGo = t.closest('[data-pg-go]');
+            if (pgGo) {
+                const card = document.querySelector('.cv-pg-card[data-pg="' + pgGo.getAttribute('data-pg-go') + '"]');
+                document.querySelectorAll('.cv-pg-card.is-lit').forEach(x => x.classList.remove('is-lit'));
+                if (card) {
+                    card.classList.add('is-lit');
+                    card.scrollIntoView({ block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+                }
+                return;
+            }
+            if (t.closest('[data-tl-go]')) {
+                const block = view.querySelector('[data-block="timeline"]');
+                if (block) block.scrollIntoView({ block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+                return;
+            }
+            const tlBtn = t.closest('#cv-vd-changes-more, [data-tl-filter], [data-tl-pick]');
+            if (tlBtn) {
+                if (tlBtn.hasAttribute('data-tl-filter')) { cvTl.filter = tlBtn.getAttribute('data-tl-filter'); cvTl.shown = TL_FIRST; }
+                else if (tlBtn.hasAttribute('data-tl-pick')) { const p = tlBtn.getAttribute('data-tl-pick'); cvTl.pick = p && p !== cvTl.pick ? p : null; cvTl.shown = TL_FIRST; }
+                else cvTl.shown += 40;
                 if (cvVd) cvVdRenderChanges(cvVd);
                 return;
             }
@@ -6790,6 +9311,20 @@ document.addEventListener('DOMContentLoaded', function () {
         });
         window.addEventListener('scroll', cvVdUnpinTip, { passive: true });
         document.addEventListener('keydown', (e) => { if (e.key === 'Escape') cvVdUnpinTip(); });
+        const tlBody = document.getElementById('cv-vd-changes-body');
+        const tlChart = document.getElementById('cv-tl-chart');
+        if (tlBody && tlChart) {
+            let lit = null;
+            tlBody.addEventListener('pointerover', (e) => {
+                const row = e.pointerType === 'mouse' && e.target.closest ? e.target.closest('.cv-tl-row') : null;
+                if (row === lit || !tlChart.__cvLayers || !tlChart.__cvLayers.layers) return;
+                lit = row;
+                const L = tlChart.__cvLayers.layers;
+                const k = row && row.hasAttribute('data-tl-name') ? L.list.findIndex(l => l.name === row.getAttribute('data-tl-name')) : -1;
+                cvLayersAt(tlChart, row ? Math.min(L.n - 1, Number(row.getAttribute('data-tl-epoch')) + 1 - L.e0) : null, k >= 0 ? k : null, true);
+            });
+            tlBody.addEventListener('pointerleave', () => { lit = null; if (tlChart.__cvLayers && tlChart.__cvLayers.layers) cvLayersAt(tlChart, null); });
+        }
         // A pool page opened from here arrives with ?find=<vote>; once the
         // visitor edits the pool search, the parameter no longer describes
         // the page and leaves the URL.
@@ -6831,8 +9366,8 @@ document.addEventListener('DOMContentLoaded', function () {
         document.getElementById('summary-container').innerHTML = 
             '<div class="sp-summary-card total-stake-card"><div class="skeleton skeleton-text-small" style="width: 30%;"></div><div class="skeleton skeleton-text" style="height: 100px;"></div></div>';
         
-        document.getElementById('groups-grid-container').innerHTML = 
-            Array(3).fill('<div class="sp-block sp-group-card"><div class="card-header"><div class="skeleton skeleton-img"></div><div style="flex:1;"><div class="skeleton skeleton-text"></div></div></div><div class="card-body"><div class="card-stats"><div class="stat-item"><div class="skeleton skeleton-text-small"></div><div class="skeleton skeleton-text"></div></div><div class="stat-item"><div class="skeleton skeleton-text-small"></div><div class="skeleton skeleton-text"></div></div></div></div></div>').join('');
+        document.getElementById('groups-grid-container').innerHTML = '<div class="sp-groups-grid">' +
+            Array(3).fill('<div class="sp-block sp-group-card"><div class="card-header"><div class="skeleton skeleton-img"></div><div style="flex:1;"><div class="skeleton skeleton-text"></div></div></div><div class="card-body"><div class="card-stats"><div class="stat-item"><div class="skeleton skeleton-text-small"></div><div class="skeleton skeleton-text"></div></div><div class="stat-item"><div class="skeleton skeleton-text-small"></div><div class="skeleton skeleton-text"></div></div></div></div></div>').join('') + '</div>';
         
         applyTheme(safeStorage.getItem('siteTheme') || safeStorage.getItem('dashboardTheme') || 'light');
 
@@ -6840,7 +9375,7 @@ document.addEventListener('DOMContentLoaded', function () {
 		if (urlState.search) {
 			searchQuery = urlState.search;
 		}
-        if (urlState.sort && ['stake', 'validators', 'activating', 'deactivating', 'category'].includes(urlState.sort)) {
+        if (urlState.sort && ['stake', 'validators', 'activating', 'deactivating', 'change', 'name', 'category'].includes(urlState.sort)) {
             currentSortMode = urlState.sort;
         }
 
@@ -6893,7 +9428,7 @@ document.addEventListener('DOMContentLoaded', function () {
         }
         
         buildCanonicalKeyGroup(latestPoolDefinitions);
-        nameRemap = createNameRemap(latestPoolDefinitions, allEpochData);
+        nameRemap = appHistory ? new Map(Object.entries(appHistory.h.name_remap || {})) : createNameRemap(latestPoolDefinitions, allEpochData);
         invalidateGroupResolution();
         
         // Block B: scan logo variants for the initial theme now that pool defs
@@ -6906,6 +9441,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
         // Ремапінг історичних даних
         const historicByPool = fetched.historicData.byPool;
+        cvHistoric = fetched.historicData;
         for (const [oldName, newName] of nameRemap.entries()) {
             if (historicByPool[oldName]) {
                 if (!historicByPool[newName]) {
@@ -6934,7 +9470,7 @@ document.addEventListener('DOMContentLoaded', function () {
         }
         epochSelect.value = initialEpoch;
 
-        const initialTab = urlState.tab && ['pools', 'validators', 'docs'].includes(urlState.tab) 
+        const initialTab = urlState.tab && ['pools', 'validators', 'docs'].concat(cvEventsUrl ? ['timeline'] : []).includes(urlState.tab) 
             ? urlState.tab 
             : 'pools';
         
@@ -6969,21 +9505,7 @@ document.addEventListener('DOMContentLoaded', function () {
             
             const mode = btn.getAttribute('data-sort');
             if (!mode) return;
-            // A second click on a measure flips its direction.
-            if (mode === currentSortMode) {
-                if (mode === 'category') return;
-                currentSortAsc = !currentSortAsc;
-            } else {
-                currentSortMode = mode;
-                currentSortAsc = false;
-            }
-            setActiveSortButton(currentSortMode);
-            
-            const selectedEpoch = epochSelect.value;
-            const epochForUrl = (Number(selectedEpoch) === Number(latestEpochNumber)) ? 'latest' : selectedEpoch;
-            
-            setUrlState({ tab: 'pools', sort: currentSortMode, epoch: epochForUrl, search: searchQuery || null });
-            switchToEpochWithLazyLoad(selectedEpoch, fetched.historicData);
+            setPoolsSort(mode);
         });
 
         epochSelect.addEventListener('change', () => {
@@ -7144,6 +9666,7 @@ document.addEventListener('DOMContentLoaded', function () {
             
             document.getElementById('pool-detail-name').textContent = poolDef.long_name || poolDef.short_name;
             poolSubheaderSet(poolDef);
+            cvPoolTimeline(poolGroup);
             document.getElementById('pool-detail-description').textContent = cleanText(poolDef.description);
             
             // Categories
@@ -7394,6 +9917,7 @@ document.addEventListener('DOMContentLoaded', function () {
         }
         
         // Оновлення метрик пулу з поточних даних
+        let poolListMissing = null;   // the epoch whose list of validators could not be loaded
         function updatePoolMetrics(poolGroup) {
             console.log('=== Updating pool metrics for:', poolGroup);
             
@@ -7414,6 +9938,9 @@ document.addEventListener('DOMContentLoaded', function () {
                 currentEpochNumber = latestEpochNumber;
             }
             
+            cvPoolAhead(poolGroup, Number(currentEpochNumber));
+            cvPoolShares(poolGroup, Number(currentEpochNumber));
+            plotTileSync(poolGroup, Number(currentEpochNumber));
             console.log('Requested epoch:', currentEpochNumber);
             console.log('Latest epoch number:', latestEpochNumber);
             
@@ -7565,7 +10092,9 @@ document.addEventListener('DOMContentLoaded', function () {
                     poolStats.deactivating_lamports += groupData.deactivating_lamports || 0;
                     poolStats.validator_count++;
                     
-                    poolValidatorsList.push({
+                    // (an epoch whose snapshot could not be loaded has its
+                    // totals from the history, but no list of validators)
+                    if (validator.info) poolValidatorsList.push({
                         info: validator.info,
                         totals: validator.totals,
                         meta: validator.meta || null,
@@ -7607,6 +10136,7 @@ document.addEventListener('DOMContentLoaded', function () {
             setPoolMetric('pool-metric-deactivating', 'Deactivating', deactivatingSol, '-');
             
             poolValidators = poolValidatorsList;
+            poolListMissing = currentEpochData.__aggregated && poolStats.validator_count > 0 ? Number((currentEpochData.metadata || {}).epoch) : null;
             
             // Authority keys
             updatePoolAuthorityKeys(poolGroup);
@@ -7620,6 +10150,11 @@ document.addEventListener('DOMContentLoaded', function () {
         }
         
         // Оновлення списку authority keys
+        document.addEventListener('click', (e) => {
+            if (!(e.target && e.target.closest && e.target.closest('[data-pool-retry]'))) return;
+            const sel = document.getElementById('pool-epoch-select');
+            if (sel) sel.dispatchEvent(new Event('change'));
+        });
         function updatePoolAuthorityKeys(poolGroup) {
             const container = document.getElementById('pool-authority-list');
             container.innerHTML = '';
@@ -7780,6 +10315,12 @@ document.addEventListener('DOMContentLoaded', function () {
                 return history;
             }
             
+            // (the columns of the light history already hold every past epoch)
+            if (appHistory) {
+                appSeries(appHistory.h, poolGroup).forEach(row => {
+                    if (row.epoch !== appHistory.latest && (row.validator_count > 0 || row.active_lamports > 0)) history.push(row);
+                });
+            }
             // Сортуємо епохи від старих до нових
             const sortedEpochs = Array.from(epochMap.keys()).sort((a, b) => Number(a) - Number(b));
             
@@ -7787,6 +10328,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 // A past epoch always counts from the history, also while its
                 // full snapshot is open: the line of a chart stays the same
                 // whichever epoch is selected.
+                if (appHistory && Number(epochNum) !== appHistory.latest) return;
                 const epochData = pseudoEpochStash.get(epochNum) || epochMap.get(epochNum);
                 if (!epochData) return;
                 
@@ -9011,7 +11553,9 @@ document.addEventListener('DOMContentLoaded', function () {
             const displayValidators = getFilteredPoolValidators();
             
             if (displayValidators.length === 0) {
-                container.innerHTML = '<div style="text-align: center; padding: 40px; color: var(--secondary-text-color);">No validators found</div>';
+                container.innerHTML = '<div style="text-align: center; padding: 40px; color: var(--secondary-text-color);">' + (poolListMissing !== null
+                    ? 'The validators of epoch ' + poolListMissing + ' could not be loaded. <button type="button" class="cv-vd-linkbtn" data-pool-retry="1">Try again</button>'
+                    : 'No validators found') + '</div>';
                 return;
             }
             
@@ -9306,6 +11850,8 @@ document.addEventListener('DOMContentLoaded', function () {
         const poolParam = urlParams.get('pool');
         cvShowPool = showPoolDetail;
         cvShowMain = showMainDashboard;
+        cvMovesInit();
+        cvPoolAheadInit();
         cvVdInit();
         if (searchQuery) cvEnsureIndexForSearch(searchQuery);
         if (urlState.validator) {
@@ -9325,6 +11871,8 @@ document.addEventListener('DOMContentLoaded', function () {
         
         
         window.addEventListener('resize', refreshDescCollapsers);
+        window.addEventListener('resize', debounce(mapNamesPlace, 150));
+        if (document.fonts && document.fonts.ready) document.fonts.ready.then(mapNamesPlace);     // (widths of the real font)
         window.addEventListener('resize', redrawAllChartsDebounced);
         window.addEventListener('scroll', window.hidePoolTooltip, { passive: true });
     }

@@ -5933,8 +5933,8 @@ body.dark-theme-body #stake-pool-dashboard .cv-plot:has(> img[data-logo-iso][src
     height: auto !important;
     border: 0 !important;
 }
-/* Without a sprite the wrapper of a pool page steps aside. */
-#stake-pool-dashboard #pool-detail-plot:not(:has(> img[data-logo-iso][src^="/pool-logos/"])) {
+/* Without any logo the wrapper of a pool page steps aside. */
+#stake-pool-dashboard #pool-detail-plot:not(:has(> img[data-logo-iso])) {
     display: contents;
 }
 /* "Other Stakes" on its page: the sprite stands on the plot, the glyph is
@@ -5955,7 +5955,7 @@ body.dark-theme-body #stake-pool-dashboard .cv-plot:has(> img[data-logo-iso][src
     /* Pool page on phones: the plot stands above the name, both centred,
        so a long name keeps the full width. */
     #stake-pool-dashboard #pool-detail-plot { --plot-w: 132px; }
-    #stake-pool-dashboard .pool-header-left:has(> #pool-detail-plot > img[data-logo-iso][src^="/pool-logos/"]) {
+    #stake-pool-dashboard .pool-header-left:has(> #pool-detail-plot > img[data-logo-iso]) {
         flex-direction: column !important;
         gap: 8px !important;
         width: 100%;
@@ -9506,5 +9506,3246 @@ body.dark-theme-body {
         #stake-pool-dashboard .cv-num-short {
             display: inline;
         }
+    }
+}
+
+/* ==========================================================================
+   A MAIN PAGE FOR HUNDREDS OF POOLS (v3.3.0)
+   One field that finds any pool and validator, cards in rows that page
+   sideways, small tiles for small pools, the same list as a table.
+   ========================================================================== */
+/* The line of tools over the sort bar. */
+#stake-pool-dashboard .cv-list-tools {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px 14px;
+    margin: 0 0 14px;
+}
+#stake-pool-dashboard .cv-list-tools > .cv-vd-toggle {
+    flex: 0 0 auto;
+}
+#stake-pool-dashboard .cv-list-tools > .cv-vd-toggle button {
+    padding: 9px 14px;
+}
+/* ---------- find ---------- */
+#stake-pool-dashboard .cv-find {
+    position: relative;
+    flex: 1 1 300px;
+    min-width: 0;
+}
+#stake-pool-dashboard .cv-find-input {
+    display: block;
+    width: 100%;
+    box-sizing: border-box;
+    padding: 12px 52px 12px 46px;
+    border: 2px solid var(--border-color);
+    border-radius: 999px;
+    outline: none;
+    background: var(--card-bg);
+    color: var(--text-color);
+    font-family: inherit;
+    font-size: 15px;
+    line-height: 1.35;
+    transition: border-color 0.2s;
+}
+#stake-pool-dashboard .cv-find-input::placeholder {
+    color: var(--secondary-text-color);
+    opacity: 0.8;
+}
+#stake-pool-dashboard .cv-find-input:focus {
+    border-color: var(--header-color);
+}
+#stake-pool-dashboard .cv-find-ico {
+    position: absolute;
+    left: 19px;
+    top: 50%;
+    transform: translateY(-50%);
+    font-size: 15px;
+    color: var(--secondary-text-color);
+    pointer-events: none;
+}
+#stake-pool-dashboard .cv-find-key {
+    position: absolute;
+    right: 16px;
+    top: 50%;
+    transform: translateY(-50%);
+    min-width: 22px;
+    padding: 2px 6px;
+    box-sizing: border-box;
+    border: 1px solid var(--border-color);
+    border-radius: 6px;
+    background: var(--bg-color);
+    font-family: inherit;
+    font-size: 12px;
+    line-height: 1.35;
+    text-align: center;
+    color: var(--secondary-text-color);
+    pointer-events: none;
+}
+#stake-pool-dashboard .cv-find-clear {
+    position: absolute;
+    right: 8px;
+    top: 50%;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    transform: translateY(-50%);
+    background: none;
+    color: var(--secondary-text-color);
+    font-size: 16px;
+    cursor: pointer;
+}
+#stake-pool-dashboard .cv-find-clear:hover {
+    color: var(--text-color);
+}
+#stake-pool-dashboard .cv-find.has-value .cv-find-clear {
+    display: inline-flex;
+}
+#stake-pool-dashboard .cv-find.has-value .cv-find-key,
+#stake-pool-dashboard .cv-find:focus-within .cv-find-key {
+    display: none;
+}
+@media (hover: none) {
+    #stake-pool-dashboard .cv-find-key {
+        display: none;
+    }
+}
+#stake-pool-dashboard .cv-find-panel {
+    position: absolute;
+    z-index: 40;
+    left: 0;
+    right: 0;
+    top: calc(100% + 8px);
+    max-height: min(560px, 68vh);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 6px 8px 8px;
+    box-sizing: border-box;
+    border: 1px solid var(--border-color);
+    border-radius: 18px;
+    background: var(--card-bg);
+    box-shadow: 0 14px 40px rgba(0, 0, 0, 0.18);
+}
+#stake-pool-dashboard .cv-find-panel[hidden] {
+    display: none;
+}
+body.dark-theme-body #stake-pool-dashboard .cv-find-panel {
+    box-shadow: 0 14px 44px rgba(0, 0, 0, 0.55);
+}
+#stake-pool-dashboard .cv-find-group {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 9px 10px 5px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--secondary-text-color);
+}
+#stake-pool-dashboard .cv-find-group span {
+    padding: 0 7px;
+    border: 1px solid var(--border-color);
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 500;
+    line-height: 1.5;
+}
+#stake-pool-dashboard .cv-find-item {
+    display: grid;
+    grid-template-columns: 36px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 12px;
+    padding: 7px 10px;
+    border-radius: 12px;
+    color: var(--text-color);
+    text-decoration: none;
+}
+#stake-pool-dashboard .cv-find-item .cv-flow-logo {
+    flex: 0 0 36px;
+    width: 36px;
+    height: 36px;
+}
+#stake-pool-dashboard .cv-find-item .cv-flow-logo.is-initials {
+    font-size: 12px;
+}
+#stake-pool-dashboard .cv-find-item.is-active,
+#stake-pool-dashboard .cv-find-all.is-active {
+    background: var(--bg-color);
+    box-shadow: inset 0 0 0 1px var(--header-color);
+}
+@media (hover: hover) {
+    #stake-pool-dashboard .cv-find-item:hover,
+    #stake-pool-dashboard .cv-find-all:hover {
+        background: var(--bg-color);
+    }
+}
+#stake-pool-dashboard .cv-find-text,
+#stake-pool-dashboard .cv-find-num {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    min-width: 0;
+}
+#stake-pool-dashboard .cv-find-text b {
+    overflow: hidden;
+    font-size: 14.5px;
+    font-weight: 600;
+    line-height: 1.3;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+#stake-pool-dashboard .cv-find-text small,
+#stake-pool-dashboard .cv-find-num small {
+    overflow: hidden;
+    font-size: 12px;
+    line-height: 1.35;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--secondary-text-color);
+}
+#stake-pool-dashboard .cv-find-num {
+    align-items: flex-end;
+    font-size: 13.5px;
+    font-weight: 600;
+    line-height: 1.3;
+    white-space: nowrap;
+}
+#stake-pool-dashboard .cv-find-item.is-gone .cv-find-num {
+    font-weight: 500;
+    color: var(--secondary-text-color);
+}
+#stake-pool-dashboard .cv-find-item.is-gone .cv-flow-logo {
+    filter: grayscale(1);
+    opacity: 0.65;
+}
+#stake-pool-dashboard .cv-find-panel mark {
+    border-radius: 3px;
+    background: rgba(245, 197, 24, 0.38);
+    color: inherit;
+}
+#stake-pool-dashboard .cv-find-all {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    width: 100%;
+    margin-top: 4px;
+    padding: 10px;
+    border: 0;
+    border-radius: 12px;
+    background: none;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--header-color);
+    cursor: pointer;
+}
+#stake-pool-dashboard .cv-find-all i {
+    font-size: 11px;
+}
+#stake-pool-dashboard .cv-find-none {
+    padding: 16px 12px;
+    font-size: 14px;
+    text-align: center;
+    color: var(--secondary-text-color);
+}
+/* ---------- decks: rows of cards that page sideways ---------- */
+/* The width of the list decides how many cards stand side by side (--n),
+   the same steps as poolsColumns() in the script. */
+#stake-pool-dashboard #groups-grid-container.cv-pools {
+    container: cvlist / inline-size;
+}
+#stake-pool-dashboard .cv-cats {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-auto-flow: dense;
+    gap: 20px;
+}
+#stake-pool-dashboard .cv-cat {
+    --n: 1;
+    min-width: 0;
+    margin: 0;
+    box-sizing: border-box;
+    scroll-margin-top: 70px;
+}
+#stake-pool-dashboard .cv-cats + .cv-empty-pools,
+#stake-pool-dashboard .cv-list + .cv-cat,
+#stake-pool-dashboard .cv-cat + .cv-empty-pools,
+#stake-pool-dashboard .cv-list + .cv-empty-pools,
+#stake-pool-dashboard .cv-pools-table + .cv-empty-pools {
+    margin-top: 20px;
+}
+#stake-pool-dashboard .cv-list {
+    --n: 1;
+    scroll-margin-top: 70px;
+}
+@container cvlist (min-width: 685px) {
+    #stake-pool-dashboard .cv-cats {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    #stake-pool-dashboard .cv-cat-n2,
+    #stake-pool-dashboard .cv-cat-n3,
+    #stake-pool-dashboard .cv-cat-tiles {
+        grid-column: 1 / -1;
+    }
+    #stake-pool-dashboard .cv-cat-n2,
+    #stake-pool-dashboard .cv-cat-n3,
+    #stake-pool-dashboard .cv-list {
+        --n: 2;
+    }
+}
+@container cvlist (min-width: 1040px) {
+    #stake-pool-dashboard .cv-cats {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    #stake-pool-dashboard .cv-cat-n2 {
+        grid-column: span 2;
+    }
+    #stake-pool-dashboard .cv-cat-n3,
+    #stake-pool-dashboard .cv-list {
+        --n: 3;
+    }
+}
+/* The track reaches to the edges of its section and has room for the shadow
+   and the lift of a card; it stops at a card. */
+#stake-pool-dashboard .cv-deck-track {
+    --gap: 22px;
+    --side: 14px;
+    display: flex;
+    gap: var(--gap);
+    margin: -10px calc(-1 * var(--side));
+    padding: 10px var(--side) 14px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory;
+    scroll-padding: 0 var(--side);
+    scrollbar-width: none;
+}
+#stake-pool-dashboard .cv-deck-track::-webkit-scrollbar {
+    display: none;
+}
+#stake-pool-dashboard .cv-deck-track > .sp-pool-card {
+    flex: 0 0 calc((100% - (var(--n) - 1) * var(--gap)) / var(--n));
+    min-width: 0;
+    box-sizing: border-box;
+    scroll-snap-align: start;
+}
+#stake-pool-dashboard .cv-deck-page {
+    display: grid;
+    flex: 0 0 100%;
+    grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+    align-content: start;
+    gap: var(--gap);
+    min-width: 0;
+    scroll-snap-align: start;
+}
+#stake-pool-dashboard .cv-deck-page > .sp-pool-card {
+    min-width: 0;
+    box-sizing: border-box;
+}
+/* More cards than fit: the edge of the next one stays in sight, with an
+   arrow on it. */
+#stake-pool-dashboard .cv-deck {
+    --peek: 24px;
+    position: relative;
+}
+@container cvlist (max-width: 684px) {
+    #stake-pool-dashboard .cv-deck > .cv-deck-track {
+        --gap: 14px;
+    }
+}
+@container cvlist (max-width: 290px) {
+    #stake-pool-dashboard .cv-deck {
+        --peek: 14px;
+    }
+    #stake-pool-dashboard .cv-deck > .cv-deck-track {
+        --gap: 10px;
+    }
+}
+/* The head of a card follows the width of the card: on a narrow one the
+   plot and the letters are smaller, so that no word of a name breaks.
+   (these widths are those inside the padding of the card) */
+#stake-pool-dashboard .cv-deck .sp-pool-card {
+    container: poolcard / inline-size;
+}
+@container poolcard (max-width: 267px) {
+    #stake-pool-dashboard .sp-pool-card .card-header {
+        --plot-w: 104px;
+    }
+    #stake-pool-dashboard .sp-pool-card .card-header .pool-name {
+        font-size: 16.5px;
+    }
+}
+@container poolcard (max-width: 234px) {
+    #stake-pool-dashboard .sp-pool-card .card-header {
+        --plot-w: 78px;
+        gap: 10px;
+    }
+    #stake-pool-dashboard .sp-pool-card .card-header .pool-name {
+        font-size: 15px;
+    }
+}
+#stake-pool-dashboard .cv-deck.is-more > .cv-deck-track > .sp-pool-card {
+    flex-basis: calc((100% - var(--n) * var(--gap) - var(--peek)) / var(--n));
+}
+#stake-pool-dashboard .cv-deck.is-more > .cv-deck-track > .cv-deck-page {
+    flex-basis: calc(100% - var(--gap) - var(--peek));
+}
+#stake-pool-dashboard .cv-deck-edge {
+    display: none;
+}
+@container cvlist (min-width: 685px) {
+    #stake-pool-dashboard .cv-deck {
+        --peek: 48px;
+    }
+    /* (the row fades where it goes on; not on phones, where a mask costs) */
+    #stake-pool-dashboard .cv-deck.is-more > .cv-deck-track {
+        --fade-l: 0px;
+        --fade-r: 0px;
+        -webkit-mask-image: linear-gradient(to right, rgba(0, 0, 0, 0.18), #000 var(--fade-l), #000 calc(100% - var(--fade-r)), rgba(0, 0, 0, 0.18));
+        mask-image: linear-gradient(to right, rgba(0, 0, 0, 0.18), #000 var(--fade-l), #000 calc(100% - var(--fade-r)), rgba(0, 0, 0, 0.18));
+    }
+    #stake-pool-dashboard .cv-deck.has-prev > .cv-deck-track {
+        --fade-l: 84px;
+    }
+    #stake-pool-dashboard .cv-deck.has-next > .cv-deck-track {
+        --fade-r: 84px;
+    }
+    #stake-pool-dashboard .cv-deck-edge {
+        position: absolute;
+        z-index: 2;
+        top: calc(50% - 23px);
+        right: -8px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 46px;
+        height: 46px;
+        padding: 0;
+        border: 1px solid var(--header-color);
+        border-radius: 50%;
+        background: var(--card-bg);
+        box-shadow: 0 6px 18px rgba(16, 48, 58, 0.18);
+        color: var(--header-color);
+        font-size: 15px;
+        cursor: pointer;
+        transition: background 0.15s, color 0.15s, transform 0.15s;
+    }
+    #stake-pool-dashboard .cv-deck-edge.is-prev {
+        right: auto;
+        left: -8px;
+    }
+    #stake-pool-dashboard .cv-deck-edge[hidden] {
+        display: none;
+    }
+}
+@media (hover: hover) {
+    #stake-pool-dashboard .cv-deck-edge:hover {
+        background: var(--header-color);
+        color: #fff;
+        transform: scale(1.06);
+    }
+}
+/* All cards of the row at once. */
+#stake-pool-dashboard .cv-deck.is-open > .cv-deck-track {
+    display: grid;
+    grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+    overflow: visible;
+}
+#stake-pool-dashboard .cv-deck.is-open > .cv-deck-track > .cv-deck-page {
+    display: contents;
+}
+#stake-pool-dashboard .cv-deck-all {
+    margin-top: 4px;
+}
+#stake-pool-dashboard .cv-deck-all + .cv-tiles-box {
+    margin-top: 16px;
+}
+/* The pager: two round buttons and the place in the row. */
+#stake-pool-dashboard .cv-pager {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex: 0 0 auto;
+}
+#stake-pool-dashboard .cv-pager[hidden] {
+    display: none;
+}
+#stake-pool-dashboard .cv-pager-pos {
+    min-width: 62px;
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+    text-align: center;
+    white-space: nowrap;
+    color: var(--secondary-text-color);
+}
+#stake-pool-dashboard .cv-pager-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    padding: 0;
+    border: 1px solid var(--border-color);
+    border-radius: 50%;
+    background: var(--card-bg);
+    color: var(--header-color);
+    font-size: 12px;
+    cursor: pointer;
+    transition: background 0.15s, color 0.15s, border-color 0.15s, opacity 0.15s;
+    -webkit-tap-highlight-color: transparent;
+}
+#stake-pool-dashboard .cv-pager-btn:disabled {
+    opacity: 0.35;
+    cursor: default;
+}
+@media (hover: hover) {
+    #stake-pool-dashboard .cv-pager-btn:not(:disabled):hover {
+        border-color: var(--header-color);
+        background: var(--header-color);
+        color: #fff;
+    }
+}
+#stake-pool-dashboard .cv-pager.is-foot {
+    display: flex;
+    justify-content: center;
+    margin-top: 14px;
+}
+#stake-pool-dashboard .cv-pager.is-foot[hidden] {
+    display: none;
+}
+#stake-pool-dashboard .cv-cat-tools {
+    display: inline-flex;
+    align-items: center;
+    gap: 12px;
+    flex: 0 0 auto;
+}
+#stake-pool-dashboard .cv-list-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: 34px;
+    margin: 0 0 12px;
+}
+#stake-pool-dashboard .cv-list-count {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--secondary-text-color);
+}
+/* ---------- small tiles ---------- */
+#stake-pool-dashboard .cv-deck + .cv-tiles-box {
+    margin-top: 14px;
+}
+#stake-pool-dashboard .cv-tiles-title {
+    margin: 0 2px 8px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-color);
+}
+#stake-pool-dashboard .cv-tiles-title span {
+    margin-left: 4px;
+    font-weight: 400;
+    color: var(--secondary-text-color);
+}
+#stake-pool-dashboard .cv-tiles {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(214px, 100%), 1fr));
+    gap: 10px;
+}
+#stake-pool-dashboard .cv-tile {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    padding: 8px 12px 8px 9px;
+    box-sizing: border-box;
+    border: 1px solid var(--border-color);
+    border-radius: 14px;
+    background: var(--card-bg);
+    color: var(--text-color);
+    text-decoration: none;
+    transition: border-color 0.15s, transform 0.15s;
+}
+#stake-pool-dashboard .cv-tile .cv-flow-logo {
+    flex: 0 0 38px;
+    width: 38px;
+    height: 38px;
+}
+#stake-pool-dashboard .cv-tile-text {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+#stake-pool-dashboard .cv-tile-text b {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    font-size: 13.5px;
+    font-weight: 600;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+}
+#stake-pool-dashboard .cv-tile-text small {
+    font-size: 12px;
+    line-height: 1.35;
+    color: var(--secondary-text-color);
+}
+#stake-pool-dashboard .cv-tile-text small i {
+    font-size: 10px;
+}
+#stake-pool-dashboard .cv-tile.is-empty {
+    border-style: dashed;
+    background: none;
+}
+#stake-pool-dashboard .cv-tile.is-empty .cv-flow-logo {
+    filter: grayscale(1);
+    opacity: 0.6;
+}
+#stake-pool-dashboard .cv-tile.is-empty b {
+    color: var(--secondary-text-color);
+}
+@media (hover: hover) {
+    #stake-pool-dashboard .cv-tile:hover {
+        border-color: var(--header-color);
+        transform: translateY(-1px);
+    }
+    #stake-pool-dashboard .cv-tile:hover b {
+        color: var(--header-color);
+    }
+}
+/* A line that opens more: the rest of the tiles, pools without stake. */
+#stake-pool-dashboard .cv-more-line {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    width: 100%;
+    margin: 10px 0 0;
+    padding: 9px 14px;
+    box-sizing: border-box;
+    border: 1px dashed var(--border-color);
+    border-radius: 12px;
+    background: none;
+    color: var(--secondary-text-color);
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+}
+#stake-pool-dashboard .cv-more-line i {
+    font-size: 10px;
+}
+#stake-pool-dashboard .cv-more-line:hover {
+    border-color: var(--header-color);
+    color: var(--header-color);
+}
+#stake-pool-dashboard .cv-empty-pools .cv-more-line {
+    margin-top: 0;
+}
+#stake-pool-dashboard .cv-empty-pools .cv-tiles {
+    margin-top: 10px;
+}
+/* ---------- the list as a table ---------- */
+#stake-pool-dashboard .cv-pools-table {
+    margin-top: 0;
+}
+#stake-pool-dashboard .cv-pools-table .cv-st {
+    --cv-st-cols: minmax(230px, 1.7fr) 112px minmax(130px, 1fr) 84px 96px 104px 84px 132px;
+    background: var(--card-bg);
+    box-shadow: var(--shadow);
+}
+#stake-pool-dashboard .cv-st-fold {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    padding: 9px 16px;
+    box-sizing: border-box;
+    border: 0;
+    border-bottom: 1px solid var(--border-color);
+    background: none;
+    color: var(--secondary-text-color);
+    font-family: inherit;
+    font-size: 13px;
+    cursor: pointer;
+}
+#stake-pool-dashboard .cv-st-fold:last-child {
+    border-bottom: 0;
+}
+#stake-pool-dashboard .cv-st-fold i {
+    font-size: 10px;
+}
+#stake-pool-dashboard .cv-st-fold:hover {
+    color: var(--header-color);
+}
+@media (max-width: 1023px) {
+    #stake-pool-dashboard .cv-pools-table > .cv-st {
+        /* pool | stake | share | validators | activating | deactivating | change | trend */
+        --cv-st-cols: minmax(150px, 1fr) 84px 50px 78px 80px 94px 66px 84px;
+        --cv-st-min: 754px;
+    }
+    #stake-pool-dashboard .cv-pools-table > .cv-scroll-prev {
+        left: 112px;
+    }
+    #stake-pool-dashboard .cv-st-fold {
+        position: sticky;
+        left: 0;
+        padding: 9px 12px;
+    }
+}
+@media (max-width: 768px) {
+    /* (this table is a block of its own: it keeps its frame, the first
+       columns that fit a phone are the stake, the share and the validators) */
+    #stake-pool-dashboard .cv-pools-table {
+        margin-left: 0;
+        margin-right: 0;
+    }
+    #stake-pool-dashboard .cv-pools-table > .cv-st,
+    #stake-pool-dashboard .cv-pools-table > .cv-st.no-counts {
+        --cv-st-cols: minmax(130px, 1fr) 62px 48px 42px 66px 66px 62px 96px;
+        --cv-st-min: 640px;
+        border-left: 1px solid var(--border-color);
+        border-right: 1px solid var(--border-color);
+        border-radius: 14px;
+    }
+    #stake-pool-dashboard .cv-pools-table .cv-st-source .cv-vd-src-cat {
+        display: block;
+    }
+}
+@media (max-width: 560px) {
+    #stake-pool-dashboard .cv-pools .category-header .title {
+        font-size: 18px;
+    }
+    #stake-pool-dashboard .cv-pager-pos {
+        min-width: 46px;
+    }
+    #stake-pool-dashboard .cv-list-tools {
+        flex-wrap: nowrap;
+        gap: 8px;
+        margin-bottom: 12px;
+    }
+    #stake-pool-dashboard .cv-find {
+        flex: 1 1 0;
+        position: static;
+    }
+    #stake-pool-dashboard .cv-list-tools {
+        position: relative;
+    }
+    /* (16 px: a phone does not zoom into the field) */
+    #stake-pool-dashboard .cv-find-input {
+        padding: 10px 38px 10px 38px;
+        font-size: 16px;
+    }
+    #stake-pool-dashboard .cv-find-ico {
+        left: 15px;
+        font-size: 14px;
+    }
+    #stake-pool-dashboard .cv-find-clear {
+        right: 96px;
+    }
+    #stake-pool-dashboard .cv-find-panel {
+        top: calc(100% + 6px);
+        max-height: min(480px, 60vh);
+        border-radius: 16px;
+    }
+    /* The switch of the views: its signs are enough here. */
+    #stake-pool-dashboard .cv-list-tools > .cv-vd-toggle button {
+        padding: 11px 13px;
+    }
+    #stake-pool-dashboard .cv-list-tools > .cv-vd-toggle button span {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+    }
+    /* A phone shows one card and the edge of the next one. */
+    #stake-pool-dashboard .cv-cats {
+        gap: 16px;
+    }
+    #stake-pool-dashboard .cv-deck-track {
+        --gap: 12px;
+        --side: 10px;
+    }
+    #stake-pool-dashboard .cv-list .cv-deck-track {
+        --side: 0px;
+    }
+    #stake-pool-dashboard .cv-deck-track > .sp-pool-card:not(:only-child) {
+        flex-basis: calc(100% - 26px);
+    }
+    #stake-pool-dashboard .has-pager .category-header .meta {
+        display: none;
+    }
+    #stake-pool-dashboard .cv-tiles {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+    }
+    #stake-pool-dashboard .cv-tile {
+        gap: 8px;
+        padding: 8px;
+        border-radius: 12px;
+    }
+    #stake-pool-dashboard .cv-tile .cv-flow-logo {
+        flex: 0 0 32px;
+        width: 32px;
+        height: 32px;
+    }
+    #stake-pool-dashboard .cv-tile-text b {
+        font-size: 13px;
+    }
+    #stake-pool-dashboard .cv-tile-n {
+        display: none;
+    }
+}
+@media (max-width: 359px) {
+    #stake-pool-dashboard .cv-tiles {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    #stake-pool-dashboard .cv-tile,
+    #stake-pool-dashboard .cv-pager-btn {
+        transition: none;
+    }
+}
+
+/* The heading of the main page: for search engines and screen readers. */
+#stake-pool-dashboard .cv-sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+/* ============================================================
+   THE TIMELINE OF A VALIDATOR (v3.4.0)
+   The stake in layers, one band per staker, and under it the
+   moves: who came, who left, who added, who took back.
+   ============================================================ */
+#stake-pool-dashboard .cv-ly-box {
+    display: none;
+    margin-top: 16px;
+}
+#stake-pool-dashboard .cv-ly-plot {
+    position: relative;
+    border-radius: 12px 12px 0 0;
+    background: var(--chart-bg-color);
+    cursor: pointer;
+    touch-action: pan-y;
+}
+#stake-pool-dashboard .cv-ly-plot svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+    border-radius: 12px 12px 0 0;
+}
+#stake-pool-dashboard .cv-ly {
+    fill-opacity: 0.88;
+    stroke: var(--card-bg);
+    stroke-width: 1;
+    vector-effect: non-scaling-stroke;
+    transition: fill-opacity 0.18s ease;
+}
+#stake-pool-dashboard .cv-ly-box.has-pick .cv-ly,
+#stake-pool-dashboard .cv-ly-box.has-hover .cv-ly {
+    fill-opacity: 0.32;
+}
+#stake-pool-dashboard .cv-ly-box.has-pick .cv-ly.is-on,
+#stake-pool-dashboard .cv-ly-box.has-hover .cv-ly.is-hover {
+    fill-opacity: 1;
+}
+#stake-pool-dashboard .cv-ly-box .chart-range-labels {
+    margin: 0;
+    padding: 8px 12px 10px;
+    border-radius: 0 0 12px 12px;
+    background: var(--chart-bg-color);
+}
+/* Who is who, above the layers: the ring of a logo has the colour of its
+   band. */
+#stake-pool-dashboard .cv-ly-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px 8px;
+    margin: 0 0 12px;
+}
+#stake-pool-dashboard .cv-ly-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    padding: 2px 11px 2px 4px;
+    box-sizing: border-box;
+    border: 1px solid var(--border-color);
+    border-radius: 999px;
+    background: var(--card-bg);
+    color: var(--text-color);
+    font-family: inherit;
+    font-size: 12.5px;
+    font-weight: 600;
+    line-height: 1.2;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: opacity 0.18s ease, border-color 0.18s ease, background 0.18s ease;
+    -webkit-tap-highlight-color: transparent;
+}
+#stake-pool-dashboard .cv-ly-chip .cv-flow-logo {
+    flex: 0 0 20px;
+    width: 20px;
+    height: 20px;
+    margin: 3px;
+    border: 0;
+    box-shadow: 0 0 0 1px var(--card-bg), 0 0 0 4px var(--c);
+}
+#stake-pool-dashboard .cv-ly-chip b {
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+    color: var(--secondary-text-color);
+}
+#stake-pool-dashboard .cv-ly-chip.is-few {
+    min-height: 32px;
+    padding-left: 11px;
+    cursor: default;
+}
+#stake-pool-dashboard .cv-ly-chip.is-few > i {
+    width: 10px;
+    height: 10px;
+    border-radius: 3px;
+    background: var(--c);
+}
+#stake-pool-dashboard .cv-ly-chip.is-gone {
+    opacity: 0.62;
+}
+#stake-pool-dashboard .cv-ly-legend.has-pick .cv-ly-chip:not(.is-on) {
+    opacity: 0.5;
+}
+#stake-pool-dashboard .cv-ly-chip.is-on,
+#stake-pool-dashboard .cv-ly-chip.is-lit,
+#stake-pool-dashboard button.cv-ly-chip:focus-visible {
+    opacity: 1;
+    border-color: var(--c);
+    background: color-mix(in srgb, var(--c) 16%, var(--card-bg));
+}
+#stake-pool-dashboard .cv-ly-chip > .fa-xmark {
+    font-size: 11px;
+    color: var(--secondary-text-color);
+}
+@media (hover: hover) {
+    #stake-pool-dashboard button.cv-ly-chip:hover {
+        opacity: 1 !important;
+        border-color: var(--c);
+        background: color-mix(in srgb, var(--c) 16%, var(--card-bg));
+    }
+}
+/* On a phone the names stand in one line that moves sideways. */
+@media (max-width: 700px) {
+    #stake-pool-dashboard .cv-ly-legend {
+        flex-wrap: nowrap;
+        margin: 0 -14px 10px;
+        padding: 2px 14px;
+        overflow-x: auto;
+        scrollbar-width: none;
+        overscroll-behavior-x: contain;
+    }
+    #stake-pool-dashboard .cv-ly-legend::-webkit-scrollbar {
+        display: none;
+    }
+    #stake-pool-dashboard .cv-ly-chip {
+        flex: 0 0 auto;
+    }
+}
+/* The address of a block: a button behind its heading. */
+#stake-pool-dashboard .cv-block-link {
+    width: 26px;
+    height: 26px;
+    margin-left: 6px;
+    border-radius: 8px;
+    vertical-align: middle;
+    font-size: 12px;
+    cursor: pointer;
+}
+#stake-pool-dashboard .cv-block-link .cv-link-icon {
+    margin: 0;
+    font-size: 12px;
+    opacity: 0.6;
+    color: var(--secondary-text-color);
+}
+#stake-pool-dashboard .cv-block-link .cv-copied-icon {
+    margin: 0;
+    font-size: 12px;
+}
+#stake-pool-dashboard .cv-block-link:hover .cv-link-icon,
+#stake-pool-dashboard .cv-block-link:focus-visible .cv-link-icon {
+    opacity: 1;
+    color: var(--header-color);
+}
+#stake-pool-dashboard .cv-block-link.is-copied .cv-link-icon {
+    display: none;
+}
+/* A name in its band: a small plate, the same in both themes. */
+#stake-pool-dashboard .cv-ly-tag {
+    position: absolute;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 2px 9px 2px 3px;
+    transform: translate(-50%, -50%);
+    border: 0;
+    border-radius: 999px;
+    background: var(--card-bg);
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.18);
+    color: var(--text-color);
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: box-shadow 0.18s ease;
+}
+#stake-pool-dashboard .cv-ly-tag.is-small {
+    padding: 1px;
+}
+#stake-pool-dashboard .cv-ly-tag.is-small .cv-flow-logo {
+    width: 17px;
+    height: 17px;
+}
+#stake-pool-dashboard .cv-ly-tag .cv-flow-logo {
+    width: 18px;
+    height: 18px;
+}
+#stake-pool-dashboard .cv-ly-tag:hover,
+#stake-pool-dashboard .cv-ly-tag:focus-visible,
+#stake-pool-dashboard .cv-ly-tag.is-on {
+    box-shadow: 0 0 0 2px var(--header-color), 0 2px 8px rgba(0, 0, 0, 0.22);
+}
+/* What stood there in the epoch under the pointer. */
+#stake-pool-dashboard .cv-ly-tip {
+    position: absolute;
+    top: 8px;
+    left: 0;
+    z-index: 6;
+    min-width: 210px;
+}
+#stake-pool-dashboard .cv-ly-tip .pool-tooltip-title {
+    display: flex;
+    align-items: baseline;
+}
+#stake-pool-dashboard .cv-ly-total {
+    margin-left: auto;
+    padding-left: 12px;
+}
+#stake-pool-dashboard .cv-ly-key {
+    flex: 0 0 9px;
+    height: 9px;
+    border-radius: 3px;
+}
+#stake-pool-dashboard .cv-ly-tip .cv-flow-row.is-on .cv-flow-name {
+    font-weight: 700;
+}
+/* The list: months, then one row per move on a thin rail. */
+#stake-pool-dashboard .cv-tl-list {
+    position: relative;
+    container-type: inline-size;
+    container-name: cvtl;
+    margin-top: 10px;
+}
+#stake-pool-dashboard .cv-tl-month {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 18px 0 6px;
+    font-size: 13px;
+    color: var(--secondary-text-color);
+}
+#stake-pool-dashboard .cv-tl-month b {
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--text-color);
+}
+#stake-pool-dashboard .cv-tl-row {
+    --tl: var(--secondary-text-color);
+    position: relative;
+    display: grid;
+    grid-template-columns: 30px 58px 36px minmax(0, 1fr) auto 128px 142px;
+    align-items: center;
+    column-gap: 12px;
+    min-height: 54px;
+    padding: 5px 8px 5px 0;
+    border-radius: 12px;
+    color: var(--text-color);
+    font-size: 14px;
+}
+#stake-pool-dashboard .cv-tl-row.is-in {
+    --tl: var(--cv-in);
+}
+#stake-pool-dashboard .cv-tl-row.is-out {
+    --tl: #dc3545;
+}
+#stake-pool-dashboard .cv-tl-row.is-same {
+    --tl: var(--header-color);
+}
+#stake-pool-dashboard .cv-tl-row::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 14px;
+    width: 2px;
+    background: var(--border-color);
+}
+#stake-pool-dashboard .cv-tl-month + .cv-tl-row::before {
+    top: 50%;
+}
+#stake-pool-dashboard .cv-tl-row:has(+ .cv-tl-month)::before,
+#stake-pool-dashboard .cv-tl-row:last-child::before {
+    bottom: 50%;
+}
+#stake-pool-dashboard .cv-tl-dot {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--tl) 14%, var(--card-bg));
+    color: var(--tl);
+    font-size: 12px;
+}
+#stake-pool-dashboard .cv-tl-date {
+    font-size: 13px;
+    color: var(--secondary-text-color);
+    white-space: nowrap;
+}
+#stake-pool-dashboard .cv-tl-logo .cv-flow-logo {
+    width: 34px;
+    height: 34px;
+}
+#stake-pool-dashboard .cv-tl-what {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: 8px;
+    min-width: 0;
+    line-height: 1.3;
+}
+#stake-pool-dashboard .cv-tl-what small {
+    flex: 0 0 100%;
+    font-size: 12px;
+    color: var(--secondary-text-color);
+}
+#stake-pool-dashboard .cv-tl-name {
+    color: inherit;
+    font-weight: 600;
+    text-decoration: none;
+}
+#stake-pool-dashboard .cv-tl-name:hover,
+#stake-pool-dashboard .cv-tl-name:focus-visible {
+    color: var(--header-color);
+}
+/* (two names in one row: the arrow stands between them, not after each) */
+#stake-pool-dashboard .cv-tl-name:has(+ .cv-vd-arrow) .cv-go {
+    display: none;
+}
+#stake-pool-dashboard .cv-tl-sum {
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--tl);
+    text-align: right;
+    white-space: nowrap;
+}
+#stake-pool-dashboard .cv-tl-sum small {
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--secondary-text-color);
+}
+#stake-pool-dashboard .cv-tl-sum .cv-num-short {
+    display: none;
+}
+#stake-pool-dashboard .cv-tl-then {
+    display: inline-flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 6px;
+    font-size: 13px;
+    color: var(--secondary-text-color);
+    white-space: nowrap;
+}
+#stake-pool-dashboard .cv-tl-then i {
+    font-size: 9px;
+}
+#stake-pool-dashboard .cv-tl-row .cv-vd-change-epoch {
+    justify-self: end;
+    white-space: nowrap;
+}
+#stake-pool-dashboard .cv-tl-row.is-setup {
+    grid-template-columns: 30px 58px minmax(0, 1fr) 142px;
+    min-height: 42px;
+}
+#stake-pool-dashboard .cv-tl-row.is-setup .cv-tl-what {
+    align-items: center;
+}
+#stake-pool-dashboard .cv-tl-row.is-setup .cv-tl-what b {
+    flex: 0 0 118px;
+    font-weight: 500;
+    color: var(--secondary-text-color);
+}
+@media (hover: hover) {
+    #stake-pool-dashboard .cv-tl-row:hover {
+        background: var(--chart-bg-color);
+    }
+}
+#stake-pool-dashboard .cv-tl-row.is-now .cv-tl-date {
+    font-weight: 700;
+    color: var(--tl);
+}
+@container cvtl (max-width: 760px) {
+    #stake-pool-dashboard .cv-tl-row {
+        grid-template-columns: 30px 36px minmax(0, 1fr) auto;
+        grid-template-areas: "dot logo what sum" "dot logo date then";
+        row-gap: 0;
+        column-gap: 10px;
+        padding: 9px 4px 9px 0;
+    }
+    #stake-pool-dashboard .cv-tl-dot { grid-area: dot; }
+    #stake-pool-dashboard .cv-tl-logo { grid-area: logo; }
+    #stake-pool-dashboard .cv-tl-what { grid-area: what; }
+    #stake-pool-dashboard .cv-tl-sum { grid-area: sum; align-self: start; }
+    #stake-pool-dashboard .cv-tl-then { grid-area: then; font-size: 12px; }
+    #stake-pool-dashboard .cv-tl-date { grid-area: date; font-size: 12px; }
+    #stake-pool-dashboard .cv-tl-row .cv-vd-change-epoch { display: none; }
+    #stake-pool-dashboard .cv-tl-row.is-setup {
+        grid-template-columns: 30px minmax(0, 1fr) auto;
+        grid-template-areas: "dot what date";
+    }
+    #stake-pool-dashboard .cv-tl-row.is-setup .cv-tl-what b { flex: 0 0 100%; font-size: 12px; }
+}
+@container cvtl (max-width: 420px) {
+    #stake-pool-dashboard .cv-tl-sum .cv-num-full { display: none; }
+    #stake-pool-dashboard .cv-tl-sum .cv-num-short { display: inline; }
+}
+/* The day stands beside the verb where the list has no column for it. */
+#stake-pool-dashboard .cv-tl-on { display: none; }
+@container cvtl (max-width: 760px) {
+    #stake-pool-dashboard .cv-tl-row:not(.is-setup) {
+        grid-template-areas: "dot logo what sum" "dot logo what then";
+    }
+    #stake-pool-dashboard .cv-tl-row:not(.is-setup) .cv-tl-date { display: none; }
+    #stake-pool-dashboard .cv-tl-on { display: inline; }
+    #stake-pool-dashboard .cv-tl-on::before { content: ", "; }
+    #stake-pool-dashboard .cv-tl-what { align-self: center; }
+    #stake-pool-dashboard .cv-tl-sum { align-self: end; }
+    #stake-pool-dashboard .cv-tl-then { align-self: start; }
+}
+@container cvtl (max-width: 325px) {
+    #stake-pool-dashboard .cv-tl-row:not(.is-setup) {
+        grid-template-columns: 22px 28px minmax(0, 1fr) auto;
+        column-gap: 8px;
+    }
+    #stake-pool-dashboard .cv-tl-row:not(.is-setup)::before { left: 10px; }
+    #stake-pool-dashboard .cv-tl-row:not(.is-setup) .cv-tl-dot { width: 22px; height: 22px; font-size: 10px; }
+    #stake-pool-dashboard .cv-tl-logo .cv-flow-logo { width: 28px; height: 28px; }
+    #stake-pool-dashboard .cv-tl-what { font-size: 13px; overflow-wrap: anywhere; }
+    #stake-pool-dashboard .cv-tl-sum { font-size: 14.5px; }
+    #stake-pool-dashboard .cv-tl-sum small { display: none; }
+}
+/* The last move in the head of the page. */
+#stake-pool-dashboard .cv-lastmove {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    margin-top: 14px;
+    padding: 9px 14px 9px 10px;
+    border: 1px solid var(--border-color);
+    border-radius: 12px;
+    background: var(--chart-bg-color);
+    color: var(--text-color);
+    font-family: inherit;
+    font-size: 14px;
+    line-height: 1.35;
+    text-align: left;
+    cursor: pointer;
+    transition: border-color 0.18s ease;
+}
+#stake-pool-dashboard .cv-lastmove:hover,
+#stake-pool-dashboard .cv-lastmove:focus-visible {
+    border-color: var(--header-color);
+}
+#stake-pool-dashboard .cv-lastmove .cv-flow-logo {
+    flex: 0 0 32px;
+    width: 32px;
+    height: 32px;
+}
+#stake-pool-dashboard .cv-lastmove-text {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 10px;
+    min-width: 0;
+}
+#stake-pool-dashboard .cv-lastmove-text b {
+    font-size: 15px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+#stake-pool-dashboard .cv-lastmove-text small {
+    font-size: 13px;
+    color: var(--secondary-text-color);
+}
+#stake-pool-dashboard .cv-lastmove-go {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-left: auto;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--header-color);
+    white-space: nowrap;
+}
+#stake-pool-dashboard .cv-lastmove-go i { font-size: 11px; }
+/* Four filters fit the narrowest phone. */
+@media (max-width: 480px) {
+    #stake-pool-dashboard #cv-tl-filter { display: flex; width: 100%; }
+    #stake-pool-dashboard #cv-tl-filter button { flex: 1 1 auto; justify-content: center; gap: 4px; padding: 7px 4px; font-size: 12.5px; }
+    #stake-pool-dashboard #cv-tl-filter .cv-vd-count { margin-left: 2px; padding: 0 5px; }
+    #stake-pool-dashboard .cv-lastmove { gap: 10px; padding: 9px 10px; }
+    #stake-pool-dashboard .cv-lastmove-go { font-size: 0; }
+    #stake-pool-dashboard .cv-lastmove-go i { font-size: 13px; }
+}
+@media (max-width: 350px) {
+    #stake-pool-dashboard #cv-tl-filter button { padding: 7px 2px; font-size: 11.5px; }
+    #stake-pool-dashboard #cv-tl-filter .cv-vd-count { padding: 0 4px; font-size: 10px; }
+}
+/* Numbers of an epoch are read over the coloured bands: a solid ground. */
+#stake-pool-dashboard .cv-ly-tip.pool-tooltip { background-color: color-mix(in srgb, var(--card-bg) 96%, transparent); }
+@media (prefers-reduced-motion: reduce) {
+    #stake-pool-dashboard .cv-ly,
+    #stake-pool-dashboard .cv-ly-tag,
+    #stake-pool-dashboard .cv-lastmove { transition: none; }
+}
+
+/* ============================================================
+   MOVES OF STAKE (v3.5.0)
+   The timeline of a pool and of the network: epochs, and under
+   each of them who came, who left, who added, who took back.
+   ============================================================ */
+#stake-pool-dashboard .sp-tab-link[hidden] {
+    display: none;
+}
+#stake-pool-dashboard .sp-tabs-nav.has-four {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+#stake-pool-dashboard .cv-net-timeline {
+    margin-top: 0;
+}
+#stake-pool-dashboard .cv-mv-epoch {
+    justify-content: flex-start;
+    align-items: baseline;
+    padding-top: 20px;
+}
+#stake-pool-dashboard .cv-mv-epoch small {
+    font-size: 12.5px;
+}
+#stake-pool-dashboard .cv-mv-epoch span {
+    margin-left: auto;
+    text-align: right;
+}
+#stake-pool-dashboard .cv-mv-epoch .cv-mv-net {
+    white-space: nowrap;
+}
+#stake-pool-dashboard .cv-mv-epoch .cv-mv-net.cv-vd-pos { color: var(--cv-in); }
+#stake-pool-dashboard .cv-mv-epoch .cv-mv-net.cv-vd-neg { color: #dc3545; }
+#stake-pool-dashboard .cv-tl-row.is-mv {
+    grid-template-columns: 30px 40px minmax(0, 1fr) auto 128px;
+}
+/* The rail ends with the last row of the epoch, whatever follows it. */
+#stake-pool-dashboard .cv-tl-row.is-mv:has(+ .cv-mv-rest)::before { bottom: 50%; }
+#stake-pool-dashboard .cv-tl-logo.is-pair {
+    position: relative;
+    width: 40px;
+}
+#stake-pool-dashboard .cv-mv-face {
+    display: inline-flex;
+}
+#stake-pool-dashboard .cv-tl-logo.is-pair .cv-mv-face {
+    position: absolute;
+    right: -1px;
+    bottom: -3px;
+}
+#stake-pool-dashboard .cv-tl-logo.is-pair .cv-mv-face .cv-flow-logo {
+    width: 19px;
+    height: 19px;
+    box-shadow: 0 0 0 2px var(--card-bg);
+}
+#stake-pool-dashboard .cv-mv-at {
+    color: var(--text-color);
+    font-weight: 500;
+    text-decoration: none;
+}
+#stake-pool-dashboard .cv-mv-at:hover,
+#stake-pool-dashboard .cv-mv-at:focus-visible {
+    color: var(--header-color);
+}
+#stake-pool-dashboard .cv-mv-rest {
+    display: block;
+    margin: 2px 0 0 82px;
+    padding: 4px 0;
+    border: 0;
+    background: none;
+    color: var(--header-color);
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+}
+#stake-pool-dashboard .cv-mv-rest:hover { text-decoration: underline; }
+/* (a long line on a phone takes its room from the words, not from the sign) */
+#stake-pool-dashboard .cv-lastmove .cv-lastmove-ico {
+    flex: none;
+}
+#stake-pool-dashboard .cv-lastmove .cv-lastmove-ico .cv-ico {
+    display: block;
+    width: 34px !important;
+    height: 34px !important;
+}
+#stake-pool-dashboard a.cv-vd-linkbtn { margin-right: 6px; }
+@container cvtl (max-width: 760px) {
+    #stake-pool-dashboard .cv-tl-row.is-mv {
+        grid-template-columns: 30px 40px minmax(0, 1fr) auto;
+    }
+    #stake-pool-dashboard .cv-mv-epoch { flex-wrap: wrap; row-gap: 2px; }
+    #stake-pool-dashboard .cv-mv-epoch .cv-mv-net { order: 1; margin-left: auto; }
+    #stake-pool-dashboard .cv-mv-epoch span { order: 2; flex: 0 0 100%; margin-left: 0; text-align: left; }
+}
+@media (max-width: 1080px) and (min-width: 769px) {
+    #stake-pool-dashboard .sp-tabs-nav.has-four .cv-nav-full { display: none; }
+    #stake-pool-dashboard .sp-tabs-nav.has-four .cv-nav-short { display: inline; }
+}
+@media (max-width: 768px) {
+    #stake-pool-dashboard .sp-tabs-nav.has-four { gap: 5px; }
+    #stake-pool-dashboard .sp-tabs-nav.has-four .sp-tab-link { padding: 8px 2px 9px; font-size: 12.5px; }
+}
+@media (max-width: 350px) {
+    #stake-pool-dashboard .sp-tabs-nav.has-four .sp-tab-link { font-size: 11px; }
+}
+@media (max-width: 480px) {
+    #stake-pool-dashboard #pool-tl-filter,
+    #stake-pool-dashboard #cv-net-filter { display: flex; width: 100%; }
+    #stake-pool-dashboard #pool-tl-filter button,
+    #stake-pool-dashboard #cv-net-filter button { flex: 1 1 auto; justify-content: center; padding: 7px 6px; }
+}
+@container cvtl (max-width: 325px) {
+    #stake-pool-dashboard .cv-tl-row.is-mv {
+        grid-template-columns: 22px 34px minmax(0, 1fr) auto;
+    }
+    #stake-pool-dashboard .cv-tl-row.is-mv .cv-tl-what { font-size: 12.5px; }
+    #stake-pool-dashboard .cv-tl-row.is-mv .cv-tl-then { font-size: 11px; gap: 4px; }
+    #stake-pool-dashboard .cv-tl-logo.is-pair { width: 34px; }
+    #stake-pool-dashboard .cv-mv-rest { margin-left: 72px; }
+}
+@media (max-width: 360px) {
+    #stake-pool-dashboard #pool-tl-filter button,
+    #stake-pool-dashboard #cv-net-filter button { padding: 7px 2px; gap: 3px; font-size: 12px; }
+    #stake-pool-dashboard #pool-tl-filter .cv-vd-count,
+    #stake-pool-dashboard #cv-net-filter .cv-vd-count { margin-left: 1px; padding: 0 4px; font-size: 10px; }
+}
+
+/* ==========================================================================
+   v3.6.0: the page keeps its place while it loads
+   The block of the network is as tall empty as it is filled (measured at every
+   width from 320 to 1920 px), so the tabs and the list do not jump.
+   ========================================================================== */
+#stake-pool-dashboard.is-loading #summary-container {
+    box-sizing: border-box;
+    min-height: 384px;
+}
+@media (max-width: 936px) {
+    #stake-pool-dashboard.is-loading #summary-container {
+        min-height: 481px;
+    }
+}
+@media (max-width: 900px) {
+    #stake-pool-dashboard.is-loading #summary-container {
+        min-height: 670px;
+    }
+}
+@media (max-width: 560px) {
+    #stake-pool-dashboard.is-loading #summary-container {
+        min-height: 497px;
+    }
+}
+#stake-pool-dashboard .cv-lastmove.is-waiting {
+    min-height: 52px;
+    box-sizing: border-box;
+    cursor: default;
+}
+@media (max-width: 560px) {
+    #stake-pool-dashboard .cv-lastmove.is-waiting {
+        min-height: 96px;
+    }
+}
+
+/* ==========================================================================
+   v3.7.0: programs - by which rules a validator gets its stake, what comes next
+   ========================================================================== */
+#stake-pool-dashboard #cv-vd-ahead {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 8px;
+}
+#stake-pool-dashboard .cv-ahead {
+    --pg: var(--cv-in);
+    display: inline-flex;
+    flex: 1 1 300px;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    padding: 8px 14px 8px 10px;
+    border: 1px solid var(--border-color);
+    border-radius: 12px;
+    background: var(--chart-bg-color);
+    color: var(--text-color);
+    font-family: inherit;
+    font-size: 14px;
+    line-height: 1.35;
+    text-align: left;
+    cursor: pointer;
+    transition: border-color 0.18s ease;
+}
+#stake-pool-dashboard .cv-ahead.is-no {
+    --pg: #dc3545;
+    border-color: color-mix(in srgb, #dc3545 45%, var(--border-color));
+}
+#stake-pool-dashboard .cv-ahead:hover,
+#stake-pool-dashboard .cv-ahead:focus-visible {
+    border-color: var(--header-color);
+}
+#stake-pool-dashboard .cv-ahead .cv-flow-logo {
+    flex: none;
+    width: 30px;
+    height: 30px;
+}
+#stake-pool-dashboard .cv-ahead > span:not(.cv-flow-logo):not(.cv-sr-only) {
+    flex: 1;
+    min-width: 0;
+}
+#stake-pool-dashboard .cv-ahead > .fas,
+#stake-pool-dashboard .cv-pg-rule > .fas {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--pg) 14%, var(--card-bg));
+    color: var(--pg);
+    font-size: 11px;
+}
+#stake-pool-dashboard .cv-pg-lead {
+    margin-left: 4px;
+    font-size: 13px;
+    font-weight: 400;
+    color: var(--secondary-text-color);
+}
+#stake-pool-dashboard .cv-pg-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 310px), 1fr));
+    gap: 14px;
+    margin-top: 14px;
+}
+#stake-pool-dashboard .cv-pg-card {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-width: 0;
+    padding: 16px;
+    border: 1px solid var(--border-color);
+    border-radius: 16px;
+    color: var(--text-color);
+    font-size: 14px;
+    line-height: 1.45;
+}
+#stake-pool-dashboard .cv-pg-card.is-lit {
+    border-color: var(--header-color);
+}
+#stake-pool-dashboard .cv-pg-card p {
+    margin: 0;
+}
+#stake-pool-dashboard .cv-pg-card small {
+    font-size: 12px;
+    color: var(--secondary-text-color);
+}
+#stake-pool-dashboard .cv-pg-card header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+#stake-pool-dashboard .cv-pg-card header .cv-flow-logo {
+    flex: none;
+    width: 36px;
+    height: 36px;
+}
+#stake-pool-dashboard .cv-pg-name {
+    flex: 1;
+    min-width: 0;
+    color: inherit;
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 1.25;
+    text-decoration: none;
+}
+#stake-pool-dashboard .cv-pg-name:hover,
+#stake-pool-dashboard .cv-pg-name:focus-visible {
+    color: var(--header-color);
+}
+#stake-pool-dashboard .cv-pg-pill {
+    --pg: var(--secondary-text-color);
+    flex: none;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--pg) 13%, var(--card-bg));
+    color: var(--pg);
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+#stake-pool-dashboard .cv-pg-pill.is-good {
+    --pg: var(--cv-in);
+}
+#stake-pool-dashboard .cv-pg-pill.is-bad {
+    --pg: #dc3545;
+}
+#stake-pool-dashboard .cv-pg-sum {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 12px;
+}
+#stake-pool-dashboard .cv-pg-sum b {
+    font-size: 22px;
+    font-weight: 700;
+    line-height: 1.2;
+    font-variant-numeric: tabular-nums;
+}
+#stake-pool-dashboard .cv-pg-sum span {
+    color: var(--secondary-text-color);
+}
+#stake-pool-dashboard .cv-pg-why {
+    color: #dc3545;
+}
+/* shares: full colour = on the chain, hatched = a plan */
+#stake-pool-dashboard .cv-pg-bar {
+    display: flex;
+    gap: 2px;
+    height: 9px;
+    border-radius: 999px;
+    overflow: hidden;
+}
+#stake-pool-dashboard .cv-pg-parts i {
+    --c: var(--header-color);
+    background-color: var(--c);
+}
+#stake-pool-dashboard .cv-pg-parts i.p1 { --c: #63c2b3; }
+#stake-pool-dashboard .cv-pg-parts i.p2 { --c: #e2a63b; }
+#stake-pool-dashboard .cv-pg-parts i.p3 { --c: #8a6fd1; }
+#stake-pool-dashboard .cv-pg-parts.is-plan i {
+    background-image: repeating-linear-gradient(-45deg, rgba(255, 255, 255, 0.42) 0 2.5px, transparent 2.5px 6px);
+}
+#stake-pool-dashboard .cv-pg-parts.is-plan i.is-real {
+    background-image: none;
+}
+#stake-pool-dashboard .cv-pg-bar i {
+    flex: 1 1 0;
+    min-width: 5px;
+}
+#stake-pool-dashboard .cv-pg-keys {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 14px;
+    margin-top: 7px;
+    font-size: 13px;
+}
+#stake-pool-dashboard .cv-pg-keys i {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    margin-right: 6px;
+    border-radius: 3px;
+}
+/* what is expected: less in red, more in green, with the reason under it */
+#stake-pool-dashboard .cv-pg-expect {
+    --pg: var(--cv-in);
+    display: flex;
+    gap: 11px;
+    padding: 11px 13px;
+    border: 1px solid color-mix(in srgb, var(--pg) 42%, var(--border-color));
+    border-radius: 12px;
+    background: color-mix(in srgb, var(--pg) 9%, var(--card-bg));
+}
+#stake-pool-dashboard .cv-pg-expect.is-down {
+    --pg: #dc3545;
+}
+#stake-pool-dashboard .cv-pg-expect.is-cond {
+    border-style: dashed;
+}
+#stake-pool-dashboard .cv-pg-expect > .fas {
+    flex: 0 0 auto;
+    margin-top: 3px;
+    font-size: 15px;
+    color: var(--pg);
+}
+#stake-pool-dashboard .cv-pg-expect b {
+    font-size: 16px;
+    color: var(--pg);
+    white-space: nowrap;
+}
+#stake-pool-dashboard .cv-pg-expect small {
+    display: block;
+    margin-top: 3px;
+    line-height: 1.45;
+}
+/* all programs together: now, and what their plans make of it */
+#stake-pool-dashboard .cv-pg-total {
+    --pg: var(--cv-in);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px 18px;
+    margin: 14px 0 16px;
+    padding: 12px 18px;
+    border-radius: 14px;
+    background: var(--chart-bg-color);
+}
+#stake-pool-dashboard .cv-pg-total.is-down {
+    --pg: #dc3545;
+}
+#stake-pool-dashboard .cv-pg-total .then {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+#stake-pool-dashboard .cv-pg-total .then small {
+    font-size: 12px;
+    color: var(--secondary-text-color);
+}
+#stake-pool-dashboard .cv-pg-total .then b {
+    font-size: 19px;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+#stake-pool-dashboard .cv-pg-total > .fas {
+    font-size: 13px;
+    color: var(--secondary-text-color);
+}
+#stake-pool-dashboard .cv-pg-total .diff {
+    padding: 4px 12px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--pg) 14%, var(--card-bg));
+    font-weight: 700;
+    white-space: nowrap;
+    color: var(--pg);
+}
+#stake-pool-dashboard .cv-pg-total .of {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 14px;
+    margin-left: auto;
+}
+#stake-pool-dashboard .cv-pg-total .of > span {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13.5px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+#stake-pool-dashboard .cv-pg-total .of .cv-flow-logo {
+    width: 22px;
+    height: 22px;
+}
+/* the place at every choice of a pool */
+#stake-pool-dashboard .cv-pg-places > div {
+    display: flex;
+    justify-content: space-between;
+    gap: 2px;
+    margin-top: 7px;
+}
+#stake-pool-dashboard .cv-pg-places span {
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    align-items: center;
+    min-width: 0;
+    padding: 5px 0 4px;
+    border-radius: 9px;
+}
+#stake-pool-dashboard .cv-pg-places span b {
+    font-size: 13.5px;
+    font-variant-numeric: tabular-nums;
+}
+#stake-pool-dashboard .cv-pg-places span small {
+    font-size: 10.5px;
+    font-variant-numeric: tabular-nums;
+}
+#stake-pool-dashboard .cv-pg-places .is-up b {
+    color: var(--cv-in);
+}
+#stake-pool-dashboard .cv-pg-places .is-down b {
+    color: #dc3545;
+}
+#stake-pool-dashboard .cv-pg-places .is-next {
+    background: var(--chart-bg-color);
+    box-shadow: inset 0 0 0 1px var(--border-color);
+}
+/* what comes next */
+#stake-pool-dashboard .cv-pg-next {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 12px;
+    border-radius: 12px;
+    background: var(--chart-bg-color);
+}
+#stake-pool-dashboard .cv-pg-rule {
+    --pg: var(--cv-in);
+    display: flex;
+    gap: 10px;
+}
+#stake-pool-dashboard .cv-pg-rule.is-no {
+    --pg: #dc3545;
+}
+/* the places of a pool: seats in full colour, the rest behind the line, a pin where the validator stands */
+#stake-pool-dashboard .cv-pg-ladder {
+    --pg: var(--cv-in);
+    padding-top: 12px;
+}
+#stake-pool-dashboard .cv-pg-ladder.is-no {
+    --pg: #dc3545;
+}
+#stake-pool-dashboard .cv-pg-rail {
+    position: relative;
+    height: 10px;
+    border-radius: 999px;
+    background: linear-gradient(90deg, var(--header-color) var(--seats), transparent var(--seats)),
+        repeating-linear-gradient(-45deg, color-mix(in srgb, #dc3545 34%, var(--card-bg)) 0 3px, color-mix(in srgb, #dc3545 14%, var(--card-bg)) 3px 7px);
+}
+#stake-pool-dashboard .cv-pg-rail::after {
+    content: "";
+    position: absolute;
+    top: -4px;
+    bottom: -4px;
+    left: var(--seats);
+    width: 2px;
+    margin-left: -1px;
+    background: var(--text-color);
+}
+#stake-pool-dashboard .cv-pg-rail i {
+    position: absolute;
+    z-index: 1;
+    top: 50%;
+    left: var(--at);
+    width: 20px;
+    height: 20px;
+    margin: -10px 0 0 -10px;
+    border: 3px solid var(--card-bg);
+    border-radius: 50%;
+    background: var(--pg);
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+    box-sizing: border-box;
+}
+#stake-pool-dashboard .cv-pg-rail-text {
+    position: relative;
+    display: flex;
+    justify-content: space-between;
+    margin-top: 8px;
+    font-size: 12px;
+    color: var(--secondary-text-color);
+    font-variant-numeric: tabular-nums;
+}
+#stake-pool-dashboard .cv-pg-rail-text .seats {
+    position: absolute;
+    left: var(--seats);
+    transform: translateX(-72%);
+    color: var(--text-color);
+    font-weight: 600;
+    white-space: nowrap;
+}
+/* the rules a program checks */
+#stake-pool-dashboard .cv-pg-checks summary {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    list-style: none;
+    cursor: pointer;
+}
+#stake-pool-dashboard .cv-pg-checks summary::-webkit-details-marker {
+    display: none;
+}
+#stake-pool-dashboard .cv-pg-checks summary > .fas {
+    margin-left: auto;
+    font-size: 11px;
+    color: var(--secondary-text-color);
+    transition: transform 0.18s ease;
+}
+#stake-pool-dashboard .cv-pg-checks[open] summary > .fas {
+    transform: rotate(180deg);
+}
+#stake-pool-dashboard .cv-pg-dots {
+    display: inline-flex;
+    gap: 4px;
+}
+#stake-pool-dashboard .cv-pg-dots i {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: var(--cv-in);
+}
+#stake-pool-dashboard .cv-pg-dots i.no {
+    background: #dc3545;
+}
+#stake-pool-dashboard .cv-pg-checks ul {
+    margin: 10px 0 0;
+    padding: 0;
+    list-style: none;
+}
+#stake-pool-dashboard .cv-pg-checks li {
+    display: grid;
+    grid-template-columns: 14px minmax(0, 1fr) auto 84px;
+    align-items: baseline;
+    gap: 8px;
+    padding: 6px 0;
+    border-top: 1px solid var(--border-color);
+    font-size: 13px;
+}
+#stake-pool-dashboard .cv-pg-checks li .fas {
+    font-size: 11px;
+    color: var(--cv-in);
+}
+#stake-pool-dashboard .cv-pg-checks li.no .fas,
+#stake-pool-dashboard .cv-pg-checks li.no b {
+    color: #dc3545;
+}
+#stake-pool-dashboard .cv-pg-checks li.near .fas {
+    color: #d08a00;
+}
+#stake-pool-dashboard .cv-pg-checks li em {
+    display: block;
+    font-size: 11.5px;
+    font-style: normal;
+    color: #b87400;
+}
+body.dark-theme-body #stake-pool-dashboard .cv-pg-checks li em {
+    color: #f0b34a;
+}
+#stake-pool-dashboard .cv-pg-checks li small {
+    text-align: right;
+}
+/* the verdicts, epoch by epoch */
+#stake-pool-dashboard .cv-pg-strip {
+    margin-top: auto;
+}
+#stake-pool-dashboard .cv-pg-strip svg {
+    display: block;
+    width: 100%;
+    height: 8px;
+    margin-bottom: 5px;
+    border-radius: 4px;
+    background: var(--chart-bg-color);
+}
+#stake-pool-dashboard .cv-pg-strip .good { fill: var(--header-color); }
+#stake-pool-dashboard .cv-pg-strip .soft { fill: #63c2b3; }
+#stake-pool-dashboard .cv-pg-strip .none { fill: color-mix(in srgb, #dc3545 55%, var(--card-bg)); }
+@media (max-width: 560px) {
+    #stake-pool-dashboard .cv-pg-lead {
+        display: none;
+    }
+    #stake-pool-dashboard .cv-pg-rail-text .seats {
+        transform: translateX(-100%);
+    }
+    #stake-pool-dashboard .cv-ahead {
+        flex-basis: 100%;
+    }
+    #stake-pool-dashboard .cv-pg-card {
+        padding: 14px;
+    }
+    #stake-pool-dashboard .cv-pg-checks li {
+        grid-template-columns: 14px minmax(0, 1fr) auto 72px;
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    #stake-pool-dashboard .cv-ahead,
+    #stake-pool-dashboard .cv-pg-checks summary > .fas {
+        transition: none;
+    }
+}
+/* ---------- the page of a program: what comes next for everybody in it ---------- */
+#stake-pool-dashboard #pool-ahead-line {
+    margin-top: 8px;
+}
+#stake-pool-dashboard #pool-ahead-line .cv-ahead {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 9px 14px 9px 10px;
+}
+#stake-pool-dashboard #pool-ahead-line .cv-lastmove-ico {
+    flex: none;
+}
+#stake-pool-dashboard #pool-ahead-line .cv-ahead > .cv-lastmove-go {
+    flex: none;
+}
+#stake-pool-dashboard .cv-pg-lead.is-kept {
+    display: inline;
+}
+#stake-pool-dashboard .cv-pa-top {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-top: 14px;
+    padding: 14px 16px;
+    border-radius: 14px;
+    background: var(--chart-bg-color);
+    font-size: 15px;
+    line-height: 1.5;
+}
+#stake-pool-dashboard .cv-pa-top p {
+    margin: 0;
+}
+#stake-pool-dashboard .cv-pa-top small {
+    font-size: 12.5px;
+    color: var(--secondary-text-color);
+}
+#stake-pool-dashboard .cv-pg-ladder.is-wide .cv-pg-rail {
+    height: 14px;
+}
+#stake-pool-dashboard .cv-pg-ladder.is-wide .cv-pg-rail-text {
+    font-size: 13px;
+}
+#stake-pool-dashboard .cv-pa-tools {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin: 14px 0 6px;
+}
+#stake-pool-dashboard .cv-pa-find {
+    display: flex;
+    flex: 1 1 220px;
+    align-items: center;
+    gap: 8px;
+    max-width: 360px;
+    padding: 0 12px;
+    border: 1px solid var(--border-color);
+    border-radius: 999px;
+    color: var(--secondary-text-color);
+    font-size: 14px;
+}
+#stake-pool-dashboard .cv-pa-find:focus-within {
+    border-color: var(--header-color);
+}
+#stake-pool-dashboard .cv-pa-find input {
+    flex: 1;
+    min-width: 0;
+    padding: 9px 0;
+    border: 0;
+    outline: 0;
+    background: none;
+    color: var(--text-color);
+    font: inherit;
+}
+#stake-pool-dashboard .cv-pa-list {
+    max-height: 560px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+#stake-pool-dashboard .cv-pa-row {
+    --pg: var(--cv-in);
+    display: grid;
+    grid-template-columns: 76px minmax(0, 1fr) 140px 110px 160px;
+    align-items: center;
+    gap: 10px;
+    padding: 7px 10px;
+    border-top: 1px solid var(--border-color);
+    color: var(--text-color);
+    font-size: 14px;
+    text-decoration: none;
+}
+#stake-pool-dashboard .cv-pa-row.is-no {
+    --pg: #dc3545;
+}
+#stake-pool-dashboard .cv-pa-list.is-plain .cv-pa-row {
+    grid-template-columns: 20px minmax(0, 1fr) 140px 110px 160px;
+}
+#stake-pool-dashboard a.cv-pa-row:hover,
+#stake-pool-dashboard a.cv-pa-row:focus-visible {
+    background: var(--chart-bg-color);
+}
+#stake-pool-dashboard .cv-pa-row.is-head {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    border-top: 0;
+    background: var(--card-bg);
+    color: var(--secondary-text-color);
+    font-size: 12.5px;
+    font-weight: 600;
+}
+#stake-pool-dashboard .cv-pa-row .no {
+    color: var(--pg);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+#stake-pool-dashboard .cv-pa-row.is-head .no {
+    color: inherit;
+}
+/* how many places up or down since the last choice */
+#stake-pool-dashboard .cv-pa-row .no small {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    margin-left: 6px;
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--secondary-text-color);
+}
+#stake-pool-dashboard .cv-pa-row .no small.up {
+    color: var(--cv-in);
+}
+#stake-pool-dashboard .cv-pa-row .no small.down {
+    color: #dc3545;
+}
+/* those that are left out: the reasons take the middle */
+#stake-pool-dashboard .cv-pa-list .cv-pa-row.is-why {
+    grid-template-columns: minmax(0, 260px) minmax(0, 1fr) 150px;
+}
+#stake-pool-dashboard .cv-pa-row .why {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px 6px;
+    min-width: 0;
+}
+#stake-pool-dashboard .cv-pa-row .why em {
+    padding: 2px 9px;
+    border-radius: 999px;
+    background: color-mix(in srgb, #dc3545 10%, var(--card-bg));
+    font-size: 12.5px;
+    font-style: normal;
+    line-height: 1.45;
+    color: var(--text-color);
+}
+#stake-pool-dashboard .cv-pa-row .why em.seat {
+    background: color-mix(in srgb, #dc3545 82%, var(--card-bg));
+    font-weight: 600;
+    color: #fff;
+}
+#stake-pool-dashboard .cv-pa-row.is-why.is-head .why {
+    display: block;
+}
+#stake-pool-dashboard .cv-pa-reasons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+    padding: 2px 10px 10px;
+}
+#stake-pool-dashboard .cv-pa-reasons button {
+    padding: 5px 11px;
+    border: 1px solid var(--border-color);
+    border-radius: 999px;
+    background: var(--card-bg);
+    color: var(--text-color);
+    font-family: inherit;
+    font-size: 12.5px;
+    line-height: 1.35;
+    text-align: left;
+    cursor: pointer;
+}
+#stake-pool-dashboard .cv-pa-reasons button b {
+    margin-left: 3px;
+    color: var(--secondary-text-color);
+}
+#stake-pool-dashboard .cv-pa-reasons button.active,
+#stake-pool-dashboard .cv-pa-reasons button:hover {
+    border-color: var(--header-color);
+    background: var(--chart-bg-color);
+}
+#stake-pool-dashboard .cv-pa-reasons button.active {
+    box-shadow: inset 0 0 0 1px var(--header-color);
+}
+#stake-pool-dashboard .cv-pa-row .who {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+}
+#stake-pool-dashboard .cv-pa-row .who .cv-flow-logo {
+    flex: none;
+    width: 28px;
+    height: 28px;
+}
+#stake-pool-dashboard .cv-pa-row .who b {
+    overflow: hidden;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+#stake-pool-dashboard .cv-pa-row .n {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+#stake-pool-dashboard .cv-pa-row.is-no .s {
+    color: var(--pg);
+}
+#stake-pool-dashboard .cv-pa-row.is-head .n {
+    white-space: normal;
+}
+#stake-pool-dashboard .cv-pa-cut {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 6px 10px;
+    color: var(--text-color);
+    font-size: 13px;
+    font-weight: 700;
+}
+#stake-pool-dashboard .cv-pa-cut::before,
+#stake-pool-dashboard .cv-pa-cut::after {
+    content: "";
+    flex: 1;
+    height: 2px;
+    background: var(--text-color);
+}
+#stake-pool-dashboard .cv-pa-none {
+    margin: 0;
+    padding: 18px 10px;
+    color: var(--secondary-text-color);
+    font-size: 14px;
+}
+@media (max-width: 640px) {
+    #stake-pool-dashboard .cv-pa-find {
+        max-width: none;
+        flex-basis: 100%;
+    }
+    #stake-pool-dashboard .cv-pa-tools .cv-vd-toggle {
+        flex-wrap: wrap;
+        width: 100%;
+    }
+    #stake-pool-dashboard .cv-pa-tools .cv-vd-toggle button {
+        flex: 1 1 40%;
+        justify-content: center;
+        text-align: center;
+        white-space: nowrap;
+    }
+    #stake-pool-dashboard .cv-pa-row {
+        grid-template-columns: 34px minmax(0, 1fr) 78px 44px;
+        gap: 8px;
+        padding: 8px 4px;
+        font-size: 13px;
+    }
+    #stake-pool-dashboard .cv-pa-row .no small {
+        display: flex;
+        margin: 1px 0 0;
+        font-size: 10.5px;
+    }
+    #stake-pool-dashboard .cv-pa-list .cv-pa-row.is-why {
+        grid-template-columns: minmax(0, 1fr) auto;
+    }
+    #stake-pool-dashboard .cv-pa-row.is-why .s {
+        grid-row: 1;
+        grid-column: 2;
+    }
+    #stake-pool-dashboard .cv-pa-row.is-why .why {
+        grid-column: 1 / -1;
+        padding-left: 36px;
+    }
+    #stake-pool-dashboard .cv-pa-row.is-why.is-head .why {
+        display: none;
+    }
+    #stake-pool-dashboard .cv-pa-row .why em {
+        font-size: 11.5px;
+    }
+    #stake-pool-dashboard .cv-pa-reasons {
+        gap: 6px;
+        padding: 2px 0 10px;
+    }
+    #stake-pool-dashboard .cv-pa-reasons button {
+        padding: 4px 9px;
+        font-size: 11.5px;
+    }
+    #stake-pool-dashboard .cv-pa-list.is-plain .cv-pa-row {
+        grid-template-columns: 16px minmax(0, 1fr) 54px 44px;
+    }
+    #stake-pool-dashboard .cv-pa-row .x {
+        display: none;
+    }
+    #stake-pool-dashboard .cv-pa-row.is-head .n {
+        max-width: 84px;
+    }
+}
+
+/* ============================================================
+   THE MAP (v3.8.0): a third view of the pools
+   Islands are categories, plots are pools. One picture per season,
+   the logos stand on it in percent of its size.
+   ============================================================ */
+#stake-pool-dashboard #sorting-bar.is-off {
+    display: none;
+}
+#stake-pool-dashboard .cv-map-box {
+    position: relative;
+}
+#stake-pool-dashboard .cv-map-scroll {
+    overflow-x: auto;
+    overflow-y: hidden;
+    border: 1px solid var(--border-color);
+    border-radius: 18px;
+    background: #0fc3dc;
+    scrollbar-width: none;
+    overscroll-behavior-x: contain;
+}
+#stake-pool-dashboard .cv-map-scroll::-webkit-scrollbar {
+    display: none;
+}
+#stake-pool-dashboard .cv-map {
+    container-type: inline-size;
+    position: relative;
+    width: 100%;
+    min-width: 880px;
+    height: auto;
+    aspect-ratio: 1536 / 1024;
+    overflow: hidden;
+    background: center / 100% 100% no-repeat;
+    transition: background-image 0.6s ease;
+}
+@media (prefers-reduced-motion: reduce) {
+    #stake-pool-dashboard .cv-map {
+        transition: none;
+    }
+}
+#stake-pool-dashboard .cv-map[data-season="winter"] { background-image: url("/brand/map/winter.webp"); }
+#stake-pool-dashboard .cv-map[data-season="spring"] { background-image: url("/brand/map/spring.webp"); }
+#stake-pool-dashboard .cv-map[data-season="summer"] { background-image: url("/brand/map/summer.webp"); }
+#stake-pool-dashboard .cv-map[data-season="autumn"] { background-image: url("/brand/map/autumn.webp"); }
+/* Night on the dark theme: the land goes dark, the logos stay lit. */
+body.dark-theme-body #stake-pool-dashboard .cv-map-scroll {
+    background: #06303f;
+}
+body.dark-theme-body #stake-pool-dashboard .cv-map::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(160deg, #1d3f6e, #14305a 45%, #10264a);
+    mix-blend-mode: multiply;
+}
+#stake-pool-dashboard .cv-map-scroll .cv-map > .cv-map-plot.cv-plot {
+    --plot-w: var(--w);
+    position: absolute;
+    display: block;
+    flex: none;
+    width: var(--w);
+    height: calc(var(--w) * 0.9);
+    background: none;
+    border: 0;
+    color: #12303a;
+    text-decoration: none;
+    transition: transform 0.18s ease;
+}
+/* (the tile is in the picture) */
+body.dark-theme-body #stake-pool-dashboard .cv-map-scroll .cv-map > .cv-map-plot.cv-plot {
+    background: none;
+}
+/* (small plots: the logo takes more of the tile, or nobody could tell it) */
+#stake-pool-dashboard .cv-map-scroll .cv-map > .cv-map-plot.is-small > img {
+    transform: scale(1.28);
+    transform-origin: 50% 62%;
+}
+#stake-pool-dashboard .cv-map-scroll .cv-map > .cv-map-plot > img:not([src^="/pool-logos/"]) {
+    position: absolute;
+    left: 27%;
+    top: 14%;
+    width: 46%;
+    height: auto;
+}
+#stake-pool-dashboard .cv-map-name {
+    position: absolute;
+    top: 88%;
+    left: 50%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    transform: translateX(-50%);
+    font-size: clamp(11px, 1.06cqw, 15.5px);
+    line-height: 1.15;
+    text-align: center;
+    white-space: nowrap;
+    pointer-events: none;
+    text-shadow: 0 0 3px #fff, 0 0 3px #fff, 0 0 3px #fff, 0 0 5px #fff, 0 1px 2px #fff;
+}
+#stake-pool-dashboard .cv-map-name b {
+    font-weight: 700;
+}
+#stake-pool-dashboard .cv-map-name small {
+    font-size: 0.94em;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+#stake-pool-dashboard .cv-map-name.is-short small {
+    display: none;
+}
+#stake-pool-dashboard .cv-map-name.is-away {
+    visibility: hidden;
+}
+body.dark-theme-body #stake-pool-dashboard .cv-map-name {
+    color: #f3fbff;
+    text-shadow: 0 0 3px #06202c, 0 0 3px #06202c, 0 0 3px #06202c, 0 0 5px #06202c, 0 1px 2px #06202c;
+}
+#stake-pool-dashboard .cv-map-sign {
+    position: absolute;
+    z-index: 2;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5em;
+    padding: 0.38em 0.8em;
+    transform: translate(-50%, -100%);
+    border: 0;
+    border-radius: 0.6em;
+    background: #0d5c5c;
+    box-shadow: 0 2px 0 rgba(6, 45, 52, 0.55), 0 6px 14px rgba(6, 45, 52, 0.22);
+    color: #fff;
+    font-family: inherit;
+    font-size: clamp(11px, 1.12cqw, 16px);
+    font-weight: 600;
+    line-height: 1.2;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background 0.15s ease;
+}
+#stake-pool-dashboard .cv-map-sign b {
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+    color: #bfeee4;
+}
+#stake-pool-dashboard .cv-map-sign em {
+    padding: 0.05em 0.5em;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.18);
+    font-size: 0.88em;
+    font-style: normal;
+}
+@media (hover: hover) {
+    #stake-pool-dashboard .cv-map-sign:hover {
+        background: #0a4a4b;
+    }
+    #stake-pool-dashboard .cv-map-scroll .cv-map > .cv-map-plot:hover {
+        z-index: 3;
+        transform: translateY(-4%);
+    }
+}
+#stake-pool-dashboard .cv-map-scroll .cv-map > .cv-map-plot:focus-visible,
+#stake-pool-dashboard .cv-map-sign:focus-visible {
+    outline: 3px solid #ffd166;
+    outline-offset: 2px;
+    border-radius: 10px;
+}
+#stake-pool-dashboard .cv-map-seasons {
+    position: absolute;
+    z-index: 3;
+    bottom: 12px;
+    left: 12px;
+    display: flex;
+    gap: 2px;
+    padding: 3px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--card-bg) 88%, transparent);
+    box-shadow: 0 2px 10px rgba(6, 45, 52, 0.25);
+}
+#stake-pool-dashboard .cv-map-seasons button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: none;
+    color: var(--secondary-text-color);
+    font-size: 14px;
+    cursor: pointer;
+}
+#stake-pool-dashboard .cv-map-seasons button.active {
+    background: var(--header-color);
+    color: #fff;
+}
+body.dark-theme-body #stake-pool-dashboard .cv-map-seasons button.active {
+    color: #0c2b28;
+}
+#stake-pool-dashboard .cv-map-note {
+    margin: 12px 4px 16px;
+    font-size: 13px;
+    line-height: 1.5;
+    color: var(--secondary-text-color);
+}
+
+/* ============================================================
+   PROGRAMS WITHOUT STAKE (v3.9.0): one line each, what is missing
+   ============================================================ */
+#stake-pool-dashboard .cv-pg-outs {
+    margin-top: 18px;
+}
+#stake-pool-dashboard .cv-pg-outs h4 {
+    margin: 0 0 8px;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--secondary-text-color);
+}
+#stake-pool-dashboard .cv-pg-out {
+    border-top: 1px solid var(--border-color);
+}
+#stake-pool-dashboard .cv-pg-out:last-child {
+    border-bottom: 1px solid var(--border-color);
+}
+#stake-pool-dashboard .cv-pg-out > summary {
+    display: grid;
+    grid-template-columns: 30px minmax(120px, 190px) minmax(0, 1fr) auto 14px;
+    align-items: center;
+    gap: 4px 12px;
+    min-height: 48px;
+    padding: 8px 4px;
+    font-size: 14px;
+    line-height: 1.4;
+    list-style: none;
+    cursor: pointer;
+}
+#stake-pool-dashboard .cv-pg-out > summary::-webkit-details-marker {
+    display: none;
+}
+#stake-pool-dashboard .cv-pg-out > summary > b {
+    font-weight: 600;
+}
+#stake-pool-dashboard .cv-pg-out > summary > span:not(.cv-flow-logo) {
+    color: var(--secondary-text-color);
+}
+#stake-pool-dashboard .cv-pg-out > summary > em {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    font-size: 13px;
+    font-style: normal;
+    white-space: nowrap;
+}
+#stake-pool-dashboard .cv-pg-out > summary > .fas {
+    font-size: 11px;
+    color: var(--secondary-text-color);
+    transition: transform 0.18s ease;
+}
+#stake-pool-dashboard .cv-pg-out[open] > summary > .fas {
+    transform: rotate(180deg);
+}
+#stake-pool-dashboard .cv-pg-out-body {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+    align-items: start;
+    gap: 14px 22px;
+    padding: 4px 4px 18px;
+}
+#stake-pool-dashboard .cv-pg-out-body .cv-pg-checks ul {
+    margin: 0;
+}
+#stake-pool-dashboard .cv-pg-out-body .cv-pg-checks li:first-child {
+    border-top: 0;
+}
+#stake-pool-dashboard .cv-pg-out-body .cv-pg-strip {
+    margin: 0;
+}
+#stake-pool-dashboard .cv-pg-out-body {
+    font-size: 14px;
+    line-height: 1.45;
+}
+#stake-pool-dashboard .cv-pg-out-body p {
+    margin: 0;
+}
+#stake-pool-dashboard .cv-pg-out-body small {
+    font-size: 12px;
+    color: var(--secondary-text-color);
+}
+#stake-pool-dashboard .cv-pg-to {
+    align-self: end;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--header-color);
+    text-decoration: none;
+}
+#stake-pool-dashboard .cv-pg-to:hover {
+    text-decoration: underline;
+}
+/* (a line of points: the last seat stands near the left end) */
+#stake-pool-dashboard .cv-pg-ladder.is-points .cv-pg-rail-text .seats {
+    transform: translateX(-5px);
+}
+@media (max-width: 720px) {
+    #stake-pool-dashboard .cv-pg-out > summary {
+        grid-template-columns: 30px minmax(0, 1fr) auto 14px;
+        padding: 10px 2px;
+    }
+    #stake-pool-dashboard .cv-pg-out > summary > span:not(.cv-flow-logo) {
+        grid-row: 2;
+        grid-column: 2 / -1;
+    }
+    #stake-pool-dashboard .cv-pg-out > summary > em span span {
+        display: none;
+    }
+}
+
+/* ============================================================
+   THE TILES OF THE LARGE POOLS (v3.10.0)
+   A tile of its own under the logo, in four seasons. It has the shape
+   of the plain tile and some room above it for trees and towers.
+   ============================================================ */
+#stake-pool-dashboard .cv-plot > img.cv-plot-tile {
+    position: absolute !important;
+    left: 0 !important;
+    top: auto !important;
+    bottom: 0 !important;
+    width: 100% !important;
+    height: auto !important;
+    max-width: none !important;
+    max-height: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: none !important;
+    object-fit: contain;
+    pointer-events: none;
+}
+#stake-pool-dashboard .cv-plot.has-tile.has-tile:has(> img[data-logo-iso][src^="/pool-logos/"]) {
+    background-image: none;
+}
+/* (night over the islands: the tiles go dark with the land) */
+body.dark-theme-body #stake-pool-dashboard .cv-map .cv-plot-tile {
+    filter: brightness(0.55) saturate(0.9);
+}
+/* (a plot without any logo needs no landscape) */
+#stake-pool-dashboard .cv-plot:not(:has(> img[data-logo-iso])) > .cv-plot-tile {
+    display: none;
+}
+
+/* ============================================================
+   HOW TO GET IT (v3.11.0): every kind of stake of a program, what it
+   is for and what a validator does for it
+   ============================================================ */
+#stake-pool-dashboard .cv-pg-how > summary {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    list-style: none;
+    font-size: 14px;
+    cursor: pointer;
+}
+#stake-pool-dashboard .cv-pg-how > summary::-webkit-details-marker {
+    display: none;
+}
+#stake-pool-dashboard .cv-pg-how > summary > .fas:first-child {
+    font-size: 13px;
+    color: var(--header-color);
+}
+#stake-pool-dashboard .cv-pg-how > summary > .fas:last-child {
+    margin-left: auto;
+    font-size: 11px;
+    color: var(--secondary-text-color);
+    transition: transform 0.18s ease;
+}
+#stake-pool-dashboard .cv-pg-how[open] > summary > .fas:last-child {
+    transform: rotate(180deg);
+}
+#stake-pool-dashboard .cv-pg-how {
+    font-size: 13px;
+    line-height: 1.5;
+}
+#stake-pool-dashboard .cv-pg-how p {
+    margin: 8px 0 0;
+    font-size: 13px;
+    line-height: 1.5;
+}
+#stake-pool-dashboard .cv-pg-how h5 {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 600;
+}
+#stake-pool-dashboard .cv-pg-how ul {
+    margin: 10px 0 0;
+    padding: 0;
+    list-style: none;
+}
+#stake-pool-dashboard .cv-pg-how li {
+    padding: 10px 0;
+    border-top: 1px solid var(--border-color);
+}
+#stake-pool-dashboard .cv-pg-how li > div {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+}
+#stake-pool-dashboard .cv-pg-how li > div > span {
+    font-weight: 600;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+#stake-pool-dashboard .cv-pg-how li > div > span.is-none {
+    font-weight: 400;
+    color: var(--secondary-text-color);
+}
+#stake-pool-dashboard .cv-pg-how li > p {
+    margin-top: 3px;
+}
+#stake-pool-dashboard .cv-pg-how .is-note {
+    margin-top: 7px;
+    padding: 7px 10px;
+    border-radius: 8px;
+    background: var(--chart-bg-color);
+}
+#stake-pool-dashboard .cv-pg-how .is-note.is-no {
+    background: color-mix(in srgb, #dc3545 9%, var(--card-bg));
+}
+#stake-pool-dashboard .cv-pg-how .is-now {
+    color: var(--secondary-text-color);
+}
+#stake-pool-dashboard .cv-pg-how .is-now:empty {
+    display: none;
+}
+#stake-pool-dashboard .cv-pg-how a {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 5px;
+    color: var(--header-color);
+    font-weight: 500;
+    text-decoration: none;
+}
+#stake-pool-dashboard .cv-pg-how a:hover {
+    text-decoration: underline;
+}
+#stake-pool-dashboard .cv-pg-how a .fas {
+    font-size: 10px;
+}
+#stake-pool-dashboard .cv-pg-how-foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 4px 12px;
+    padding-top: 8px;
+    border-top: 1px solid var(--border-color);
+}
+#stake-pool-dashboard .cv-pg-how-foot small {
+    font-size: 12px;
+    color: var(--secondary-text-color);
+}
+
+/* ============================================================
+   WHAT THE STAKE IS FOR (v3.12.0): the shares of a pool by reason
+   Hatched = by the count of the pool, full colour = on the chain.
+   One share can be looked at alone.
+   ============================================================ */
+#stake-pool-dashboard .cv-pw .p0 { --c: var(--header-color); }
+#stake-pool-dashboard .cv-pw .p1 { --c: #63c2b3; }
+#stake-pool-dashboard .cv-pw .p2 { --c: #e2a63b; }
+#stake-pool-dashboard .cv-pw .p3 { --c: #8a6fd1; }
+#stake-pool-dashboard .cv-pw-bar button,
+#stake-pool-dashboard .cv-pw i[class^="p"] {
+    background-color: var(--c);
+    background-image: repeating-linear-gradient(-45deg, rgba(255, 255, 255, 0.4) 0 2.5px, transparent 2.5px 6.5px);
+}
+#stake-pool-dashboard .cv-pw .is-real {
+    background-image: none !important;
+}
+#stake-pool-dashboard .cv-pw-bar {
+    display: flex;
+    gap: 3px;
+    height: 26px;
+    margin-top: 14px;
+}
+#stake-pool-dashboard .cv-pw-bar button {
+    flex: 1 1 0;
+    min-width: 12px;
+    padding: 0;
+    border: 0;
+    border-radius: 4px;
+    cursor: pointer;
+    transition: opacity 0.16s ease;
+}
+#stake-pool-dashboard .cv-pw-bar button:first-child {
+    border-radius: 13px 4px 4px 13px;
+}
+#stake-pool-dashboard .cv-pw-bar button:last-child {
+    border-radius: 4px 13px 13px 4px;
+}
+#stake-pool-dashboard .cv-pw .is-off {
+    opacity: 0.28;
+}
+#stake-pool-dashboard .cv-pw-keys {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr));
+    gap: 10px;
+    margin-top: 14px;
+}
+#stake-pool-dashboard .cv-pw-key {
+    display: grid;
+    grid-template-columns: 14px minmax(0, 1fr) auto;
+    align-items: start;
+    gap: 10px;
+    min-height: 58px;
+    padding: 10px 12px;
+    border: 1px solid var(--border-color);
+    border-radius: 12px;
+    background: var(--card-bg);
+    color: var(--text-color);
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 1.35;
+    text-align: left;
+    cursor: pointer;
+    transition: opacity 0.16s ease, border-color 0.16s ease;
+}
+#stake-pool-dashboard .cv-pw-key[aria-pressed="true"] {
+    border-color: var(--header-color);
+    box-shadow: inset 0 0 0 1px var(--header-color);
+}
+#stake-pool-dashboard .cv-pw-key.is-off {
+    opacity: 0.55;
+}
+#stake-pool-dashboard .cv-pw-key i,
+#stake-pool-dashboard .cv-pw-head i {
+    width: 14px;
+    height: 14px;
+    margin-top: 2px;
+    border-radius: 4px;
+}
+#stake-pool-dashboard .cv-pw-key b {
+    font-weight: 600;
+    text-align: right;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+#stake-pool-dashboard .cv-pw-key small {
+    display: block;
+    font-size: 12px;
+    font-weight: 400;
+    color: var(--secondary-text-color);
+}
+@media (hover: hover) {
+    #stake-pool-dashboard .cv-pw-key:hover {
+        border-color: var(--header-color);
+    }
+}
+#stake-pool-dashboard .cv-pw-bar button:focus-visible,
+#stake-pool-dashboard .cv-pw-key:focus-visible {
+    outline: 2px solid var(--header-color);
+    outline-offset: 2px;
+}
+#stake-pool-dashboard .cv-pw-hint {
+    margin: 14px 0 0;
+    font-size: 14px;
+    color: var(--secondary-text-color);
+}
+#stake-pool-dashboard .cv-pw-note {
+    display: block;
+    margin-top: 14px;
+    font-size: 12.5px;
+    line-height: 1.5;
+    color: var(--secondary-text-color);
+}
+#stake-pool-dashboard .cv-pw-one {
+    margin-top: 16px;
+    padding: 14px 16px;
+    border-radius: 12px;
+    background: var(--chart-bg-color);
+}
+#stake-pool-dashboard .cv-pw-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 10px;
+    font-size: 15px;
+}
+#stake-pool-dashboard .cv-pw-head i {
+    margin: 0;
+}
+#stake-pool-dashboard .cv-pw-head span {
+    color: var(--secondary-text-color);
+    font-size: 14px;
+}
+#stake-pool-dashboard .cv-pw-head button,
+#stake-pool-dashboard .cv-pw-more {
+    min-height: 34px;
+    margin-left: auto;
+    padding: 4px 12px;
+    border: 1px solid var(--border-color);
+    border-radius: 999px;
+    background: var(--card-bg);
+    color: var(--text-color);
+    font-family: inherit;
+    font-size: 13px;
+    cursor: pointer;
+}
+#stake-pool-dashboard .cv-pw-one > p {
+    max-width: 78ch;
+    margin: 8px 0 0;
+    font-size: 14px;
+    line-height: 1.5;
+}
+#stake-pool-dashboard .cv-pw-one > p a {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--header-color);
+    font-weight: 500;
+    text-decoration: none;
+}
+#stake-pool-dashboard .cv-pw-one > p a .fas {
+    font-size: 10px;
+}
+#stake-pool-dashboard .cv-pw-list {
+    margin-top: 10px;
+}
+#stake-pool-dashboard a.cv-pw-row {
+    display: grid;
+    grid-template-columns: minmax(150px, 1.1fr) minmax(60px, 1.6fr) 96px 92px;
+    align-items: center;
+    gap: 6px 14px;
+    min-height: 42px;
+    padding: 5px 0;
+    border-top: 1px solid var(--border-color);
+    color: var(--text-color);
+    font-size: 14px;
+    text-decoration: none;
+}
+#stake-pool-dashboard a.cv-pw-row:hover .who b {
+    color: var(--header-color);
+}
+#stake-pool-dashboard .cv-pw-row .who {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+}
+#stake-pool-dashboard .cv-pw-row .who .cv-flow-logo {
+    flex: 0 0 26px;
+    width: 26px;
+    height: 26px;
+}
+#stake-pool-dashboard .cv-pw-row .who b {
+    overflow: hidden;
+    font-weight: 500;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+#stake-pool-dashboard .cv-pw-row .bar i {
+    display: block;
+    height: 9px;
+    min-width: 4px;
+    border-radius: 999px;
+}
+#stake-pool-dashboard .cv-pw-row .n {
+    font-weight: 600;
+    text-align: right;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+#stake-pool-dashboard .cv-pw-row .of {
+    font-size: 12.5px;
+    text-align: right;
+    white-space: nowrap;
+    color: var(--secondary-text-color);
+    font-variant-numeric: tabular-nums;
+}
+#stake-pool-dashboard .cv-pw-more {
+    display: block;
+    margin: 12px auto 0;
+}
+@media (max-width: 620px) {
+    #stake-pool-dashboard a.cv-pw-row {
+        grid-template-columns: minmax(0, 1fr) auto;
+    }
+    #stake-pool-dashboard .cv-pw-row .bar {
+        grid-row: 2;
+        grid-column: 1;
+    }
+    #stake-pool-dashboard .cv-pw-row .of {
+        grid-row: 2;
+        grid-column: 2;
+    }
+}
+
+/* ============================================================
+   TILES IN SEASON (v3.12.1)
+   The plain tile follows the season of the epoch like the tiles of the
+   large pools do. On the page of its pool a tile of its own stands
+   large, a click opens it in full size.
+   ============================================================ */
+#stake-pool-dashboard .cv-plot[data-season="winter"]:not(.has-tile):has(> img[data-logo-iso][src^="/pool-logos/"]) { background-image: url("/brand/tiles/plain/winter-light.webp"); }
+body.dark-theme-body #stake-pool-dashboard .cv-plot[data-season="winter"]:not(.has-tile):has(> img[data-logo-iso][src^="/pool-logos/"]) { background-image: url("/brand/tiles/plain/winter-dark.webp"); }
+#stake-pool-dashboard .cv-plot[data-season="spring"]:not(.has-tile):has(> img[data-logo-iso][src^="/pool-logos/"]) { background-image: url("/brand/tiles/plain/spring-light.webp"); }
+body.dark-theme-body #stake-pool-dashboard .cv-plot[data-season="spring"]:not(.has-tile):has(> img[data-logo-iso][src^="/pool-logos/"]) { background-image: url("/brand/tiles/plain/spring-dark.webp"); }
+#stake-pool-dashboard .cv-plot[data-season="summer"]:not(.has-tile):has(> img[data-logo-iso][src^="/pool-logos/"]) { background-image: url("/brand/tiles/plain/summer-light.webp"); }
+body.dark-theme-body #stake-pool-dashboard .cv-plot[data-season="summer"]:not(.has-tile):has(> img[data-logo-iso][src^="/pool-logos/"]) { background-image: url("/brand/tiles/plain/summer-dark.webp"); }
+#stake-pool-dashboard .cv-plot[data-season="autumn"]:not(.has-tile):has(> img[data-logo-iso][src^="/pool-logos/"]) { background-image: url("/brand/tiles/plain/autumn-light.webp"); }
+body.dark-theme-body #stake-pool-dashboard .cv-plot[data-season="autumn"]:not(.has-tile):has(> img[data-logo-iso][src^="/pool-logos/"]) { background-image: url("/brand/tiles/plain/autumn-dark.webp"); }
+/* A pool without a sign of its own in 3D: its flat logo stands on the tile
+   as a coin, so no pool is ever without land. */
+#stake-pool-dashboard .cv-plot[data-season]:has(> img[data-logo-iso]:not([src^="/pool-logos/"])) {
+    position: relative;
+    display: block;
+    flex: 0 0 var(--plot-w);
+    width: var(--plot-w);
+    height: calc(var(--plot-w) * 0.9);
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: center bottom / 100% auto no-repeat;
+    overflow: visible;
+}
+#stake-pool-dashboard .cv-plot[data-season]:has(> img[data-logo-iso]:not([src^="/pool-logos/"])) > img[data-logo-iso] {
+    --coin: calc(var(--plot-w) * 0.0075);
+    position: absolute !important;
+    top: 15% !important;
+    left: 26% !important;
+    box-sizing: border-box;
+    width: 46% !important;
+    height: auto !important;
+    aspect-ratio: 1;
+    max-width: none !important;
+    max-height: none !important;
+    margin: 0 !important;
+    padding: 5% !important;
+    border: 1px solid #1d2b33 !important;
+    border-radius: 50% !important;
+    background: #fff !important;
+    object-fit: contain;
+    box-shadow: var(--coin) calc(var(--coin) * -.6) 0 #b9c4c9, calc(var(--coin) * 2) calc(var(--coin) * -1.2) 0 #b2bec4, calc(var(--coin) * 3) calc(var(--coin) * -1.8) 0 #abb8be,
+        calc(var(--coin) * 4) calc(var(--coin) * -2.4) 0 #a5b2b8, calc(var(--coin) * 5) calc(var(--coin) * -3) 0 #9eacb3, calc(var(--coin) * 6) calc(var(--coin) * -3.6) 0 #98a6ad, calc(var(--coin) * 7) calc(var(--coin) * -4.2) 0 #1d2b33 !important;
+}
+/* (the flat logos of the dark theme are made for a dark ground) */
+body.dark-theme-body #stake-pool-dashboard .cv-plot[data-season]:has(> img[data-logo-iso]:not([src^="/pool-logos/"])) > img[data-logo-iso] {
+    border-color: #0c151a !important;
+    background: #22323b !important;
+    box-shadow: var(--coin) calc(var(--coin) * -.6) 0 #5a6d78, calc(var(--coin) * 2) calc(var(--coin) * -1.2) 0 #556873, calc(var(--coin) * 3) calc(var(--coin) * -1.8) 0 #50626d,
+        calc(var(--coin) * 4) calc(var(--coin) * -2.4) 0 #4b5d67, calc(var(--coin) * 5) calc(var(--coin) * -3) 0 #465761, calc(var(--coin) * 6) calc(var(--coin) * -3.6) 0 #41525b, calc(var(--coin) * 7) calc(var(--coin) * -4.2) 0 #0c151a !important;
+}
+#stake-pool-dashboard .cv-plot[data-season="winter"]:not(.has-tile):has(> img[data-logo-iso]:not([src^="/pool-logos/"])) { background-image: url("/brand/tiles/plain/winter-light.webp"); }
+body.dark-theme-body #stake-pool-dashboard .cv-plot[data-season="winter"]:not(.has-tile):has(> img[data-logo-iso]:not([src^="/pool-logos/"])) { background-image: url("/brand/tiles/plain/winter-dark.webp"); }
+#stake-pool-dashboard .cv-plot[data-season="spring"]:not(.has-tile):has(> img[data-logo-iso]:not([src^="/pool-logos/"])) { background-image: url("/brand/tiles/plain/spring-light.webp"); }
+body.dark-theme-body #stake-pool-dashboard .cv-plot[data-season="spring"]:not(.has-tile):has(> img[data-logo-iso]:not([src^="/pool-logos/"])) { background-image: url("/brand/tiles/plain/spring-dark.webp"); }
+#stake-pool-dashboard .cv-plot[data-season="summer"]:not(.has-tile):has(> img[data-logo-iso]:not([src^="/pool-logos/"])) { background-image: url("/brand/tiles/plain/summer-light.webp"); }
+body.dark-theme-body #stake-pool-dashboard .cv-plot[data-season="summer"]:not(.has-tile):has(> img[data-logo-iso]:not([src^="/pool-logos/"])) { background-image: url("/brand/tiles/plain/summer-dark.webp"); }
+#stake-pool-dashboard .cv-plot[data-season="autumn"]:not(.has-tile):has(> img[data-logo-iso]:not([src^="/pool-logos/"])) { background-image: url("/brand/tiles/plain/autumn-light.webp"); }
+body.dark-theme-body #stake-pool-dashboard .cv-plot[data-season="autumn"]:not(.has-tile):has(> img[data-logo-iso]:not([src^="/pool-logos/"])) { background-image: url("/brand/tiles/plain/autumn-dark.webp"); }
+#stake-pool-dashboard #pool-detail-plot.is-large {
+    --plot-w: 220px;
+    cursor: zoom-in;
+    -webkit-tap-highlight-color: transparent;
+}
+#stake-pool-dashboard #pool-detail-plot > .cv-tile-look {
+    display: none;
+}
+#stake-pool-dashboard #pool-detail-plot.is-large > .cv-tile-look {
+    position: absolute;
+    right: 2%;
+    bottom: 5%;
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    background: var(--card-bg);
+    color: var(--header-color);
+    font-size: 13px;
+    box-shadow: 0 1px 5px rgba(0, 0, 0, .28);
+    opacity: .8;
+    transition: opacity .2s, transform .2s;
+}
+#stake-pool-dashboard #pool-detail-plot.is-large:hover > .cv-tile-look {
+    opacity: 1;
+    transform: scale(1.12);
+}
+#stake-pool-dashboard #pool-detail-plot.is-large:focus-visible {
+    outline: 2px solid var(--header-color);
+    outline-offset: 6px;
+    border-radius: 12px;
+}
+@media (max-width: 560px) {
+    #stake-pool-dashboard #pool-detail-plot.is-large { --plot-w: min(300px, 74vw); }
+}
+@media (min-width: 900px) {
+    #stake-pool-dashboard #pool-detail-plot.is-large { --plot-w: 320px; }
+    #stake-pool-dashboard .pool-detail-header:has(#pool-detail-plot.is-large) {
+        display: grid;
+        grid-template-columns: 320px minmax(0, 1fr) auto;
+        column-gap: 30px;
+    }
+    #stake-pool-dashboard .pool-detail-header:has(#pool-detail-plot.is-large) > * {
+        grid-column: 1 / -1;
+        min-width: 0;
+    }
+    #stake-pool-dashboard .pool-detail-header:has(#pool-detail-plot.is-large) > .pool-header-main,
+    #stake-pool-dashboard .pool-detail-header:has(#pool-detail-plot.is-large) > .pool-header-main > .pool-header-left {
+        display: contents !important;
+    }
+    #stake-pool-dashboard .pool-detail-header #pool-detail-plot.is-large {
+        grid-column: 1;
+        grid-row: 1 / span 2;
+        margin-bottom: 20px;
+    }
+    #stake-pool-dashboard .pool-detail-header:has(#pool-detail-plot.is-large) .pool-header-info {
+        grid-column: 2;
+        grid-row: 1;
+        align-self: end;
+        padding-top: 44px;
+    }
+    #stake-pool-dashboard .pool-detail-header:has(#pool-detail-plot.is-large) .pool-header-right {
+        grid-column: 3;
+        grid-row: 1;
+        align-self: start;
+    }
+    #stake-pool-dashboard .pool-detail-header:has(#pool-detail-plot.is-large) > .pool-detail-description {
+        grid-column: 2 / -1;
+        grid-row: 2;
+        align-self: start;
+    }
+}
+#stake-pool-dashboard .cv-tile-view {
+    width: min(760px, calc(100vw - 24px));
+    max-height: calc(100dvh - 24px);
+    margin: auto;
+    padding: 18px;
+    border: 1px solid var(--border-color);
+    border-radius: 16px;
+    background: var(--card-bg);
+    color: var(--text-color);
+    box-shadow: 0 24px 70px rgba(0, 0, 0, .35);
+    overflow: auto;
+}
+#stake-pool-dashboard .cv-tile-view::backdrop {
+    background: rgba(6, 28, 32, .55);
+}
+#stake-pool-dashboard .cv-tile-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    font-size: 18px;
+    line-height: 1.3;
+}
+#stake-pool-dashboard .cv-tile-head span {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+#stake-pool-dashboard .cv-tile-head small {
+    display: block;
+    min-height: 1.4em;
+    color: var(--secondary-text-color);
+    font-size: 14px;
+    line-height: 1.4;
+}
+#stake-pool-dashboard .cv-tile-x {
+    flex: none;
+    width: 34px;
+    height: 34px;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--secondary-text-color);
+    font-size: 17px;
+    cursor: pointer;
+}
+#stake-pool-dashboard .cv-tile-x:hover {
+    background: rgba(128, 128, 128, .14);
+}
+#stake-pool-dashboard .cv-tile-view > img {
+    display: block;
+    width: 100%;
+    max-width: 672px;
+    height: auto;
+    max-height: max(180px, calc(100dvh - 320px));
+    margin: 4px auto 16px;
+    object-fit: contain;
+}
+#stake-pool-dashboard .cv-tile-seasons {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+}
+#stake-pool-dashboard .cv-tile-seasons button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 10px 6px;
+    border: 1px solid var(--border-color);
+    border-radius: 10px;
+    background: transparent;
+    color: var(--text-color);
+    font: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1.2;
+    cursor: pointer;
+}
+#stake-pool-dashboard .cv-tile-seasons button:hover {
+    border-color: var(--header-color);
+    color: var(--header-color);
+}
+#stake-pool-dashboard .cv-tile-seasons button[aria-pressed="true"] {
+    border-color: var(--header-color);
+    background: var(--header-color);
+    color: #fff;
+}
+body.dark-theme-body #stake-pool-dashboard .cv-tile-seasons button[aria-pressed="true"] {
+    color: #062a27;
+}
+#stake-pool-dashboard .cv-tile-view > p {
+    min-height: 4.5em;
+    max-width: 640px;
+    margin: 14px auto 0;
+    font-size: 14.5px;
+    line-height: 1.55;
+}
+#stake-pool-dashboard .cv-tile-story a {
+    color: var(--header-color);
+    font-weight: 600;
+    white-space: nowrap;
+}
+#stake-pool-dashboard .cv-tile-story a i {
+    margin-left: 5px;
+    font-size: .78em;
+}
+@media (max-width: 480px) {
+    #stake-pool-dashboard .cv-tile-view {
+        padding: 14px;
+    }
+    #stake-pool-dashboard .cv-tile-seasons button {
+        flex-direction: column;
+        gap: 5px;
+        font-size: 12px;
     }
 }

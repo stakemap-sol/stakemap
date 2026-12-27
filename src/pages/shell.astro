@@ -1,0 +1,472 @@
+---
+// The frame of the pages made at the edge (/validators/..., /stakers/...):
+// header, footer, theme and styles. The functions in src/lib/edge put the head
+// and the text of a page in. By itself this file says nothing and stays out of
+// search.
+import Layout from '../layouts/Layout.astro';
+---
+
+<Layout title="StakeMap" noindex>
+  <article class="sm-page container">[[page]]</article>
+</Layout>
+
+<style is:global>
+  .sm-page {
+    --up: #17803a;
+    --down: #c22f3d;
+    width: 100%;
+    max-width: 980px;
+    padding-block: 22px 64px;
+  }
+  :root[data-theme='dark'] .sm-page {
+    --up: #3fbf6a;
+    --down: #ff6b78;
+  }
+  .sm-page a {
+    color: var(--color-primary-dark);
+  }
+  .sm-page .crumbs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 8px;
+    margin-bottom: 18px;
+    font-size: 14px;
+    color: var(--color-text-muted);
+  }
+  .sm-page .crumbs a {
+    color: inherit;
+  }
+  .sm-page .crumbs b {
+    font-weight: 600;
+    color: var(--color-text);
+    overflow-wrap: anywhere;
+  }
+  .sm-page .top {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    margin-bottom: 18px;
+  }
+  .sm-page .top > div {
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+  .sm-page h1 {
+    margin: 0 0 6px;
+    font-size: clamp(27px, 4.6vw, 38px);
+    line-height: 1.15;
+    letter-spacing: -0.01em;
+    overflow-wrap: anywhere;
+  }
+  .sm-page h2 {
+    margin: 42px 0 12px;
+    font-size: 22px;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+  }
+  .sm-page p {
+    margin: 0 0 10px;
+  }
+  .sm-page code {
+    font-family: var(--font-mono);
+    font-size: 0.86em;
+    overflow-wrap: anywhere;
+  }
+  .sm-page .keys-line {
+    margin: 2px 0 0;
+    font-size: 14px;
+    color: var(--color-text-muted);
+  }
+  .sm-page .keys-line code {
+    color: var(--color-text);
+  }
+  /* The way into the app. It waits for the reader: a dot like a live signal, a
+     quiet wave around the button, an arrow that takes a small step. */
+  .sm-page .go {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    flex: none;
+    align-self: flex-start;
+    padding: 11px 18px;
+    animation: go-wave 3.2s ease-out 1s infinite;
+    border-radius: 10px;
+    background: var(--brand-teal-2);
+    color: #fff;
+    font-weight: 600;
+    font-size: 15px;
+    text-decoration: none;
+  }
+  .sm-page .go:hover,
+  .sm-page .go:focus-visible {
+    background: var(--brand-teal);
+    animation: none;
+  }
+  .sm-page .go::before {
+    content: "";
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #7df0c8;
+    animation: go-dot 3.2s ease-out 1s infinite;
+  }
+  .sm-page .go::after {
+    content: "";
+    width: 7px;
+    height: 7px;
+    border: solid currentColor;
+    border-width: 2px 2px 0 0;
+    transform: rotate(45deg);
+    animation: go-step 3.2s ease-in-out 1s infinite;
+  }
+  @keyframes go-wave {
+    0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--brand-teal-2) 60%, transparent); }
+    50%, 100% { box-shadow: 0 0 0 16px transparent; }
+  }
+  @keyframes go-dot {
+    0%, 100% { opacity: 1; }
+    25% { opacity: 0.35; }
+    50% { opacity: 1; }
+  }
+  @keyframes go-step {
+    0%, 40%, 100% { transform: translateX(0) rotate(45deg); }
+    20% { transform: translateX(5px) rotate(45deg); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .sm-page .go,
+    .sm-page .go::before,
+    .sm-page .go::after {
+      animation: none;
+    }
+  }
+  .sm-page .lead {
+    font-size: 17.5px;
+    line-height: 1.55;
+  }
+  .sm-page .face {
+    position: relative;
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    overflow: hidden;
+    background: var(--color-bg-soft);
+    color: var(--color-text-muted);
+    font-size: 11px;
+    font-weight: 700;
+  }
+  .sm-page .face img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    background: var(--color-card);
+  }
+  .sm-page .face.big {
+    width: 76px;
+    height: 76px;
+    font-size: 24px;
+    border: 1px solid var(--color-border);
+  }
+  .sm-page .facts {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: 10px;
+    margin: 20px 0 0;
+  }
+  .sm-page .facts div {
+    padding: 12px 14px;
+    border: 1px solid var(--color-border);
+    border-radius: 12px;
+    background: var(--color-card);
+  }
+  .sm-page dt {
+    font-size: 13px;
+    color: var(--color-text-muted);
+  }
+  .sm-page dd {
+    margin: 2px 0 0;
+    font-size: 19px;
+    font-weight: 700;
+    line-height: 1.25;
+  }
+  .sm-page dd small {
+    display: block;
+    margin-top: 2px;
+    font-size: 12.5px;
+    font-weight: 400;
+    color: var(--color-text-muted);
+  }
+  .sm-page .scroll {
+    overflow-x: auto;
+    border: 1px solid var(--color-border);
+    border-radius: 12px;
+    background: var(--color-card);
+  }
+  .sm-page table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 15px;
+  }
+  .sm-page caption {
+    padding: 10px 14px;
+    text-align: left;
+    font-size: 13px;
+    color: var(--color-text-muted);
+  }
+  .sm-page th,
+  .sm-page td {
+    padding: 9px 14px;
+    border-top: 1px solid var(--color-border);
+    text-align: left;
+    vertical-align: middle;
+  }
+  .sm-page th {
+    background: var(--color-bg-soft);
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--color-text-muted);
+    white-space: nowrap;
+  }
+  .sm-page .num {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .sm-page td a {
+    color: var(--color-text);
+    font-weight: 600;
+    text-decoration-color: var(--color-border);
+    text-underline-offset: 3px;
+    overflow-wrap: break-word;
+  }
+  .sm-page details {
+    margin-top: 12px;
+  }
+  .sm-page summary {
+    padding: 8px 0;
+    font-weight: 600;
+    color: var(--color-primary-dark);
+    cursor: pointer;
+  }
+  .sm-page td a:hover {
+    color: var(--color-primary-dark);
+  }
+  /* A link inside a sentence is underlined: its colour alone is too close to the text. */
+  .sm-page p a,
+  .sm-page .about a {
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 3px;
+  }
+  .sm-page .crumbs a {
+    text-decoration: none;
+  }
+  .sm-page .who {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+  }
+  .sm-page .up {
+    color: var(--up);
+  }
+  .sm-page .down {
+    color: var(--down);
+  }
+  .sm-page .programs {
+    display: grid;
+    gap: 10px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .sm-page .programs li {
+    display: flex;
+    gap: 12px;
+    padding: 12px 14px;
+    border: 1px solid var(--color-border);
+    border-radius: 12px;
+    background: var(--color-card);
+  }
+  .sm-page .programs p {
+    margin: 0;
+    line-height: 1.55;
+  }
+  .sm-page .moves {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    border-left: 2px solid var(--color-border);
+  }
+  .sm-page .moves li {
+    position: relative;
+    display: grid;
+    grid-template-columns: 108px minmax(0, 1fr);
+    gap: 12px;
+    padding: 8px 0 8px 22px;
+    color: var(--color-text);
+  }
+  .sm-page .moves li::before {
+    content: '';
+    position: absolute;
+    top: 14px;
+    left: -7px;
+    width: 12px;
+    height: 12px;
+    border: 2px solid var(--color-bg);
+    border-radius: 50%;
+    background: var(--color-primary);
+  }
+  .sm-page .moves li.up::before {
+    background: var(--up);
+  }
+  .sm-page .moves li.down::before {
+    background: var(--down);
+  }
+  .sm-page .moves time {
+    color: var(--color-text-muted);
+    font-size: 14.5px;
+    white-space: nowrap;
+  }
+  .sm-page .moves small {
+    display: block;
+    font-size: 13px;
+    color: var(--color-text-muted);
+  }
+  .sm-page .more {
+    margin-top: 10px;
+  }
+  .sm-page .bands {
+    margin: 0 0 16px;
+  }
+  .sm-page .bands svg {
+    display: block;
+    width: 100%;
+    height: 230px;
+    border-radius: 12px;
+    background: var(--color-bg-soft);
+  }
+  .sm-page .bands path {
+    stroke: var(--color-card);
+    stroke-width: 1;
+    vector-effect: non-scaling-stroke;
+  }
+  .sm-page .bands figcaption {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 6px 2px 0;
+    font-size: 13.5px;
+    color: var(--color-text-muted);
+  }
+  .sm-page .keys {
+    list-style: none;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 16px;
+    margin: 8px 0 0;
+    padding: 0;
+    font-size: 13.5px;
+  }
+  .sm-page .keys li {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .sm-page .keys i {
+    width: 11px;
+    height: 11px;
+    border-radius: 3px;
+  }
+  .sm-page .plain {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .sm-page .about {
+    margin-top: 48px;
+    padding-top: 4px;
+    border-top: 1px solid var(--color-border);
+    font-size: 15px;
+    color: var(--color-text-muted);
+  }
+  .sm-page .about h2 {
+    margin-top: 22px;
+    font-size: 18px;
+    color: var(--color-text);
+  }
+  .sm-page cite {
+    font-style: normal;
+    color: var(--color-text);
+  }
+  @media (max-width: 640px) {
+    .sm-page .top {
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .sm-page .top .face.big {
+      width: 54px;
+      height: 54px;
+      font-size: 18px;
+    }
+    .sm-page .top > div {
+      flex: 1 1 calc(100% - 70px);
+    }
+    .sm-page .go {
+      width: 100%;
+      text-align: center;
+    }
+    .sm-page .facts {
+      grid-template-columns: 1fr 1fr;
+    }
+    /* Four columns fit on a phone: headings wrap, what can wait steps aside. */
+    .sm-page th,
+    .sm-page td {
+      padding: 9px 5px;
+    }
+    .sm-page th:first-child,
+    .sm-page td:first-child {
+      padding-left: 10px;
+    }
+    .sm-page th:last-child,
+    .sm-page td:last-child {
+      padding-right: 10px;
+    }
+    .sm-page .aside:first-child + * {
+      padding-left: 10px;
+    }
+    .sm-page header.plain {
+      margin-bottom: 16px;
+    }
+    .sm-page th,
+    .sm-page th.num {
+      white-space: normal;
+      line-height: 1.25;
+      vertical-align: bottom;
+    }
+    .sm-page .aside {
+      display: none;
+    }
+    .sm-page .who {
+      gap: 8px;
+      min-width: 118px;
+    }
+    .sm-page .who .face {
+      width: 24px;
+      height: 24px;
+    }
+    .sm-page table {
+      font-size: 14px;
+    }
+    .sm-page .moves li {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 0;
+    }
+  }
+</style>
