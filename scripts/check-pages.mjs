@@ -142,6 +142,25 @@ for (const url of told) {
 
 // ---- pages of validators and stakers ----------------------------------------
 
+const api = await get(`${ORIGIN}/api/`);
+if (api.status === 200) {
+  common('api', api, '/api/');
+  let spec = null;
+  try {
+    spec = JSON.parse((await get(`${ORIGIN}/openapi.json`)).body);
+  } catch {
+    /* reported below */
+  }
+  check(/^3\./.test(spec?.openapi || ''), 'api', '/openapi.json is an OpenAPI file');
+  for (const [path, { get: file }] of Object.entries(spec?.paths || {})) {
+    const url = spec.servers[0].url + (file.parameters || []).reduce((u, q) => u.replace(`{${q.name}}`, q.example), path);
+    const answer = await fetch(url, { method: 'HEAD', headers: { 'User-Agent': 'stakemap-check/1.0' } }).catch(() => ({ status: 0 }));
+    check(answer.status === 200, 'api', `${path} answers`, `status ${answer.status}`);
+  }
+} else {
+  note('todo', 'api', '/api/ with the OpenAPI file');
+}
+
 const lists = { validators: await get(`${ORIGIN}/validators/`), stakers: await get(`${ORIGIN}/stakers/`) };
 const built = lists.validators.status === 200 || lists.stakers.status === 200;
 if (!built) note('todo', 'pages', 'pages of validators and stakers', `/validators/ answers ${lists.validators.status}, /stakers/ ${lists.stakers.status}`);
