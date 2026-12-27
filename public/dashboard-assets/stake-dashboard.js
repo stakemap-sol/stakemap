@@ -445,7 +445,7 @@ document.addEventListener('DOMContentLoaded', function () {
         CEX_POOL: ['Exchanges', 'Exchange'],
         DEX_POOL: ['DeFi protocols', 'DeFi protocol'],
         MINOR_POOLS: ['Small pools', 'Small pools'],
-        OWN_STAKES: ['Own stakes of validators', 'Own stakes of validators'],
+        OWN_STAKES: ['Self-stake', 'Self-stake'],
         BIG_OLD_LOCK_STAKES: ['Large holders', 'Large holders'],
         OTHER: ['Other', 'Other']
     };
@@ -3098,7 +3098,7 @@ document.addEventListener('DOMContentLoaded', function () {
     // owner with stake in an epoch stands alone, as any other pool does.
     const OWNERS_KNOWN = [
         { key: 'SOLANA_FOUNDATION', name: 'Solana Foundation', image: 'https://raw.githubusercontent.com/stakemap-sol/Solana-Stake-Pools-Research/refs/heads/main/imgs/solana.svg', url: 'https://solana.org', category: 'DELEGATION_PROGRAMS',
-            description: 'The non-profit behind the Solana network. It gives its stake to validators in three ways: by the rules of its delegation program, through a second wallet with grants, and at its own discretion',
+            description: 'The non-profit behind the Solana network. It gives its stake to validators in three ways: by the rules of its delegation program, as incentive stake from a second wallet, and at its own discretion',
             groups: [{ group: 'SFDP_STAKE', label: 'Delegation Program' }, { group: 'SF_INCENTIVE', label: 'Incentive Stake' }, { group: 'SF_DISCRETIONARY', label: 'Discretionary Stake' }] },
         { key: 'MARINADE_DAO', name: 'Marinade', image: 'https://raw.githubusercontent.com/stakemap-sol/Solana-Stake-Pools-Research/refs/heads/main/imgs/marinade.png', url: 'https://marinade.finance', category: 'PAID_STAKEPOOLS',
             description: 'Liquid and native staking on Solana. Marinade gives stake in two ways: by auction to validators that post a bond, and to the chosen set of Marinade Select',
@@ -8464,7 +8464,7 @@ document.addEventListener('DOMContentLoaded', function () {
             const y = String(d.getUTCFullYear());
             const month = CV_MONTHS[d.getUTCMonth()];
             const long = month + (y !== year && W >= 600 ? ' ' + y : '');
-            const text = w > 24 + long.length * 6.6 ? long : (w > 38 ? month : '');
+            const text = w > 26 + long.length * 7.4 ? long : (w > 26 + month.length * 7.4 ? month : '');
             if (text === long) year = y;
             out += '<span style="left:' + (from / W * 100).toFixed(2) + '%" data-season="' + season + '"><i class="fas ' + TILE_SEASONS.find(x => x[0] === season)[2] + '" aria-hidden="true"></i>' + text + '</span>';
         });
@@ -8791,14 +8791,14 @@ document.addEventListener('DOMContentLoaded', function () {
             facts: (list, sum, pct) => {
                 const of = v => v.poolStake.active_lamports;
                 return 'The largest plot: <b>' + pct(of(list[0])) + '</b>' + (list.length > 12 ? ', the first ten: <b>' + pct(list.slice(0, 10).reduce((a, v) => a + of(v), 0)) + '</b>' : '') +
-                    '. Half of the stake lies on <b>' + formatNumber(landHolders(list, of, sum, 0.5), 0) + '</b> of ' + formatNumber(list.length, 0) + ' validators.';
+                    '. Half of the stake is with <b>' + formatNumber(landHolders(list, of, sum, 0.5), 0) + '</b> of ' + formatNumber((validators || []).filter(v => v.poolStake && meetsStakeThreshold(v.poolStake.active_lamports, v.poolStake.activating_lamports)).length, 0) + ' validators.';
             } });
     }
     // The whole network, above the list of the validators.
     function cvNetPlots(epoch, validators, query) {
         const of = v => (v.totals || {}).total_active_lamports || 0;
         landPlots(document.getElementById('net-plots'), { key: 'mainnet', color: '#0f8f83', epoch, query, list: validators, stake: of, tip: 'Its stake',
-            facts: (list, sum, pct) => 'The largest plot: <b>' + pct(of(list[0])) + '</b>. A third of all stake lies on <b>' + formatNumber(landHolders(list, of, sum, 1 / 3), 0) + '</b> validators, half of it on <b>' + formatNumber(landHolders(list, of, sum, 0.5), 0) + '</b> of ' + formatNumber((validators || []).length, 0) + '.' });
+            facts: (list, sum, pct) => 'The largest plot: <b>' + pct(of(list[0])) + '</b>. A third of all stake is with <b>' + formatNumber(landHolders(list, of, sum, 1 / 3), 0) + '</b> validators, half of it with <b>' + formatNumber(landHolders(list, of, sum, 0.5), 0) + '</b> of ' + formatNumber((validators || []).length, 0) + '.' });
     }
     window.addEventListener('resize', debounce(() => ['pool-plots', 'net-plots'].forEach(id => {
         const box = document.getElementById(id);
@@ -9631,18 +9631,22 @@ document.addEventListener('DOMContentLoaded', function () {
     // few by the day of `stops` when nothing is done before the day of `before`;
     // "below" = too few already, `back` = when there are enough again. The epochs
     // of testnet have numbers of their own, so every moment is said as a day.
+    // A new minimum concerns most members at once and leaves them days: until
+    // three days before the last moment it is a note, then a warning.
     const pgDay = ts => new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' }).format(new Date(ts > 1e12 ? ts : ts * 1000));
     const pgAt = x => (x && x.ts ? (Math.abs(x.ts * 1000 - Date.now()) > 432e5 ? 'about ' : '') + pgDay(x.ts) : '');
+    const pgCalm = o => !!(o && o.level === 'risk' && o.before && o.before.ts * 1000 - Date.now() > 3 * 864e5);
     function pgTestnet(t) {
-        if (!t || !(t.of > 0) || !(t.needed > 0) || typeof t.good !== 'number') return null;
+        // (exempt: the program counts this member by hand, there is nothing to say)
+        if (!t || t.exempt || !(t.of > 0) || !(t.needed > 0) || typeof t.good !== 'number') return null;
         const o = t.outlook || null;
         const ok = !o;
+        const calm = ok || pgCalm(o);
         const label = o && o.label ? ' ' + escapeHtml(o.label) + '.' : '';
         const count = '<b>' + t.good + ' of the last ' + t.of + ' epochs on testnet</b> were good, ' + t.needed + ' are needed.';
         let text = count;
         let head = '';
-        if (t.exempt) text = 'The program sees no good epoch on testnet and counts this validator as in order there.';
-        else if (ok) text += t.good === t.needed ? ' None of the next ones may be missed.' : (t.version ? ' Its node there runs ' + escapeHtml(t.version) + '.' : '');
+        if (ok) text += t.good === t.needed ? ' None of the next ones may be missed.' : (t.version ? ' Its node there runs ' + escapeHtml(t.version) + '.' : '');
         else if (o.level === 'risk') {
             const last = pgAt(o.before);
             text += label + (last ? ' An update before ' + last + ' keeps the stake' : ' An update keeps the stake') + (o.stops ? ', without it the program gives nothing from epoch ' + o.stops.epoch + ' on (' + pgAt(o.stops) + ')' : '') + '.';
@@ -9651,9 +9655,9 @@ document.addEventListener('DOMContentLoaded', function () {
             text += label + (o.back ? ' In order from the next epoch on, it has ' + t.needed + ' again ' + pgAt(o.back) + ', for epoch ' + o.back.epoch + ' on mainnet.' : '');
             head = '<b>Testnet: ' + t.good + ' of ' + t.of + ' good epochs</b>, the Foundation asks for ' + t.needed;
         }
-        const cells = t.exempt ? '' : (t.words || []).slice(-t.of).map(([epoch, word]) => '<i class="' + (PG_GOOD.indexOf(word) >= 0 || PG_SOFT.indexOf(word) >= 0 ? 'ok' : 'no') + '" data-cv-tip="' + escapeHtml('Testnet epoch ' + epoch + ': ' + (/^none$/i.test(word) ? 'not counted' : pgWord(word))) + '"></i>').join('');
-        return { ok, level: o ? o.level : '', outlook: o, head,
-            html: '<div class="cv-pg-rule cv-pg-testnet ' + (ok ? 'is-ok' : 'is-no') + '">' + pgMark(ok) + '<div><p>' + text + '</p>' + (cells ? '<span class="cv-pg-ten" role="img" aria-label="' + t.good + ' of ' + t.of + ' testnet epochs were good">' + cells + '</span>' : '') + '</div></div>' };
+        const cells = (t.words || []).slice(-t.of).map(([epoch, word]) => '<i class="' + (PG_GOOD.indexOf(word) >= 0 || PG_SOFT.indexOf(word) >= 0 ? 'ok' : 'no') + '" data-cv-tip="' + escapeHtml('Testnet epoch ' + epoch + ': ' + (/^none$/i.test(word) ? 'not counted' : pgWord(word))) + '"></i>').join('');
+        return { ok, calm, level: o ? o.level : '', outlook: o, head,
+            html: '<div class="cv-pg-rule cv-pg-testnet ' + (ok ? 'is-ok' : (calm ? 'is-soon' : 'is-no')) + '">' + (calm && !ok ? '<i class="fas fa-clock" aria-hidden="true"></i>' : pgMark(ok)) + '<div><p>' + text + '</p>' + (cells ? '<span class="cv-pg-ten" role="img" aria-label="' + t.good + ' of ' + t.of + ' testnet epochs were good">' + cells + '</span>' : '') + '</div></div>' };
     }
 
     // Every card: pill = [good | bad | mute, words], sum = [stake now, its plan in words], next = what comes, ahead = the line for the head of the page.
@@ -9724,9 +9728,9 @@ document.addEventListener('DOMContentLoaded', function () {
             if (tn) {
                 out.next += tn.html;
                 if (!tn.ok) {
-                    out.also = { ok: false, text: tn.head };
+                    out.also = { ok: false, soon: tn.calm, text: tn.head };
                     const from = (tn.outlook.stops || {}).epoch;
-                    if (!none && r.now > 1e11 && !(out.expect && out.expect.cond)) {
+                    if (!none && !tn.calm && r.now > 1e11 && !(out.expect && out.expect.cond)) {
                         if (tn.level === 'below') out.expect = { delta: -r.now, why: (from ? 'From epoch ' + from + ' on the' : 'The') + ' program gives nothing: fewer than ' + r.testnet.needed + ' good epochs on testnet' };
                         else out.expect = { delta: -r.now, cond: 'if its testnet node is not updated' + (tn.outlook.before ? ' before ' + pgAt(tn.outlook.before) : ''), why: (from ? 'From epoch ' + from + ' on the' : 'The') + ' program would give nothing, and it comes back after ' + r.testnet.needed + ' good epochs there' };
                     }
@@ -9915,10 +9919,11 @@ document.addEventListener('DOMContentLoaded', function () {
         const losses = sure.filter(x => -x.card.expect.delta > 0.05 * total && !(x.card.ahead && !x.card.ahead.ok)).map(x => ({ r: x.r, src: x.src,
             card: { ahead: { ok: false, text: '<b>-' + pgSol(-x.card.expect.delta) + '</b> expected from ' + escapeHtml(x.src.title) } } }));
         const also = rows.concat(outs).filter(x => x.card.also).map(x => ({ r: x.r, src: x.src, card: { ahead: x.card.also } }));
-        const ahead = rows.filter(x => x.card.ahead).concat(also, losses).sort((a, b) => Number(a.card.ahead.ok) - Number(b.card.ahead.ok));
+        const rank = a => (a.ok ? 2 : (a.soon ? 1 : 0));
+        const ahead = rows.filter(x => x.card.ahead).concat(also, losses).sort((a, b) => rank(a.card.ahead) - rank(b.card.ahead));
         line.style.display = ahead.length ? '' : 'none';
-        line.innerHTML = ahead.map(({ r, card, src }) => '<button type="button" class="cv-ahead ' + (card.ahead.ok ? 'is-ok' : 'is-no') + '" data-pg-go="' + r.key + '">' + cvSourceLogoMini(src, 96) +
-            '<span>' + card.ahead.text + '</span>' + pgMark(card.ahead.ok) + '<span class="cv-sr-only">' + (card.ahead.ok ? 'in order' : 'needs attention') + '</span></button>').join('');
+        line.innerHTML = ahead.map(({ r, card, src }) => '<button type="button" class="cv-ahead ' + (card.ahead.ok ? 'is-ok' : (card.ahead.soon ? 'is-soon' : 'is-no')) + '" data-pg-go="' + r.key + '">' + cvSourceLogoMini(src, 96) +
+            '<span>' + card.ahead.text + '</span>' + (card.ahead.soon ? '<i class="fas fa-clock" aria-hidden="true"></i>' : pgMark(card.ahead.ok)) + '<span class="cv-sr-only">' + (card.ahead.ok ? 'in order' : (card.ahead.soon ? 'to be done in time' : 'needs attention')) + '</span></button>').join('');
         if (all.length) cvOpenBlock(document.getElementById('validator-detail-view'));
     }
 
@@ -10003,7 +10008,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 small: 'A validator below the minimum gets nothing from the program for that epoch. The versions shown here are live.',
                 heads: ['', 'Validator', 'Runs', 'Asked for', 'Stake, SOL'], yes: 'ready', no: 'older client', line: formatNumber(good.length, 0) + ' ready', outside: 'Older client', from: '', first: 'no',
                 strip: { ok: !old.length && !(test && test.risk), text: '<b>' + next.client + ' ' + escapeHtml(next.min || '') + '</b> ' + (next.now ? 'asked for now' : 'from epoch ' + next.epoch) + ', ' + (old.length ? formatNumber(old.length, 0) + (old.length === 1 ? ' validator runs' : ' validators run') + ' an older one' : 'all are ready') +
-                    (test && test.risk ? '; testnet nodes put ' + formatNumber(test.risk, 0) + (test.risk === 1 ? ' member' : ' members') + ' at risk' : '') } };
+                    (test && test.risk ? '; testnet nodes put ' + formatNumber(test.risk, 0) + (test.risk === 1 ? ' member' : ' members') + ' at risk' : (test && test.soon ? '; ' + formatNumber(test.soon, 0) + ' testnet nodes to update' + (test.first ? ', the first before ' + test.first : '') : '')) } };
         }
     };
     // The members with too few good epochs on testnet, and those who will have
@@ -10028,7 +10033,9 @@ document.addEventListener('DOMContentLoaded', function () {
         const first = rows.map(r => T.validators[r.vote].outlook).filter(o => o.level === 'risk' && o.before).sort((a, b) => a.before.ts - b.before.ts)[0];
         const by = word => (first ? word + pgAt(first.before) : '');
         const text = say(T.below, 'member has fewer, and', 'members have fewer, and') + say(T.risk, 'member has to update its node there' + by(' before ') + ', or', 'members have to update their nodes there' + by(', the first ones before ') + ', or');
-        return { rows, all, risk: ((T.below || {}).validators || 0) + ((T.risk || {}).validators || 0),
+        // (those who have days left are told apart from those who have not)
+        const late = rows.filter(r => r.stake > 1e10 && T.validators[r.vote].outlook.level === 'risk' && !pgCalm(T.validators[r.vote].outlook)).length;
+        return { rows, all, risk: ((T.below || {}).validators || 0) + late, soon: Math.max(0, ((T.risk || {}).validators || 0) - late), first: first ? pgAt(first.before) : '',
             text: '<b>Testnet nodes:</b> the program asks for ' + T.needed + ' good epochs of the last ' + T.of + ' there as well. ' + (text || 'All ' + formatNumber(all, 0) + ' members have them.') };
     }
     function cvPoolAhead(group, epoch) {
@@ -10226,7 +10233,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 '<div class="cv-pw-list">' + rows + '</div>' + (list.length > PW_ROWS ? '<button type="button" class="cv-pw-more" data-pw-more>' + (w.all ? 'Show less' : 'Show all ' + formatNumber(list.length, 0)) + '</button>' : '') + '</div>';
         }
         document.getElementById('pool-why-body').innerHTML = '<div class="cv-pw' + (at >= 0 ? ' has-one' : '') + '"><div class="cv-pw-bar" role="group" aria-label="The shares of the pool">' + bar + '</div><div class="cv-pw-keys">' + keys + '</div>' + one +
-            '<small class="cv-pw-note">' + (lies ? 'What lies on chain, sorted by the reason it is there.' : 'Hatched: targets set by the program. On chain the stake is not divided into these shares; it follows the targets step by step.' +
+            '<small class="cv-pw-note">' + (lies ? 'The stake on chain, sorted by the reason it is there.' : 'Hatched: targets set by the program. On chain the stake is not divided into these shares; it follows the targets step by step.' +
             (real ? ' Full colour: what the chain shows on top of them.' : '')) + '</small></div>';
         cvPoolSharesLight('');
     }
@@ -10446,7 +10453,7 @@ document.addEventListener('DOMContentLoaded', function () {
         return '<section class="cv-ca-duel"><h4>' + escapeHtml(T.label) + '</h4><p>' + escapeHtml(T.what) + '</p>' +
             '<div class="cv-ca-slide"><label for="cv-ca-crowd">Validators that share elite performance</label><output>' + n + '</output><input type="range" id="cv-ca-crowd" min="' + min + '" max="' + CA_CROWD_MAX + '" step="1" value="' + n + '" style="--at:' + at(n) + '%">' +
             '<div class="cv-ca-marks" aria-hidden="true">' + mark(even, 'both are equal', 'even') + (T.before && T.before !== even ? mark(T.before, T.before_words || '', 'before') : '') + '</div></div>' +
-            row('JITO_POOL', 'A seat in the Jito pool', seat, 'p1', a && !a.ok ? 'by today it would not have one' : (share.next && share.next.epoch ? 'from epoch ' + share.next.epoch : 'today')) +
+            row('JITO_POOL', 'A seat in the Jito pool', seat, 'p1', a && !a.ok ? 'by the numbers of today it would not have one' : (share.next && share.next.epoch ? 'from epoch ' + share.next.epoch : 'today')) +
             row('VAULT_POOL', 'Elite performance of The Vault', elite, 'p0', formatNumber(total, 0) + ' SOL for ' + n + ' validators') +
             '<p class="say"><b>' + (better ? 'With ' + n + ' validators elite performance brings ' + caSol(elite - seat) + ' more than the seat.' : 'With ' + n + ' validators the seat brings ' + caSol(seat - elite) + ' more.') + '</b> ' +
             formatNumber(now, 0) + (now === 1 ? ' validator shares' : ' validators share') + ' it in epoch ' + (cvOffers.vault.epoch || '') + '. From ' + (even + 1) + ' validators on the seat is worth more.</p><small>' + escapeHtml(T.not_counted || '') + '</small></section>';
