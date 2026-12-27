@@ -117,39 +117,33 @@
 
 					<div class="docs-grid-main">
 						<div class="doc-card doc-intro">
-						  <h3><i class="fas fa-book-open"></i>How StakeMap Works</h3>
-						  <p>StakeMap continuously analyzes validator stakes and presents clear, actionable metrics. Below is a brief overview of how it operates and how to use it effectively.</p>
-						  <ul>
-							<li><strong>Automatic checks:</strong> <b>Live data</b> is refreshed <b>continuously</b> throughout the epoch. Complete snapshots of <b>all validators</b> and <b>all available stakes</b> are archived several times per epoch and at every <b>epoch boundary</b>.</li>
-							<li><strong>Data pipeline:</strong> Each scan is normalized, aggregated by validator and stake pool, and then visualized in the widgets and charts you see across StakeMap.</li>
-							<li><strong>Counting rule:</strong> A validator counts from <b>0.1 SOL</b> of active or activating stake. The figures of a pool use only the stake that comes from that pool.</li>
-							  <li><b>Validator History:</b> Every validator seen since epoch 820 has its own history file, one entry per finalized epoch. A validator page reads that file and adds the live epoch on top, so stepping through epochs is instant. Validators that hold no stake any more keep their pages.</li>
-						  </ul>
-						  <p><strong>Features:</strong> Categories, Sorting, and Historical data views allow you to explore the stake distribution in various ways.</p>
-						</div>
-
-						<div class="doc-card">
-							<h3><i class="fas fa-users-cog"></i>Using The Validators List</h3>
-							<p>The "Validators List" tab provides a comprehensive, searchable view of all validators included in the stake pool analysis.</p>
+							<h3><i class="fas fa-mountain-sun"></i>How to Read the Land</h3>
 							<ul>
-							  <li><b>Search:</b> Find validators by name, identity key, vote account, or even by the pools they are in. Former names work as well, and validators that hold no stake any more are listed under the results.</li>
-							  <li><b>Sorting:</b> Rank validators by their total active stake, by the amount of activating/deactivating stake, or by vote account age.</li>
-							  <li><b>Pool Overview:</b> Quickly see which major pools a validator participates in and the stake amount from each.</li>
-							  <li><b>Keys:</b> The two round signs of a validator - a key and a ballot box - copy its identity key and its vote account key. On a computer, hover a sign to see the key first. The page of a validator shows both keys in full.</li>
-							  <li><b>Timeline:</b> The moves of stake in the last epochs: who came to a validator, who left it, who added and who took back. Every pool and every validator has a timeline of its own on its page.</li>
-							  <li><b>Validator pages:</b> Click a validator's name or avatar to open its page: stake history, its stakers, and a timeline of who came, who left, who added and who took back, together with the changes of name, identity, commission and client.</li>
+							  <li><b>The height is stake.</b> The higher the land, the more stake there was in that epoch, and where you see only water there was none.</li>
+							  <li><b>The layers are stakers:</b> delegation programs, pools, known holders and the rest as "Other Stakes". A click on a name keeps one of them alone, a second click brings all back.</li>
+							  <li><b>Snow, flowers, grass and leaves</b> show the season of the epoch, and the flag stands on the highest point.</li>
+							  <li><b>A click on the land opens that epoch</b> on the whole page. A yellow sign marks a past epoch, and the double arrow in the bar at the top brings you back to now.</li>
+							  <li><b>Plots:</b> the stake of a pool, or of all Solana, divided between its validators. The building of a validator grows with its plot.</li>
+							</ul>
+						</div>
+						<div class="doc-card">
+							<h3><i class="fas fa-scale-balanced"></i>How StakeMap Counts</h3>
+							<ul>
+							  <li><b>Live:</b> the stake of every validator is read every few minutes, and an open page takes the new numbers by itself.</li>
+							  <li><b>From 0.1 SOL:</b> a validator counts from 0.1 SOL of active or activating stake. The figures of a pool use only the stake that comes from that pool.</li>
+							  <li><b>Since epoch 820:</b> every validator seen since then has a history of its own. Validators that hold no stake any more keep their pages, and former names are found as well.</li>
+							  <li><b>In motion:</b> "activating" and "deactivating" is stake that was ordered to move in this epoch. The new amount is active from the next one.</li>
 							</ul>
 							<p class="small-note"><b>Vote account age</b> counts the epochs in which a vote account voted. It is a property of the vote account: a validator that moves to a new vote account starts again from zero. The numbers come from the Jito validator history where it covers the account and from this project's own records otherwise; "&ge; N" means the account is older than those records reach.</p>
 						</div>
 						<div class="doc-card doc-wide">
-							<h3><i class="fas fa-id-card"></i>Reading a Validator Page</h3>
-							<p>A click on a validator's name or avatar <i class="fas fa-circle-user cv-doc-i" aria-hidden="true"></i> anywhere on StakeMap opens its page.</p>
+							<h3><i class="fas fa-signs-post"></i>What Is Where</h3>
 							<ul>
-							  <li><i class="fas fa-layer-group" aria-hidden="true"></i><b>One epoch at a time:</b> The numbers, the donut and the list of stakers show the selected epoch; the charts show the whole history with that epoch marked. Change the epoch in the bar at the top, with a click on a chart, or with the small epoch numbers under the charts. Yellow marks <i class="fas fa-hourglass-half cv-doc-i is-past" aria-hidden="true"></i> mean a past epoch.</li>
-							  <li><i class="fas fa-table-list" aria-hidden="true"></i><b>Stakers:</b> Everyone who stakes with the validator in that epoch: pools, delegation programs, known holders, and the rest as <i class="fas fa-users cv-doc-i" aria-hidden="true"></i> "Other Stakes". A name <i class="fas fa-arrow-right cv-doc-i" aria-hidden="true"></i> opens the page of that pool or program with this validator selected. "All epochs" adds those that staked here in other epochs.</li>
-							  <li><i class="fas fa-circle-nodes" aria-hidden="true"></i><b>Three views:</b> Table, Cards and Bubbles show the same stakers. In Bubbles the size of a bubble is the stake and its colour is the stake on the move: green in, red out, stronger for a larger movement. In every view a dashed green or red outline with the word "new" or "leaving" marks a staker whose whole stake is arriving or leaving. In the table a dot stands where there is nothing to show. On a phone the table keeps the main columns, and a tap on a row opens the rest. The page of a pool shows its validators the same two ways: as a list or as bubbles.</li>
-							  <li><i class="fas fa-chart-pie" aria-hidden="true"></i><b>Donut:</b> A click on a slice or a legend row leaves only that staker in the list; a second click or Reset brings the others back.</li>
-							  <li><i class="fas fa-thumbtack" aria-hidden="true"></i><b>Top cards:</b> Hover a card for the breakdown; click it to keep the tooltip on screen.</li>
+							  <li><i class="fas fa-layer-group" aria-hidden="true"></i><b>Pools:</b> every staker with a name as cards, as a table or on the map. The search finds pools, tokens, validators and keys at once.</li>
+							  <li><i class="fas fa-server" aria-hidden="true"></i><b>Validators:</b> the whole network in one list. Join several words with + to compare. The two round signs of a validator, a key and a ballot box, copy its identity key and its vote account.</li>
+							  <li><i class="fas fa-timeline" aria-hidden="true"></i><b>Timeline:</b> who came, who left, and why, epoch by epoch. Every pool and every validator has a timeline of its own.</li>
+							  <li><i class="fas fa-id-card" aria-hidden="true"></i><b>The page of a validator:</b> who stakes with it, by which rules, what is expected next, and what a new staker would bring. Table, Cards and Bubbles show the same stakers; a dashed outline with "new" or "leaving" marks stake that is arriving or leaving as a whole.</li>
+							  <li><i class="fas fa-water" aria-hidden="true"></i><b>The page of a pool:</b> its stake over time, what it is given for, who comes next, and all of its validators.</li>
 							</ul>
 						</div>
 					</div>

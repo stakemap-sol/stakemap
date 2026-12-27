@@ -1408,51 +1408,9 @@ document.addEventListener('DOMContentLoaded', function () {
 		}
 	}
     
+    // The stake of all validators in plots; what a search finds stays bright.
     function updateValidatorStats(isStale = false, epochNum = null) {
-        const container = document.getElementById('validators-stats-summary');
-        if (!container) return;
-        
-        const totalCount = validatorsData.length;
-        const visibleCount = filteredValidators.length;
-        const epochNote = isStale ? `<span class="epoch-inline-note">in epoch ${epochNum}</span>` : '';
-
-        const totalActiveStake = filteredValidators.reduce((sum, v) => 
-            sum + (v?.totals?.total_active_lamports || 0), 0);
-        const totalActivatingStake = filteredValidators.reduce((sum, v) => 
-            sum + (v?.totals?.total_activating_lamports || 0), 0);
-        const totalDeactivatingStake = filteredValidators.reduce((sum, v) => 
-            sum + (v?.totals?.total_deactivating_lamports || 0), 0);
-
-        container.innerHTML = `
-            <div class="validators-stat-card">
-                ${cardIco('people')}
-                <div class="stat-info">
-                    <div class="stat-value">${visibleCount}</div>
-                    <div class="stat-label">Validators${searchQuery ? ` (of ${totalCount})` : ''}${epochNote}</div>
-                </div>
-            </div>
-            <div class="validators-stat-card">
-                ${cardIco('active-stake')}
-                <div class="stat-info">
-                    <div class="stat-value"${shortTipAttr('Total active stake', lamportsToSol(totalActiveStake))}>${numPairHtml(lamportsToSol(totalActiveStake), 1)}</div>
-                    <div class="stat-label">Active stake${epochNote}</div>
-                </div>
-            </div>
-            <div class="validators-stat-card">
-                ${cardIco('activating')}
-                <div class="stat-info">
-                    <div class="stat-value"${shortTipAttr('Activating', lamportsToSol(totalActivatingStake))}>${numPairHtml(lamportsToSol(totalActivatingStake), 1)}</div>
-                    <div class="stat-label">Activating${epochNote}</div>
-                </div>
-            </div>
-            <div class="validators-stat-card">
-                ${cardIco('deactivating')}
-                <div class="stat-info">
-                    <div class="stat-value"${shortTipAttr('Deactivating', lamportsToSol(totalDeactivatingStake))}>${numPairHtml(lamportsToSol(totalDeactivatingStake), 1)}</div>
-                    <div class="stat-label">Deactivating${epochNote}</div>
-                </div>
-            </div>
-        `;
+        cvNetPlots(isStale && epochNum ? Number(epochNum) : Number(latestEpochNumber), validatorsData, searchQuery);
     }
 
     // ============================================
@@ -2329,6 +2287,7 @@ document.addEventListener('DOMContentLoaded', function () {
 		if (!container) return;
 		
 		container.innerHTML = `
+			<div id="net-plots"></div>
 			<div class="validators-search-container ${searchQuery ? 'has-value' : ''}">
 				<i class="fas fa-search validators-search-icon"></i>
 				<input type="text" 
@@ -2340,7 +2299,6 @@ document.addEventListener('DOMContentLoaded', function () {
 					<i class="fas fa-times"></i>
 				</button>
 			</div>
-			<div id="validators-stats-summary"></div>
 			<div class="cv-sortbar" id="validators-sort-bar"></div>
 			<div id="validators-list-items-container"></div>
 		`;
@@ -2734,6 +2692,9 @@ document.addEventListener('DOMContentLoaded', function () {
 
                 badge.style.visibility = 'visible';
             }
+
+            container.classList.remove('is-hill');
+            if (o.hill) landMini(container, points, width, height, o.hill);
 
             container.querySelectorAll('.chart-path-line').forEach((line) => {
                 const length = line.getTotalLength();
@@ -3312,6 +3273,8 @@ document.addEventListener('DOMContentLoaded', function () {
     // The short name of a program next to its owner: "Delegation Program".
     // A program keeps its colour everywhere: its place in the list of the owner.
     const OWNER_COLORS = ['var(--header-color)', '#63c2b3', '#e2a63b', '#8a6fd1'];
+    // (its colour is a shade of the colour of its owner, the same on the land, in the bars and in the rows)
+    const cvPartPaint = name => '--c:' + (STAKER_COLORS[name] || OWNER_COLORS[cvPartNo(name)]);
     const cvPartNo = name => { const o = cvOwners.get(cvOwnerByGroup.get(name)); return o ? o.groups.findIndex(p => p.group === name) % 4 : 0; };
     // The parts of an owner are programs or pools where they choose validators by
     // rules of their own; an exchange, or a holder without a name, has parts.
@@ -3365,8 +3328,8 @@ document.addEventListener('DOMContentLoaded', function () {
     // chain), every name a way to the page of the program.
     function ownerPartsHtml(parts, epoch, cls, vote) {
         const sum = parts.reduce((a, x) => a + x.total_active_lamports, 0) || 1;
-        return '<div class="cv-ow' + (cls ? ' ' + cls : '') + '"><div class="cv-ow-bar" aria-hidden="true">' + parts.map(x => '<i class="p' + cvPartNo(x.name) + '" style="flex-grow:' + Math.max(4, Math.round(x.total_active_lamports / sum * 1000)) + '"></i>').join('') + '</div>' +
-            '<div class="cv-ow-keys">' + parts.map(x => '<a data-cv-nav href="' + escapeHtml(poolHref(x.name, epoch, vote)) + '"><i class="p' + cvPartNo(x.name) + '" aria-hidden="true"></i>' + escapeHtml(cvPartLabel(x.name)) + ' <b>' + shortSol(lamportsToSol(x.total_active_lamports)) + '</b></a>').join('') + '</div></div>';
+        return '<div class="cv-ow' + (cls ? ' ' + cls : '') + '"><div class="cv-ow-bar" aria-hidden="true">' + parts.map(x => '<i style="flex-grow:' + Math.max(4, Math.round(x.total_active_lamports / sum * 1000)) + ';' + cvPartPaint(x.name) + '"></i>').join('') + '</div>' +
+            '<div class="cv-ow-keys">' + parts.map(x => '<a data-cv-nav href="' + escapeHtml(poolHref(x.name, epoch, vote)) + '"><i style="' + cvPartPaint(x.name) + '" aria-hidden="true"></i>' + escapeHtml(cvPartLabel(x.name)) + ' <b>' + shortSol(lamportsToSol(x.total_active_lamports)) + '</b></a>').join('') + '</div></div>';
     }
 
     // poolDefs supplies category and key metadata for the rendered cards.
@@ -3454,7 +3417,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
         const hasChart = !!sparklineData && sparklineData.length >= 1;
         const chartContainerId = `chart-container-${g.name.replace(/\s+/g, '-')}-${Math.random().toString(36).slice(2,7)}`;
-        if (hasChart) chartsToRedraw.push({ id: chartContainerId, data: sparklineData, title: '', highlightEpoch, lazy: true });
+        if (hasChart) chartsToRedraw.push({ id: chartContainerId, data: sparklineData, title: '', highlightEpoch, lazy: true, opts: { hill: g.name } });
 
         // The sprite stands on a plot (see POOL PLOTS); at that size the
         // larger sprite file is needed. data-logo-default lets a theme switch
@@ -3846,7 +3809,7 @@ document.addEventListener('DOMContentLoaded', function () {
             const lamports = g.total_active_lamports;
             const pct = cvNetworkActive > 0 ? lamports / cvNetworkActive * 100 : 0;
             return '<span class="cv-st-c cv-st-share" data-label="Share of stake">' + (g.name === 'OTHER' ? '' : '<span class="cv-st-bar">' +
-                (lamports > 0 ? '<i style="width:' + Math.max(1.5, lamports / top * 100).toFixed(1) + '%"></i>' : '') + '</span>') + '<span class="cv-st-pct">' +
+                (lamports > 0 ? '<i style="width:' + Math.max(1.5, lamports / top * 100).toFixed(1) + '%;background:' + landColor(g.name) + '"></i>' : '') + '</span>') + '<span class="cv-st-pct">' +
                 (pct > 0 ? shareText(pct) : NONE) + '</span></span>';
         };
         const row = (g, part) => {
@@ -3855,7 +3818,7 @@ document.addEventListener('DOMContentLoaded', function () {
             const open = g.parts && ownersOpen.has(g.name);
             // (the programs of an owner unfold under its row)
             const fold = g.parts ? '<button type="button" class="cv-ow-fold" data-owner-fold="' + escapeHtml(g.name) + '" aria-expanded="' + (open ? 'true' : 'false') + '">' + g.parts.length + ' ' + cvPartWord(g.name) + '<i class="fas fa-chevron-' + (open ? 'up' : 'down') + '" aria-hidden="true"></i></button>' : '';
-            return '<div class="cv-st-row' + (part === undefined ? '' : ' is-part p' + cvPartNo(g.name)) + '"><span class="cv-st-c cv-st-source"><a class="cv-st-logo" data-cv-nav href="' + href + '" tabindex="-1" aria-hidden="true">' +
+            return '<div class="cv-st-row' + (part === undefined ? '' : ' is-part" style="' + cvPartPaint(g.name)) + '"><span class="cv-st-c cv-st-source"><a class="cv-st-logo" data-cv-nav href="' + href + '" tabindex="-1" aria-hidden="true">' +
                 poolLogoMini(g) + '</a><span class="cv-vd-src-text"><a class="cv-vd-src-name" data-cv-nav href="' + href + '">' + cvLinkLabelHtml(title) + '</a>' +
                 (mode === 'category' || part !== undefined ? '' : '<span class="cv-vd-src-cat">' + escapeHtml(categoryOf(g)) + '</span>') + fold + '</span></span>' +
                 stake(g.total_active_lamports) + share(g) +
@@ -6925,7 +6888,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 const down = (g.deactivating || 0) >= MIN_ACTIVE_STAKE;
                 // (an owner: the programs as arcs of the rim)
                 let turn = 0;
-                const rim = g.parts ? ';--ring:conic-gradient(' + g.parts.map(x => { const a = turn; turn += x.active / (g.active || 1) * 100; return OWNER_COLORS[cvPartNo(x.name)] + ' ' + a.toFixed(2) + '% ' + turn.toFixed(2) + '%'; }).join(',') + ')' : '';
+                const rim = g.parts ? ';--ring:conic-gradient(' + g.parts.map(x => { const a = turn; turn += x.active / (g.active || 1) * 100; return cvPartPaint(x.name).slice(4) + ' ' + a.toFixed(2) + '% ' + turn.toFixed(2) + '%'; }).join(',') + ')' : '';
                 return '<button type="button" class="cv-bub' + (STATE[ring.cls] || '') + (rim ? ' has-rim' : '') + '" data-cv-pin="1" data-t="' + t.toFixed(4) + '" style="--i:' + i + rim +
                     (STATE[ring.cls] ? ';--mv:' + strength(g).toFixed(3) : '') +
                     (ring.share === null ? '' : ';--act:' + ring.share + '%') + '"' + tip + ' aria-label="' + escapeHtml(g.title) + '">' +
@@ -7021,9 +6984,10 @@ document.addEventListener('DOMContentLoaded', function () {
             const none = (label, cls) => '<span class="cv-st-c' + (cls ? ' ' + cls : '') + '" data-label="' + label + '">' + NO_FLOW + '</span>';
             const changeCell = d => '<span class="cv-st-c cv-st-x" data-label="Change vs epoch ' + (E - 1) + '">' +
                 (!d ? NO_DATA : (d.text === '0' ? NO_FLOW : '<span class="' + d.cls + '">' + d.text + '</span>')) + '</span>';
-            const shareCell = (share, text, parts) => '<span class="cv-st-c cv-st-share cv-st-x" data-label="Share of validator"><span class="cv-st-bar' + (parts ? ' has-parts' : '') + '">' +
-                (parts ? parts.map(x => '<i class="p' + cvPartNo(x.name) + '" style="width:' + Math.max(1, x.share).toFixed(1) + '%"></i>').join('')
-                    : (share > 0 ? '<i style="width:' + Math.max(1, Math.min(100, share)).toFixed(1) + '%"></i>' : '')) + '</span><span class="cv-st-pct">' +
+            // (the bar has the colour of the layer on the land above)
+            const shareCell = (share, text, parts, color) => '<span class="cv-st-c cv-st-share cv-st-x" data-label="Share of validator"><span class="cv-st-bar' + (parts ? ' has-parts' : '') + '">' +
+                (parts ? parts.map(x => '<i style="width:' + Math.max(1, x.share).toFixed(1) + '%;' + cvPartPaint(x.name) + '"></i>').join('')
+                    : (share > 0 ? '<i style="width:' + Math.max(1, Math.min(100, share)).toFixed(1) + '%' + (color ? ';background:' + color : '') + '"></i>' : '')) + '</span><span class="cv-st-pct">' +
                 (share > 0 ? text : NO_FLOW) + '</span></span>';
             // The pool name is the only link of a row; the arrow next to it says so.
             // (the programs of an owner unfold under its row)
@@ -7034,16 +6998,16 @@ document.addEventListener('DOMContentLoaded', function () {
                 const open = g.parts && ownersOpen.has(g.name);
                 const cat = (inside ? '' : '<span class="cv-vd-src-cat">' + escapeHtml(categoryOf(g)) + '</span>') +
                     (g.parts ? '<button type="button" class="cv-ow-fold" data-owner-fold="' + escapeHtml(g.name) + '" aria-expanded="' + (open ? 'true' : 'false') + '">' + g.parts.length + ' ' + cvPartWord(g.name) + '<i class="fas fa-chevron-' + (open ? 'up' : 'down') + '" aria-hidden="true"></i></button>' : '');
-                return '<div class="cv-st-row' + (state ? ' is-' + state : '') + (inside ? ' is-part ' + part : '') + '"' + rowTip(tipHead(g) + tipDetails(g) + tipLink(g)) + '>' +
+                return '<div class="cv-st-row' + (state ? ' is-' + state : '') + (inside ? ' is-part" style="' + cvPartPaint(g.name) : '') + '"' + rowTip(tipHead(g) + tipDetails(g) + tipLink(g)) + '>' +
                     '<span class="cv-st-c cv-st-source"><a class="cv-st-logo" data-cv-nav href="' + href(g) + '" tabindex="-1" aria-hidden="true">' +
                     cvSourceLogoMini(g, 96) + '</a><span class="cv-vd-src-text"><a class="cv-vd-src-name" data-cv-nav href="' +
                     href(g) + '" data-cv-tip="' + goTip(g) + '">' + cvLinkLabelHtml(inside ? cvPartLabel(g.name) : g.title) + '</a>' +
                     (state || g.parts ? '<span class="cv-vd-src-sub">' + cat + stateTag(g) + '</span>' : cat) + '</span></span>' +
-                    stakeCell(g.active) + shareCell(g.share, pct(g), g.parts) +
+                    stakeCell(g.active) + shareCell(g.share, pct(g), g.parts, cvPoolColor(m, g.name)) +
                     (hasCounts ? '<span class="cv-st-c cv-st-x" data-label="Stake accounts">' + (g.count !== null ? formatNumber(g.count) : NO_DATA) + '</span>' : '') +
                     flowCell('Activating', g.activating, true) + flowCell('Deactivating', g.deactivating, false) + changeCell(d) +
                     '<span class="cv-st-c cv-st-trend" data-label="Stake over time">' + cvMiniSpark(seriesFull(g.name), E) + '</span>' + corner(g) + '</div>' +
-                    (open ? g.parts.map(x => rowHtml(x, 'p' + cvPartNo(x.name))).join('') : '');
+                    (open ? g.parts.map(x => rowHtml(x, 'part')).join('') : '');
             };
             const pastRowHtml = p => {
                 const d = p.delta === null ? null : cvSignedSol(p.delta);
@@ -7330,7 +7294,13 @@ document.addEventListener('DOMContentLoaded', function () {
         DEFIN_POOL: '#E055C8', FIREDANCER: '#7BC043', DOUBLEZERO: '#4A5FA5', EDGEVANA: '#1F5FBF', SELF_STAKE: '#9A8F3C', BOND_STAKE: '#6B8E9F',
         BINANCE_POOL: '#F0B90B', JUPITER_POOL: '#8BC34A', BIG_CURRENT_LOCKED: '#5D7183', BIG_OLD_ONCE_LOCKED: '#A9B7C2', DFDVSOL_POOL: '#D97757', SANCTUM_POOL: '#FF5A5A',
         PHANTOM_POOL: '#AB9FF2', BYBIT_POOL: '#F79A3E', HELIUS_POOL: '#FF7A45', MEXC_POOL: '#3355CC', BITGET_POOL: '#3FD0D8',
-        COINBASE: '#0052FF', KRAKEN: '#5741D9', UPBIT: '#2456B8', OKX: '#4B5563', BINANCE_STAKING: '#C99700', BITHUMB: '#F47521', GEMINI: '#00B8D4', ROBINHOOD: '#7FB800', COINSPOT: '#F2A900', JUPITER_PERPS: '#5FA777', LARGEST_STAKER: '#C9A227'
+        COINBASE: '#0052FF', KRAKEN: '#5741D9', UPBIT: '#2456B8', OKX: '#4B5563', BINANCE_STAKING: '#C99700', BITHUMB: '#F47521', GEMINI: '#00B8D4', ROBINHOOD: '#7FB800', COINSPOT: '#F2A900', JUPITER_PERPS: '#5FA777', LARGEST_STAKER: '#C9A227',
+        // (the smaller ones: the main colour of the logo)
+        DRIFT_POOL: '#5FA4DB', GATE_SOL: '#3078DB', FORWARD_SOL: '#4D5663', HYLO_SOL: '#6C7A89', AXIOM_SOL: '#224199', BULK_SOL: '#5B6B7A', PRISMA_SOL: '#2C5CCA', RAKURAI_SOL: '#3095DB', RAIKU_SOL: '#7B6FD6',
+        SAVE_SOL: '#DB6730', SFSOL_LST: '#254A94', THETA_SOL: '#926E48', CORVUS_SOL: '#5A5F73', BONK_POOL: '#DBC530', BACKPACK_POOL: '#DB3E3A', CRYPTO_COM_POOL: '#1F3C88', JAPAN_SOL: '#D23B4B',
+        HANABI_POOL: '#2FB79C', LANTERN_POOL: '#D8B630', SHARK_POOL: '#2CB3A8', SOLAYER_POOL: '#1F8C7A', STARKE_POOL: '#26AF9D', STAR_POOL: '#D62F6B', STRONGHOLD_POOL: '#A9C22F', ZIPPY_STAKE: '#2BB2C1', ADRA_POOL: '#2CA7C8',
+        DAO_POOL: '#DBAA30', EVERSOL_STAKE: '#304EDB', LAINE_POOL: '#6D7785', LAYER33_POOL: '#4A4F5A', LIDO_POOL: '#30B1DB', MANGO_SOL: '#DBAE30', MARGINFI_POOL: '#B4C24A', PICO_POOL: '#D9A72C', SOCEAN_POOL: '#DB4775',
+        ID_STAKE: '#C98F2B', MINOR_POOL: '#9AA3AF', ALAMEDA_MAIN: '#7A8794', ALAMEDA_PLUS: '#98A3AD'
     };
     const CV_PALETTE = ['#FF8A4C', '#2FA37C', '#EC5F8A', '#8BC34A', '#B07AA1', '#5AA9A1', '#A3714F', '#7C6CF2', '#C2B23A', '#F28E9C',
         '#86BCB6', '#D9534F', '#6C8EF5', '#D4A6C8', '#9C755F', '#A3A948'];
@@ -8548,8 +8518,8 @@ document.addEventListener('DOMContentLoaded', function () {
     // Every land of the page again: the plants have arrived, the theme has changed.
     function landsPaint() {
         document.querySelectorAll('.cv-ly-box').forEach(b => landPaint(b));
-        const plots = document.getElementById('pool-plots');
-        if (plots && plots.__cvPaint) plots.__cvPaint();
+        document.querySelectorAll('.is-hill').forEach(landMiniPaint);
+        ['pool-plots', 'net-plots'].forEach(id => { const plots = document.getElementById(id); if (plots && plots.__cvPaint) plots.__cvPaint(); });
     }
     // The building of a validator, as on the map: one picture per season, by day and by night.
     const landHomes = new Map();
@@ -8563,6 +8533,25 @@ document.addEventListener('DOMContentLoaded', function () {
         }
         const img = landHomes.get(src);
         return img.complete && img.naturalWidth ? img : null;
+    }
+    const landShown = new Set();
+    // A picture that is out of sight (its page or its tab is closed) is drawn
+    // when it appears, with what it should show by then.
+    function landLater(box, draw) {
+        if (box.clientWidth) { box.__cvLater = null; return false; }
+        const waits = !!box.__cvLater;
+        box.__cvLater = draw;
+        if (!waits && 'ResizeObserver' in window) {
+            const ro = new ResizeObserver(list => {
+                if (!(list[0] && list[0].contentRect.width > 0)) return;
+                ro.disconnect();
+                const go = box.__cvLater;
+                box.__cvLater = null;
+                if (go) go();
+            });
+            ro.observe(box);
+        }
+        return true;
     }
     // The same key grows the same wood.
     function landRandom(key) {
@@ -8859,7 +8848,7 @@ document.addEventListener('DOMContentLoaded', function () {
         box.style.display = many ? 'block' : 'none';
         if (!many) { box.innerHTML = ''; box.__cvLand = null; return; }
         const W = box.clientWidth;
-        if (!W) return;
+        if (landLater(box, () => cvRenderLayers(box, m, opts))) return;
         const H = opts.height ? opts.height(W) : (W < 600 ? 238 : 330);
         const air = opts.air || LAND_AIR;
         const sea = opts.floor ? 0 : LAND_SEA;
@@ -8954,7 +8943,9 @@ document.addEventListener('DOMContentLoaded', function () {
         const mark = chosen ? '<line class="selected-epoch-line" x1="' + X(E - e0).toFixed(1) + '" x2="' + X(E - e0).toFixed(1) + '" y1="0" y2="' + H + '"></line>' : '';
         const legend = box.querySelector('.cv-ly-legend');
         const slid = legend ? legend.scrollLeft : 0;
-        const fresh = !box.__cvLand;
+        // (it rises from left to right once, not at every new number)
+        const fresh = !landShown.has(box.id + opts.seed);
+        landShown.add(box.id + opts.seed);
         const strips = (!lone && opts.strips ? opts.strips(e0, n, by) : []).filter(Boolean);
         box.__cvFmt = fmt;
         box.__cvLayers = m;
@@ -8978,65 +8969,63 @@ document.addEventListener('DOMContentLoaded', function () {
         cvLayersWire(box);
     }
     const cvLayerTitle = (m, name) => (m.titleOf ? m.titleOf(name) : cvTlSource(name).title);
-    // ---------- who holds the stake of a pool: its land in plots (v3.17.0) ----------
-    // One strip of land for the whole stake, cut into plots by validator, the
-    // largest first. A validator is a building, as on the map, and the building
-    // is as large as its plot allows.
-    let poolPlots = null;           // { group, epoch, list, query }: what the strip shows
-    function cvPoolPlots(group, epoch, validators, query) {
-        poolPlots = { group, epoch, query, list: (validators || []).filter(v => v.poolStake && v.poolStake.active_lamports >= MIN_ACTIVE_STAKE).sort((a, b) => b.poolStake.active_lamports - a.poolStake.active_lamports) };
-        cvPoolPlotsDraw();
+    // ---------- who holds the stake: a land in plots (v3.17.0) ----------
+    // One strip of land for a whole stake (of a pool, of an owner, of Solana),
+    // cut into plots by validator, the largest first. A validator is a building,
+    // as on the map, and the building is as large as its plot allows.
+    // P: { key, color, epoch, list: validators, stake: v => lamports, tip: words for it,
+    //      query: what is searched for, facts: (list, sum, pct) => words under the strip }
+    const landVotes = v => (v.info || {}).vote_pubkey;
+    const landName = v => { const raw = cleanText((v.info || {}).name || '').trim(); return hasRealName(raw) ? raw : shortenPubkey(raw || landVotes(v)); };
+    // How many of the largest ones hold this part of a stake.
+    function landHolders(list, stake, sum, part) {
+        let n = 0;
+        for (let s = 0; n < list.length && s < sum * part; n++) s += stake(list[n]);
+        return n;
     }
-    function cvPoolPlotsDraw() {
-        const box = document.getElementById('pool-plots');
-        if (!box || !poolPlots) return;
-        const { group, epoch, list, query } = poolPlots;
+    function landPlots(box, P) {
+        if (!box) return;
+        const stake = P.stake;
+        const list = (P.list || []).filter(v => stake(v) >= MIN_ACTIVE_STAKE).sort((a, b) => stake(b) - stake(a));
         const W = box.clientWidth;
-        const sum = list.reduce((a, v) => a + v.poolStake.active_lamports, 0);
-        box.style.display = list.length && sum > 0 ? '' : 'none';
-        if (!list.length || !W || !(sum > 0)) return;
-        const name = v => { const raw = cleanText((v.info || {}).name || '').trim(); return hasRealName(raw) ? raw : shortenPubkey(raw || (v.info || {}).vote_pubkey); };
-        const terms = query ? splitSearchTerms(query) : [];
+        const sum = list.reduce((a, v) => a + stake(v), 0);
+        box.style.display = sum > 0 ? '' : 'none';
+        box.__cvP = P;
+        if (!(sum > 0) || landLater(box, () => landPlots(box, P))) return;
+        const terms = P.query ? splitSearchTerms(P.query) : [];
         const plots = [];
         let at = 0;
-        list.forEach((v, i) => { const w = v.poolStake.active_lamports / sum * W; plots.push({ v, i, x: at, w, on: !terms.length || terms.some(t => validatorSearchText(v).full.includes(t)) }); at += w; });
-        const share = v => v / sum * 100;
-        const pct = v => (v > 0 && v < 0.1 ? '<0.1' : formatNumber(v, v < 10 ? 1 : 0)) + '%';
+        list.forEach((v, i) => { const w = stake(v) / sum * W; plots.push({ v, i, x: at, w, on: !terms.length || terms.some(t => validatorSearchText(v).full.includes(t)) }); at += w; });
+        const pct = lamports => { const x = lamports / sum * 100; return (x > 0 && x < 0.1 ? '<0.1' : formatNumber(x, x < 10 ? 1 : 0)) + '%'; };
         let facts = '';
         if (terms.length) {
             const found = plots.filter(p => p.on);
-            const s = found.reduce((a, p) => a + p.v.poolStake.active_lamports, 0);
-            facts = found.length ? '<b>' + formatNumber(found.length, 0) + '</b> of ' + formatNumber(list.length, 0) + ' found, together <b>' + cvTlShort(s) + ' SOL</b>, ' + pct(share(s)) + ' of the stake' : 'No validator with these words';
-        } else if (list.length > 3) {
-            let half = 0;
-            for (let s = 0; half < list.length && s < sum / 2; half++) s += list[half].poolStake.active_lamports;
-            const ten = list.slice(0, 10).reduce((a, v) => a + v.poolStake.active_lamports, 0);
-            facts = 'The largest plot: <b>' + pct(share(list[0].poolStake.active_lamports)) + '</b>' + (list.length > 12 ? ', the first ten: <b>' + pct(share(ten)) + '</b>' : '') + '. Half of the stake lies on <b>' + formatNumber(half, 0) + '</b> of ' + formatNumber(list.length, 0) + ' validators.';
-        }
+            const s = found.reduce((a, p) => a + stake(p.v), 0);
+            facts = found.length ? '<b>' + formatNumber(found.length, 0) + '</b> of ' + formatNumber(list.length, 0) + ' found, together <b>' + cvTlShort(s) + ' SOL</b>, ' + pct(s) + ' of the stake' : 'No validator with these words';
+        } else if (list.length > 3) facts = P.facts(list, sum, pct);
         const H = 104;
         const foot = H - 7;
         const ground = 58;          // the upper edge of the soil
         box.__cvPlots = plots;
         box.innerHTML = '<div class="cv-plots-land" style="height:' + H + 'px"><canvas aria-hidden="true"></canvas><i class="cv-plots-on" hidden></i>' +
-            plots.filter(p => p.w > 104 && p.on).map(p => '<a class="cv-plots-tag" data-cv-nav href="' + escapeHtml(validatorHref(p.v.info.vote_pubkey, epoch)) + '" style="left:' + (p.x + p.w / 2).toFixed(1) + 'px;max-width:' + (p.w - 12).toFixed(0) + 'px"><b>' + escapeHtml(name(p.v)) + '</b><span>' + pct(share(p.v.poolStake.active_lamports)) + '</span></a>').join('') +
+            plots.filter(p => p.w > 104 && p.on).map(p => '<a class="cv-plots-tag" data-cv-nav href="' + escapeHtml(validatorHref(landVotes(p.v), P.epoch)) + '" style="left:' + (p.x + p.w / 2).toFixed(1) + 'px;max-width:' + (p.w - 12).toFixed(0) + 'px"><b>' + escapeHtml(landName(p.v)) + '</b><span>' + pct(stake(p.v)) + '</span></a>').join('') +
             '<div class="pool-tooltip cv-flow-tip cv-ly-tip" aria-hidden="true"></div></div>' + (facts ? '<p class="cv-plots-facts">' + facts + '</p>' : '');
         const land = box.querySelector('.cv-plots-land');
         const paint = () => {
             const cv = land.querySelector('canvas');
             if (!cv.isConnected) return;
             const dark = document.body.classList.contains('dark-theme-body');
-            const season = seasonOf(epoch);
+            const season = seasonOf(P.epoch);
             const house = landHouse(season, dark);
             const k = Math.min(2, window.devicePixelRatio || 1);
             cv.width = Math.round(W * k);
             cv.height = Math.round(H * k);
             const c = cv.getContext('2d');
             c.scale(k, k);
-            const color = STAKER_COLORS[cvOwners.has(group) ? cvOwners.get(group).groups[0].group : group] || cvPaletteColor(0);
             const skin = LAND_SKIN[season];
             plots.forEach(p => {
                 c.globalAlpha = p.on ? 1 : 0.22;
-                c.fillStyle = group === 'OTHER' ? '#8A94A6' : color;
+                c.fillStyle = P.color;
                 c.fillRect(p.x, ground, p.w + 0.3, H - ground);
                 if (p.i % 2) { c.fillStyle = 'rgba(255,255,255,.16)'; c.fillRect(p.x, ground, p.w + 0.3, H - ground); }
             });
@@ -9046,7 +9035,7 @@ document.addEventListener('DOMContentLoaded', function () {
             deep.addColorStop(1, 'rgba(8,22,38,.34)');
             c.fillStyle = deep;
             c.fillRect(0, ground, W, H - ground);
-            const r = landRandom(group + ':plots');
+            const r = landRandom(P.key + ':plots');
             for (let j = Math.round(W / 9); j > 0; j--) {
                 c.fillStyle = r() > 0.5 ? 'rgba(255,255,255,.2)' : 'rgba(4,20,30,.16)';
                 c.beginPath();
@@ -9089,23 +9078,115 @@ document.addEventListener('DOMContentLoaded', function () {
         const on = land.querySelector('.cv-plots-on');
         const tip = land.querySelector('.cv-ly-tip');
         const under = ev => { const x = ev.clientX - land.getBoundingClientRect().left; return plots.find(p => x < p.x + p.w) || plots[plots.length - 1]; };
-        const off = () => { on.hidden = true; tip.classList.remove('visible'); };
         land.addEventListener('pointermove', ev => {
             const p = under(ev);
             on.hidden = false;
             on.style.left = p.x.toFixed(1) + 'px';
             on.style.width = Math.max(2, p.w).toFixed(1) + 'px';
-            const lam = p.v.poolStake.active_lamports;
-            tip.innerHTML = '<div class="pool-tooltip-title">' + escapeHtml(name(p.v)) + '<b class="cv-ly-total">#' + (p.i + 1) + '</b></div><div class="cv-flow-row"><span class="cv-flow-name">' + cvHere('Stake in this pool') + '</span><span class="cv-flow-val">' + cvTlShort(lam) + ' SOL, ' + pct(share(lam)) + '</span></div>' +
-                '<div class="cv-flow-row"><span class="cv-flow-name">All its stake</span><span class="cv-flow-val">' + cvTlShort((p.v.totals || {}).total_active_lamports || 0) + ' SOL</span></div>';
+            const mine = stake(p.v);
+            const all = (p.v.totals || {}).total_active_lamports || 0;
+            tip.innerHTML = '<div class="pool-tooltip-title">' + escapeHtml(landName(p.v)) + '<b class="cv-ly-total">#' + (p.i + 1) + '</b></div><div class="cv-flow-row"><span class="cv-flow-name">' + P.tip + '</span><span class="cv-flow-val">' + cvTlShort(mine) + ' SOL, ' + pct(mine) + '</span></div>' +
+                (all > mine ? '<div class="cv-flow-row"><span class="cv-flow-name">All its stake</span><span class="cv-flow-val">' + cvTlShort(all) + ' SOL</span></div>' : '');
             tip.classList.add('visible');
             const w = tip.offsetWidth;
             tip.style.left = Math.round(Math.max(0, Math.min(W - w, p.x + p.w / 2 - w / 2))) + 'px';
         });
-        land.addEventListener('pointerleave', off);
-        land.addEventListener('click', ev => { if (ev.pointerType === 'touch' || ev.target.closest('a')) return; const a = document.createElement('a'); a.href = validatorHref(under(ev).v.info.vote_pubkey, epoch); a.setAttribute('data-cv-nav', ''); land.appendChild(a); a.click(); a.remove(); });
+        land.addEventListener('pointerleave', () => { on.hidden = true; tip.classList.remove('visible'); });
+        land.addEventListener('click', ev => {
+            if (ev.pointerType === 'touch' || ev.target.closest('a')) return;
+            const a = document.createElement('a');
+            a.href = validatorHref(landVotes(under(ev).v), P.epoch);
+            a.setAttribute('data-cv-nav', '');
+            land.appendChild(a);
+            a.click();
+            a.remove();
+        });
     }
-    window.addEventListener('resize', debounce(() => { const box = document.getElementById('pool-plots'); if (box && box.offsetParent && poolPlots) cvPoolPlotsDraw(); }, 220));
+    const landColor = group => (group === 'OTHER' ? '#8A94A6' : STAKER_COLORS[cvOwners.has(group) ? cvOwners.get(group).groups[0].group : group] || cvPaletteColor(0));
+    function cvPoolPlots(group, epoch, validators, query) {
+        landPlots(document.getElementById('pool-plots'), { key: group, color: landColor(group), epoch, query, list: validators, stake: v => (v.poolStake || {}).active_lamports || 0, tip: cvHere('Stake in this pool'),
+            facts: (list, sum, pct) => {
+                const of = v => v.poolStake.active_lamports;
+                return 'The largest plot: <b>' + pct(of(list[0])) + '</b>' + (list.length > 12 ? ', the first ten: <b>' + pct(list.slice(0, 10).reduce((a, v) => a + of(v), 0)) + '</b>' : '') +
+                    '. Half of the stake lies on <b>' + formatNumber(landHolders(list, of, sum, 0.5), 0) + '</b> of ' + formatNumber(list.length, 0) + ' validators.';
+            } });
+    }
+    // The whole network, above the list of the validators.
+    function cvNetPlots(epoch, validators, query) {
+        const of = v => (v.totals || {}).total_active_lamports || 0;
+        landPlots(document.getElementById('net-plots'), { key: 'mainnet', color: '#0f8f83', epoch, query, list: validators, stake: of, tip: 'Its stake',
+            facts: (list, sum, pct) => 'The largest plot: <b>' + pct(of(list[0])) + '</b>. A third of all stake lies on <b>' + formatNumber(landHolders(list, of, sum, 1 / 3), 0) + '</b> validators, half of it on <b>' + formatNumber(landHolders(list, of, sum, 0.5), 0) + '</b> of ' + formatNumber((validators || []).length, 0) + '.' });
+    }
+    window.addEventListener('resize', debounce(() => ['pool-plots', 'net-plots'].forEach(id => {
+        const box = document.getElementById(id);
+        if (box && box.offsetParent && box.__cvP && box.clientWidth !== (box.querySelector('.cv-plots-land') || {}).clientWidth) landPlots(box, box.__cvP);
+    }), 220));
+    // ---------- the small chart of a card: a hill of the same land (v3.17.0) ----------
+    // The line of the chart stays what it was (from the lowest to the highest
+    // value), under it lies the soil of the pool and on it the season.
+    function landMini(container, points, W, H, group) {
+        const svg = container.querySelector('svg');
+        if (!svg || points.length < 2) return;
+        container.classList.add('is-hill');
+        container.__cvHill = { points, W, H, group };
+        const cv = document.createElement('canvas');
+        cv.className = 'cv-hill';
+        cv.setAttribute('aria-hidden', 'true');
+        svg.before(cv);
+        landMiniPaint(container);
+    }
+    function landMiniPaint(container) {
+        const cv = container.querySelector('canvas.cv-hill');
+        if (!cv || !container.__cvHill) return;
+        const { points, W, H, group } = container.__cvHill;
+        const k = Math.min(2, window.devicePixelRatio || 1);
+        const top = 8;              // (room for the snow over the highest point)
+        cv.width = Math.round(W * k);
+        cv.height = Math.round((H + top) * k);
+        const c = cv.getContext('2d');
+        c.scale(k, k);
+        c.translate(0, top);
+        const N = Math.ceil(W) + 1;
+        const y = new Float64Array(N);
+        const when = new Array(N);
+        let j = 0;
+        for (let x = 0; x < N; x++) {
+            while (j < points.length - 2 && points[j + 1].x < x) j++;
+            const a = points[j];
+            const b = points[j + 1];
+            const t = Math.max(0, Math.min(1, (x - a.x) / ((b.x - a.x) || 1)));
+            y[x] = a.y + (b.y - a.y) * t;
+            when[x] = t < 0.5 ? a.epoch : b.epoch;
+        }
+        const seasons = new Map();
+        const season = when.map(e => { if (!seasons.has(e)) seasons.set(e, seasonOf(e)); return seasons.get(e); });
+        const shape = (up, down, from, to) => {
+            c.beginPath();
+            for (let x = from; x <= to; x++) c.lineTo(x, up(x));
+            for (let x = to; x >= from; x--) c.lineTo(x, down(x));
+            c.fill();
+        };
+        c.fillStyle = landColor(group);
+        shape(x => y[x], () => H, 0, N - 1);
+        const deep = c.createLinearGradient(0, 0, 0, H);
+        deep.addColorStop(0, 'rgba(8,22,38,0)');
+        deep.addColorStop(1, 'rgba(8,22,38,.3)');
+        c.fillStyle = deep;
+        shape(x => y[x], () => H, 0, N - 1);
+        const cover = Array.from(y, (v, x) => 3.4 / (1 + Math.abs(y[Math.min(N - 1, x + 1)] - y[Math.max(0, x - 1)]) * 0.5));
+        landSeasons(season, (from, to, name) => {
+            c.fillStyle = LAND_SKIN[name][0];
+            shape(x => y[x] - cover[x], x => y[x], from, to);
+            c.fillStyle = LAND_SKIN[name][1];
+            shape(x => y[x] - cover[x] * 0.3, x => y[x] + 0.9, from, to);
+        });
+        c.strokeStyle = document.body.classList.contains('dark-theme-body') ? 'rgba(2,20,24,.85)' : LAND_INK;
+        c.lineWidth = 1.3;
+        c.lineJoin = 'round';
+        c.beginPath();
+        y.forEach((v, x) => c.lineTo(x, v - cover[x]));
+        c.stroke();
+    }
     // Who is who, above the layers: the ring of a logo has the colour of its
     // band. The largest first, by the epoch on the page, then what has no name;
     // those without stake in that epoch stand at the end, paler. A click keeps
@@ -10367,7 +10448,7 @@ document.addEventListener('DOMContentLoaded', function () {
     // Each has stake accounts of its own, so the bar is in full colours; under
     // it their stake since the first epoch, layer by layer. list: the
     // validators of the owner in the epoch on screen, with what each program gives them.
-    let cvOp = null;                        // { group, m }: what the chart shows, for a resize
+    let cvOp = null;                        // { group, order }: the programs on screen, the largest first
     function cvOwnerPrograms(group, epoch, list) {
         const block = document.getElementById('pool-why');
         if (!block || !cvOwners.has(group)) { cvOp = null; return; }
@@ -10386,34 +10467,18 @@ document.addEventListener('DOMContentLoaded', function () {
         const before = name => { const d = ((cvHistoric && cvHistoric.byPool && cvHistoric.byPool[name]) || []).find(x => Number(x.epoch) === epoch - 1); return d ? d.value * 1e9 : null; };
         const several = both[2] + both[3] + both[4];
         document.getElementById('pool-why-title').innerHTML = 'Its ' + cvPartWord(group) + ' <small class="cv-pg-lead is-kept">each with stake accounts of its own on chain, epoch ' + epoch + '</small>';
-        document.getElementById('pool-why-body').innerHTML = '<div class="cv-pw is-owner"><div class="cv-pw-bar" aria-hidden="true">' + live.map(p => '<a class="p' + cvPartNo(p.group) + ' is-real" data-cv-nav tabindex="-1" href="' + escapeHtml(poolHref(p.group, epoch)) + '" data-op="' + escapeHtml(p.group) + '" style="flex-grow:' + Math.max(8, Math.round(p.sol / sum * 1000)) + '"></a>').join('') + '</div>' +
+        document.getElementById('pool-why-body').innerHTML = '<div class="cv-pw is-owner"><div class="cv-pw-bar" aria-hidden="true">' + live.map(p => '<a class="is-real" data-cv-nav tabindex="-1" href="' + escapeHtml(poolHref(p.group, epoch)) + '" data-op="' + escapeHtml(p.group) + '" style="flex-grow:' + Math.max(8, Math.round(p.sol / sum * 1000)) + ';' + cvPartPaint(p.group) + '"></a>').join('') + '</div>' +
             '<div class="cv-pw-keys">' + live.map(p => {
                 const was = before(p.group);
                 const d = was === null ? null : cvSignedSol(p.sol - was);
-                return '<a class="cv-pw-key" data-cv-nav href="' + escapeHtml(poolHref(p.group, epoch)) + '" data-op="' + escapeHtml(p.group) + '"><i class="p' + cvPartNo(p.group) + ' is-real" aria-hidden="true"></i><span>' + cvLinkLabelHtml(p.label || p.group) + '<small>' + formatNumber(p.votes, 0) + (p.votes === 1 ? ' validator' : ' validators') +
+                return '<a class="cv-pw-key" data-cv-nav href="' + escapeHtml(poolHref(p.group, epoch)) + '" data-op="' + escapeHtml(p.group) + '"><i class="p is-real" style="' + cvPartPaint(p.group) + '" aria-hidden="true"></i><span>' + cvLinkLabelHtml(p.label || p.group) + '<small>' + formatNumber(p.votes, 0) + (p.votes === 1 ? ' validator' : ' validators') +
                     (d && d.text !== '0' ? ', ' + d.text + ' vs ' + (epoch - 1) : '') + '</small></span><b>' + pgSol(p.sol) + '<small>' + pct(p) + '</small></b></a>';
-            }).join('') + '</div><div class="cv-ly-box" id="pool-op-chart"></div>' +
+            }).join('') + '</div>' +
             '<small class="cv-pw-note">' + (several ? formatNumber(several, 0) + (several === 1 ? ' validator gets' : ' validators get') + ' stake from more than one of them and ' + (several === 1 ? 'counts' : 'count') + ' once in the number of the owner.' : 'No validator gets stake from more than one of them.') + '</small></div>';
         block.style.display = '';
-        // The history in layers: the series of the programs, in the colours of the bar.
-        const c0 = getComputedStyle(block).getPropertyValue('--header-color').trim() || '#0c7c73';
-        const by = new Map();
-        live.forEach(p => ((cvHistoric && cvHistoric.byPool && cvHistoric.byPool[p.group]) || []).forEach(d => {
-            const n = Number(d.epoch);
-            if (!by.has(n)) by.set(n, { epoch: n, ts: ((epochMap.get(n) || {}).metadata || {}).timestamp_utc || null, active: 0, groups: [] });
-            const e = by.get(n);
-            e.active += d.value * 1e9;
-            e.groups.push({ name: p.group, active: d.value * 1e9 });
-        }));
-        cvOp = { group, order: live.map(p => p.group), m: { epochs: Array.from(by.values()).sort((a, b) => a.epoch - b.epoch), poolColors: new Map(live.map(p => [p.group, [c0].concat(OWNER_COLORS.slice(1))[cvPartNo(p.group)]])), titleOf: cvPartLabel, selectedEpoch: null } };
-        cvOwnerChart('');
+        cvOp = { group, order: live.map(p => p.group) };
         cvOpenBlock(document.getElementById('pool-detail-view'));
     }
-    function cvOwnerChart(pick) {
-        const box = document.getElementById('pool-op-chart');
-        if (cvOp && box && cvOp.m.epochs.length) cvRenderLayers(box, cvOp.m, { pick: pick || null, onEpoch: null });
-    }
-    window.addEventListener('resize', debounce(() => { if (cvOp && document.getElementById('pool-op-chart') && document.getElementById('pool-op-chart').offsetParent) cvOwnerChart(''); }, 200));
 
     // The share under the pointer, or the chosen one, stays bright.
     function cvPoolSharesLight(key) {
@@ -13208,7 +13273,7 @@ document.addEventListener('DOMContentLoaded', function () {
             // On the page of an owner: how the stake of a row splits by program.
             const order = cvOp && cvOp.group === currentPoolGroup ? cvOp.order : null;
             const partsOf = v => (order ? (v.poolStake.parts || []).filter(g => g.active_lamports >= MIN_ACTIVE_STAKE && order.indexOf(g.name) >= 0).sort((a, b) => order.indexOf(a.name) - order.indexOf(b.name)) : []);
-            const partsLine = v => { const list = partsOf(v); return list.length ? '<span class="cv-vrow-parts" aria-hidden="true">' + list.map(g => '<i class="p' + cvPartNo(g.name) + '" style="flex-grow:' + Math.max(1, Math.round(lamportsToSol(g.active_lamports))) + '"></i>').join('') + '</span>' : ''; };
+            const partsLine = v => { const list = partsOf(v); return list.length ? '<span class="cv-vrow-parts" aria-hidden="true">' + list.map(g => '<i style="flex-grow:' + Math.max(1, Math.round(lamportsToSol(g.active_lamports))) + ';' + cvPartPaint(g.name) + '"></i>').join('') + '</span>' : ''; };
             const ageEpoch = poolAgeEpoch();
             const rowHtml = (validator) => {
                 const rawName = cleanText(validator.info.name).trim();
@@ -13345,7 +13410,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 poolSearchQuery = e.target.value;
                 renderPoolValidatorsTable();
                 // Оновлюємо Stake Distribution при пошуку
-                if (poolPlots) cvPoolPlots(currentPoolGroup, poolPlots.epoch, poolValidators, poolSearchQuery);
+                cvPoolPlots(currentPoolGroup, Number((document.getElementById('pool-epoch-select') || {}).value) || latestEpochNumber, poolValidators, poolSearchQuery);
                 renderStakeDistributionChart(poolValidators, poolSearchQuery);
             }, 250));
         }
@@ -13359,7 +13424,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 if (input) input.value = '';
                 renderPoolValidatorsTable();
                 // Оновлюємо Stake Distribution при очищенні пошуку
-                if (poolPlots) cvPoolPlots(currentPoolGroup, poolPlots.epoch, poolValidators, poolSearchQuery);
+                cvPoolPlots(currentPoolGroup, Number((document.getElementById('pool-epoch-select') || {}).value) || latestEpochNumber, poolValidators, poolSearchQuery);
                 renderStakeDistributionChart(poolValidators, poolSearchQuery);
             });
         }
