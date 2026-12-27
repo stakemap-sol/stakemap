@@ -5,7 +5,7 @@ document.addEventListener('DOMContentLoaded', function () {
     // Dashboard release version, shown in the info line. The wrapper page
     // (src/pages/index.astro) parses this exact
     // line at build time for the JSON-LD softwareVersion: keep the format.
-    const DASHBOARD_VERSION = '3.13.0';
+    const DASHBOARD_VERSION = '3.14.0';
     const FALLBACK_JSON_URL = 'https://raw.githubusercontent.com/stakemap-sol/Solana-Stake-Pools-Research/main/stakepool-data/mainnet-beta/820/mainnet-beta-4.json';
     const MANIFEST_URL = 'https://raw.githubusercontent.com/stakemap-sol/Solana-Stake-Pools-Research/main/stakepool-data/mainnet-beta/manifest.json';
     // Phase 3: R2 live data endpoints. The manifest may carry live_data_url and
@@ -8794,7 +8794,7 @@ document.addEventListener('DOMContentLoaded', function () {
     function cvLoadHow() {
         if (!cvHowPromise) {
             cvHowPromise = fetch('/programs-how.json?v=' + DASHBOARD_VERSION).then(r => (r.ok ? r.json() : null))
-                .then(d => { if (d && d.programs) cvHow = d.programs; else cvHowPromise = null; }).catch(() => { cvHowPromise = null; });
+                .then(d => { if (d && d.programs) { cvHow = d.programs; cvHow.ways = d.ways; } else cvHowPromise = null; }).catch(() => { cvHowPromise = null; });
         }
         return cvHowPromise;
     }
@@ -8828,6 +8828,7 @@ document.addEventListener('DOMContentLoaded', function () {
         const named = manifest && typeof manifest.programs_url === 'string' ? manifest.programs_url : '';
         // (the files of the programs lie next to the ones of the moves)
         cvProgramsUrl = named ? dataApiUrl(named).replace(/\/?$/, '/') : (cvEventsUrl ? cvEventsUrl.replace(/events\/$/, 'programs/') : null);
+        cvOffersUrl = manifest && typeof manifest.offers_url === 'string' && manifest.offers_url ? dataApiUrl(manifest.offers_url) : null;
     }
     function cvLoadPrograms(vote) {
         if (!cvProgramsUrl) return null;
@@ -9190,6 +9191,7 @@ document.addEventListener('DOMContentLoaded', function () {
         const line = document.getElementById('cv-vd-ahead');
         if (!block || !line) return;
         const all = cvProgramRows(m, E);
+        cvVdRenderCalc(m, E);
         const rows = all.filter(x => !x.out);
         const outs = all.filter(x => x.out);
         block.style.display = all.length ? '' : 'none';
@@ -9532,8 +9534,228 @@ document.addEventListener('DOMContentLoaded', function () {
         block.addEventListener('focusout', () => cvPoolSharesLight(''));
     }
 
+    // ============================================================
+    // STAKE CALCULATOR (v3.14.0): what new stake brings to a validator, way
+    // by way. A staker who comes through a pool brings more than his own SOL:
+    // the pool matches it or opens a share, and the program of the Foundation
+    // adds half of everything that comes from others. The numbers are those
+    // of the programs themselves (offers.json, once per epoch).
+    // ============================================================
+    let cvOffersUrl = null;                 // the manifest names the file; without it there is no calculator
+    let cvOffers = null;                    // program -> { epoch, asks, slots, offers }
+    let cvOffersPromise = null;
+    const CA_STEPS = [10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000, 50000, 100000];
+    const CA_CROWD_MAX = 60;
+    let cvCa = { sol: 1000, crowd: 0 };     // SOL of the staker; validators that share the elite part of The Vault
+    function cvLoadOffers() {
+        if (!cvOffersUrl) return Promise.resolve(null);
+        if (!cvOffersPromise) {
+            cvOffersPromise = cvFetchJsonState(cvOffersUrl).then(r => {
+                cvOffers = r.state === 'ok' && r.data && r.data.programs ? r.data.programs : null;
+                if (!cvOffers) cvOffersPromise = null;
+                return cvOffers;
+            }).catch(() => { cvOffersPromise = null; return null; });
+        }
+        return cvOffersPromise;
+    }
+    const caOffer = (key, part) => (((cvOffers || {})[key] || {}).offers || []).find(o => o.key === part) || null;
+    const caAsk = (key, ask) => (((cvOffers || {})[key] || {}).asks || []).find(o => o.key === ask) || null;
+    const caSlot = (key, part) => (((cvOffers || {})[key] || {}).slots || []).find(o => o.key === part) || null;
+    const caSol = n => formatNumber(n, n < 10 ? 1 : 0) + ' SOL';
+    // What a validator has of every program today, in SOL.
+    function caState(m) {
+        const slot = cvProgramsCache.get(m.vote);
+        const P = (slot && slot.programs) || {};
+        const last = key => {
+            const list = (P[key] && P[key].epochs) || [];
+            const r = list[list.length - 1];
+            return r && r.epoch >= Number(latestEpochNumber) - PG_LAG ? r : null;
+        };
+        const part = (r, key) => paShare(r, key) / 1e9;
+        const check = (r, key) => (r.checks || []).find(c => c.key === key) || null;
+        const row = cvFindLiveRow(m.vote);
+        const total = row ? (row.totals.total_active_lamports || 0) / 1e9 : 0;
+        const s = last('sfdp'), j = last('jpool'), v = last('vault'), b = last('blaze'), t = last('jito');
+        const others = s && check(s, 'third_party_stake');
+        const bond = j && check(j, 'bond');
+        const health = j && check(j, 'bond_health');
+        return {
+            total,
+            sfdp: s && s.target > 0 ? { others: others ? Number(others.value) : Math.max(0, total - (s.actual || 0) / 1e9), matching: part(s, 'matching') } : null,
+            jpool: { direct: j ? part(j, 'direct') : 0, matching: j ? part(j, 'matching') : 0, slot: !!j && / slot$/.test(j.label || '') && !/^No /.test(j.label), bond: !!bond && bond.ok, health: health ? Number(health.value) : null },
+            vault: { known: !!v && v.state === 'in', approved: v && typeof v.approved === 'boolean' ? v.approved : null, directed: v ? part(v, 'directed') : 0, leader: !!v && part(v, 'leaders') > 0, elite: v ? part(v, 'performance') : 0 },
+            blaze: { known: !!b && b.state === 'in' && b.label !== 'Not eligible at the moment' },
+            jito: t ? { seat: t.state === 'in', ahead: t.ahead || null, share: part(t, 'share') } : null
+        };
+    }
+    // Half a SOL for every SOL of others, up to the cap of the program.
+    function caMatch(st, y) {
+        const o = caOffer('sfdp', 'matching');
+        if (!st.sfdp || !o || !(o.rate > 0)) return 0;
+        const cap = o.cap ? o.cap / 1e9 : Infinity;
+        const limit = Number((caAsk('sfdp', 'third_party_stake') || {}).limit) || Infinity;
+        const of = n => (n > limit ? 0 : Math.min(cap, n * o.rate));
+        return Math.max(0, of(st.sfdp.others + y) - of(st.sfdp.others));
+    }
+    // Every way a staker can take, with what each one adds on top of his SOL.
+    function caWays(st, x) {
+        const ways = [];
+        const add = (key, group, pool, more) => ways.push({ key, group, own: x, pool, found: caMatch(st, x + pool), need: '', note: '', ...more });
+        add('native', '', 0, {});
+        const jm = caOffer('jpool', 'matching');
+        if (jm && jm.basis > 0) {
+            // The matching stake of JPool is one sum, shared by all direct stake:
+            // more direct stake, a lower rate for everybody.
+            const j = st.jpool;
+            const sum = jm.total / 1e9;
+            const rate = sum / (jm.basis / 1e9 + x);
+            const whole = ((cvOffers.jpool.offers || []).reduce((a, o) => a + (o.total || 0), 0) / 1e9) * 0.05;
+            const enough = (j.direct + x) * 1e9 >= (jm.entry || 0);
+            const plus = enough ? Math.max(0, Math.min(whole, (j.direct + x) * rate) - j.matching) : 0;
+            const free = caSlot('jpool', 'direct');
+            const open = free && free.seats > free.taken ? formatNumber(free.seats - free.taken, 0) + ' of ' + formatNumber(free.seats, 0) + ' for direct stake are free' : '';
+            const need = j.slot && j.bond && j.health !== null && j.health < 50 ? 'a healthy bond, this one stands at ' + formatNumber(j.health, 0) + '%'
+                : (j.slot && j.bond ? '' : (j.slot ? 'a bond' : (j.bond ? 'a slot' : 'a bond and a slot')) + (!j.slot && open ? ', ' + open : ''));
+            add('jpool', 'JPOOL_POOL', plus, { need, note: enough ? '' : 'The pool matches from ' + caSol((jm.entry || 0) / 1e9) + ' of direct stake on.', rate });
+        }
+        const vl = caOffer('vault', 'leaders');
+        if (vl && vl.each > 0) {
+            const v = st.vault;
+            const entry = (vl.entry || 0) / 1e9;
+            const each = vl.each / 1e9;
+            const no = v.approved === false || (!v.leader && v.approved === null && v.directed > entry * 1.02);
+            const step = Math.ceil(entry - v.directed + 1);
+            const plus = v.leader || no ? 0 : (v.directed + x > entry ? each : 0);
+            add('vault', 'VAULT_POOL', plus, {
+                need: v.leader ? '' : (v.known && !no ? '' : 'an approval of the pool'),
+                note: v.leader ? 'It is among the ' + formatNumber(vl.validators, 0) + ' direct stake leaders already: ' + caSol(v.directed) + ', the last one has ' + caSol(entry) + '.'
+                    : (no || plus ? '' : 'From ' + caSol(step) + ' on it would join the direct stake leaders and get ' + caSol(each) + '.'),
+                step: !no && !v.leader && !plus ? step : 0
+            });
+        }
+        const bc = caOffer('blaze', 'custom');
+        if (bc && bc.rate > 0) add('blaze', 'BLAZESTAKE', Math.max(0, x * (bc.rate - 1)), { need: st.blaze.known ? '' : 'a place in its set', rate: bc.rate });
+        ways.forEach(w => { w.sum = w.own + w.pool + w.found; });
+        // (what works today comes first, what asks for one more step after it)
+        return ways.sort((a, b) => Number(!!a.need) - Number(!!b.need) || b.sum - a.sum || (a.key === 'native' ? 1 : -1));
+    }
+    function caWayHtml(w, top, x, name) {
+        const T = (cvHow.ways || {})[w.key] || {};
+        const src = w.group ? cvTlSource(w.group) : null;
+        const logo = src ? cvSourceLogoMini(src, 96) : '<span class="cv-flow-logo is-initials cv-ca-wallet"><i class="fas fa-wallet" aria-hidden="true"></i></span>';
+        const bit = (cls, n) => (n >= 0.5 ? '<i class="' + cls + '" style="width:' + (n / top * 100).toFixed(2) + '%"></i>' : '');
+        const said = [['p0', caSol(w.own), 'of the staker'], ['p1', caSol(w.pool), 'the pool adds'], ['p3', caSol(w.found), 'the Foundation adds']].filter((r, i) => !i || [0, w.pool, w.found][i] >= 0.5);
+        const link = isValidHttpUrl(T.link) ? ' <a href="' + escapeHtml(T.link) + '" target="_blank" rel="noopener noreferrer">More about it<i class="fas fa-arrow-up-right-from-square" aria-hidden="true"></i></a>' : '';
+        return '<li class="cv-ca-way' + (w.need ? ' has-need' : '') + '">' + logo + '<div class="t"><b>' + escapeHtml(T.label || (src ? src.title : 'Native stake')) + '</b>' + (w.need ? '<em>asks for ' + escapeHtml(w.need) + '</em>' : '') + '</div>' +
+            '<div class="n"><b>' + formatNumber(w.sum, 0) + ' SOL</b><span>x' + formatNumber(w.sum / x, w.sum / x < 10 ? 1 : 0) + '</span></div>' +
+            '<div class="bar" aria-hidden="true">' + bit('p0', w.own) + bit('p1', w.pool) + bit('p3', w.found) + '</div>' +
+            '<p class="parts">' + said.map(r => '<span><i class="' + r[0] + '" aria-hidden="true"></i><b>' + r[1] + '</b> ' + r[2] + '</span>').join('') + '</p>' +
+            (w.note ? '<p>' + escapeHtml(w.note) + (w.step ? ' <button type="button" class="cv-vd-linkbtn" data-ca-set="' + w.step + '">Try ' + caSol(w.step) + '</button>' : '') + '</p>' : '') +
+            '<details><summary>How it works<i class="fas fa-chevron-down" aria-hidden="true"></i></summary><p>' + escapeHtml(String(T.how || '').replace('{name}', name)) + (T.cost ? ' ' + escapeHtml(T.cost) : '') + link + '</p></details></li>';
+    }
+    // The seat in the Jito pool asks for BAM, the largest part of The Vault for
+    // blocks of one's own: one validator can have only one of the two.
+    function caDuelHtml(st) {
+        const e = caOffer('vault', 'performance');
+        const share = caOffer('jito', 'share');
+        const T = (cvHow.ways || {}).duel;
+        if (!e || !(e.total > 0) || !share || !T || !(st.vault.known || st.vault.elite > 0) || !st.jito) return '';
+        const a = st.jito.ahead;
+        const next = share.next && share.next.each ? share.next.each / 1e9 : 0;
+        const seat = (a && a.ok && a.share ? a.share / 1e9 : 0) || (a && a.ok && next) || (st.jito.seat && !a ? st.jito.share : 0) || next || share.each / 1e9;
+        const total = e.total / 1e9;
+        const now = e.validators || 1;
+        const min = now + (st.vault.elite > 0 ? 0 : 1);
+        const n = Math.max(min, Math.min(CA_CROWD_MAX, cvCa.crowd || min));
+        const elite = total / n;
+        const even = Math.floor(total / seat);
+        const top = Math.max(seat, total / min);
+        const row = (group, label, sol, cls, sub) => '<div class="cv-ca-side"><span class="who">' + cvSourceLogoMini(cvTlSource(group), 96) + '<span><b>' + label + '</b><small>' + sub + '</small></span></span><b class="sum">' + formatNumber(sol, 0) + ' SOL</b>' +
+            '<div class="bar" aria-hidden="true"><i class="' + cls + '" style="width:' + Math.max(1, Math.min(100, sol / top * 100)).toFixed(2) + '%"></i></div></div>';
+        const at = v => ((Math.min(CA_CROWD_MAX, Math.max(min, v)) - min) / (CA_CROWD_MAX - min) * 100).toFixed(2);
+        const mark = (v, words, cls) => (v >= min && v <= CA_CROWD_MAX ? '<span class="' + cls + '" style="left:' + at(v) + '%"><b>' + v + '</b> ' + words + '</span>' : '');
+        const better = elite > seat;
+        return '<section class="cv-ca-duel"><h4>' + escapeHtml(T.label) + '</h4><p>' + escapeHtml(T.what) + '</p>' +
+            '<div class="cv-ca-slide"><label for="cv-ca-crowd">Validators that share elite performance</label><output>' + n + '</output><input type="range" id="cv-ca-crowd" min="' + min + '" max="' + CA_CROWD_MAX + '" step="1" value="' + n + '" style="--at:' + at(n) + '%">' +
+            '<div class="cv-ca-marks" aria-hidden="true">' + mark(even, 'both are equal', 'even') + (T.before && T.before !== even ? mark(T.before, T.before_words || '', 'before') : '') + '</div></div>' +
+            row('JITO_POOL', 'A seat in the Jito pool', seat, 'p1', a && !a.ok ? 'by today it would not have one' : (share.next && share.next.epoch ? 'from epoch ' + share.next.epoch : 'today')) +
+            row('VAULT_POOL', 'Elite performance of The Vault', elite, 'p0', formatNumber(total, 0) + ' SOL for ' + n + ' validators') +
+            '<p class="say"><b>' + (better ? 'With ' + n + ' validators elite performance brings ' + caSol(elite - seat) + ' more than the seat.' : 'With ' + n + ' validators the seat brings ' + caSol(seat - elite) + ' more.') + '</b> ' +
+            formatNumber(now, 0) + (now === 1 ? ' validator shares' : ' validators share') + ' it in epoch ' + (cvOffers.vault.epoch || '') + '. From ' + (even + 1) + ' validators on the seat is worth more.</p><small>' + escapeHtml(T.not_counted || '') + '</small></section>';
+    }
+    function cvVdRenderCalc(m, E) {
+        const block = document.getElementById('cv-vd-calc');
+        if (!block) return;
+        const slot = cvProgramsCache.get(m.vote);
+        const live = E === Number(latestEpochNumber) && m.isActive;
+        const ready = live && cvOffers && slot && slot.state !== 'loading' && cvHow.ways;
+        block.style.display = ready ? '' : 'none';
+        if (!ready) {
+            if (live && cvOffersUrl && !cvOffers) Promise.all([cvLoadOffers(), cvLoadHow()]).then(([o]) => { if (o && cvVd && cvVd.vote === m.vote && cvVd.selectedEpoch !== null) cvVdRenderCalc(cvVd, cvVd.selectedEpoch); });
+            return;
+        }
+        const st = caState(m);
+        const name = m.displayName;
+        const step = CA_STEPS.reduce((best, v, i) => (Math.abs(Math.log(v / cvCa.sol)) < Math.abs(Math.log(CA_STEPS[best] / cvCa.sol)) ? i : best), 0);
+        document.getElementById('cv-vd-calc-body').innerHTML = '<div class="cv-ca"><section><div class="cv-ca-ask"><h4>A staker brings <label><input type="number" id="cv-ca-sol" min="1" max="1000000" step="1" inputmode="numeric" value="' + cvCa.sol + '" aria-label="SOL of the staker"> SOL</label> to ' + escapeHtml(name) + '. Which way brings it the most?</h4>' +
+            '<input type="range" id="cv-ca-range" min="0" max="' + (CA_STEPS.length - 1) + '" step="1" value="' + step + '" style="--at:' + (step / (CA_STEPS.length - 1) * 100).toFixed(2) + '%" aria-label="SOL of the staker, in steps"><div class="cv-ca-ticks" aria-hidden="true">' +
+            CA_STEPS.map((v, i) => (i % 3 ? '' : '<span style="left:' + (i / (CA_STEPS.length - 1) * 100).toFixed(2) + '%">' + (v >= 1000 ? v / 1000 + 'K' : v) + '</span>')).join('') + '</div></div><div id="cv-ca-ways"></div></section><div id="cv-ca-duel"></div></div>';
+        block.__calc = { st, name };
+        cvCaRender(block);
+        document.getElementById('cv-ca-duel').innerHTML = caDuelHtml(st);
+        cvOpenBlock(document.getElementById('validator-detail-view'));
+    }
+    function cvCaRender(block) {
+        const { st, name } = block.__calc;
+        const x = Math.max(1, Math.min(1e6, Number(cvCa.sol) || 1));
+        const ways = caWays(st, x);
+        const top = Math.max.apply(null, ways.map(w => w.sum));
+        const open = Array.from(block.querySelectorAll('.cv-ca-way details')).map((d, i) => (d.open ? i : -1)).filter(i => i >= 0);
+        const over = st.sfdp && st.sfdp.others < 3e5 && st.sfdp.others + ways[0].own + ways[0].pool > 3e5;
+        const list = rows => '<ol class="cv-ca-ways">' + rows.map(w => caWayHtml(w, top, x, name)).join('') + '</ol>';
+        const today = ways.filter(w => !w.need);
+        const later = ways.filter(w => w.need);
+        document.getElementById('cv-ca-ways').innerHTML = (later.length ? '<h5>Works today</h5>' : '') + list(today) + (later.length ? '<h5>With one more step of the validator</h5>' + list(later) : '') +
+            '<small class="cv-ca-foot">By the numbers of epoch ' + ((cvOffers.jpool || cvOffers.sfdp || {}).epoch || '') + '. ' + (st.sfdp ? '' : 'The Foundation adds nothing here: the validator gets no stake from its program now. ') +
+            (over ? 'A membership in the program of the Foundation ends when the stake from others passes 300,000 SOL. ' : '') + 'Pools move their stake step by step, over several epochs.</small>';
+        open.forEach(i => { const d = block.querySelectorAll('.cv-ca-way details')[i]; if (d) d.open = true; });
+    }
+    function cvCalcInit() {
+        const block = document.getElementById('cv-vd-calc');
+        if (!block) return;
+        const set = (sol, from) => {
+            cvCa.sol = Math.max(1, Math.min(1e6, Math.round(Number(sol)) || 1));
+            const step = CA_STEPS.reduce((best, v, i) => (Math.abs(Math.log(v / cvCa.sol)) < Math.abs(Math.log(CA_STEPS[best] / cvCa.sol)) ? i : best), 0);
+            const field = document.getElementById('cv-ca-sol');
+            const range = document.getElementById('cv-ca-range');
+            if (field && from !== 'field') field.value = cvCa.sol;
+            if (range) { if (from !== 'range') range.value = step; range.style.setProperty('--at', (range.value / (CA_STEPS.length - 1) * 100).toFixed(2) + '%'); }
+            cvCaRender(block);
+        };
+        block.addEventListener('input', (e) => {
+            if (!block.__calc) return;
+            if (e.target.id === 'cv-ca-range') set(CA_STEPS[Number(e.target.value)], 'range');
+            else if (e.target.id === 'cv-ca-sol') { if (Number(e.target.value) >= 1) set(e.target.value, 'field'); }
+            else if (e.target.id === 'cv-ca-crowd') {
+                cvCa.crowd = Number(e.target.value);
+                // (the slider in the hand stays, everything around it is drawn again)
+                const box = document.getElementById('cv-ca-duel');
+                const fresh = document.createElement('div');
+                fresh.innerHTML = caDuelHtml(block.__calc.st);
+                e.target.style.setProperty('--at', fresh.querySelector('#cv-ca-crowd').style.getPropertyValue('--at'));
+                box.querySelector('output').textContent = fresh.querySelector('output').textContent;
+                box.querySelectorAll('.cv-ca-side,.say').forEach((el, i) => { el.innerHTML = fresh.querySelectorAll('.cv-ca-side,.say')[i].innerHTML; });
+            }
+        });
+        block.addEventListener('click', (e) => {
+            const b = e.target.closest('[data-ca-set]');
+            if (b && block.__calc) set(b.getAttribute('data-ca-set'));
+        });
+    }
+
     function cvPoolAheadInit() {
         cvPoolSharesInit();
+        cvCalcInit();
         const block = document.getElementById('pool-ahead');
         const page = document.getElementById('pool-detail-view');
         if (!block || !page) return;
