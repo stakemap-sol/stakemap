@@ -7845,7 +7845,8 @@ document.addEventListener('DOMContentLoaded', function () {
     function cvLinkLabelHtml(title) {
         const words = String(title || '').trim().split(/\s+/);
         const last = words.pop() || '';
-        return (words.length ? escapeHtml(words.join(' ')) + ' ' : '') + '<span class="cv-nw">' + escapeHtml(last) + CV_GO_SVG + '</span>';
+        // (one long word may break, or it would run out of its box)
+        return (words.length ? escapeHtml(words.join(' ')) + ' ' : '') + (last.length > 11 ? escapeHtml(last) + CV_GO_SVG : '<span class="cv-nw">' + escapeHtml(last) + CV_GO_SVG + '</span>');
     }
     // Pools under 1% of the validator's stake (merged in the donut when the
     // validator has more than six pools).
@@ -9247,7 +9248,7 @@ document.addEventListener('DOMContentLoaded', function () {
         const views = (M.first ? ['no', 'all'] : ['line', 'no', 'all']).concat(out.length ? ['out'] : []);
         const names4 = { line: ['At the line', 0], no: [M.outside, no.length], all: ['All', M.rows.length], out: [M.outHead ? M.outHead[0] : '', out.length] };
         const body = document.getElementById('pool-ahead-body');
-        const html = '<div class="cv-pa-top"><div class="cv-pg-ladder is-ok is-wide" style="--seats:' + (M.seats / M.all * 100).toFixed(2) + '%"><div class="cv-pg-rail" aria-hidden="true"></div>' +
+        const html = '<div class="cv-pa-top"><div class="cv-pg-ladder is-ok is-wide' + (M.seats / M.all > 0.84 ? ' is-tight' : '') + '" style="--seats:' + (M.seats / M.all * 100).toFixed(2) + '%"><div class="cv-pg-rail" aria-hidden="true"></div>' +
             '<div class="cv-pg-rail-text"><span>' + M.from + '</span><span class="seats">' + escapeHtml(M.rail[0]) + '</span><span>' + escapeHtml(M.rail[1]) + '</span></div></div>' +
             '<p>' + M.text + '</p><small>' + escapeHtml(M.small) + '</small></div>' +
             '<div class="cv-pa-tools"><label class="cv-pa-find"><i class="fas fa-search" aria-hidden="true"></i><input type="search" id="pool-ahead-find" placeholder="Find a validator" aria-label="Find a validator in this list" value="' + escapeHtml(p.words) + '"></label>' +
@@ -11945,7 +11946,7 @@ document.addEventListener('DOMContentLoaded', function () {
                             <span class="pv-rank" data-cv-tip="Rank by stake in this pool, of ${poolValidators.length}">#${poolRankByVote.get(validator.info.vote_pubkey) || '-'}</span>
                             <a class="cv-vlink cv-vlink-avatar" data-cv-nav href="${vHref}" tabindex="-1" aria-hidden="true">${avatarHtml}</a>
                             <div class="cv-vrow-name cv-name-line">
-                                <a class="cv-name-text cv-vlink" data-cv-nav href="${vHref}" data-cv-tip="${nameHtml}" data-cv-tip-when="clipped">${nameHtml}${CV_GO_SVG}</a>
+                                <a class="cv-name-text cv-vlink" data-cv-nav href="${vHref}" data-cv-tip="${nameHtml}" data-cv-tip-when="clipped">${cvLinkLabelHtml(name)}</a>
                                 ${realName ? copyButtonHtml(rawName, 'Copy name') : ''}${stateHtml}
                             </div>
                             <div class="cv-vrow-sub cv-chipline">${metaHtml}${validatorKeySignsHtml(identityPubkey, votePubkey)}</div>

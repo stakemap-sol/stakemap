@@ -11548,6 +11548,7 @@ body.dark-theme-body #stake-pool-dashboard .cv-pg-checks li em {
 #stake-pool-dashboard .cv-pa-find {
     display: flex;
     flex: 1 1 220px;
+    min-width: 0;
     align-items: center;
     gap: 8px;
     max-width: 360px;
@@ -12869,4 +12870,52 @@ body.dark-theme-body #stake-pool-dashboard .cv-map-scroll .cv-map[data-season="a
     font-size: 12px;
     line-height: 16px;
     text-align: right;
+}
+
+/* The places of a program on a phone (v3.12.3): the name has the line for
+   itself, what it is ranked by stands under it, the stake at the end. */
+@media (max-width: 640px) {
+    #stake-pool-dashboard .cv-pa-list .cv-pa-row:not(.is-why),
+    #stake-pool-dashboard .cv-pa-list.is-plain .cv-pa-row:not(.is-why) {
+        grid-template: "no who s" auto "no note s" auto / 36px minmax(0, 1fr) auto;
+        gap: 0 8px;
+    }
+    #stake-pool-dashboard .cv-pa-list.is-plain .cv-pa-row:not(.is-why) {
+        grid-template-columns: 16px minmax(0, 1fr) auto;
+    }
+    #stake-pool-dashboard .cv-pa-row:not(.is-why) .no {
+        grid-area: no;
+    }
+    #stake-pool-dashboard .cv-pa-row:not(.is-why) .who {
+        grid-area: who;
+    }
+    #stake-pool-dashboard .cv-pa-row:not(.is-why) .n:not(.s) {
+        grid-area: note;
+        margin-top: -3px;
+        padding-left: 38px;
+        color: var(--secondary-text-color);
+        font-size: 12px;
+        text-align: left;
+    }
+    #stake-pool-dashboard .cv-pa-row.is-head:not(.is-why) .n:not(.s) {
+        margin-top: 0;
+        padding-left: 0;
+        font-weight: 400;
+        white-space: nowrap;
+    }
+    #stake-pool-dashboard .cv-pa-row:not(.is-why) .n.s {
+        grid-area: s;
+    }
+    /* (the last number has no room next to a line that stands near the end) */
+    #stake-pool-dashboard .cv-pg-ladder.is-wide.is-tight .cv-pg-rail-text > span:last-child {
+        visibility: hidden;
+    }
+}
+@media (min-width: 641px) and (max-width: 900px) {
+    #stake-pool-dashboard .cv-pa-list .cv-pa-row:not(.is-why) {
+        grid-template-columns: 66px minmax(0, 1fr) 104px 64px 84px;
+    }
+    #stake-pool-dashboard .cv-pa-list.is-plain .cv-pa-row:not(.is-why) {
+        grid-template-columns: 20px minmax(0, 1fr) 100px 100px 84px;
+    }
 }
