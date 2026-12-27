@@ -13412,3 +13412,25 @@ body.dark-theme-body #stake-pool-dashboard .cv-share-row > a:hover {
 #stake-pool-dashboard .cv-pa-later span.is-next {
     border-color: var(--header-color);
 }
+
+/* ==========================================================================
+   THE TESTNET NODE OF A VALIDATOR (v3.18.0)
+   The last ten epochs of testnet as ten fields under the sentence.
+   ========================================================================== */
+#stake-pool-dashboard .cv-pg-testnet p {
+    margin: 0;
+}
+#stake-pool-dashboard .cv-pg-ten {
+    display: flex;
+    gap: 3px;
+    margin-top: 8px;
+}
+#stake-pool-dashboard .cv-pg-ten i {
+    flex: 0 1 18px;
+    height: 10px;
+    border-radius: 3px;
+    background: var(--cv-in);
+}
+#stake-pool-dashboard .cv-pg-ten i.no {
+    background: #dc3545;
+}
