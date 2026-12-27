@@ -3291,16 +3291,28 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     // A deck: cards side by side in a box that scrolls sideways and stops at
-    // a card. Its pager stands in the header of the same section.
+    // a card. When there are more cards than fit, the edge of the next one
+    // stays in sight with an arrow on it, the row moves a little when it is
+    // seen for the first time, and the line under it opens all cards at once.
+    // The pager stands in the header of the same section.
     const pagerHtml = (cls) => '<span class="cv-pager' + (cls ? ' ' + cls : '') + '" hidden>' +
         '<button type="button" class="cv-pager-btn is-prev" aria-label="Previous pools"><i class="fas fa-chevron-left" aria-hidden="true"></i></button>' +
         '<span class="cv-pager-pos" aria-live="polite"></span>' +
         '<button type="button" class="cv-pager-btn is-next" aria-label="Next pools"><i class="fas fa-chevron-right" aria-hidden="true"></i></button></span>';
-    const deckHtml = (inner, key, label) => '<div class="cv-deck" role="group" aria-label="' + escapeHtml(label) + '"><div class="cv-deck-track" data-deck="' +
-        escapeHtml(key) + '">' + inner + '</div></div>';
+    const poolsDecksOpen = new Set();      // keys of the rows that show all their cards
+    const deckEdgeHtml = (dir) => '<button type="button" class="cv-deck-edge is-' + dir + '" data-deck-go="' + dir + '" tabindex="-1" aria-hidden="true" hidden>' +
+        '<i class="fas fa-chevron-' + (dir === 'prev' ? 'left' : 'right') + '"></i></button>';
+    // total: all cards of the row; more: they do not fit side by side.
+    const deckHtml = (inner, key, label, total, more) => {
+        const open = more && poolsDecksOpen.has(key);
+        return '<div class="cv-deck' + (open ? ' is-open' : (more ? ' is-more' : '')) + '" role="group" aria-label="' + escapeHtml(label) + '"><div class="cv-deck-track" data-deck="' +
+            escapeHtml(key) + '">' + inner + '</div>' + (more && !open ? deckEdgeHtml('prev') + deckEdgeHtml('next') : '') + '</div>' +
+            (more ? '<button type="button" class="cv-more-line cv-deck-all" data-deck-open="' + escapeHtml(key) + '" aria-expanded="' + (open ? 'true' : 'false') + '">' +
+                (open ? 'Show less' : 'Show all ' + total + ' pools') + '<i class="fas fa-chevron-' + (open ? 'up' : 'down') + '" aria-hidden="true"></i></button>' : '');
+    };
     function deckState(track) {
         const items = track.children;
-        if (!items.length || !track.clientWidth) return null;
+        if (!items.length || !track.clientWidth || track.parentNode.classList.contains('is-open')) return null;
         const step = items.length > 1 ? items[1].offsetLeft - items[0].offsetLeft : track.clientWidth;
         const gap = step - items[0].offsetWidth;
         const per = Math.max(1, Math.round((track.clientWidth - 2 * parseFloat(getComputedStyle(track).paddingLeft || 0) + gap) / step));
@@ -3325,7 +3337,33 @@ document.addEventListener('DOMContentLoaded', function () {
             p.querySelector('.is-next').disabled = !s.next;
         });
         box.classList.toggle('has-pager', s.prev || s.next);
+        const deck = track.parentNode;
+        deck.classList.toggle('has-prev', s.prev);
+        deck.classList.toggle('has-next', s.next);
+        deck.querySelectorAll('.cv-deck-edge').forEach(b => { b.hidden = b.classList.contains('is-prev') ? !s.prev : !s.next; });
     }
+    const calmMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    function deckGo(track, back) {
+        const s = deckState(track);
+        if (!s) return;
+        deckLearned = true;
+        track.scrollBy({ left: (back ? -1 : 1) * s.per * s.step, behavior: calmMotion() ? 'auto' : 'smooth' });
+    }
+    // The small move of a row that is seen for the first time: until the
+    // visitor has paged a row once, then he knows.
+    let deckLearned = false;
+    const deckNudged = new Set();
+    const deckSeen = ('IntersectionObserver' in window) ? new IntersectionObserver(entries => entries.forEach(en => {
+        if (!en.isIntersecting) return;
+        const track = en.target;
+        deckSeen.unobserve(track);
+        const key = track.dataset.deck;
+        if (deckLearned || deckNudged.has(key) || calmMotion() || track.scrollLeft > 4 || !track.parentNode.classList.contains('has-next') || !track.animate) return;
+        deckNudged.add(key);
+        Array.from(track.children).forEach(el => el.animate([
+            { transform: 'translateX(0)' }, { transform: 'translateX(-34px)', offset: 0.42 }, { transform: 'translateX(5px)', offset: 0.8 }, { transform: 'translateX(0)' }
+        ], { duration: 950, delay: 350, easing: 'ease-in-out' }));
+    }), { threshold: 0.6 }) : null;
     const decksIn = root => Array.from((root || document).querySelectorAll('.cv-deck-track'));
     const deckQueue = new Set();
     function deckSyncSoon(track) {
@@ -3338,20 +3376,35 @@ document.addEventListener('DOMContentLoaded', function () {
         if (e.target && e.target.nodeType === 1 && e.target.classList.contains('cv-deck-track')) deckSyncSoon(e.target);
     }, { capture: true, passive: true });
     document.addEventListener('click', (e) => {
-        const btn = e.target && e.target.closest ? e.target.closest('.cv-pager-btn') : null;
+        const at = sel => (e.target && e.target.closest ? e.target.closest(sel) : null);
+        const edge = at('.cv-deck-edge');
+        if (edge) { deckGo(edge.parentNode.querySelector('.cv-deck-track'), edge.dataset.deckGo === 'prev'); return; }
+        const btn = at('.cv-pager-btn');
         if (!btn) return;
         const box = btn.closest('[data-deck-box]');
         const track = box ? box.querySelector('.cv-deck-track') : null;
-        const s = track ? deckState(track) : null;
-        if (!s) return;
-        const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-        track.scrollBy({ left: (btn.classList.contains('is-prev') ? -1 : 1) * s.per * s.step, behavior: calm ? 'auto' : 'smooth' });
+        if (!track) return;
+        deckGo(track, btn.classList.contains('is-prev'));
         // A page of two rows is taller than a phone or a small screen: after
         // the pager under it the new page starts at its top.
         if (btn.closest('.cv-pager').classList.contains('is-foot') && box.getBoundingClientRect().top < 0) {
-            box.scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'start' });
+            box.scrollIntoView({ behavior: calmMotion() ? 'auto' : 'smooth', block: 'start' });
         }
     });
+    // A click on a card that only shows its edge brings the card in (the
+    // keyboard, detail 0, opens the card it stands on).
+    document.addEventListener('click', (e) => {
+        if (e.detail === 0) return;
+        const track = e.target && e.target.closest ? e.target.closest('.cv-deck.is-more > .cv-deck-track') : null;
+        const item = track ? Array.from(track.children).find(el => el.contains(e.target)) : null;
+        if (!item || !cvPlainClick(e)) return;
+        const s = deckState(track);
+        const i = s ? Array.prototype.indexOf.call(s.items, item) : -1;
+        if (i < 0 || (i >= s.first && i <= s.last)) return;
+        e.preventDefault();
+        e.stopPropagation();
+        deckGo(track, i < s.first);
+    }, true);
 
     // A small pool: its logo, name and stake in one line, a link to its page.
     function poolTileHtml(g, epoch) {
@@ -3396,6 +3449,7 @@ document.addEventListener('DOMContentLoaded', function () {
             const x = places ? places.get(t.dataset.deck) : 0;
             if (x) { t.style.scrollBehavior = 'auto'; t.scrollLeft = x; t.style.scrollBehavior = ''; }
             deckSync(t);
+            if (deckSeen && t.parentNode.classList.contains('is-more')) deckSeen.observe(t);
         });
     }
     // Columns of a page of cards: as many as fit the list, up to three.
@@ -3414,7 +3468,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 inner += '<div class="cv-deck-page" data-from="' + (i + 1) + '" data-to="' + Math.min(big.length, i + per) + '">' + big.slice(i, i + per).map(card).join('') + '</div>';
             }
             const head = '<div class="cv-list-head"><span class="cv-list-count">' + big.length + (big.length === 1 ? ' pool' : ' pools') + '</span>' + pagerHtml() + '</div>';
-            return '<div class="cv-list" data-deck-box>' + head + deckHtml(inner, 'measure', 'Pools') + (per > 1 ? pagerHtml('is-foot') : '') + '</div>' +
+            return '<div class="cv-list" data-deck-box>' + head + deckHtml(inner, 'measure', 'Pools', big.length, big.length > per) + (per > 1 ? pagerHtml('is-foot') : '') + '</div>' +
                 (small.length ? '<div class="category-section cv-cat cv-cat-tiles">' + tilesHtml(small.map(g => poolTileHtml(g, p.epoch)), 'small', smallTitle, width) + '</div>' : '');
         }
         let html = '';
@@ -3428,7 +3482,7 @@ document.addEventListener('DOMContentLoaded', function () {
             html += '<div class="category-section cv-cat' + size + '" data-deck-box data-cat="' + escapeHtml(cat) + '">' +
                 '<div class="category-header"><div class="title">' + escapeHtml(title) + '</div><div class="cv-cat-tools">' +
                 '<div class="meta">' + n + (n === 1 ? ' pool' : ' pools') + '</div>' + (cards.length > 1 ? pagerHtml() : '') + '</div></div>' +
-                (cards.length ? deckHtml(cards.map(card).join(''), cat, title) : '') +
+                (cards.length ? deckHtml(cards.map(card).join(''), cat, title, cards.length, cards.length > columns) : '') +
                 tilesHtml(tiles.map(g => poolTileHtml(g, p.epoch)), cat, cards.length ? smallTitle : '', cards.length && cards.length < columns ? width * cards.length / columns : width) + '</div>';
         });
         return '<div class="cv-cats">' + html + '</div>';
@@ -3631,6 +3685,19 @@ document.addEventListener('DOMContentLoaded', function () {
         }
         const th = at('[data-pools-sort]');
         if (th) { setPoolsSort(th.getAttribute('data-pools-sort')); return; }
+        const all = at('#groups-grid-container [data-deck-open]');
+        if (all) {
+            const key = all.getAttribute('data-deck-open');
+            const box = all.closest('[data-deck-box]');
+            const close = poolsDecksOpen.has(key);
+            if (close) poolsDecksOpen.delete(key); else poolsDecksOpen.add(key);
+            const cat = box ? box.dataset.cat : '';
+            rerenderPools();
+            // (after folding, the row comes back into sight)
+            const now = close ? document.querySelector('#groups-grid-container ' + (cat ? '[data-cat="' + cat + '"]' : '.cv-list')) : null;
+            if (now && now.getBoundingClientRect().top < 60) now.scrollIntoView({ block: 'start' });
+            return;
+        }
         const more = at('#groups-grid-container [data-tiles-open]');
         if (more) { poolsTilesOpen.add(more.getAttribute('data-tiles-open')); rerenderPools(); return; }
         if (at('#groups-grid-container [data-empty-toggle]')) { poolsEmptyOpen = !poolsEmptyOpen; rerenderPools(); }
@@ -3642,7 +3709,9 @@ document.addEventListener('DOMContentLoaded', function () {
     // Pools: the whole registry, also without stake now, by name, token, a
     // former name or a key. Validators: by name, vote account or identity;
     // the index (validators that left, former names) loads on the first use
-    // of the field. A result is a real link; the arrows move through the
+    // of the field, and so does the list of all stake pools of the chain: a
+    // pool without a page here leads to its one validator, or to its account
+    // in an explorer. A result is a real link; the arrows move through the
     // results, Enter opens one, "/" puts the cursor into the field.
     const FIND_SHOWN = 6;
     const POOL_NAMES = window.CV_POOL_NAMES || {};    // group -> token, short and former names (built from the texts of the pages)
@@ -3671,6 +3740,13 @@ document.addEventListener('DOMContentLoaded', function () {
             [d.long_name, d.short_name].forEach(t => { if (cleanText(t)) g.texts.add(findNorm(cleanText(t).replace(/_/g, ' '))); });
             if (d.public_key) g.keys.push(d.public_key);
         });
+        // (the name and the token on the chain, the address of the token)
+        (cvPoolsFile || []).forEach(p => {
+            const g = p.group ? groups.get(p.group) : null;
+            if (!g) return;
+            [p.name, p.symbol].forEach(t => { if (cleanText(t)) g.texts.add(findNorm(cleanText(t))); });
+            g.keys.push(p.pool, p.authority, p.mint);
+        });
         const hits = [];
         groups.forEach(g => {
             const names = [cleanText(g.definition.long_name) || g.name].concat(POOL_NAMES[g.name] || []);
@@ -3684,6 +3760,38 @@ document.addEventListener('DOMContentLoaded', function () {
             hits.push({ g, rate, stake: now ? now.total_active_lamports : 0, count: now ? now.active_validator_count : 0, token: (POOL_NAMES[g.name] || [])[0] || '' });
         });
         return hits.sort((a, b) => (b.rate - a.rate) || (b.stake - a.stake));
+    }
+    // Every stake pool of the chain with 1 SOL or more, dead ones too, with the
+    // name and the token its maker gave it (app/pools.json, next to the light
+    // files). Here: those without a page of their own.
+    let cvPoolsFile = null;
+    let cvPoolsPromise = null;
+    let poolsFileUrl = '';
+    function loadPoolsFile() {
+        if (!poolsFileUrl) return Promise.resolve(null);
+        if (!cvPoolsPromise) {
+            cvPoolsPromise = cvFetchJsonState(poolsFileUrl).then(r => {
+                if (r.state === 'ok' && r.data && Array.isArray(r.data.pools)) cvPoolsFile = r.data.pools.filter(p => p && p.pool);
+                return cvPoolsFile;
+            }).catch(err => {
+                console.warn('[stake-dashboard] list of all pools unavailable:', err && err.message);
+                cvPoolsPromise = null;
+                return null;
+            });
+        }
+        return cvPoolsPromise;
+    }
+    function findMorePools(q) {
+        const known = new Set(latestPoolDefinitions.map(d => d.group));
+        const hits = [];
+        (cvPoolsFile || []).forEach(p => {
+            if (p.group && known.has(p.group)) return;
+            const name = cleanText(p.name).trim();
+            const token = cleanText(p.symbol).trim();
+            const rate = Math.max(findRate(findNorm(name), q), findRate(findNorm(token), q), findRateKey(p.pool, q), findRateKey(p.mint, q), findRateKey(p.authority, q));
+            if (rate > 0) hits.push({ p, name, token, rate });
+        });
+        return hits.sort((a, b) => (b.rate - a.rate) || ((b.p.active || 0) - (a.p.active || 0)) || ((b.p.lamports || 0) - (a.p.lamports || 0)));
     }
     const findFormerId = (row, q) => cvFormerIds(row).find(k => findRateKey(k, q) > 0) || '';
     function findValidators(q) {
@@ -3722,7 +3830,8 @@ document.addEventListener('DOMContentLoaded', function () {
         const at = String(text).toLowerCase().indexOf(q);
         return at < 0 ? escapeHtml(text) : escapeHtml(text.slice(0, at)) + '<mark>' + escapeHtml(text.slice(at, at + q.length)) + '</mark>' + escapeHtml(text.slice(at + q.length));
     }
-    function findRender() {
+    // again: the call that comes back with the files of the first use.
+    function findRender(again) {
         const panel = document.getElementById('cv-find-panel');
         const input = document.getElementById('cv-find-input');
         const box = document.getElementById('cv-find');
@@ -3736,10 +3845,13 @@ document.addEventListener('DOMContentLoaded', function () {
         const sel = document.getElementById('epoch-select');
         const epoch = sel ? sel.value : null;
         const pools = findPools(q);
+        const more = findMorePools(q);
         const validators = findValidators(q);
+        const complete = !!cvIndexData && (!!cvPoolsFile || !poolsFileUrl);
         let n = 0;
         const item = (href, logo, name, note, value, sub, cls) => '<a class="cv-find-item' + (cls ? ' ' + cls : '') + '" role="option" aria-selected="false" id="cv-find-' + (n++) +
-            '" data-cv-nav tabindex="-1" href="' + escapeHtml(href) + '">' + logo + '<span class="cv-find-text"><b>' + name + '</b><small>' + note + '</small></span>' +
+            '" ' + (href.startsWith('https://') ? 'target="_blank" rel="noopener"' : 'data-cv-nav') + ' tabindex="-1" href="' + escapeHtml(href) + '">' + logo +
+            '<span class="cv-find-text"><b>' + name + '</b><small>' + note + '</small></span>' +
             '<span class="cv-find-num">' + value + (sub ? '<small>' + sub + '</small>' : '') + '</span></a>';
         let html = '';
         if (pools.length) {
@@ -3764,14 +3876,32 @@ document.addEventListener('DOMContentLoaded', function () {
                     ' in the Validators List<i class="fas fa-arrow-right" aria-hidden="true"></i></button>';
             }
         }
+        if (more.length) {
+            const live = cvLiveSnapshot();
+            const past = !!epoch && Number(epoch) !== Number(latestEpochNumber);   // (their amounts are those of now)
+            const nameOf = vote => {
+                const v = live ? live.validators.find(x => x.info && x.info.vote_pubkey === vote) : null;
+                return v && hasRealName(v.info.name) ? v.info.name.trim() : shortenPubkey(vote);
+            };
+            html += '<div class="cv-find-group">More pools of Solana<span>' + more.length + '</span></div>' + more.slice(0, FIND_SHOWN).map(h => {
+                const p = h.p;
+                const title = h.name || h.token || shortenPubkey(p.pool);
+                const token = h.token && findNorm(h.token) !== findNorm(title) ? findMark(h.token, q) + ', ' : '';
+                const who = p.vote ? 'stakes with ' + escapeHtml(nameOf(p.vote)) : (p.validators > 1 ? p.validators + ' validators' : 'no validator');
+                return item(p.vote ? validatorHref(p.vote, epoch) : 'https://solscan.io/account/' + encodeURIComponent(p.pool),
+                    '<span class="cv-flow-logo is-initials">' + escapeHtml(getInitials(h.token || h.name, p.pool)) + '</span>', findMark(title, q),
+                    token + who, p.active > 0 ? cardSol(lamportsToSol(p.active)).text + ' SOL' : 'No stake',
+                    p.vote ? (past ? 'now' : '1 validator') : 'Solscan <i class="fas fa-external-link-alt" aria-hidden="true"></i>', p.active > 0 ? '' : 'is-gone');
+            }).join('');
+        }
         if (!html) {
-            html = '<div class="cv-find-none">' + (cvIndexData ? 'No pool or validator with this name, token or key' : 'Looking further...') + '</div>';
+            html = '<div class="cv-find-none">' + (complete || again === true ? 'No pool or validator with this name, token or key' : 'Looking further...') + '</div>';
         }
         panel.innerHTML = html;
         panel.hidden = false;
         input.setAttribute('aria-expanded', 'true');
         panel.scrollTop = 0;
-        if (!cvIndexData) loadValidatorsIndex().then(() => { if (findQuery === q && !panel.hidden) findRender(); });
+        if (!complete && again !== true) Promise.all([loadValidatorsIndex(), loadPoolsFile()]).then(() => { if (findQuery === q && !panel.hidden) findRender(true); });
     }
     function findClose() {
         const panel = document.getElementById('cv-find-panel');
@@ -3823,7 +3953,7 @@ document.addEventListener('DOMContentLoaded', function () {
         if (narrow.addEventListener) narrow.addEventListener('change', hint);
         input.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(findRender, 60); });
         input.addEventListener('focus', () => {
-            if (latestPoolDefinitions.length) loadValidatorsIndex();
+            if (latestPoolDefinitions.length) { loadValidatorsIndex(); loadPoolsFile(); }
             if (findNorm(input.value).length >= 2) findRender();
         });
         input.addEventListener('keydown', (e) => {
@@ -3845,7 +3975,7 @@ document.addEventListener('DOMContentLoaded', function () {
             if (e.target.closest('.cv-find-clear')) { findClear(); input.focus(); return; }
             if (e.target.closest('[data-find-all]')) { findAll(); return; }
             // (a click with a modifier key opens a new tab and the results stay)
-            if (e.target.closest('a.cv-find-item') && cvPlainClick(e)) { findClear(); input.blur(); }
+            if (e.target.closest('a.cv-find-item[data-cv-nav]') && cvPlainClick(e)) { findClear(); input.blur(); }
         });
         document.addEventListener('pointerdown', (e) => { if (!box.contains(e.target)) findClose(); }, true);
         box.addEventListener('focusout', (e) => { if (e.relatedTarget && !box.contains(e.relatedTarget)) findClose(); });
@@ -4406,6 +4536,7 @@ document.addEventListener('DOMContentLoaded', function () {
     }
     async function tryFetchFromApp(manifest) {
         if (!manifest.live_app_url || !manifest.history_app_url) return null;
+        poolsFileUrl = dataApiUrl(manifest.live_app_url).replace(/[^/]*$/, 'pools.json');
         updateLoaderProgress(15, 'Loading stake data...');
         const [h, latestData, status] = await Promise.all([
             fetchJsonWithCache(dataApiUrl(manifest.history_app_url), 'history (columns)'),

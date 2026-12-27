@@ -9849,6 +9849,124 @@ body.dark-theme-body #stake-pool-dashboard .cv-find-panel {
     min-width: 0;
     box-sizing: border-box;
 }
+/* More cards than fit: the edge of the next one stays in sight, with an
+   arrow on it. */
+#stake-pool-dashboard .cv-deck {
+    --peek: 24px;
+    position: relative;
+}
+@container cvlist (max-width: 684px) {
+    #stake-pool-dashboard .cv-deck > .cv-deck-track {
+        --gap: 14px;
+    }
+}
+@container cvlist (max-width: 290px) {
+    #stake-pool-dashboard .cv-deck {
+        --peek: 14px;
+    }
+    #stake-pool-dashboard .cv-deck > .cv-deck-track {
+        --gap: 10px;
+    }
+}
+/* The head of a card follows the width of the card: on a narrow one the
+   plot and the letters are smaller, so that no word of a name breaks.
+   (these widths are those inside the padding of the card) */
+#stake-pool-dashboard .cv-deck .sp-pool-card {
+    container: poolcard / inline-size;
+}
+@container poolcard (max-width: 267px) {
+    #stake-pool-dashboard .sp-pool-card .card-header {
+        --plot-w: 104px;
+    }
+    #stake-pool-dashboard .sp-pool-card .card-header .pool-name {
+        font-size: 16.5px;
+    }
+}
+@container poolcard (max-width: 234px) {
+    #stake-pool-dashboard .sp-pool-card .card-header {
+        --plot-w: 78px;
+        gap: 10px;
+    }
+    #stake-pool-dashboard .sp-pool-card .card-header .pool-name {
+        font-size: 15px;
+    }
+}
+#stake-pool-dashboard .cv-deck.is-more > .cv-deck-track > .sp-pool-card {
+    flex-basis: calc((100% - var(--n) * var(--gap) - var(--peek)) / var(--n));
+}
+#stake-pool-dashboard .cv-deck.is-more > .cv-deck-track > .cv-deck-page {
+    flex-basis: calc(100% - var(--gap) - var(--peek));
+}
+#stake-pool-dashboard .cv-deck-edge {
+    display: none;
+}
+@container cvlist (min-width: 685px) {
+    #stake-pool-dashboard .cv-deck {
+        --peek: 48px;
+    }
+    /* (the row fades where it goes on; not on phones, where a mask costs) */
+    #stake-pool-dashboard .cv-deck.is-more > .cv-deck-track {
+        --fade-l: 0px;
+        --fade-r: 0px;
+        -webkit-mask-image: linear-gradient(to right, rgba(0, 0, 0, 0.18), #000 var(--fade-l), #000 calc(100% - var(--fade-r)), rgba(0, 0, 0, 0.18));
+        mask-image: linear-gradient(to right, rgba(0, 0, 0, 0.18), #000 var(--fade-l), #000 calc(100% - var(--fade-r)), rgba(0, 0, 0, 0.18));
+    }
+    #stake-pool-dashboard .cv-deck.has-prev > .cv-deck-track {
+        --fade-l: 84px;
+    }
+    #stake-pool-dashboard .cv-deck.has-next > .cv-deck-track {
+        --fade-r: 84px;
+    }
+    #stake-pool-dashboard .cv-deck-edge {
+        position: absolute;
+        z-index: 2;
+        top: calc(50% - 23px);
+        right: -8px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 46px;
+        height: 46px;
+        padding: 0;
+        border: 1px solid var(--header-color);
+        border-radius: 50%;
+        background: var(--card-bg);
+        box-shadow: 0 6px 18px rgba(16, 48, 58, 0.18);
+        color: var(--header-color);
+        font-size: 15px;
+        cursor: pointer;
+        transition: background 0.15s, color 0.15s, transform 0.15s;
+    }
+    #stake-pool-dashboard .cv-deck-edge.is-prev {
+        right: auto;
+        left: -8px;
+    }
+    #stake-pool-dashboard .cv-deck-edge[hidden] {
+        display: none;
+    }
+}
+@media (hover: hover) {
+    #stake-pool-dashboard .cv-deck-edge:hover {
+        background: var(--header-color);
+        color: #fff;
+        transform: scale(1.06);
+    }
+}
+/* All cards of the row at once. */
+#stake-pool-dashboard .cv-deck.is-open > .cv-deck-track {
+    display: grid;
+    grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+    overflow: visible;
+}
+#stake-pool-dashboard .cv-deck.is-open > .cv-deck-track > .cv-deck-page {
+    display: contents;
+}
+#stake-pool-dashboard .cv-deck-all {
+    margin-top: 4px;
+}
+#stake-pool-dashboard .cv-deck-all + .cv-tiles-box {
+    margin-top: 16px;
+}
 /* The pager: two round buttons and the place in the row. */
 #stake-pool-dashboard .cv-pager {
     display: inline-flex;
