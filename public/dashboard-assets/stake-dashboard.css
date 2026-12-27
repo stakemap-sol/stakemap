@@ -14031,3 +14031,233 @@ body.dark-theme-body #stake-pool-dashboard .cv-share-row > a:hover {
         font-size: 12.5px;
     }
 }
+
+/* ============================================================
+   STAKE IS LAND (v3.17.0): the stake of a page over time as a piece
+   of land, layer by layer, in the seasons of its epochs. The canvas
+   holds the picture, the shapes over it are for the pointer.
+   ============================================================ */
+#stake-pool-dashboard .cv-ly-plot {
+    border-radius: 12px;
+    overflow: visible;
+}
+#stake-pool-dashboard .cv-ly-plot > canvas.cv-land {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    border-radius: 12px;
+}
+#stake-pool-dashboard .cv-ly-plot svg {
+    position: relative;
+    border-radius: 12px;
+}
+#stake-pool-dashboard .cv-ly-plot .cv-ly {
+    fill: #fff;
+    fill-opacity: 0;
+    stroke: none;
+}
+#stake-pool-dashboard .cv-ly-box.has-hover .cv-ly {
+    fill: var(--card-bg);
+    fill-opacity: .5;
+}
+#stake-pool-dashboard .cv-ly-box.has-hover .cv-ly.is-hover {
+    fill: #fff;
+    fill-opacity: .12;
+}
+#stake-pool-dashboard .cv-land-no {
+    position: absolute;
+    z-index: 2;
+    padding: 3px 7px;
+    border-radius: 999px;
+    background: var(--card-bg);
+    box-shadow: 0 1px 4px rgba(0, 0, 0, .18);
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 1.15;
+    white-space: nowrap;
+}
+#stake-pool-dashboard .cv-land-axis {
+    position: relative;
+    height: 22px;
+    margin-top: 6px;
+    color: var(--secondary-text-color);
+    font-size: 12px;
+    line-height: 22px;
+}
+#stake-pool-dashboard .cv-land-axis span {
+    position: absolute;
+    top: 0;
+    display: inline-flex;
+    align-items: center;
+    height: 22px;
+    gap: 6px;
+    white-space: nowrap;
+}
+#stake-pool-dashboard .cv-land-axis i {
+    font-size: 11px;
+}
+#stake-pool-dashboard .cv-land-axis [data-season="winter"] i { color: #6aa9cf; }
+#stake-pool-dashboard .cv-land-axis [data-season="spring"] i { color: #6fb447; }
+#stake-pool-dashboard .cv-land-axis [data-season="summer"] i { color: #e0a21f; }
+#stake-pool-dashboard .cv-land-axis [data-season="autumn"] i { color: #d07a2d; }
+@media (prefers-reduced-motion: no-preference) {
+    #stake-pool-dashboard .cv-ly-plot.is-new > canvas.cv-land {
+        animation: cv-land-rise 1.1s cubic-bezier(.22, .8, .3, 1) both;
+    }
+}
+@keyframes cv-land-rise {
+    from { clip-path: inset(0 100% 0 0); }
+    to { clip-path: inset(0 0 0 0); }
+}
+#stake-pool-dashboard .pool-charts-section[hidden] {
+    display: none;
+}
+#stake-pool-dashboard .cv-ly-chip small {
+    margin-left: -2px;
+    font-size: 12px;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+    color: var(--secondary-text-color);
+}
+#stake-pool-dashboard .cv-strip {
+    margin-top: 12px;
+}
+#stake-pool-dashboard .cv-strip-head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 24px;
+    margin-bottom: 5px;
+    font-size: 13px;
+    font-weight: 600;
+}
+#stake-pool-dashboard .cv-strip-head > span {
+    white-space: nowrap;
+}
+#stake-pool-dashboard .cv-strip-head small {
+    margin-left: auto;
+    font-size: 12.5px;
+    font-weight: 400;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    color: var(--secondary-text-color);
+}
+#stake-pool-dashboard .cv-strip-head small b {
+    font-weight: 600;
+    color: var(--text-color);
+}
+#stake-pool-dashboard .cv-strip .is-in { fill: var(--cv-in); color: var(--cv-in); }
+#stake-pool-dashboard .cv-strip .is-out { fill: #dc3545; color: #dc3545; }
+#stake-pool-dashboard .cv-strip-head small b.is-in,
+#stake-pool-dashboard .cv-ly-tip .cv-flow-val.is-in { color: var(--cv-in); }
+#stake-pool-dashboard .cv-strip-head small b.is-out,
+#stake-pool-dashboard .cv-ly-tip .cv-flow-val.is-out { color: #dc3545; }
+#stake-pool-dashboard .cv-strip > svg {
+    display: block;
+    width: 100%;
+    border-radius: 9px;
+    background: var(--chart-bg-color);
+    cursor: pointer;
+}
+#stake-pool-dashboard .cv-strip-zero {
+    stroke: var(--secondary-text-color);
+    stroke-opacity: .28;
+    stroke-width: 1;
+    vector-effect: non-scaling-stroke;
+}
+#stake-pool-dashboard .cv-strip-line {
+    fill: none;
+    stroke: var(--header-color);
+    stroke-width: 2;
+    stroke-linejoin: round;
+    vector-effect: non-scaling-stroke;
+}
+#stake-pool-dashboard .cv-strip-row {
+    border-top: 0;
+}
+#stake-pool-dashboard .cv-strip-row:first-of-type {
+    margin-top: 5px;
+}
+/* The stake of a pool in plots, one for each validator. */
+#stake-pool-dashboard #pool-plots {
+    margin: 14px 0 20px;
+}
+#stake-pool-dashboard .pool-validators-section > .cv-vd-section-head h3 {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+    padding: 0;
+    font-size: 16px;
+}
+#stake-pool-dashboard .pool-validators-section > .cv-vd-section-head h3 > i {
+    color: var(--header-color);
+}
+#stake-pool-dashboard .cv-plots-land {
+    position: relative;
+    border-radius: 12px;
+    background: var(--chart-bg-color);
+    cursor: pointer;
+    touch-action: pan-y;
+}
+#stake-pool-dashboard .cv-plots-land > canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    border-radius: 12px;
+}
+#stake-pool-dashboard .cv-plots-on {
+    position: absolute;
+    top: 50px;
+    bottom: 7px;
+    background: rgba(255, 255, 255, .55);
+    box-shadow: 0 0 0 1.5px #fff, 0 0 0 3px var(--header-color);
+    pointer-events: none;
+}
+#stake-pool-dashboard .cv-plots-tag {
+    position: absolute;
+    z-index: 2;
+    bottom: 13px;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 4px 9px;
+    transform: translateX(-50%);
+    border-radius: 999px;
+    background: var(--card-bg);
+    box-shadow: 0 1px 4px rgba(0, 0, 0, .18);
+    color: var(--text-color);
+    font-size: 12px;
+    line-height: 1.15;
+    text-decoration: none;
+    white-space: nowrap;
+}
+#stake-pool-dashboard .cv-plots-tag b {
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+#stake-pool-dashboard .cv-plots-tag span {
+    color: var(--secondary-text-color);
+}
+#stake-pool-dashboard .cv-plots-facts {
+    margin: 10px 0 0;
+    font-size: 14px;
+    line-height: 1.5;
+    color: var(--secondary-text-color);
+}
+#stake-pool-dashboard .cv-plots-facts b {
+    color: var(--text-color);
+}
+#stake-pool-dashboard #pool-validators-stats-summary {
+    display: none;
+}
+#stake-pool-dashboard .cv-ly-tip.pool-tooltip {
+    box-sizing: border-box;
+    max-width: 100%;
+}
+#stake-pool-dashboard .cv-ly-tip .cv-flow-name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
