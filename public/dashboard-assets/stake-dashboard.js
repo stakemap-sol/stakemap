@@ -2571,9 +2571,11 @@ document.addEventListener('DOMContentLoaded', function () {
             const minVal = Math.min(...values);
             const maxVal = Math.max(...values);
             const range = maxVal - minVal === 0 ? 1 : maxVal - minVal;
+            // (stake that stays within a thousandth is a flat line, not a cliff)
+            const flat = maxVal - minVal < maxVal * 1e-3;
             return data.map((d, i) => ({
                 x: (i / (data.length - 1 || 1)) * width,
-                y: height - PADDING - ((d.value - minVal) / range) * (height - 2 * PADDING),
+                y: height - PADDING - (flat ? 0.6 : (d.value - minVal) / range) * (height - 2 * PADDING),
                 epoch: d.epoch, value: d.value
             }));
         };
@@ -10720,7 +10722,7 @@ document.addEventListener('DOMContentLoaded', function () {
         
             const points = data.map((d, i) => {
                 const x = (i / (data.length - 1 || 1)) * width;
-                const y = height - PADDING - ((d.value - minVal) / range) * (height - 2 * PADDING);
+                const y = height - PADDING - (maxVal - minVal < maxVal * 1e-3 ? 0.6 : (d.value - minVal) / range) * (height - 2 * PADDING);
                 return { x, y, epoch: d.epoch, value: d.value };
             });
         
