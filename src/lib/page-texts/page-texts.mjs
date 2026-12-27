@@ -223,7 +223,7 @@ export function validatorTexts(v) {
     const d = v.active - v.previous;
     if (Math.abs(d) >= Math.max(LAMPORTS, v.active * 0.0005)) {
       const why = v.mover ? `, mostly because of ${v.mover.inline} (${v.mover.delta > 0 ? '+' : '-'}${fmtSol(Math.abs(v.mover.delta))} SOL)` : '';
-      lead.push(`Since epoch ${v.epoch - 1} its stake ${d > 0 ? 'grew' : 'fell'} by ${fmtSol(Math.abs(d))} SOL${why}.`);
+      lead.push(`Since epoch ${v.epoch - 1} its stake has ${d > 0 ? 'grown' : 'fallen'} by ${fmtSol(Math.abs(d))} SOL${why}.`);
     } else {
       lead.push(`Its stake is about the same as in epoch ${v.epoch - 1}.`);
     }
@@ -289,12 +289,12 @@ export function stakerTexts(p) {
     if (p.validators >= 6 && p.median) lead.push(`The median validator gets ${fmtSol(p.median)} SOL.`);
   }
   const moves = [];
-  if (p.joined) moves.push(`${count(p.joined, 'validator')} joined`);
-  if (p.left) moves.push(`${count(p.left, 'validator')} left`);
+  if (p.joined) moves.push(`${count(p.joined, 'validator')} ${p.joined === 1 ? 'has' : 'have'} joined`);
+  if (p.left) moves.push(`${count(p.left, 'validator')} ${p.left === 1 ? 'has' : 'have'} left`);
   if (Number.isFinite(p.previous)) {
     const d = p.active - p.previous;
     if (Math.abs(d) >= Math.max(LAMPORTS, p.active * 0.0005)) {
-      moves.push(`the stake ${d > 0 ? 'grew' : 'fell'} by ${fmtSol(Math.abs(d))} SOL`);
+      moves.push(`the stake has ${d > 0 ? 'grown' : 'fallen'} by ${fmtSol(Math.abs(d))} SOL`);
     }
   }
   if (moves.length) lead.push(`Since epoch ${p.epoch - 1}, ${list(moves)}.`);

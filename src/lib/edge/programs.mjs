@@ -50,19 +50,20 @@ const SAY = {
   sfdp(p, rec) {
     const name = 'delegation program of the Solana Foundation';
     const since = p.since_epoch ? ` since epoch ${p.since_epoch}` : '';
+    const is = since ? 'It has been' : 'It is';
     const checks = rec.checks || [];
     const met = checks.filter((c) => c.ok).length;
-    if (!(rec.target > 0)) return `It is in the ${name}${since} and gets nothing from it for epoch ${rec.epoch}${why(rec.issues) ? `, because ${why(rec.issues)}` : ''}.`;
-    return `It is in the ${name}${since}. For epoch ${rec.epoch} the verdict of the program is ${rec.label}, with a target of ${planned(rec)}.${checks.length ? ` It meets ${met === checks.length ? `all ${met}` : `${met} of ${checks.length}`} rules that the program checks.` : ''}`;
+    if (!(rec.target > 0)) return `${is} in the ${name}${since} and gets nothing from it for epoch ${rec.epoch}${why(rec.issues) ? `, because ${why(rec.issues)}` : ''}.`;
+    return `${is} in the ${name}${since}. For epoch ${rec.epoch} the verdict of the program is ${rec.label}, with a target of ${planned(rec)}.${checks.length ? ` It meets ${met === checks.length ? `all ${met}` : `${met} of ${checks.length}`} rules that the program checks.` : ''}`;
   },
   jito(p, rec, name) {
     const a = rec.ahead;
     const next = a?.epoch || (Math.floor(rec.epoch / 10) + 1) * 10;
     const short = a?.place ? a.place - a.seats : 0;
     const later = !a ? ''
-      : a.place ? ` In the next choice, in epoch ${next}, the pool takes ${a.seats} validators. By the data of epoch ${rec.epoch} it stands at place ${a.place} of ${a.of}${short > 0 ? `, ${short} ${short === 1 ? 'place' : 'places'} short of a seat` : ''}.`
-        : rec.state === 'in' ? ` By the data of epoch ${rec.epoch} it does not pass the next choice, in epoch ${next}${why(a.issues) ? `, because ${why(a.issues)}` : ''}.` : '';
-    if (rec.state === 'in') return `It has a seat in the ${name}, place ${rec.rank} of ${rec.of} in the last choice.${later}`;
+      : a.place ? ` The next selection, in epoch ${next}, takes ${a.seats} validators. By the data of epoch ${rec.epoch} it stands at place ${a.place} of ${a.of}${short > 0 ? `, ${short} ${short === 1 ? 'place' : 'places'} short of a seat` : ''}.`
+        : rec.state === 'in' ? ` By the data of epoch ${rec.epoch} it does not pass the next selection, in epoch ${next}${why(a.issues) ? `, because ${why(a.issues)}` : ''}.` : '';
+    if (rec.state === 'in') return `It has a seat in the ${name}, place ${rec.rank} of ${rec.of} in the last selection.${later}`;
     const reason = why(rec.issues) || (a && !a.place && why(a.issues));
     return reason || a?.place ? `It has no seat in the ${name}${reason ? `, because ${reason}` : ''}.${later}` : '';
   },
@@ -72,8 +73,8 @@ const SAY = {
     // (the app: public/programs-how.json, "not_clients_since").
     const builder = /\bbam\b/i.test(client || '') ? 'BAM' : /harmonic/i.test(client || '') ? 'Harmonic' : '';
     const elite = (rec.parts || []).some((x) => x.key === 'performance' && x.lamports > 0);
-    const own = builder && !elite ? ` The largest part of the pool, elite performance, goes only to validators that build their own blocks since 10 December 2026, and this one runs ${builder}.` : '';
-    return `${name} stakes with it, its target is ${planned(rec)}. It holds ${fmtSol(rec.actual || 0)} SOL of the pool, and the stake may follow the target many epochs later.${turn(p.epochs)}${own}`;
+    const own = builder && !elite ? ` Since 10 December 2026 the largest part of the pool, elite performance, has gone only to validators that build their own blocks, and this one runs ${builder}.` : '';
+    return `${name} stakes with it, and its target there is ${planned(rec)}. It holds ${fmtSol(rec.actual || 0)} SOL of the pool, and the stake may follow the target many epochs later.${turn(p.epochs)}${own}`;
   },
   jpool(p, rec, name) {
     if (!(rec.target > 0)) return reasons(rec.issues) ? `${name} gives it no stake for epoch ${rec.epoch}: ${reasons(rec.issues)}.` : '';
@@ -81,12 +82,12 @@ const SAY = {
     return `It ${slot}. The target of epoch ${rec.epoch} is ${planned(rec)}. It holds ${fmtSol(rec.actual || 0)} SOL of the pool.${turn(p.epochs)}`;
   },
   jag(p, rec, name) {
-    return rec.state === 'in' && rec.target > 0 ? `${name} stakes with it, its target is ${planned(rec)}. It holds ${fmtSol(rec.actual || 0)} SOL of the pool.${turn(p.epochs)}` : '';
+    return rec.state === 'in' && rec.target > 0 ? `${name} stakes with it, and its target there is ${planned(rec)}. It holds ${fmtSol(rec.actual || 0)} SOL of the pool.${turn(p.epochs)}` : '';
   },
   blaze(p, rec, name) {
     if (rec.state !== 'in' || !((rec.actual || 0) > 1e10)) return '';
     const real = parts(rec).filter((x) => x.kind === 'chain');
-    return `${name} stakes ${fmtSol(rec.actual)} SOL with it, its word for this validator is "${rec.label}".${rec.target > 0 ? ` The target of epoch ${rec.epoch} is ${fmtSol(rec.target)} SOL${real.length ? `, ${fmtSol(real.reduce((a, x) => a + x.lamports, 0))} SOL more come from ${low(real[0].label)}` : ''}.` : ''}`;
+    return `${name} stakes ${fmtSol(rec.actual)} SOL with it and lists it as "${rec.label}".${rec.target > 0 ? ` The target of epoch ${rec.epoch} is ${fmtSol(rec.target)} SOL${real.length ? `, ${fmtSol(real.reduce((a, x) => a + x.lamports, 0))} SOL more come from ${low(real[0].label)}` : ''}.` : ''}`;
   },
   shinobi(p, rec, name) {
     const last = (rec.checks || []).find((c) => c.key === 'last_seat');
@@ -121,7 +122,7 @@ export function programFacts(file, list, epoch, client) {
       json: {
         name: s.name, group: p.group, url: s.href ? HOME + s.href : null, epoch: rec.epoch, in: rec.state === 'in', verdict: rec.label, target_sol: rec.target > 0 ? sol(rec.target) : 0,
         target_parts: Object.fromEntries(parts(rec).map((x) => [x.key, sol(x.lamports)])), place: rec.rank || null, places: rec.of || null,
-        next_choice: a ? { place: a.place || null, places: a.of || null, seats: a.seats || null } : null,
+        next_selection: a ? { place: a.place || null, places: a.of || null, seats: a.seats || null } : null,
         score: typeof rec.score === 'number' ? rec.score : null, rules_met: (rec.checks || []).filter((c) => c.ok).length, rules: (rec.checks || []).length, issues: (rec.issues || []).map((i) => i.key), text,
       },
     };

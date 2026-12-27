@@ -32,20 +32,20 @@
         },
         "directed": {
           "label": "Directed stake",
-          "what": "Stake the pool directs to chosen validators, a quarter of the pool to its own one (JIP-39)."
+          "what": "Stake that the pool directs to chosen validators. A quarter of the pool goes to Jito's own validator (JIP-39)."
         }
       }
     },
     "vault": {
       "checked": "2026-12-27",
       "link": "https://docs.thevault.finance/delegation/stakepool-delegation-overview",
-      "first": "The approval of the Validator Board opens the two large parts. A quarter of the earnings on the stake goes back to the pool.",
+      "first": "The approval of the Validator Board opens the two large parts. The validator pays the pool a quarter of what it earns on the stake.",
       "live": true,
       "parts": {
         "performance": {
           "label": "Elite performance",
-          "what": "Half of the pool's own stake in equal shares, for everyone who qualifies.",
-          "how": "In each of the last 10 epochs 0% commission, 0% MEV commission and at least 95% of the average vote credits. Since 10 December 2026 also blocks the validator builds itself: Agave, Firedancer or Jito-Solana with the standard block engine.",
+          "what": "Half of the undirected stake, in equal shares for everyone who qualifies.",
+          "how": "Keep 0% commission, 0% MEV commission and at least 95% of the average vote credits in each of the last 10 epochs. Since 10 December 2026 the validator also has to build its own blocks, with Agave, Firedancer or Jito-Solana and the standard block engine.",
           "link": "https://docs.thevault.finance/delegation/elite-performance-bucket",
           "not_clients": [
             "AgaveBam",
@@ -54,24 +54,24 @@
             "HarmonicAgave",
             "HarmonicFiredancer"
           ],
-          "not_clients_since": "Since 10 December 2026 it goes only to validators that build their own blocks"
+          "not_clients_since": "Since 10 December 2026 it has gone only to validators that build their own blocks"
         },
         "leaders": {
           "label": "Direct stake leaders",
-          "what": "40% of the pool's own stake in equal shares, for the 100 approved validators with the most direct stake.",
-          "how": "Direct stake through vSOL or Kamino, one's own or from the community.",
+          "what": "40% of the undirected stake, in equal shares for the 100 approved validators with the most direct stake.",
+          "how": "Gather direct stake through vSOL or Kamino, the validator's own or from its community.",
           "link": "https://docs.thevault.finance/delegation/direct-stake-leaders-bucket"
         },
         "gauges": {
           "label": "Gauges",
-          "what": "10% of the pool's own stake, by the votes of locked V.",
-          "how": "Votes of V holders. Or opt in to the Community Pool for an equal part and pay 75% of the earnings on it.",
+          "what": "10% of the undirected stake, by the votes of locked V.",
+          "how": "Win the votes of V holders, or opt in to the Community Pool for an equal part of its votes and pay 75% of the earnings on that stake.",
           "link": "https://docs.thevault.finance/community-pool/overview"
         },
         "directed": {
           "label": "Directed stake",
           "what": "vSOL whose holders chose this validator.",
-          "how": "Holders of vSOL set the validator in the app of The Vault, the validator can do it with its own vSOL."
+          "how": "Holders of vSOL choose the validator in the app of The Vault, and the validator can do the same with vSOL of its own."
         }
       }
     },
@@ -83,18 +83,18 @@
         "community_good": {
           "label": "Community Good",
           "what": "30% of the pool, by the score of what the validator does for Solana.",
-          "how": "Apply in a round with up to five contributions. A council of validators scores them, the status lasts 6 months.",
+          "how": "Apply in a round with up to five contributions. A council of validators scores them, and the status lasts 6 months.",
           "link": "https://docs.jpool.one/validator-docs/delegation-strategy/community-good"
         },
         "performance": {
           "label": "Performance",
           "what": "25% of the pool, by the expected yield.",
-          "how": "Lower fees and steady blocks: both commissions count in the yield."
+          "how": "Keep fees low and blocks steady, because both commissions count in the yield."
         },
         "matching": {
           "label": "Direct stake matching",
           "what": "45% of the pool, in proportion to direct stake.",
-          "how": "It starts at 10 SOL of direct stake and gives up to 10 times of it."
+          "how": "It starts at 10 SOL of direct stake and gives up to 10 times that amount."
         },
         "direct": {
           "label": "Direct stake",
@@ -127,7 +127,7 @@
         },
         "directed": {
           "label": "Directed stake and snapshot providers",
-          "what": "9% of the stake of a region: 7% as holders direct it, 2% for validators that offer snapshots."
+          "what": "9% of the stake of a region: 7% as holders direct it and 2% for validators that offer snapshots."
         }
       }
     },
@@ -139,7 +139,7 @@
         "verified": {
           "label": "Verified Validators",
           "what": "A fixed amount for every verified validator, larger for some of them, and double with 0% commission.",
-          "how": "Apply on the page of the program with a hot wallet, never with the keys of the validator. The review looks for work of one's own for Solana."
+          "how": "Apply on the page of the program with a hot wallet, never with the keys of the validator. The review looks for independent operators with work of their own for Solana."
         },
         "custom": {
           "label": "Chosen by holders",
@@ -150,7 +150,7 @@
         "rest": {
           "label": "Gauge votes and the equal part",
           "what": "Votes of BLZE holders and a small equal part for the whole set.",
-          "how": "Votes in the gauges of BlazeStake."
+          "how": "Win votes in the gauges of BlazeStake."
         }
       }
     },
@@ -160,8 +160,8 @@
       "parts": {
         "seat": {
           "label": "One of 40 seats",
-          "what": "For validators that run well and stand far from the crowd of stake.",
-          "how": "Answer pings, so that the place can be measured. Commission up to 7%, less than 750,000 SOL of other stake. The farther from the densest stake, the higher the score. At most 6 seats per hosting provider and 6 per place."
+          "what": "For validators that run well and stand far from where most stake sits.",
+          "how": "Answer pings, so that the location can be measured. Keep the commission at 7% or less and other stake below 750,000 SOL. The farther from the densest stake, the higher the score, with at most 6 seats per hosting provider and 6 per location."
         }
       }
     }

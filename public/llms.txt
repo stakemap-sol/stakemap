@@ -20,6 +20,7 @@
 - A pool or a program: https://stakemap.info/?pool=GROUP (GROUP is the "group" column of the registry, for example JITO_POOL)
 - A validator: https://stakemap.info/?validator=VOTE_ACCOUNT (an identity key works too)
 - A past epoch: add &epoch=N to either link
+- How every kind of stake from the large programs is given and what a validator does to get it (JSON): https://stakemap.info/programs-how.json
 - Validators list: https://stakemap.info/?tab=validators
 - Documentation inside the app: https://stakemap.info/?tab=docs
 
@@ -27,6 +28,7 @@
 
 Base: https://data.stakemap.info/v1/ (additive versioning: /v1/ keeps working). The same files are also served from https://data.cryptovik.info/v1/, the earlier address.
 
+- List of all public files with a line about each: https://data.stakemap.info/v1/index.json
 - Live snapshot of the current epoch: https://data.stakemap.info/v1/mainnet-beta/live.json
 - Health and freshness of the pipeline: https://data.stakemap.info/v1/mainnet-beta/status.json
 - Manifest of archived epoch snapshots: https://data.stakemap.info/v1/mainnet-beta/manifest.json

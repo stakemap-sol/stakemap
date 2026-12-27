@@ -8531,7 +8531,7 @@ document.addEventListener('DOMContentLoaded', function () {
         const rows = Array.from(by, ([epoch, rank]) => ({ epoch, rank })).filter(x => x.rank || by.size > 1).slice(-6);
         if (next && next.place) rows.push({ epoch: next.epoch, rank: next.place, next: true });
         if (rows.filter(x => x.rank).length < 2) return '';
-        return '<div class="cv-pg-places"><small>Its place at every choice, by epoch</small><div>' + rows.map((x, i) => {
+        return '<div class="cv-pg-places"><small>Its place in every selection, by epoch</small><div>' + rows.map((x, i) => {
             const was = i ? rows[i - 1].rank : null;
             const way = x.rank && was && x.rank !== was ? (x.rank < was ? ' is-up' : ' is-down') : '';
             return '<span class="' + (x.next ? 'is-next' : '') + way + '"><b>' + (x.rank || '-') + '</b><small>' + x.epoch + '</small></span>';
@@ -8566,11 +8566,11 @@ document.addEventListener('DOMContentLoaded', function () {
                 escapeHtml(PG_MOVES[move.key] || pgWord(move.label || ''));
             if (!a) { if (!seat && (rec.issues || []).length) out.why = pgIssues(rec.issues); return out; }
             const epoch = a.epoch || (Math.floor(rec.epoch / 10) + 1) * 10;
-            const when = 'Next choice in epoch ' + epoch + cvAbout(epoch + 0.5) + '.';
+            const when = 'Next selection in epoch ' + epoch + cvAbout(epoch + 0.5) + '.';
             if (!a.place) {
                 out.why = pgIssues(a.issues && a.issues.length ? a.issues : rec.issues);
                 out.next = '<p>' + when + ' By the data of epoch ' + rec.epoch + ' it does not pass.</p>';
-                if (seat) out.ahead = { ok: false, text: '<b>Does not pass</b> the next choice of the Jito pool' };
+                if (seat) out.ahead = { ok: false, text: '<b>Does not pass</b> the next selection of the Jito pool' };
                 if (seat && !directed && r.now > 1e11) out.expect = { delta: -r.now, why: 'From epoch ' + epoch + cvAbout(epoch + 0.5) + ', its equal share goes back step by step' };
                 out.places = pgPlaces(r.prog.epochs, null);
                 return out;
@@ -8842,12 +8842,12 @@ document.addEventListener('DOMContentLoaded', function () {
             const sum = lose.reduce((s, v) => s + paShare(v, 'share'), 0);
             const last = a.last_seat || {};
             const out = paOut(d, v => !(v.ahead && v.ahead.place), v => v.state === 'in');
-            const before = d.seats && d.seats !== a.seats ? 'The last choice had ' + d.seats + ' seats. ' : '';
-            return { rows, out, outHead: ['Do not pass', 'What keeps it out', 'Stake from the pool, SOL'], seats: a.seats, all: list.length, title: 'The next choice', lead: 'epoch ' + a.epoch + cvAbout(a.epoch + 0.5) + ', by the data of epoch ' + (a.made_after_epoch || d.epoch),
+            const before = d.seats && d.seats !== a.seats ? 'The last selection had ' + d.seats + ' seats. ' : '';
+            return { rows, out, outHead: ['Do not pass', 'What keeps it out', 'Stake from the pool, SOL'], seats: a.seats, all: list.length, title: 'The next selection', lead: 'epoch ' + a.epoch + cvAbout(a.epoch + 0.5) + ', by the data of epoch ' + (a.made_after_epoch || d.epoch),
                 rail: [a.seats + ' seats', formatNumber(list.length, 0)],
                 text: '<b>' + formatNumber(list.length, 0) + ' validators pass the rules, ' + a.seats + ' get a seat.</b> ' + before + (lose.length ? formatNumber(lose.length, 0) + ' of the ' + formatNumber(d.passed || lose.length, 0) + ' that have one today would be without it, with ' + pgSol(sum) + ' of equal shares. ' : '') +
                     (last.commission !== undefined ? 'The last seat goes to ' + formatNumber(last.commission, 0) + '% commission and ' + formatNumber(last.mev_commission || 0, (last.mev_commission || 0) % 1 ? 2 : 0) + '% MEV commission.' : ''),
-                small: 'Ranked by commission, then MEV commission, then age of the vote account. The arrow compares with the last choice, in epoch ' + (d.chosen_in_epoch || a.epoch - 10) + '. Places move until the choice is made.',
+                small: 'Ranked by commission, then MEV commission, then age of the vote account. The arrow compares with the last selection, in epoch ' + (d.chosen_in_epoch || a.epoch - 10) + '. Places move until the selection is made.',
                 heads: ['Place', 'Validator', 'Commission / MEV', 'Age, epochs', 'Stake, SOL'], yes: 'a seat', no: 'no seat', line: a.seats + ' seats', outside: 'Outside', from: '1',
                 strip: { ok: false, text: '<b>' + a.seats + ' seats</b> from epoch ' + a.epoch + ', ' + formatNumber(list.length, 0) + ' validators pass the rules' } };
         },
@@ -8873,8 +8873,8 @@ document.addEventListener('DOMContentLoaded', function () {
             return { rows: list, out, outHead: ['Got nothing in ' + d.epoch, 'Why', 'Stake, SOL'], seats: good.length, all: rows.length, title: 'The next client version', lead: when,
                 rail: [formatNumber(good.length, 0) + ' ready', formatNumber(rows.length, 0)],
                 text: '<b>' + (next.now ? 'The program asks for ' : 'From epoch ' + next.epoch + ' the program asks for ') + next.client + ' ' + escapeHtml(next.min || '') + ' or newer.</b> ' +
-                    (old.length ? formatNumber(old.length, 0) + ' of ' + formatNumber(rows.length, 0) + ' validators in it run an older client, with ' + pgSol(sum) + ' of its stake.' : 'All ' + formatNumber(rows.length, 0) + ' validators in it are ready.'),
-                small: 'Whoever is below the minimum gets nothing from the program for that epoch. The versions here are the ones of this moment.',
+                    (old.length ? formatNumber(old.length, 0) + ' of its ' + formatNumber(rows.length, 0) + ' validators run an older client and hold ' + pgSol(sum) + ' of its stake.' : 'All ' + formatNumber(rows.length, 0) + ' of its validators are ready.'),
+                small: 'A validator below the minimum gets nothing from the program for that epoch. The versions shown here are live.',
                 heads: ['', 'Validator', 'Runs', 'Asked for', 'Stake, SOL'], yes: 'ready', no: 'older client', line: formatNumber(good.length, 0) + ' ready', outside: 'Older client', from: '', first: 'no',
                 strip: { ok: !old.length, text: '<b>' + next.client + ' ' + escapeHtml(next.min || '') + '</b> ' + (next.now ? 'asked for now' : 'from epoch ' + next.epoch) + ', ' + (old.length ? formatNumber(old.length, 0) + ' validators run an older one' : 'all are ready') } };
         }
@@ -8994,7 +8994,7 @@ document.addEventListener('DOMContentLoaded', function () {
         const pct = p => formatNumber(share(p), share(p) < 10 ? 1 : 0) + '%';
         const cls = (p, i) => 'p' + (i % 4) + (p.kind === 'chain' ? ' is-real' : '');
         const people = n => formatNumber(n, 0) + (n === 1 ? ' validator' : ' validators');
-        document.getElementById('pool-why-title').innerHTML = 'What the stake is for <small class="cv-pg-lead is-kept">by the count of the pool, epoch ' + w.d.epoch + '</small>';
+        document.getElementById('pool-why-title').innerHTML = 'What the stake is for <small class="cv-pg-lead is-kept">targets of epoch ' + w.d.epoch + '</small>';
         const bar = w.parts.map((p, i) => '<button type="button" class="' + cls(p, i) + '" data-pw="' + escapeHtml(p.key) + '" style="flex-grow:' + Math.max(1, Math.round(share(p) * 10)) + '" aria-pressed="' + (w.part === p.key) + '" aria-label="' +
             escapeHtml(p.label + ', ' + pgSol(p.lamports) + ', ' + pct(p)) + '"></button>').join('');
         const keys = w.parts.map((p, i) => '<button type="button" class="cv-pw-key" data-pw="' + escapeHtml(p.key) + '" aria-pressed="' + (w.part === p.key) + '"><i class="' + cls(p, i) + '" aria-hidden="true"></i><span>' + escapeHtml(p.label) +
@@ -9020,7 +9020,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 '<div class="cv-pw-list">' + rows + '</div>' + (list.length > PW_ROWS ? '<button type="button" class="cv-pw-more" data-pw-more>' + (w.all ? 'Show less' : 'Show all ' + formatNumber(list.length, 0)) + '</button>' : '') + '</div>';
         }
         document.getElementById('pool-why-body').innerHTML = '<div class="cv-pw' + (at >= 0 ? ' has-one' : '') + '"><div class="cv-pw-bar" role="group" aria-label="The shares of the pool">' + bar + '</div><div class="cv-pw-keys">' + keys + '</div>' + one +
-            '<small class="cv-pw-note">Hatched: targets by the count of the pool. On the chain a validator has one stake account of it, and the stake follows the targets step by step.' + (real ? ' Full colour: what the chain shows on top of them.' : '') + '</small></div>';
+            '<small class="cv-pw-note">Hatched: targets set by the program. On chain the stake is not divided into these shares; it follows the targets step by step.' + (real ? ' Full colour: what the chain shows on top of them.' : '') + '</small></div>';
         cvPoolSharesLight('');
     }
     // The share under the pointer, or the chosen one, stays bright.

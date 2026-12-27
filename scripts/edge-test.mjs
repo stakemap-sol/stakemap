@@ -80,11 +80,11 @@ test('what the programs say about a validator, in sentences', async () => {
   const seat = (ahead) => ({ epoch: 1125, state: 'in', label: 'Has a seat', rank: 42, of: 312, target: sol(21527), actual: sol(24734), parts: [{ key: 'share', label: 'Equal share', lamports: sol(24734) }], issues: [], checks: [{ ok: true }], ahead });
   const file = (jito, sfdp) => ({ programs: { ...(jito ? { jito: { group: 'JITO_POOL', epochs: [jito] } } : {}), ...(sfdp ? { sfdp: { group: 'SFDP_STAKE', since_epoch: 577, epochs: [sfdp] } } : {}) } });
   const say = (f) => programFacts(f, list, 1126).map((x) => x.text).join(' ');
-  assert.match(say(file(seat({ place: 42, of: 313, seats: 250 }))), /has a seat .*place 42 of 312 .*in epoch 1130, the pool takes 250 validators\. By the data of epoch 1125 it stands at place 42 of 313\.$/);
+  assert.match(say(file(seat({ place: 42, of: 313, seats: 250 }))), /has a seat .*place 42 of 312 in the last selection\. The next selection, in epoch 1130, takes 250 validators\. By the data of epoch 1125 it stands at place 42 of 313\.$/);
   assert.match(say(file(seat({ place: 251, of: 313, seats: 250, epoch: 1140 }))), /in epoch 1140, .*place 251 of 313, 1 place short of a seat\.$/);
-  assert.match(say(file(seat({ place: null, seats: 250, issues: [{ key: 'bam', label: 'x' }] }))), /does not pass the next choice, in epoch 1130, because it is not connected to BAM long enough\.$/);
+  assert.match(say(file(seat({ place: null, seats: 250, issues: [{ key: 'bam', label: 'x' }] }))), /does not pass the next selection, in epoch 1130, because it is not connected to BAM long enough\.$/);
   const none = { epoch: 1124, state: 'in', label: 'None', target: 0, actual: 0, parts: [], issues: [{ key: 'ineligible_version', label: 'INELIGIBLE_VERSION' }] };
-  assert.match(say(file(null, none)), /since epoch 577 and gets nothing from it for epoch 1124, because its client version is below the minimum\.$/);
+  assert.match(say(file(null, none)), /^It has been in .* since epoch 577 and gets nothing from it for epoch 1124, because its client version is below the minimum\.$/);
   assert.equal(say(file({ ...seat(null), epoch: 1100 })), '', 'an old record says nothing');
   assert.equal(say(null), '');
   assert.equal(programHeading('X', programFacts(file(seat({ place: 1, of: 313, seats: 250 }), none), list, 1126)), 'Is X in SFDP and the Jito pool');
