@@ -206,7 +206,7 @@ test('what the holder of a token earned', () => {
 
 test('the page of the yields', () => {
   const fields = ['vote', 'stake', 'commission', 'mev_commission', 'year30', 'thousand', 'place', 'place_all', 'commission_max', 'mev_commission_max', 'raises'];
-  const row = (i) => [VOTE.slice(0, 40) + 'abcdefghijkmnopqrstuvwxyz'[i % 25] + '123', 20000, i % 7, i % 3 ? 0 : null, i % 9 ? 5 + i / 100 : null, i < 130 ? 1090 - i / 8 : null, i + 1, i < 130 ? i + 1 : null, i % 7, 0, 0];
+  const row = (i) => [VOTE.slice(0, 40) + 'abcdefghijkmnopqrstuvwxyz'[i % 25] + 'ABCDEFGH'[Math.floor(i / 25)] + '12', 20000, i % 7, i % 3 ? 0 : null, i % 9 ? 5 + i / 100 : null, i < 130 ? 1090 - i / 8 : null, i + 1, i < 130 ? i + 1 : null, i % 7, 0, 0];
   const latest = { epoch: 1125, thousand_median: 1085.97, ranked: 140, ranked_all: 130, network: { 30: { median: 5.083, best_tenth: 5.373, by_stake: 5.018 } }, fields, validators: Array.from({ length: 140 }, (_, i) => row(i)) };
   const index = { validators: latest.validators.map((r, i) => ({ vote: r[0], name: i ? `V${i}` : BAD })) };
   for (const pools of [POOLS, null]) {
@@ -220,6 +220,9 @@ test('the page of the yields', () => {
     assert.equal((p.body.match(/h0/g) || []).length, 130 - latest.validators.filter((r) => r[5] && r[5] < 1074).length, 'a dot for every validator on the line');
     assert.equal(/JitoSOL/.test(p.body), pools === POOLS);
     assert.doesNotMatch(p.body, /tinySOL/); // (too small a pool for a place)
+    assert.match(p.body, /<section class="cmp" id="compare" data-src="https:\/\/data.stakemap.info\/v1\/mainnet-beta\/yields\/" data-example="[^"]*" hidden>/);
+    assert.equal(p.json.validators.length, 140, 'everybody can be found, with a place or without');
+    if (pools) assert.deepEqual([p.json.tokens[0].group, p.json.tokens[0].validators], ['JITO_POOL', 416]);
   }
 });
 

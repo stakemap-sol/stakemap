@@ -5,7 +5,7 @@ document.addEventListener('DOMContentLoaded', function () {
     // Dashboard release version, shown in the info line. The wrapper page
     // (src/pages/index.astro) parses this exact
     // line at build time for the JSON-LD softwareVersion: keep the format.
-    const DASHBOARD_VERSION = '3.23.0';
+    const DASHBOARD_VERSION = '3.24.0';
     const FALLBACK_JSON_URL = 'https://raw.githubusercontent.com/stakemap-sol/Solana-Stake-Pools-Research/main/stakepool-data/mainnet-beta/820/mainnet-beta-4.json';
     const MANIFEST_URL = 'https://raw.githubusercontent.com/stakemap-sol/Solana-Stake-Pools-Research/main/stakepool-data/mainnet-beta/manifest.json';
     // Phase 3: R2 live data endpoints. The manifest may carry live_data_url and
@@ -9750,7 +9750,7 @@ document.addEventListener('DOMContentLoaded', function () {
             block.dataset.vote = m.vote;
             block.style.display = '';
             document.getElementById('cv-vd-yield-body').innerHTML = '<div class="cv-yi-tiles">' + tiles.join('') + '</div><div class="cv-yi-chart"></div>' +
-                '<p class="cv-yi-note">Measured on the chain by epoch ' + v.epoch + ': rewards and MEV as they arrive in the stake accounts, after every commission. Past rates are no promise. <a href="/yields/">All validators side by side</a></p>';
+                '<p class="cv-yi-note">Measured on the chain by epoch ' + v.epoch + ': rewards and MEV as they arrive in the stake accounts, after every commission. Past rates are no promise. <a href="/yields/?compare=' + encodeURIComponent(m.vote) + '">Compare it with others</a></p>';
             yiChart(block.querySelector('.cv-yi-chart'), y, net, m.displayName);
             cvOpenBlock(document.getElementById('validator-detail-view'));
         });
@@ -9865,7 +9865,7 @@ document.addEventListener('DOMContentLoaded', function () {
             block.style.display = '';
             document.getElementById('pool-yield-title').textContent = 'What a holder of ' + token + ' earned';
             document.getElementById('pool-yield-body').innerHTML = '<div class="cv-yi-tiles">' + tiles.join('') + '</div>' + (p.thousand && long.length > 5 ? '<div class="cv-yi-row-head"><b>1,000 SOL of ' + since + ' in every token</b><small>before a fee for leaving</small></div><div class="cv-yi-swarm"></div>' : '') +
-                '<p class="cv-yi-note">Measured by the price of the token in the account of the pool, epoch ' + d.first_epoch + ' to ' + p.epoch + '. Past rates are no promise. <a href="/yields/">All tokens and validators side by side</a></p>';
+                '<p class="cv-yi-note">Measured by the price of the token in the account of the pool, epoch ' + d.first_epoch + ' to ' + p.epoch + '. Past rates are no promise. <a href="/yields/?compare=' + encodeURIComponent(p.group) + '">Compare it with others</a></p>';
             const box = block.querySelector('.cv-yi-swarm');
             if (box) yiSwarm(box, long, p.group, all.thousand_median);
             cvOpenBlock(document.getElementById('pool-detail-view'));

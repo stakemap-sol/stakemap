@@ -383,6 +383,449 @@ import Layout from '../layouts/Layout.astro';
       grid-template-columns: minmax(0, 1fr);
     }
   }
+  /* Compare up to four validators and tokens (public/dashboard-assets/compare.js). */
+  .sm-page .cmp {
+    --c0: #0f8f86;
+    --c1: #b8730f;
+    --c2: #7459c6;
+    --c3: #c9414f;
+    scroll-margin-top: 76px;
+  }
+  :root[data-theme='dark'] .sm-page .cmp {
+    --c0: #2dd4bf;
+    --c1: #f0b84a;
+    --c2: #b7a3ff;
+    --c3: #ff7f8b;
+  }
+  .sm-page .cmp[hidden],
+  .sm-page .cmp [hidden],
+  .cmp-bar[hidden] {
+    display: none;
+  }
+  .sm-page .cmp .c0 { --c: var(--c0); }
+  .sm-page .cmp .c1 { --c: var(--c1); }
+  .sm-page .cmp .c2 { --c: var(--c2); }
+  .sm-page .cmp .c3 { --c: var(--c3); }
+  .sm-page .cmp-find {
+    position: relative;
+    max-width: 520px;
+  }
+  .sm-page .cmp-find input {
+    width: 100%;
+    height: 48px;
+    padding: 0 16px;
+    border: 1px solid var(--color-border);
+    border-radius: 12px;
+    background: var(--color-card);
+    color: var(--color-text);
+    font: inherit;
+    font-size: 16px;
+  }
+  .sm-page .cmp-find input:focus-visible {
+    border-color: var(--color-primary);
+    outline: 2px solid color-mix(in srgb, var(--color-primary) 35%, transparent);
+  }
+  .sm-page .cmp-find ul {
+    position: absolute;
+    z-index: 5;
+    top: calc(100% + 6px);
+    right: 0;
+    left: 0;
+    margin: 0;
+    padding: 6px;
+    border: 1px solid var(--color-border);
+    border-radius: 12px;
+    background: var(--color-card);
+    box-shadow: var(--color-shadow);
+    list-style: none;
+  }
+  .sm-page .cmp-find li {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 7px 9px;
+    border-radius: 9px;
+    font-size: 15px;
+    cursor: pointer;
+  }
+  .sm-page .cmp-find li[aria-selected="true"],
+  .sm-page .cmp-find li:hover {
+    background: var(--color-bg-soft);
+  }
+  .sm-page .cmp-find li > span:nth-child(2) {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .sm-page .cmp small {
+    display: block;
+    font-size: 12.5px;
+    font-weight: 400;
+    line-height: 1.35;
+    color: var(--color-text-muted);
+  }
+  .sm-page .cmp-find li b {
+    font-size: 14px;
+    font-variant-numeric: tabular-nums;
+  }
+  .sm-page .cmp .face {
+    width: 28px;
+    height: 28px;
+  }
+  .sm-page .cmp-note {
+    margin: 10px 0 12px;
+    font-size: 14.5px;
+    color: var(--color-text-muted);
+  }
+  .sm-page .cmp-share {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--color-primary-dark);
+    font: inherit;
+    font-weight: 600;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    cursor: pointer;
+  }
+  .sm-page .cmp-picked {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 0 0 16px;
+    padding: 0;
+    list-style: none;
+  }
+  .sm-page .cmp-picked li {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    max-width: 100%;
+    padding: 7px 8px 7px 10px;
+    border: 1px solid var(--color-border);
+    border-left: 4px solid var(--c);
+    border-radius: 11px;
+    background: var(--color-card);
+  }
+  .sm-page .cmp-picked li > span:nth-child(2) {
+    min-width: 0;
+    line-height: 1.25;
+  }
+  .sm-page .cmp-picked b,
+  .sm-page .cmp-picked a {
+    display: block;
+    color: var(--color-text);
+    font-weight: 700;
+    text-decoration-color: var(--color-border);
+    max-width: 210px;
+    overflow: hidden;
+    font-size: 15px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .sm-page .cmp-picked button {
+    width: 30px;
+    height: 30px;
+    border: 0;
+    border-radius: 8px;
+    background: none;
+    color: var(--color-text-muted);
+    font: inherit;
+    font-size: 15px;
+    line-height: 1;
+    cursor: pointer;
+  }
+  .sm-page .cmp-picked button:hover {
+    background: var(--color-bg-soft);
+    color: var(--color-text);
+  }
+  .sm-page .cmp-out {
+    transition: opacity .15s;
+  }
+  .sm-page .cmp-out.wait {
+    opacity: .5;
+  }
+  .sm-page .cmp-chart {
+    margin: 0;
+    padding: 14px 16px 12px;
+    border: 1px solid var(--color-border);
+    border-radius: 14px;
+    background: var(--color-card);
+  }
+  .sm-page .cmp-chart > p {
+    margin: 0 0 12px;
+    font-size: 14px;
+    color: var(--color-text-muted);
+  }
+  .sm-page .cmp-plot {
+    position: relative;
+    height: 280px;
+    margin-top: 26px;
+    cursor: crosshair;
+    touch-action: pan-y;
+  }
+  .sm-page .cmp-plot:focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 4px;
+  }
+  .sm-page .cmp-plot svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+  }
+  .sm-page .cmp-plot path {
+    fill: none;
+    stroke: var(--c);
+    stroke-width: 2.6px;
+    stroke-linejoin: round;
+    vector-effect: non-scaling-stroke;
+  }
+  .sm-page .cmp-plot > i {
+    position: absolute;
+    right: 0;
+    left: 0;
+    border-top: 1px solid var(--color-border);
+    font-style: normal;
+  }
+  .sm-page .cmp-plot > i.zero {
+    border-top: 2px dashed color-mix(in srgb, var(--color-text) 55%, transparent);
+  }
+  .sm-page .cmp-plot > i small {
+    position: absolute;
+    top: -17px;
+    left: 0;
+    font-size: 11.5px;
+    font-variant-numeric: tabular-nums;
+  }
+  .sm-page .cmp-x {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    border-left: 1px solid var(--color-text);
+    pointer-events: none;
+  }
+  .sm-page .cmp-tip {
+    position: absolute;
+    z-index: 2;
+    top: 6px;
+    min-width: 190px;
+    padding: 10px 12px;
+    border: 1px solid var(--color-border);
+    border-radius: 11px;
+    background: var(--color-card);
+    box-shadow: var(--color-shadow);
+    font-size: 13.5px;
+    pointer-events: none;
+  }
+  .sm-page .cmp-tip > b {
+    display: block;
+    margin-bottom: 6px;
+  }
+  .sm-page .cmp-tip > span {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    line-height: 1.7;
+    white-space: nowrap;
+  }
+  .sm-page .cmp-tip i {
+    width: 12px;
+    height: 3px;
+    border-radius: 2px;
+    background: var(--c, transparent);
+  }
+  .sm-page .cmp-tip i.dash {
+    height: 0;
+    border-top: 2px dashed var(--color-text-muted);
+  }
+  .sm-page .cmp-tip em {
+    margin-left: auto;
+    padding-left: 12px;
+    font-style: normal;
+    font-variant-numeric: tabular-nums;
+  }
+  .sm-page .cmp-tip strong {
+    min-width: 48px;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+  .sm-page .cmp-time {
+    position: relative;
+    height: 20px;
+    margin-top: 6px;
+    font-size: 12px;
+    color: var(--color-text-muted);
+  }
+  .sm-page .cmp-time span {
+    position: absolute;
+    transform: translateX(-50%);
+    white-space: nowrap;
+  }
+  .sm-page .cmp-table {
+    margin-top: 14px;
+    border: 1px solid var(--color-border);
+    border-radius: 14px;
+    background: var(--color-card);
+    overflow: hidden;
+  }
+  .sm-page .cmp-row {
+    display: grid;
+    grid-template-columns: 200px repeat(var(--n), minmax(0, 1fr));
+    align-items: center;
+    gap: 4px 10px;
+    padding: 11px 16px;
+  }
+  .sm-page .cmp-row + .cmp-row {
+    border-top: 1px solid var(--color-border);
+  }
+  .sm-page .cmp-row h3 {
+    display: block;
+    margin: 0;
+    font-size: 14px;
+    font-weight: 400;
+    color: var(--color-text-muted);
+  }
+  .sm-page .cmp-row > div {
+    min-width: 0;
+    padding-left: 10px;
+    border-left: 3px solid var(--c);
+    line-height: 1.3;
+  }
+  .sm-page .cmp-row b {
+    font-size: 16.5px;
+    font-variant-numeric: tabular-nums;
+  }
+  .sm-page .cmp-row .best b {
+    color: var(--up);
+  }
+  .sm-page .cmp-foot {
+    margin: 12px 0 0;
+    font-size: 13.5px;
+    color: var(--color-text-muted);
+  }
+  /* A + in every row of the tables, and the way back up with what was chosen. */
+  .sm-page td:has(> .cmp-add) {
+    position: relative;
+    padding-right: 46px;
+  }
+  .sm-page .cmp-add {
+    position: absolute;
+    top: 50%;
+    right: 8px;
+    width: 30px;
+    height: 30px;
+    transform: translateY(-50%);
+    border: 1px solid var(--color-border);
+    border-radius: 50%;
+    background: var(--color-card);
+    color: var(--color-primary-dark);
+    font: inherit;
+    cursor: pointer;
+  }
+  .sm-page .cmp-add::before {
+    content: "+";
+    font-size: 17px;
+    line-height: 1;
+  }
+  .sm-page .cmp-add:hover {
+    border-color: var(--color-primary);
+  }
+  .sm-page .cmp-add[aria-pressed="true"] {
+    border-color: var(--brand-teal-2);
+    background: var(--brand-teal-2);
+    color: #fff;
+  }
+  .sm-page .cmp-add[aria-pressed="true"]::before {
+    content: "-";
+  }
+  .sm-page .cmp-add:disabled {
+    opacity: .35;
+    cursor: default;
+  }
+  .cmp-bar {
+    position: fixed;
+    z-index: 40;
+    bottom: 18px;
+    left: 50%;
+    padding: 12px 20px;
+    transform: translateX(-50%);
+    border-radius: 999px;
+    background: var(--brand-teal-2);
+    color: #fff;
+    font-weight: 600;
+    text-decoration: none;
+    white-space: nowrap;
+    box-shadow: var(--color-shadow);
+  }
+  @media (max-width: 620px) {
+    .sm-page .cmp-picked {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .sm-page .cmp-picked b,
+    .sm-page .cmp-picked a {
+      max-width: none;
+    }
+    /* (above the plot, where no finger covers it) */
+    .sm-page .cmp-tip {
+      top: auto;
+      right: 0 !important;
+      bottom: calc(100% + 6px);
+      left: 0 !important;
+    }
+    .sm-page .cmp-picked li > span:nth-child(2) {
+      flex: 1 1 auto;
+      overflow: hidden;
+    }
+    .sm-page .cmp-picked .face {
+      display: none;
+    }
+    .sm-page .cmp-chart {
+      padding: 12px 12px 10px;
+    }
+    .sm-page .cmp-plot {
+      height: 220px;
+    }
+    .sm-page .cmp-row {
+      grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+      gap: 6px 8px;
+      padding: 10px 12px;
+    }
+    .sm-page .cmp-row h3 {
+      grid-column: 1 / -1;
+      font-size: 13px;
+    }
+    .sm-page .cmp-row > div {
+      padding-left: 7px;
+    }
+    .sm-page .cmp-row b {
+      font-size: 14.5px;
+    }
+    .sm-page .cmp-row small {
+      font-size: 11.5px;
+    }
+  }
+  @media (max-width: 370px) {
+    .sm-page .cmp-row {
+      gap: 6px 5px;
+      padding: 10px;
+    }
+    .sm-page .cmp-row > div {
+      padding-left: 5px;
+      border-left-width: 2px;
+    }
+    .sm-page .cmp-row b {
+      font-size: 12.5px;
+    }
+    .sm-page .cmp-row small {
+      font-size: 10.5px;
+    }
+  }
   /* The story of an epoch, the list of all epochs, the way to the neighbours. */
   .sm-page .story {
     display: grid;

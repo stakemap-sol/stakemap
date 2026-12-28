@@ -228,6 +228,7 @@ else {
       check(p.text.includes(`${file.network['30'].median.toFixed(2)}% a year`), path, 'the median of the data stands in the text', String(file.network['30'].median));
       check(new Set(p.hrefs.filter((h) => /\/validators\/[1-9A-HJ-NP-Za-km-z]{32,44}\/$/.test(h))).size >= file.ranked_all, path, 'links to every validator of the table');
       check(typesOf(p.jsonld).includes('ItemList'), path, 'JSON-LD ItemList');
+      check((await get(`${ORIGIN}/dashboard-assets/compare.js`)).status === 200, path, 'the comparison has its script');
     }
   }
   const all = await get(`${ORIGIN}/epochs/`);
