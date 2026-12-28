@@ -476,6 +476,23 @@ test('the page of a wallet: the address never comes to the server', async () => 
     assert.doesNotMatch(p.body, /<input[^>]*\bname=/);
     assert.match(p.body, /41\.6M SOL/);
   }
+  // SOL without a validator: what the data has, and nothing about what it has not
+  const section = (idle) => { const p = walletPage({ wallets: { ts, now: { ...wallets.now, idle } } }, common); return [p.body.split('<section id="idle">')[1]?.split('</section>')[0] || '', p.json, p.md, p.body]; };
+  const [plain, plainJson, plainMd] = section(wallets.now.idle);
+  assert.match(plain, /416\.9M SOL is staked\. Another 41\.6M SOL lies in 241,991 stake accounts of 136,824 wallets/);
+  assert.match(plain, /So 90\.9% of all SOL in stake accounts is at work/);
+  assert.doesNotMatch(plain, /never|taken back|lock/);
+  assert.deepEqual(plainJson.idle, { sol: 41560000, accounts: 241991, wallets: 136824 });
+  assert.match(plainMd, /## How much SOL is staked, and how much lies idle\?\n\n416\.9M SOL is staked/);
+  const [full, fullJson, , fullBody] = section({ ...wallets.now.idle, never: { lamports: 3.72e16, accounts: 20596 }, locked: { lamports: 3e16, accounts: 100 }, large: [[10000, 114, 3.66e16], [1000000, 18, 3e16]] });
+  assert.match(full, /37\.2M SOL of it has never been given to a validator, 4\.4M was taken back and left there\. Most of it belongs to few: 114 accounts with 10,000 SOL or more hold 36\.6M\. 30\.0M is under a lock that still holds\./);
+  const widths = [...full.matchAll(/style="width:([\d.]+)%"/g)].map((m) => Number(m[1]));
+  assert.equal(widths.length, 3);
+  assert.ok(Math.abs(widths.reduce((a, b) => a + b, 0) - 100) < 0.05);
+  assert.equal(fullJson.idle.taken_back_sol, 4360000);
+  assert.doesNotMatch(fullBody, /undefined|NaN/);
+  assert.equal(section(undefined)[0], '');
+  assert.equal(section(undefined)[1].idle, undefined);
   const { wallet } = await import('../src/lib/edge/handlers.mjs');
   const key = '9vL28oEG95zcqAe2DRdA5nmv6jLiRbh8jj9Qbd9gxrH';
   const r = await wallet({ request: new Request(`https://stakemap.info/wallet/${key}`), env: {}, waitUntil() {} });

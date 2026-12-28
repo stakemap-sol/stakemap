@@ -20,7 +20,7 @@
 - Who stakes with one validator, as text: https://stakemap.info/validators/VOTE_ACCOUNT/ (add .json or .md to the key instead of the slash for JSON or Markdown; an identity key leads to the same page)
 - Which validators one pool or program stakes with: https://stakemap.info/stakers/jito/, https://stakemap.info/stakers/sfdp/ and so on, also as .json and .md
 - What SOL stakers really earned with every validator and with every pool token, measured on the chain since July 2025: https://stakemap.info/yields/ (also as .json and .md; up to four side by side: https://stakemap.info/yields/?compare=VOTE_ACCOUNT,VOTE_ACCOUNT)
-- Where a wallet stakes, what every validator really earned for it and what lies idle: https://stakemap.info/wallet/ (a person types the address there, it stays in the browser; assistants ask the tool "wallet" of https://stakemap.info/mcp)
+- Where a wallet stakes, what every validator really earned for it and what lies idle, how much SOL is staked and how much lies in stake accounts without a validator: https://stakemap.info/wallet/ (a person types the address there, it stays in the browser; assistants ask the tool "wallet" of https://stakemap.info/mcp)
 - How long a Solana epoch takes now (about 26 hours since October 2026, measured), what changed in an epoch and why, a page for every epoch: https://stakemap.info/epochs/, one of them https://stakemap.info/epochs/1125/ (also as .json and .md)
 - When the locked stake opens, by month and by day: https://stakemap.info/unlocks/ (also as .json, .md and as a calendar to subscribe to: https://stakemap.info/unlocks.ics)
 - Ask StakeMap from an assistant (Model Context Protocol, read only, no key): https://stakemap.info/mcp

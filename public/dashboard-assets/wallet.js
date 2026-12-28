@@ -147,7 +147,8 @@
   const known = (all, vote) => ((all && all.validators) || []).find((v) => v.vote_account === vote) || null;
 
   // ---- the field and the address behind the # sign ---------------------------
-  const fromHash = () => { try { return decodeURIComponent(location.hash.slice(1)).trim(); } catch (_) { return ''; } };
+  // (#idle and the like lead to a part of this page, they are no address)
+  const fromHash = () => { try { const x = decodeURIComponent(location.hash.slice(1)).trim(); return x && document.getElementById(x) ? '' : x; } catch (_) { return ''; } };
   function open() {
     const address = fromHash();
     if (!address) { asked = ''; out.innerHTML = ''; return; }

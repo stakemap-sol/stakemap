@@ -386,13 +386,13 @@ ${sourceBlock({ epoch: list.epoch, date: list.ts, live: '/', files })}`;
 // ---- the home page in words --------------------------------------------------------
 
 /** What the map shows, as text and plain links under the app: the app itself is drawn by a script. */
-export function homeFacts({ list, news = '', yields = false }) {
+export function homeFacts({ list, news = '', yields = false, idle = '' }) {
   const top = allPages()
     .filter((p) => p.group && list.byGroup.get(p.group))
     .map((p) => ({ page: p, ...list.byGroup.get(p.group) }))
     .sort((a, b) => b.active - a.active)
     .slice(0, 10);
-  return `<section class="home-facts container" aria-label="The map in words"><h2>The map in words</h2><p>At epoch ${list.epoch} (${fmtDate(list.ts)}) ${list.validators.toLocaleString('en-US')} Solana validators hold ${fmtSol(list.network)} SOL of active stake. StakeMap shows who gave it to them: stake pools, delegation programs, exchanges and large holders, epoch by epoch since July 2025.</p><p>The largest known stakers:</p><ol>${top
+  return `<section class="home-facts container" aria-label="The map in words"><h2>The map in words</h2><p>At epoch ${list.epoch} (${fmtDate(list.ts)}) ${list.validators.toLocaleString('en-US')} Solana validators hold ${fmtSol(list.network)} SOL of active stake. StakeMap shows who gave it to them: stake pools, delegation programs, exchanges and large holders, epoch by epoch since July 2025.${idle ? ` ${esc(idle)}` : ''}</p><p>The largest known stakers:</p><ol>${top
     .map((x) => `<li><a href="/stakers/${x.page.slug}/">${esc(x.page.name)}</a>, ${fmtSol(x.active)} SOL with ${x.validators.toLocaleString('en-US')} ${x.validators === 1 ? 'validator' : 'validators'}</li>`)
     .join('')}</ol>${news}<p><a href="/stakers/">All stake pools and delegation programs</a>, <a href="/validators/">all validators</a>, <a href="/delegation-programs/">where a validator can get stake</a>, ${yields ? '<a href="/yields/">what stakers earned</a>, <a href="/wallet/">where a wallet stakes</a>, ' : ''}<a href="/unlocks/">when locked stake opens</a>, <a href="/api/">the open data</a>.</p></section>`;
 }

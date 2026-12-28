@@ -9,7 +9,7 @@ import { common, homeFacts, programsList, stakerPage, stakersList, validatorPage
 import { epochPage, epochsList, newestStories } from './epochs.mjs';
 import { badgeSvg, stakerBadge, validatorBadge } from './badge.mjs';
 import { unlocksCalendar, unlocksPage } from './unlocks.mjs';
-import { walletPage } from './wallet.mjs';
+import { idleFacts, walletPage } from './wallet.mjs';
 import { yieldsPage } from './yields.mjs';
 import { intoShell } from './shell.mjs';
 import { YEAR, networkYear, pathOf, poolYear, readYear, validatorYear } from './year.mjs';
@@ -285,11 +285,11 @@ export async function home(ctx) {
   try {
     if (asset.status !== 200 || !(asset.headers.get('content-type') || '').includes('text/html')) return asset;
     const copy = asset.clone();
-    const [raw, stories, yields] = await Promise.all([data('stakers/index.json'), extra('digest/index.json'), extra('yields/network.json')]);
+    const [raw, stories, yields, wallets] = await Promise.all([data('stakers/index.json'), extra('digest/index.json'), extra('yields/network.json'), extra('wallets/index.json')]);
     const news = newestStories(stories);
     const list = readStakerList(must(raw, 'list'));
     const app = await copy.text();
-    const html = (await withOwnHead(ctx, app).catch(() => app)).replace(/<\/main>/, () => `${homeFacts({ list, news: news.html, yields: Boolean(yields) })}</main>`).replace(/<\/head>/, () => `${news.head}</head>`);
+    const html = (await withOwnHead(ctx, app).catch(() => app)).replace(/<\/main>/, () => `${homeFacts({ list, news: news.html, yields: Boolean(yields), idle: idleFacts(wallets?.now)?.short || '' })}</main>`).replace(/<\/head>/, () => `${news.head}</head>`);
     const headers = new Headers(asset.headers);
     headers.delete('content-length');
     headers.delete('etag');

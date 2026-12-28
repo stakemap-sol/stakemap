@@ -5,6 +5,7 @@
 
 import { DATA, HOME, allPages, fmtSol, readStakerList, stakerOf } from './kit.mjs';
 import { programsList, stakerPage, validatorPage } from './pages.mjs';
+import { idleFacts } from './wallet.mjs';
 
 export const MODERN = '2026-07-28';
 export const LEGACY = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'];
@@ -309,11 +310,12 @@ async function yieldsOf({ validators = [], top = 10 }) {
 }
 
 async function network() {
-  const stakers = await list();
+  const [stakers, wallets] = await Promise.all([list(), extra('wallets/index.json')]);
+  const idle = idleFacts(wallets?.now);
   const rows = stakers.rows.filter((r) => r.active > 0).sort((a, b) => b.active - a.active);
   const other = rows.find((r) => r.group === 'OTHER');
   return [`# Who stakes on Solana, epoch ${stakers.epoch}`,
-    `${sol(stakers.network)} are staked with ${stakers.validators} validators.${other ? ` ${pct(100 * (1 - other.active / stakers.network), 1)} of it has a name on StakeMap: a pool, a program, an exchange or a known holder.` : ''}`,
+    `${sol(stakers.network)} are staked with ${stakers.validators} validators.${other ? ` ${pct(100 * (1 - other.active / stakers.network), 1)} of it has a name on StakeMap: a pool, a program, an exchange or a known holder.` : ''}${idle ? ` ${idle.short} It earns nothing, and none of it is in the table.` : ''}`,
     table(['Staker', 'Active stake, SOL', 'Share', 'Validators', 'Epoch before, SOL'], rows.slice(0, 40).map((r) => [stakerOf(r.group, stakers).name, fmtSol(r.active), pct((100 * r.active) / stakers.network), r.validators, fmtSol(r.previous || 0)])),
     `---\nData: StakeMap, as of ${stakers.ts} - ${HOME}/stakers/`].join('\n\n');
 }

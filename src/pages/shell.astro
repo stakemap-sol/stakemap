@@ -1818,6 +1818,56 @@ import Layout from '../layouts/Layout.astro';
   .sm-page .wal-bar i {
     min-width: 2px;
   }
+  /* how much SOL is staked, and how much lies without a validator */
+  .sm-page .idle-bar {
+    display: flex;
+    gap: 2px;
+    height: 22px;
+    margin: 14px 0 10px;
+    overflow: hidden;
+    border-radius: 8px;
+  }
+  .sm-page .idle-bar i,
+  .sm-page .idle-key li::before {
+    background: var(--idle);
+  }
+  .sm-page .idle-bar i {
+    min-width: 3px;
+  }
+  .sm-page .idle-bar .on,
+  .sm-page .idle-key .on {
+    --idle: #0d756c;
+  }
+  .sm-page .idle-bar .never,
+  .sm-page .idle-key .never,
+  .sm-page .idle-bar .idle,
+  .sm-page .idle-key .idle {
+    --idle: #e2a63b;
+  }
+  .sm-page .idle-bar .back,
+  .sm-page .idle-key .back {
+    --idle: #c0623f;
+  }
+  :root[data-theme='dark'] .sm-page .idle-bar .on,
+  :root[data-theme='dark'] .sm-page .idle-key .on {
+    --idle: #2bb8a8;
+  }
+  .sm-page .idle-key {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 22px;
+    margin: 0 0 12px;
+    padding: 0;
+    list-style: none;
+  }
+  .sm-page .idle-key li::before {
+    content: '';
+    display: inline-block;
+    width: 11px;
+    height: 11px;
+    margin-right: 7px;
+    border-radius: 3px;
+  }
   .sm-page .wal-facts {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));

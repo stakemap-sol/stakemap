@@ -16125,3 +16125,133 @@ a.cv-sub-owner[hidden] {
     color: var(--header-color);
     font-weight: 600;
 }
+/* SOL without a validator (v3.33.0): a line under the four numbers of the head,
+   ships at anchor on the map. */
+#stake-pool-dashboard .cv-idle {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-top: 7px;
+    padding: 9px 16px 9px 12px;
+    border-radius: 12px;
+    background: var(--bg-color);
+    font-size: 14px;
+    line-height: 1.4;
+    text-align: left;
+}
+#stake-pool-dashboard .cv-idle[hidden] {
+    display: none;
+}
+#stake-pool-dashboard .cv-idle .ship {
+    flex: none;
+    width: 38px;
+    height: 38px;
+    background: url("/brand/map/eggs/cargo-ship-day.webp") center / contain no-repeat;
+}
+body.dark-theme-body #stake-pool-dashboard .cv-idle .ship {
+    background-image: url("/brand/map/eggs/cargo-ship-night.webp");
+}
+#stake-pool-dashboard .cv-idle p {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+}
+#stake-pool-dashboard .cv-idle b {
+    font-weight: 700;
+    white-space: nowrap;
+}
+#stake-pool-dashboard .cv-idle a {
+    flex: none;
+    font-weight: 600;
+    white-space: nowrap;
+    color: var(--header-color);
+    text-decoration: none;
+}
+#stake-pool-dashboard .cv-idle a i {
+    margin-left: 7px;
+    font-size: 0.86em;
+}
+@media (hover: hover) {
+    #stake-pool-dashboard .cv-idle a:hover {
+        text-decoration: underline;
+    }
+}
+@media (max-width: 560px) {
+    #stake-pool-dashboard .cv-idle {
+        display: grid;
+        grid-template-columns: 38px minmax(0, 1fr);
+        gap: 1px 12px;
+        width: 100%;
+        max-width: 460px;
+        margin: 0 auto;
+    }
+    #stake-pool-dashboard .cv-idle .ship {
+        grid-row: 1 / 3;
+        align-self: center;
+    }
+    #stake-pool-dashboard .cv-idle a {
+        justify-self: start;
+    }
+}
+#stake-pool-dashboard .cv-map-fleet {
+    position: absolute;
+    z-index: 1;
+    width: var(--w);
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: none;
+    transform: translate(-50%, -50%);
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+}
+#stake-pool-dashboard .cv-map-fleet:focus-visible {
+    outline: 3px solid #ffd166;
+    outline-offset: 2px;
+}
+#stake-pool-dashboard .cv-ships {
+    position: absolute;
+    inset: 0;
+}
+#stake-pool-dashboard .cv-ships i {
+    position: absolute;
+    width: var(--s);
+    aspect-ratio: 1;
+    margin: calc(var(--s) / -2) 0 0 calc(var(--s) / -2);
+    background: url("/brand/map/eggs/cargo-ship-day.webp") center / contain no-repeat;
+    animation: cv-map-bob 4.6s ease-in-out var(--t, 0s) infinite alternate;
+}
+body.dark-theme-body #stake-pool-dashboard .cv-ships i {
+    background-image: url("/brand/map/eggs/cargo-ship-night.webp");
+}
+#stake-pool-dashboard .cv-map-sign.is-idle {
+    background: #17567a;
+}
+#stake-pool-dashboard .cv-map-sign.is-idle i {
+    font-size: 0.92em;
+    color: #ffd98a;
+}
+#stake-pool-dashboard .cv-map-sign.is-idle b {
+    color: #cfeaff;
+}
+@media (hover: hover) {
+    #stake-pool-dashboard .cv-map-sign.is-idle:hover {
+        background: #124664;
+    }
+}
+/* (two full columns: the choice of the season gets a line of its own under them) */
+#stake-pool-dashboard .cv-isles.is-even {
+    padding-bottom: 62px;
+}
+#stake-pool-dashboard .cv-isle.is-idle .pic {
+    position: relative;
+}
+#stake-pool-dashboard .cv-isle.is-idle .cv-ships {
+    --s: 25%;
+    inset: 9% 7% 17%;
+}
+@media (prefers-reduced-motion: reduce) {
+    #stake-pool-dashboard .cv-ships i {
+        animation: none !important;
+    }
+}

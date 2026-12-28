@@ -5,7 +5,7 @@ document.addEventListener('DOMContentLoaded', function () {
     // Dashboard release version, shown in the info line. The wrapper page
     // (src/pages/index.astro) parses this exact
     // line at build time for the JSON-LD softwareVersion: keep the format.
-    const DASHBOARD_VERSION = '3.32.0';
+    const DASHBOARD_VERSION = '3.33.0';
     const FALLBACK_JSON_URL = 'https://raw.githubusercontent.com/stakemap-sol/Solana-Stake-Pools-Research/main/stakepool-data/mainnet-beta/820/mainnet-beta-4.json';
     const MANIFEST_URL = 'https://raw.githubusercontent.com/stakemap-sol/Solana-Stake-Pools-Research/main/stakepool-data/mainnet-beta/manifest.json';
     // Phase 3: R2 live data endpoints. The manifest may carry live_data_url and
@@ -3540,8 +3540,10 @@ document.addEventListener('DOMContentLoaded', function () {
                         </div>
                     </div>
                 </div>
+                <div class="cv-idle" id="cv-idle" hidden></div>
             </div>`;
             
+        cvIdleShow(metadata.epoch);
         if (historicStakeData) cvMainLand(net2, highlightEpoch);
     }
 
@@ -4314,9 +4316,21 @@ document.addEventListener('DOMContentLoaded', function () {
     }
     // The whole map: islands = [{ cat, sum, lands: [{ g, w, x, y }], rings }], w and h = its size.
     // one: a single island for a narrow screen, this many px wide.
-    function mapPlan(groups, one) {
+    // Ships at anchor (v3.33.0): SOL in stake accounts that no validator has. One ship stands for five million SOL.
+    const FLEET_SOL = 5e6;
+    const mapShips = idle => (idle ? Math.max(1, Math.min(14, Math.round(lamportsToSol(idle.lamports) / FLEET_SOL))) : 0);
+    // The places of n ships around the middle, row behind row.
+    function mapFleet(n) {
+        const wide = n > 9 ? 4 : (n > 4 ? 3 : 2);
+        const rows = Math.ceil(n / wide);
+        return Array.from({ length: n }, (_, i) => {
+            const row = Math.floor(i / wide), here = Math.min(wide, n - row * wide);
+            return [(i % wide - (here - 1) / 2) * 50 + (here === wide ? (row % 2 ? 13 : -13) : 0), (row - (rows - 1) / 2) * 31];
+        });
+    }
+    function mapPlan(groups, one, fleet) {
         const sizes = G => G.list.map(g => { const s = mapSide(lamportsToSol(g.total_active_lamports)); return one ? Math.round(5 + s * 0.62) : s; });
-        const mark = groups.map(G => G.cat + ':' + G.list.map(g => g.name + mapSide(lamportsToSol(g.total_active_lamports))).join()).join('|') + (one ? Math.round(one / 12) : '');
+        const mark = groups.map(G => G.cat + ':' + G.list.map(g => g.name + mapSide(lamportsToSol(g.total_active_lamports))).join()).join('|') + (one ? Math.round(one / 12) : '') + (fleet ? '|' + fleet : '');
         if (mapPlans.has(mark)) return mapPlans.get(mark);
         // (a finger needs a land of 46 px: the more lands, the taller the island)
         const n1 = one ? groups[0].list.length : 0;
@@ -4341,13 +4355,25 @@ document.addEventListener('DOMContentLoaded', function () {
             }
             return { cat: G.cat, lands, grid, sign, cells, sum: G.list.reduce((a, g) => a + g.total_active_lamports, 0) };
         });
-        // The islands, the largest first, each one as near to the middle as it can.
+        // (the roadstead has no land: ships, a line of floats around them and a sign)
+        if (fleet) {
+            const ships = mapFleet(fleet);
+            const rx = Math.max(...ships.map(s => Math.abs(s[0]))) + 42, ry = Math.max(...ships.map(s => Math.abs(s[1]))) + 36;
+            const sign = [0, -ry - 6];
+            const cells = [];
+            for (let y = Math.floor((sign[1] - 40) / MAP_CELL); y <= (ry + 20) / MAP_CELL; y++) for (let x = -Math.ceil(Math.max(rx + 20, 130) / MAP_CELL); x <= Math.max(rx + 20, 130) / MAP_CELL; x++) {
+                const X = (x + 0.5) * MAP_CELL, Y = (y + 0.5) * MAP_CELL;
+                if (Math.pow(X / (rx + 16), 2) + Math.pow(Y / (ry + 14), 2) < 1 || (Math.abs(X) < 128 && Y > sign[1] - 36 && Y < sign[1])) cells.push([x, y]);
+            }
+            isles.push({ cat: 'IDLE', lands: [], ships, rx, ry, sign, cells });
+        }
+        // The islands, the largest first, each one as near to the middle as it can. The ships come last, so no island moves for them.
         const taken = new Set();
         const cellKey = (x, y) => x * 4096 + y;
         const spots = [];
         for (let y = -90; y <= 90; y += 2) for (let x = -90; x <= 90; x += 2) spots.push([x, y, Math.pow(x / 1.7, 2) + y * y]);
         spots.sort((a, b) => a[2] - b[2]);
-        isles.slice().sort((a, b) => b.cells.length - a.cells.length).forEach(isle => {
+        isles.slice().sort((a, b) => (a.ships ? 1 : 0) - (b.ships ? 1 : 0) || b.cells.length - a.cells.length).forEach(isle => {
             const cx = Math.round(isle.cells.reduce((a, c) => a + c[0], 0) / isle.cells.length), cy = Math.round(isle.cells.reduce((a, c) => a + c[1], 0) / isle.cells.length);
             const spot = spots.find(([x, y]) => isle.cells.every(c => !taken.has(cellKey(c[0] - cx + x + 2048, c[1] - cy + y + 2048)))) || [0, 0];
             isle.dx = (spot[0] - cx) * MAP_CELL;
@@ -4364,6 +4390,7 @@ document.addEventListener('DOMContentLoaded', function () {
             i.dx -= x0; i.dy -= y0;
             i.lands.forEach(t => { t.x += i.dx; t.y += i.dy; });
             i.sign = [Math.max(110, Math.min(w - 110, i.sign[0] + i.dx)), one ? -99 : i.sign[1] + i.dy];
+            if (i.ships) { i.rings = []; i.groves = []; i.cells = null; return; }
             i.grid.x0 += i.dx; i.grid.y0 += i.dy;
             i.rings = [21, 10, 0, -8].map(d => mapRings(i.grid, MAP_COAST + d));
             i.cells = i.grid = null;
@@ -4412,6 +4439,7 @@ document.addEventListener('DOMContentLoaded', function () {
         plan.piers = [];
         plan.lights = [];
         plan.isles.forEach(isle => {
+            if (isle.ships) return;
             const ring = isle.rings[2].slice().sort((a, b) => b.length - a.length)[0];
             if (!ring) return;
             const free = (x, y, w) => isle.lands.every(t => Math.abs(x - t.x) / (t.w / 2 + w) + Math.abs(y - t.y) / (t.w / 4 + w * 0.5) > 1);
@@ -4484,6 +4512,13 @@ document.addEventListener('DOMContentLoaded', function () {
         };
         const lawn = groundArt && texture(groundArt, 250);
         plan.isles.forEach(isle => {
+            if (isle.ships) {       // (still water, and a line of floats around it)
+                c.beginPath(); c.ellipse(isle.dx, isle.dy + 9, isle.rx, isle.ry, 0, 0, 7);
+                c.globalAlpha = 0.2; c.fillStyle = shallow; c.fill();
+                c.globalAlpha = 0.9; c.strokeStyle = '#fff'; c.lineWidth = 3; c.lineCap = 'round'; c.setLineDash([0.1, 11]); c.stroke();
+                c.setLineDash([]); c.lineCap = 'butt'; c.globalAlpha = 1;
+                return;
+            }
             const [far, near, coast, inner] = isle.rings;
             c.globalAlpha = 0.26; c.fillStyle = shallow; trace(far, 7); c.fill();
             c.globalAlpha = 0.5; trace(near, 6); c.fill();
@@ -4503,6 +4538,7 @@ document.addEventListener('DOMContentLoaded', function () {
         if (sheet) {
             // (what floats leaves a shade on the water, what flies a small one far below it)
             things.forEach(t => { if (t.kind !== 'cloud' && t.kind !== 'gulls') shade(t.x, t.y + t.size * (t.flies ? 0.62 : 0.36), t.size * (t.flies ? 0.2 : 0.36), t.size * (t.flies ? 0.06 : 0.11), t.flies ? 0.2 : 0.24); });
+            plan.isles.forEach(i => (i.ships || []).forEach(([x, y]) => shade(i.dx + x, i.dy + y + 17, 18, 5.5, 0.26)));
             plan.isles.flatMap(i => i.groves.map(t => ({ ...t, cell: t.kind }))).concat(plan.piers.map(t => ({ ...t, cell: 5, pier: true })), plan.lights.map(t => ({ ...t, cell: 4 }))).sort((a, b) => a.y - b.y).forEach(t => {
                 if (!t.pier) shade(t.x + t.w * 0.08, t.y - 1, t.w * 0.4, t.w * 0.12, 0.17);
                 draw(t.cell, t.x, t.y, t.w);
@@ -4520,7 +4556,7 @@ document.addEventListener('DOMContentLoaded', function () {
             c.fillRect(0, 0, plan.w, plan.h);
             const glow = (x, y, r, color, a) => { const g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, color + a + ')'); g.addColorStop(1, color + '0)'); c.fillStyle = g; c.fillRect(x - r, y - r, 2 * r, 2 * r); };
             glow(plan.w * 0.8, 0, plan.w * 0.42, 'rgba(180,214,255,', 0.26);
-            plan.isles.forEach(isle => { c.globalAlpha = 0.5; c.strokeStyle = '#9fd4f2'; c.lineWidth = 1.4; trace(isle.rings[1], 6); c.stroke(); c.globalAlpha = 0.1; c.fillStyle = '#cfe6ff'; trace(isle.rings[3], 0); c.fill(); c.globalAlpha = 1; });
+            plan.isles.filter(isle => !isle.ships).forEach(isle => { c.globalAlpha = 0.5; c.strokeStyle = '#9fd4f2'; c.lineWidth = 1.4; trace(isle.rings[1], 6); c.stroke(); c.globalAlpha = 0.1; c.fillStyle = '#cfe6ff'; trace(isle.rings[3], 0); c.fill(); c.globalAlpha = 1; });
             if (sheet) {
                 plan.lights.forEach(t => {
                     const y = t.y - t.w * 0.8;
@@ -4547,7 +4583,7 @@ document.addEventListener('DOMContentLoaded', function () {
         summer: [['own1', 52, 2, false], ['own2', 42, 3, true]],
         autumn: [['own1', 44, 4, true], ['own2', 50, 1, false]]
     };
-    const MAP_EGGS = ['ufo', 'whale', 'cargo-ship', 'treasure', 'sea-monster', 'tentacles', 'pirate-ship', 'submarine', 'bottle', 'duck', 'balloon'];
+    const MAP_EGGS = ['ufo', 'whale', 'treasure', 'sea-monster', 'tentacles', 'pirate-ship', 'submarine', 'bottle', 'duck', 'balloon'];
     const MAP_EGG_OF = { winter: 'snowman-floe', spring: 'paper-boat', summer: 'flamingo', autumn: 'ghost-ship' };
     const EGG_FLIES = ['ufo', 'balloon'];
     // The easter eggs of an epoch: seven of them, and the one of the season.
@@ -4607,7 +4643,7 @@ document.addEventListener('DOMContentLoaded', function () {
             : '<i class="cv-map-thing is-' + t.kind + '" style="' + at(t) + ';--x:' + (t.cell % 4) + ';--y:' + Math.floor(t.cell / 4) + ';--t:' + (-9 * t.t).toFixed(2) + 's"></i>')).join('');
     }
     // What an easter egg says. Every number is of the epoch on the page.
-    const EGG_NAMES = { ufo: 'Somebody unknown', whale: 'The whale', 'cargo-ship': 'Stake on its way', treasure: 'A chest with a date', 'sea-monster': 'Many heads, one body', tentacles: 'Many arms', 'pirate-ship': 'Keeps all of it',
+    const EGG_NAMES = { ufo: 'Somebody unknown', whale: 'The whale', anchor: 'At anchor', treasure: 'A chest with a date', 'sea-monster': 'Many heads, one body', tentacles: 'Many arms', 'pirate-ship': 'Keeps all of it',
         submarine: 'Under water', bottle: 'A letter', duck: 'Just a duck', balloon: 'From up here', 'snowman-floe': 'A winter guest', 'paper-boat': 'A spring guest', flamingo: 'A summer guest', 'ghost-ship': 'A ghost ship' };
     function eggWords(id) {
         const { p } = mapNow;
@@ -4624,7 +4660,7 @@ document.addEventListener('DOMContentLoaded', function () {
         switch (id) {
             case 'ufo': { const o = p.list.find(g => g.name === 'OTHER'); return o ? [S(o.total_active_lamports) + ' lies on this map without a name, ' + share(o.total_active_lamports) + ' of all stake. Nobody has said yet whose it is.', page('OTHER', 'Look at it')] : ['All stake on this map has a name.', '']; }
             case 'whale': { const g = named.slice().sort((a, b) => b.total_active_lamports - a.total_active_lamports)[0]; return ['The largest staker with a name is ' + escapeHtml(poolTitle(g)) + ': ' + S(g.total_active_lamports) + ', ' + share(g.total_active_lamports) + ' of all stake.', page(g.name, 'Look at it')]; }
-            case 'cargo-ship': { const [up, down] = ['total_activating_lamports', 'total_deactivating_lamports'].map(k => p.list.reduce((a, g) => a + (g[k] || 0), 0)); return ['In epoch ' + p.epoch + ' ' + S(up) + ' sails to validators and ' + S(down) + ' sails away.', way('/?tab=timeline', 'Who came, who left')]; }
+            case 'anchor': { const x = mapNow.idle; return ['<strong>' + S(x.lamports) + '</strong> lies in ' + N(x.accounts, 'stake account', 'stake accounts') + ' without a validator. It earns nothing and votes for nobody.' + (x.never ? ' ' + S(x.never.lamports) + ' of it has never been given to a validator.' : ''), way('/wallet/', 'Is some of it yours?')]; }
             case 'treasure': return ['Locked stake opens on a day that is written on the chain.', way('/unlocks/', 'The calendar')];
             case 'sea-monster': { const list = rows.slice().sort((a, b) => stake(b) - stake(a)), n = landHolders(list, stake, sum(list), 0.4); return ['The ' + N(n, 'largest validator holds', 'largest validators hold') + ' 40% of all stake. Together they could stop the network.', way('/?tab=validators', 'See who they are')]; }
             case 'tentacles': { const list = named.filter(g => g.category === 'CEX_POOL'); const x = list.reduce((a, g) => a + g.total_active_lamports, 0); return [N(list.length, 'exchange holds ', 'exchanges hold ') + S(x) + ', ' + share(x) + ' of all stake.', '<button type="button" class="cv-tip-go" data-map-cat="CEX_POOL">All of them' + CV_GO_SVG + '</button>']; }
@@ -4654,7 +4690,7 @@ document.addEventListener('DOMContentLoaded', function () {
         const id = el.getAttribute('data-egg');
         const draw = (text, go) => '<div class="cv-egg-tip"><b>' + EGG_NAMES[id] + '</b><p>' + text + '</p>' + go + '<small>' + found + '</small></div>';
         const [text, go] = eggWords(id);
-        const found = eggFound(id);
+        const found = id === 'anchor' ? 'Every ship stands for ' + formatNumber(FLEET_SOL / 1e6, 0) + 'M SOL' : eggFound(id);
         cvShowTipHtml(el, draw(text, go));
         // (the day of the next large lock is in a file of its own)
         if (id === 'treasure' && cvProgramsUrl) cvFetchJsonState(cvProgramsUrl.replace(/programs\/$/, '') + 'unlocks.json').then(r => {
@@ -4670,13 +4706,18 @@ document.addEventListener('DOMContentLoaded', function () {
     // The painted island of a category (a new category gets the one with the golden tree).
     const MAP_ISLES = { DELEGATION_PROGRAMS: 'delegation', PERFORMANCE_POOLS: 'performance', COMMUNITY_POOLS: 'community', PAID_STAKEPOOLS: 'paid', PRIVATE_STAKEPOOLS: 'private', CEX_POOL: 'exchanges', DEX_POOL: 'defi', MINOR_POOLS: 'small', OWN_STAKES: 'self', BIG_OLD_LOCK_STAKES: 'large', OTHER: 'unknown' };
     const mapIsleArt = (cat, season) => 'url(' + MAP_ART + 'isles/' + (MAP_ISLES[cat] || 'reserve') + '/' + season + '.webp)';
+    // The ships as one button: width and height of the roadstead in units of the map, w = its width on the page.
+    const mapShipsHtml = (ships, rx, ry) => ships.map(([x, y], i) => '<i style="left:' + ((x + rx) / (2 * rx) * 100).toFixed(2) + '%;top:' + ((y + ry) / (2 * ry) * 100).toFixed(2) + '%;--t:' + (-1.7 * ((i * 5) % 7)).toFixed(1) + 's"></i>').join('');
+    const mapIdleName = 'Without a validator';
     function mapIslesHtml(groups, season, p) {
         const eggs = mapEggs(p.epoch, season);
+        const idle = cvIdleOf(p.epoch), ships = idle ? mapFleet(mapShips(idle)) : [];
         // (where the columns meet, next to the islands and not over a name)
-        const rows = Math.ceil(groups.length / 2), rows3 = Math.ceil(groups.length / 3);
+        const n = groups.length + (idle ? 1 : 0), rows = Math.ceil(n / 2), rows3 = Math.ceil(n / 3);
         const spots = [[2, 1.3], [rows - 1, rows3 - 1.7]].map(([a, b]) => [(a / rows * 100).toFixed(1), (b / rows3 * 100).toFixed(1)]);
-        return '<div class="cv-map-box"><div class="cv-isles" data-season="' + season + '">' + groups.map(G => '<button type="button" class="cv-isle" data-map-isle="' + escapeHtml(G.cat) + '"><span class="pic" style="background-image:' + mapIsleArt(G.cat, season) + '" aria-hidden="true"></span><b>' + escapeHtml(mapCatName(G.cat)) + '</b><small>' +
+        return '<div class="cv-map-box"><div class="cv-isles' + (n % 2 ? '' : ' is-even') + '" data-season="' + season + '">' + groups.map(G => '<button type="button" class="cv-isle" data-map-isle="' + escapeHtml(G.cat) + '"><span class="pic" style="background-image:' + mapIsleArt(G.cat, season) + '" aria-hidden="true"></span><b>' + escapeHtml(mapCatName(G.cat)) + '</b><small>' +
             cardSol(lamportsToSol(G.sum)).text + ' SOL</small></button>').join('') +
+            (idle ? '<button type="button" class="cv-isle is-idle" data-egg="anchor"><span class="pic" aria-hidden="true"><span class="cv-ships">' + mapShipsHtml(ships, 105, 73) + '</span></span><b>' + mapIdleName + '</b><small>' + cardSol(lamportsToSol(idle.lamports)).text + ' SOL</small></button>' : '') +
             '<div class="cv-map-life">' + spots.map(([y, y3], i) => mapEggHtml(eggs[i], '--y2:' + y + '%;--y3:' + y3 + '%;--w:44px', i / 2)).join('') + '</div></div>' + mapSeasonsHtml(season) + '</div>' +
             '<p class="cv-map-note">Islands are categories. Tap one to see every land on it. What swims between them can be tapped as well.</p>';
     }
@@ -4687,12 +4728,13 @@ document.addEventListener('DOMContentLoaded', function () {
             .map(G => ({ ...G, sum: G.list.reduce((a, g) => a + g.total_active_lamports, 0) }));
         const narrow = width < MAP_NARROW;
         const only = narrow && mapIsle ? groups.find(G => G.cat === mapIsle) : null;
+        const idle = cvIdleOf(p.epoch);
         if (narrow && !only) {
-            mapNow = { plan: null, season, narrow, p, things: [] };
+            mapNow = { plan: null, season, narrow, p, idle, things: [] };
             return mapIslesHtml(groups, season, p);
         }
-        const plan = mapPlan(only ? [only] : groups, only ? width : 0);
-        mapNow = { plan, season, narrow, p, width, one: only ? only.cat : '', things: mapThings(plan, p.epoch, season, only ? only.cat : '') };
+        const plan = mapPlan(only ? [only] : groups, only ? width : 0, only ? 0 : mapShips(idle));
+        mapNow = { plan, season, narrow, p, width, idle, one: only ? only.cat : '', things: mapThings(plan, p.epoch, season, only ? only.cat : '') };
         const by = new Map(p.list.map(g => [g.name, g]));
         const x = v => (v / plan.w * 100).toFixed(3) + '%';
         const y = v => (v / plan.h * 100).toFixed(3) + '%';
@@ -4711,11 +4753,13 @@ document.addEventListener('DOMContentLoaded', function () {
         const label = t => ((!only && t.w < 58) || t.name === 'OTHER' ? '' : '<span class="cv-map-name" data-at="' + [t.x, t.y, t.w].join(' ') + '" style="left:' + x(t.x) + ';top:' + y(t.y + 0.2595 * t.w) + '"><b>' + escapeHtml(mapName(by.get(t.name))) + '</b><small>' + cardSol(lamportsToSol(by.get(t.name).total_active_lamports)).text + '</small></span>');
         const sign = isle => '<button type="button" class="cv-map-sign' + (isle.cat === 'OTHER' ? ' is-other' : '') + '" data-map-cat="' + escapeHtml(isle.cat) + '" data-at="' + isle.sign.join(' ') + '" style="left:' + x(isle.sign[0]) + ';top:' + y(isle.sign[1]) + '">' +
             escapeHtml(isle.cat === 'OTHER' ? 'Stake without a known owner' : categoryName(isle.cat)) + ' <b>' + cardSol(lamportsToSol(isle.sum)).text + '</b></button>';
-        const html = plan.isles.map(isle => isle.lands.slice().sort((a, b) => a.y - b.y).map(land).join('') + isle.lands.map(label).join('') + (only ? '' : sign(isle))).join('');
+        const fleet = isle => '<button type="button" class="cv-map-fleet" data-egg="anchor" aria-label="' + mapIdleName + ', ' + cardSol(lamportsToSol(idle.lamports)).text + ' SOL" style="left:' + x(isle.dx) + ';top:' + y(isle.dy) + ';--w:' + (2 * isle.rx / plan.w * 100).toFixed(3) + 'cqw;aspect-ratio:' + isle.rx + ' / ' + isle.ry + '"><span class="cv-ships" style="--s:' + (46 / isle.rx / 2 * 100).toFixed(2) + '%">' + mapShipsHtml(isle.ships, isle.rx, isle.ry) + '</span></button>' +
+            '<button type="button" class="cv-map-sign is-idle" data-egg="anchor" tabindex="-1" data-at="' + isle.sign.join(' ') + '" style="left:' + x(isle.sign[0]) + ';top:' + y(isle.sign[1]) + '"><i class="fas fa-anchor" aria-hidden="true"></i>' + mapIdleName + ' <b>' + cardSol(lamportsToSol(idle.lamports)).text + '</b></button>';
+        const html = plan.isles.map(isle => isle.ships ? fleet(isle) : isle.lands.slice().sort((a, b) => a.y - b.y).map(land).join('') + isle.lands.map(label).join('') + (only ? '' : sign(isle))).join('');
         const n = only ? only.list.length : 0;
         return '<div class="cv-map-box' + (only ? ' is-one' : '') + '">' + (only ? '<div class="cv-isle-head"><button type="button" class="back" data-map-isle="" aria-label="Back to all islands"><i class="fas fa-arrow-left" aria-hidden="true"></i></button><span><b>' + escapeHtml(mapCatName(only.cat)) + '</b><small>' + cardSol(lamportsToSol(only.sum)).text + ' SOL' + (n > 1 ? ', ' + n + ' lands' : '') + '</small></span><span class="pic" style="background-image:' + mapIsleArt(only.cat, season) + '" aria-hidden="true"></span></div>' : '') +
             '<div class="cv-map-scroll" data-cv-scroll="x"><div class="cv-map" data-season="' + season + '" style="aspect-ratio:' + plan.w + ' / ' + plan.h + ';--sheet:url(' + MAP_ART + 'set-' + season + '.webp)"><canvas aria-hidden="true"></canvas><div class="cv-map-life">' + mapLifeHtml() + '</div>' + html + '</div></div>' + mapSeasonsHtml(season) + '</div>' +
-            '<p class="cv-map-note">' + (only ? 'The more stake, the larger the land. A tap opens its page. <button type="button" class="cv-map-link" data-map-cat="' + escapeHtml(only.cat) + '">The same as cards</button>' : 'Islands are categories, lands are pools: the more stake, the larger the land. A sign opens the whole category. What swims and flies between them can be tapped as well, and is somewhere else in the next epoch.') + '</p>';
+            '<p class="cv-map-note">' + (only ? 'The more stake, the larger the land. A tap opens its page. <button type="button" class="cv-map-link" data-map-cat="' + escapeHtml(only.cat) + '">The same as cards</button>' : 'Islands are categories, lands are pools: the more stake, the larger the land. A sign opens the whole category. ' + (idle ? 'The ships at anchor are SOL that no validator has. ' : '') + 'What swims and flies between them can be tapped as well, and is somewhere else in the next epoch.') + '</p>';
     }
     // Another season on the same map: the lands, the picture and what floats.
     function mapSeasonSet(season) {
@@ -6044,7 +6088,8 @@ document.addEventListener('DOMContentLoaded', function () {
             fetchJsonWithCache(dataApiUrl(manifest.history_app_url), 'history (columns)'),
             fetchJsonWithCache(dataApiUrl(manifest.live_app_url), 'live (light)', LIVE_FETCH_TIMEOUT_MS),
             Promise.race([firstStatus, new Promise(resolve => setTimeout(resolve, 4000, null))]),
-            Promise.race([logos, new Promise(resolve => setTimeout(resolve, 1500))])
+            Promise.race([logos, new Promise(resolve => setTimeout(resolve, 1500))]),
+            Promise.race([cvIdleLoad(), new Promise(resolve => setTimeout(resolve, 1500))])
         ]);
         const n = h && Array.isArray(h.epochs) ? h.epochs.length : 0;
         const whole = n > 0 && h.groups && Array.isArray(h.ts) && h.ts.length === n && Array.isArray(h.total_active) && h.total_active.length === n &&
@@ -10743,6 +10788,7 @@ document.addEventListener('DOMContentLoaded', function () {
     function cvSetYieldsUrl(manifest) {
         cvYieldsUrl = manifest && typeof manifest.yields_url === 'string' && manifest.yields_url ? dataApiUrl(manifest.yields_url).replace(/\/?$/, '/') : null;
         cvWalletsUrl = manifest && typeof manifest.wallets_url === 'string' && manifest.wallets_url ? dataApiUrl(manifest.wallets_url).replace(/\/?$/, '/') : null;
+        cvIdleLoad();
     }
     // ---------- wallets (v3.32.0) ----------
     // Who stakes is looked up on a page of its own, /wallet/: the address goes
@@ -10759,6 +10805,45 @@ document.addEventListener('DOMContentLoaded', function () {
             return new Map(r.data.validators.map(x => [x[at.vote], [x[at.wallets], x[at.wallets_from_1_sol]]]));
         }).catch(() => { cvWalletRows = null; return null; });
         return cvWalletRows.then(rows => (rows && rows.get(vote)) || null);
+    }
+    // ---------- SOL without a validator (v3.33.0) ----------
+    // SOL in stake accounts that no validator has: never given to one, or taken
+    // back and left there. It is no stake and belongs to no pool, so the page
+    // says it next to the stake: a line in the head, ships at anchor on the map,
+    // the rest on /wallet/. Counted once per epoch since epoch 1127
+    // (wallets/index.json, "idle"); an older epoch has no number and shows nothing.
+    const cvIdleKnown = new Map();          // epoch -> { lamports, accounts, wallets, never, ... }
+    let cvIdleAsked = null;
+    function cvIdleLoad() {
+        if (!cvWalletsUrl) return Promise.resolve();
+        if (!cvIdleAsked) cvIdleAsked = cvFetchJsonState(cvWalletsUrl + 'index.json').then(r => {
+            const d = (r.state === 'ok' && r.data) || {};
+            (Array.isArray(d.epochs) ? d.epochs : []).concat(d.now || []).forEach(x => { if (x && x.idle && x.idle.lamports > 0) cvIdleKnown.set(Number(x.epoch), x.idle); });
+            // (it came after the page was drawn)
+            if (!cvIdleKnown.size || mainRenderedEpoch === null) return;
+            cvIdleShow(mainRenderedEpoch);
+            if (poolsView === 'map') rerenderPools();
+        }).catch(() => { cvIdleAsked = null; });
+        return cvIdleAsked;
+    }
+    // (the running epoch takes the last count until it has its own)
+    function cvIdleOf(epoch) {
+        const E = Number(epoch);
+        const at = cvIdleKnown.has(E) ? E : (E === Number(latestEpochNumber) ? Math.max(-1, ...cvIdleKnown.keys()) : -1);
+        return at > E - 4 && at > 0 ? { ...cvIdleKnown.get(at), epoch: at } : null;
+    }
+    function cvIdleShow(epoch) {
+        const box = document.getElementById('cv-idle');
+        if (!box) return;
+        const x = cvIdleOf(epoch);
+        box.hidden = !x;
+        if (!x) { box.innerHTML = ''; return; }
+        const S = lamports => cardSol(lamportsToSol(lamports)).text + ' SOL';
+        const past = Number(epoch) !== Number(latestEpochNumber);
+        const parts = x.never ? [S(x.never.lamports) + ' never given to a validator', S(Math.max(0, x.lamports - x.never.lamports)) + ' taken back and left there'] : [];
+        const tip = ['Without a validator, epoch ' + x.epoch, formatNumber(lamportsToSol(x.lamports), 0) + ' SOL'].concat(parts, formatNumber(x.accounts, 0) + ' stake accounts of ' + formatNumber(x.wallets, 0) + ' wallets');
+        box.innerHTML = '<i class="ship" aria-hidden="true"></i><p data-cv-tip="' + escapeHtml(tip.join('\n')) + '">Another <b>' + S(x.lamports) + '</b> ' + (past ? 'lay' : 'lies') + ' in stake accounts without a validator and ' + (past ? 'earned' : 'earns') + ' nothing.</p>' +
+            '<a href="/wallet/">Is some of it yours?<i class="fas fa-arrow-right" aria-hidden="true"></i></a>';
     }
     function yiFile(name) {
         if (!cvYieldsUrl) return Promise.resolve(null);

@@ -253,6 +253,7 @@ else {
       unique(p.titles[0], path);
       await twins(p, path);
       check(p.text.includes(file.now.wallets.toLocaleString('en-US')), path, 'the number of wallets of the data stands in the text', String(file.now.wallets));
+      if (file.now.idle?.accounts) check(p.text.includes(`${file.now.idle.accounts.toLocaleString('en-US')} stake accounts`), path, 'the accounts without a validator stand in the text', String(file.now.idle.accounts));
       check(!/<form[^>]*\baction=/.test(wallet.body), path, 'the address of a wallet is sent to nobody');
       check((await get(`${ORIGIN}/dashboard-assets/wallet.js`)).status === 200, path, 'the page has its script');
     }
