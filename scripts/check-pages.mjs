@@ -215,6 +215,16 @@ else {
     }
   }
 
+  // The sign for a website: a drawing with the mark in it, in both looks.
+  const sign = await get(`${ORIGIN}/badge/jito.svg`);
+  if (sign.status !== 200) note('todo', '/badge/', 'the sign for a website', `status ${sign.status}`);
+  else {
+    for (const path of ['/badge/jito.svg', '/badge/jito-dark.svg', '/badge/Fhks5gukimP6vxKYbRY4V1aw888EgHhpdDSscD9V6bub.svg']) {
+      const r = await get(ORIGIN + path);
+      check(r.status === 200 && /^image\/svg\+xml/.test(r.headers.get('content-type') || '') && r.body.startsWith('<svg ') && r.body.includes('data:image/png;base64,') && !/undefined|NaN/.test(r.body), path, 'a drawing with the mark', `status ${r.status}`);
+    }
+    check((await get(`${ORIGIN}/badge/nobody.svg`)).status === 404, '/badge/nobody.svg', 'an unknown name is not there');
+  }
   // (these two begin with their data: until then they answer 404)
   const yields = await get(`${ORIGIN}/yields/`);
   if (yields.status !== 200) note('todo', '/yields/', 'what stakers earned', `status ${yields.status}`);

@@ -5,7 +5,7 @@ document.addEventListener('DOMContentLoaded', function () {
     // Dashboard release version, shown in the info line. The wrapper page
     // (src/pages/index.astro) parses this exact
     // line at build time for the JSON-LD softwareVersion: keep the format.
-    const DASHBOARD_VERSION = '3.26.0';
+    const DASHBOARD_VERSION = '3.27.0';
     const FALLBACK_JSON_URL = 'https://raw.githubusercontent.com/stakemap-sol/Solana-Stake-Pools-Research/main/stakepool-data/mainnet-beta/820/mainnet-beta-4.json';
     const MANIFEST_URL = 'https://raw.githubusercontent.com/stakemap-sol/Solana-Stake-Pools-Research/main/stakepool-data/mainnet-beta/manifest.json';
     // Phase 3: R2 live data endpoints. The manifest may carry live_data_url and
@@ -9490,6 +9490,7 @@ document.addEventListener('DOMContentLoaded', function () {
             link: home + '?' + new URLSearchParams(pool ? { pool: id } : { validator: id }).toString(),
             page: slug ? home + (pool ? 'stakers/' : 'validators/') + slug + '/' : null,
             image: slug ? cvCardsUrl + (pool ? 'stakers/' : 'validators/') + slug + '.jpg' : null,
+            badge: slug ? '/badge/' + slug : null,
             epoch: cards && cards.epoch,
             text: pool ? 'Where ' + name + ' stakes on Solana' : 'Who stakes with ' + name + ' on Solana'
         };
@@ -9497,12 +9498,17 @@ document.addEventListener('DOMContentLoaded', function () {
     function cvShareHtml(x) {
         const copy = (icon, label, what) => '<button type="button" data-cv-copy="' + escapeHtml(what) + '"><i class="fas ' + icon + '" aria-hidden="true"></i><span>' + label + '</span><span class="is-done"><i class="fas fa-check" aria-hidden="true"></i> Copied</span></button>';
         const post = 'https://x.com/intent/post?' + new URLSearchParams({ text: x.text, url: x.link }).toString();
-        const embed = x.page && x.image ? '<a href="' + x.page + '"><img src="' + x.image + '" alt="' + escapeHtml(x.text) + ' - StakeMap" width="600" height="315"></a>' : '';
+        // (a small sign for their own site, made by /badge/ on this address: name, stake, pools and programs, the land)
+        const embed = x.badge ? '<a href="' + x.page + '"><img src="https://stakemap.info' + x.badge + '.svg" alt="' + escapeHtml(x.name) + ' on StakeMap" width="350" height="60"></a>' : '';
+        const night = document.body.classList.contains('dark-theme-body');
         return '<div class="cv-share-head"><b>Share ' + escapeHtml(x.name) + '</b><button type="button" class="cv-share-x" aria-label="Close"><i class="fas fa-xmark" aria-hidden="true"></i></button></div>' +
             (x.image ? '<figure><img src="' + escapeHtml(x.image + '?e=' + x.epoch) + '" width="1200" height="630" alt="' + escapeHtml(x.name) + ' on StakeMap"><figcaption>Links to this page come with this picture, drawn anew after every epoch.</figcaption></figure>' : '') +
             '<div class="cv-share-row"><a href="' + escapeHtml(post) + '" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg><span>Post</span></a>' +
-            copy('fa-link', 'Copy link', x.link) + (embed ? copy('fa-code', 'For a website', embed) : '') +
-            (x.image ? '<button type="button" data-share-save="' + escapeHtml(x.image + '?e=' + x.epoch) + '"><i class="fas fa-download" aria-hidden="true"></i><span>Picture</span></button>' : '') + '</div>';
+            copy('fa-link', 'Copy link', x.link) +
+            (x.image ? '<button type="button" data-share-save="' + escapeHtml(x.image + '?e=' + x.epoch) + '"><i class="fas fa-download" aria-hidden="true"></i><span>Picture</span></button>' : '') + '</div>' +
+            (embed ? '<div class="cv-share-badge"><p>For a website: this sign, drawn anew after every epoch.</p>' +
+                '<img src="' + escapeHtml(x.badge + (night ? '-dark' : '-light') + '.svg') + '" width="350" height="60" alt="' + escapeHtml(x.name) + ' on StakeMap" onerror="this.parentNode.remove()">' +
+                '<div class="cv-share-row">' + copy('fa-code', 'Copy the code', embed) + '</div></div>' : '');
     }
     function cvShareOpen(kind) {
         if (!cvCardsUrl) return;

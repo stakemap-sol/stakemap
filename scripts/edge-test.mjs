@@ -129,8 +129,9 @@ test('what the programs say about a validator, in sentences', async () => {
 
 test('every program with its rules, its stake and the way in', () => {
   const offers = { programs: { jito: { group: 'JITO_POOL', epoch: 1125, offers: [{ key: 'share', label: 'Equal share <i>', how: 'A seat is worth $& SOL.' }, { key: 'x', label: 'No words' }] } } };
+  const reach = { programs: { jito: { group: 'JITO_POOL', epoch: 1125, validators: 275, one_change: 134 }, sfdp: { group: 'SFDP_STAKE', epoch: 1125, validators: 1, one_change: 1 }, marinade: { group: 'MARINADE', epoch: 1126, validators: 0, one_change: 0 } } };
   for (const o of [offers, null, {}]) {
-    const p = programsList({ list, offers: o });
+    const p = programsList({ list, offers: o, reach: o === offers ? reach : o });
     const html = intoShell(shell, p);
     assert.doesNotMatch(p.body + p.md + JSON.stringify(p.json), /undefined|NaN|\[object/);
     assert.match(html, /<link rel="canonical" href="https:\/\/stakemap.info\/delegation-programs\/">/);
@@ -141,6 +142,9 @@ test('every program with its rules, its stake and the way in', () => {
     assert.equal(p.json.programs.length + p.json.ended.length, PROGRAMS.length);
     assert.equal(/Equal share &lt;i&gt;/.test(p.body), o === offers);
     assert.equal(html.includes('A seat is worth $&amp; SOL.'), o === offers);
+    assert.equal(p.body.includes('By the data of epoch 1125, each of 275 more validators would get stake here after a change of its own, and for 134 of them one change is enough.'), o === offers);
+    assert.equal((p.body.match(/Within reach/g) || []).length, o === offers ? 2 : 0);
+    assert.equal(p.json.programs.find((x) => x.slug === 'jito').within_reach?.with_one_change, o === offers ? 134 : undefined);
   }
   // Every text belongs to a page, and says when its rules were read.
   for (const x of PROGRAMS) {
@@ -296,3 +300,32 @@ test('when locked stake opens, as a page and as a calendar', async () => {
   assert.match(ics, /DTSTART;VALUE=DATE:20270107\r\nDTEND;VALUE=DATE:20270108/);
 });
 
+
+test('a sign for the own site of a validator or a pool', async () => {
+  const { BADGE, badgeSvg, stakerBadge, validatorBadge } = await import('../src/lib/edge/badge.mjs');
+  const current = { epoch: 1126, ts, active: 50000e9, groups: { JITO_POOL: [20000e9, 0, 0, 2], NEW_POOL: [500e9, 0, 0, 1], SELF_STAKE: [700e9, 0, 0, 1], OTHER: [29500e9, 0, 0, 9] } };
+  const own = validatorBadge({ ...shard, current }, list);
+  assert.equal(own.name, 'CryptoVik');
+  // (own stake is no pool, a pool with 1 SOL does not fund the validator, and the programs of one owner count once)
+  assert.equal(validatorBadge({ ...shard, current: { ...current, groups: { ...current.groups, SFDP_STAKE: [900e9, 0, 0, 1], SF_DISCRETIONARY: [900e9, 0, 0, 1], COINBASE: [900e9, 0, 0, 1] } } }, list).line, '50.0K SOL, 3 pools and programs');
+  assert.equal(own.line, '50.0K SOL, 2 pools and programs');
+  assert.equal(validatorBadge({ ...shard, current: { ...current, groups: { ...current.groups, NEW_POOL: [1e9, 0, 0, 1] } } }, list).line, '50.0K SOL, Jito included');
+  assert.equal(validatorBadge({ ...shard, current: { ...current, groups: { OTHER: current.groups.OTHER } } }, list).line, '50.0K SOL of active stake');
+  assert.equal(own.values.length, epochs.length + 1);
+  assert.equal(validatorBadge({ ...shard, current: { ...current, active: 0 } }, list).line, 'No active stake now');
+  assert.equal(validatorBadge({ ...shard, current: null, epochs: [] }, list).name, 'CryptoVik');
+  const svg = badgeSvg({ ...own, mark: 'data:image/png;base64,AA==' });
+  assert.match(svg, new RegExp(`^<svg xmlns="http://www.w3.org/2000/svg" width="${BADGE.width}" height="${BADGE.height}"`));
+  assert.match(svg, /prefers-color-scheme:dark/);
+  assert.doesNotMatch(badgeSvg({ ...own, look: 'dark' }), /prefers-color-scheme|<image/);
+  // (a long name gets smaller and then ends in dots, and HTML in it stays text)
+  const long = badgeSvg({ ...own, name: 'A very long name of a validator that never ends' });
+  assert.match(long, /font-size="12\.5" font-weight="700">A very long [^<]*\.\.\.</);
+  assert.doesNotMatch(badgeSvg({ ...own, name: BAD }), /<script|<b>/);
+  assert.doesNotMatch(badgeSvg({ ...own, values: [0, 0, 5, 0] }) + badgeSvg({ ...own, values: [0] }) + badgeSvg({ ...own, values: [] }), /NaN|undefined|Infinity/);
+  assert.match(badgeSvg({ ...own, line: '152.3K SOL, 11 pools and programs' }), /font-size="1[12](\.5)?">152\.3K SOL, 11 pools and programs</);
+  const part = { group: 'JITO_POOL', active: 9e15, validators: [[VOTE, 'CryptoVik', 8e15, 0, 0, 0], ['b', '', 1e15, 0, 0, 0], ['c', '', 1, 0, 0, 0]], history: { epochs: [1124, 1125], active: [7e15, 8e15] } };
+  const pool = stakerBadge(PAGES.find((p) => p.slug === 'jito'), [part], list);
+  assert.equal(pool.line, '9.00M SOL with 2 validators');
+  assert.deepEqual(pool.values, [7e15, 8e15, 9e15]);
+});

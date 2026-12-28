@@ -7,6 +7,7 @@ import { DATA, HELD, HOME, allPages, pageOfSlug, readStakerList, withStake } fro
 export { usePages } from './kit.mjs';
 import { common, homeFacts, programsList, stakerPage, stakersList, validatorPage, validatorsList } from './pages.mjs';
 import { epochPage, epochsList, newestStories } from './epochs.mjs';
+import { badgeSvg, stakerBadge, validatorBadge } from './badge.mjs';
 import { unlocksCalendar, unlocksPage } from './unlocks.mjs';
 import { yieldsPage } from './yields.mjs';
 import { intoShell } from './shell.mjs';
@@ -133,8 +134,8 @@ export const delegationPrograms = (ctx) => answer(ctx, async (url) => {
   if (url.pathname === '/delegation-programs') return moved(`/delegation-programs/${url.search}`);
   const form = url.pathname.match(/^\/delegation-programs(?:\/|\.(json|md))$/);
   if (!form) throw new NotFound();
-  const [list, offers] = await Promise.all([data('stakers/index.json'), extra('programs/offers.json')]);
-  return give(ctx, url, programsList({ list: readStakerList(must(list, 'list')), offers }), form[1] || 'html');
+  const [list, offers, reach] = await Promise.all([data('stakers/index.json'), extra('programs/offers.json'), extra('programs/reach.json')]);
+  return give(ctx, url, programsList({ list: readStakerList(must(list, 'list')), offers, reach }), form[1] || 'html');
 });
 
 /** /yields/, and the same as .json and .md: what stakers earned, validators and pool tokens side by side. */
@@ -173,6 +174,30 @@ export const unlocks = (ctx) => answer(ctx, async (url) => {
   if (form[1] === 'ics') return send(unlocksCalendar(file, today), 'text/calendar', { 'Access-Control-Allow-Origin': '*', 'X-Robots-Tag': 'noindex', 'Content-Disposition': 'inline; filename="solana-unlocks.ics"' });
   const [index, list] = await Promise.all([data('validators/index.json'), data('stakers/index.json')]);
   return give(ctx, url, unlocksPage({ unlocks: file, index: must(index, 'index'), list: readStakerList(must(list, 'list')), today }, common), form[1] || 'html');
+});
+
+/** /badge/<vote account, or slug of a staker>.svg: a small sign for their own site, new with every epoch. */
+let mark = null; // (the same few hundred bytes for every badge)
+async function markUri(ctx, url) {
+  if (mark) return mark;
+  const r = await ctx.env.ASSETS.fetch(new Request(new URL('/brand/stakemap-mark-72.png', url.origin)));
+  if (!r.ok) return null;
+  const bytes = new Uint8Array(await r.arrayBuffer());
+  mark = `data:image/png;base64,${btoa(Array.from(bytes, (b) => String.fromCharCode(b)).join(''))}`;
+  return mark;
+}
+export const badges = (ctx) => answer(ctx, async (url) => {
+  const ask = url.pathname.match(/^\/badge\/([A-Za-z0-9-]+?)(?:-(light|dark))?\.svg$/);
+  if (!ask) throw new NotFound();
+  const [, id, look = 'auto'] = ask;
+  const page = KEY.test(id) ? null : pageOfSlug(id);
+  if (!page && !KEY.test(id)) throw new NotFound();
+  const [raw, ...files] = await Promise.all([data('stakers/index.json'), ...(page ? (page.groups || [page.group]).map((g) => data(`stakers/${g}.json`)) : [data(`validators/${id}.json`)])]);
+  const list = readStakerList(must(raw, 'list'));
+  const parts = files.filter(Boolean);
+  const what = !parts.length ? null : page ? stakerBadge(page, parts, list) : validatorBadge(parts[0], list);
+  if (!what) throw new NotFound();
+  return send(badgeSvg({ ...what, look, mark: await markUri(ctx, url) }), 'image/svg+xml', { 'Cache-Control': 'public, max-age=3600, s-maxage=3600', 'Access-Control-Allow-Origin': '*', 'Cross-Origin-Resource-Policy': 'cross-origin', 'X-Robots-Tag': 'noindex' });
 });
 
 const xml = (urls) => `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map((u) => `<url><loc>${HOME}${u.path}</loc><lastmod>${u.date}</lastmod></url>`).join('\n')}\n</urlset>\n`;

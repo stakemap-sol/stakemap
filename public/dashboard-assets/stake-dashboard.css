@@ -14461,3 +14461,38 @@ body.dark-theme-body #stake-pool-dashboard .cv-al-bot a.is-second {
         font-size: 16px;
     }
 }
+
+/* ============================================================
+   A SIGN FOR A WEBSITE (v3.27.0): the badge of a validator or a
+   pool in the window for sharing, with the code to paste
+   ============================================================ */
+#stake-pool-dashboard .cv-share-badge {
+    display: grid;
+    grid-template-columns: minmax(0, 350px) minmax(0, 1fr);
+    align-items: center;
+    gap: 10px 16px;
+    margin-top: 16px;
+    padding-top: 14px;
+    border-top: 1px solid var(--border-color);
+}
+#stake-pool-dashboard .cv-share-badge p {
+    grid-column: 1 / -1;
+    margin: 0;
+    color: var(--secondary-text-color);
+    font-size: 13px;
+    line-height: 1.45;
+}
+#stake-pool-dashboard .cv-share-badge > img {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 350 / 60;
+}
+#stake-pool-dashboard .cv-share-badge .cv-share-row {
+    grid-template-columns: 1fr;
+}
+@media (max-width: 560px) {
+    #stake-pool-dashboard .cv-share-badge {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}

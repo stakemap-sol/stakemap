@@ -365,6 +365,11 @@ import Layout from '../layouts/Layout.astro';
   .sm-page .way .keys-line {
     margin: 0 0 12px;
   }
+  .sm-page .way .near {
+    margin: 12px 0 0;
+    padding-left: 12px;
+    border-left: 3px solid var(--color-primary);
+  }
   .sm-page .way details {
     margin-top: 10px;
   }
@@ -914,7 +919,7 @@ import Layout from '../layouts/Layout.astro';
   .sm-page .story li::marker {
     color: var(--color-primary);
   }
-  .sm-page .top .keys-line {
+  .sm-page .top.plain .keys-line {
     margin: 0 0 6px;
   }
   .sm-page .epochs {
@@ -1176,7 +1181,7 @@ import Layout from '../layouts/Layout.astro';
   .sm-page .field .keys .k2 {
     background: var(--k2);
   }
-  .sm-page .who small {
+  .sm-page .who small:not(.on-phone) {
     display: block;
     font-size: 12.5px;
     color: var(--color-text-muted);
