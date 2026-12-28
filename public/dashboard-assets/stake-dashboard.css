@@ -16335,6 +16335,7 @@ body.dark-theme-body #stake-pool-dashboard .cv-path-step.is-task { --tone: #ffc4
     margin: 0 3px;
     font-size: 9px;
 }
+#stake-pool-dashboard .cv-path-say .n > a,
 #stake-pool-dashboard .cv-path-say .n button {
     display: inline-flex;
     align-items: center;
@@ -16348,9 +16349,11 @@ body.dark-theme-body #stake-pool-dashboard .cv-path-step.is-task { --tone: #ffc4
     font: inherit;
     font-size: 13px;
     font-weight: 600;
+    text-decoration: none;
     white-space: nowrap;
     cursor: pointer;
 }
+#stake-pool-dashboard .cv-path-say .n > a .fas,
 #stake-pool-dashboard .cv-path-say .n button .fas {
     font-size: 10px;
 }
@@ -16895,7 +16898,7 @@ body.dark-theme-body #stake-pool-dashboard .cv-hero::before {
     justify-content: center;
     gap: 7px;
     min-height: 34px;
-    margin: 13px -70px 0;
+    margin: 13px -56px 0;
 }
 @media (max-width: 1260px) {
     #stake-pool-dashboard .cv-hero-hints {
@@ -16933,9 +16936,20 @@ body.dark-theme-body #stake-pool-dashboard .cv-hero::before {
     color: #ffd98a;
 }
 #stake-pool-dashboard .cv-hint.is-turn {
+    flex: none;
     justify-content: center;
     width: 36px;
     padding: 0;
+}
+#stake-pool-dashboard .cv-hint-last {
+    display: inline-flex;
+    gap: 7px;
+    max-width: 100%;
+}
+@media (max-width: 600px) {
+    #stake-pool-dashboard .cv-hint-last {
+        display: contents;
+    }
 }
 #stake-pool-dashboard .cv-hint .cv-flow-logo {
     width: 22px;
@@ -16955,17 +16969,53 @@ body.dark-theme-body #stake-pool-dashboard .cv-hero::before {
 }
 #stake-pool-dashboard .cv-hero > .cv-hero-land {
     position: absolute;
-    bottom: 12px;
-    width: 148px;
-    color: inherit;
+    bottom: 9px;
+    width: 156px;
+    color: #fff;
+    text-align: center;
+    text-decoration: none;
 }
-#stake-pool-dashboard .cv-hero-land.is-left { left: 34px; }
-#stake-pool-dashboard .cv-hero-land.is-right { right: 34px; }
+#stake-pool-dashboard .cv-hero-land.is-left { left: 30px; }
+#stake-pool-dashboard .cv-hero-land.is-right { right: 30px; }
+#stake-pool-dashboard .cv-hero-land .cap {
+    display: block;
+    margin-top: -5px;
+    text-shadow: 0 1px 3px rgba(4, 32, 44, .9), 0 0 8px rgba(4, 32, 44, .55);
+    line-height: 1.2;
+}
+#stake-pool-dashboard .cv-hero-land .cap b {
+    display: block;
+    overflow: hidden;
+    font-size: 13px;
+    font-weight: 700;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+#stake-pool-dashboard .cv-hero-land .cap small {
+    font-size: 12px;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+}
+/* with other questions two other pools come up out of the water */
+#stake-pool-dashboard .cv-hero-land.is-gone {
+    opacity: 0;
+    transform: translateY(14px) scale(.94);
+    transition: opacity .2s ease-in, transform .2s ease-in;
+}
+#stake-pool-dashboard .cv-hero-land.is-new {
+    animation: cv-land-up .5s cubic-bezier(.2, .9, .3, 1.15) both;
+}
+#stake-pool-dashboard .cv-hero-land.is-right.is-new { animation-delay: .07s; }
+@keyframes cv-land-up {
+    from { opacity: 0; transform: translateY(16px) scale(.92); }
+    to { opacity: 1; transform: none; }
+}
 #stake-pool-dashboard .cv-hero-land .cv-plot {
     --plot-w: 148px;
     display: block;
     width: 148px;
     height: 133px;
+    margin: 0 auto;
     border: 0;
     background: none;
     animation: cv-afloat 7s ease-in-out infinite;
@@ -17702,4 +17752,83 @@ body.dark-theme-body .pool-tooltip-parts > small {
     #stake-pool-dashboard #cv-vd-roadmap .cv-vd-section-head h3 { gap: 6px; }
     #stake-pool-dashboard #cv-vd-roadmap .cv-vd-section-head h3 > i { display: none; }
     #stake-pool-dashboard #cv-vd-roadmap-lead .cv-when { padding-inline: 8px; font-size: 12px; }
+}
+
+/* ---- AN OWNER WITH MANY PARTS (v3.38.0): the locked stakes by where they come from ---- */
+/* on a card two of them by name, the rest behind a number */
+#stake-pool-dashboard .card-main-content > .cv-ow.is-many .cv-ow-keys {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+    align-items: start;
+    gap: 4px 6px;
+    padding-right: 8px;
+    padding-left: 10px;
+}
+#stake-pool-dashboard .card-main-content > .cv-ow.is-many .cv-ow-keys button {
+    padding-right: 1px;
+    padding-left: 1px;
+}
+/* (a long name takes a second line on a narrow card) */
+#stake-pool-dashboard .card-main-content > .cv-ow.is-many .cv-ow-keys small {
+    margin-top: 2px;
+    font-size: 11px;
+    line-height: 1.25;
+    white-space: normal;
+}
+#stake-pool-dashboard .card-main-content > .cv-ow.is-many .cv-ow-keys a.cv-ow-more {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 28px;
+    min-height: 24px;
+    margin-top: 4px;
+    padding: 0 4px;
+    box-sizing: border-box;
+    border: 1px solid var(--border-color);
+    border-radius: 999px;
+    color: var(--secondary-text-color);
+    font-size: 12px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    text-decoration: none;
+}
+@media (hover: hover) {
+    #stake-pool-dashboard .card-main-content > .cv-ow.is-many .cv-ow-keys a.cv-ow-more:hover {
+        border-color: var(--header-color);
+        color: var(--header-color);
+    }
+}
+/* in a row of a list the parts that are there, side by side */
+#stake-pool-dashboard .cv-vparts.is-free {
+    display: flex;
+    flex-wrap: wrap;
+    align-content: center;
+    gap: 5px 16px;
+}
+#stake-pool-dashboard .cv-vparts.is-free .bar {
+    flex: 0 0 100%;
+}
+#stake-pool-dashboard .cv-vparts.is-free .it {
+    flex: 0 1 auto;
+    grid-template-columns: var(--z) auto;
+    column-gap: 10px;
+}
+#stake-pool-dashboard .cv-vparts.is-free .it.is-more {
+    display: inline-flex;
+    font-weight: 600;
+    color: var(--secondary-text-color);
+}
+/* the tabs of an owner: six or more stand in lines of four */
+#stake-pool-dashboard .cv-fam-tab .cv-mark {
+    --z: 36px;
+}
+@media (min-width: 901px) {
+    #stake-pool-dashboard .cv-fam.is-many {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+}
+@media (max-width: 560px) {
+    #stake-pool-dashboard .cv-fam-tab .cv-mark {
+        --z: 28px;
+    }
 }
