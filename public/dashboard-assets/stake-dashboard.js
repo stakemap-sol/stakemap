@@ -5,7 +5,7 @@ document.addEventListener('DOMContentLoaded', function () {
     // Dashboard release version, shown in the info line. The wrapper page
     // (src/pages/index.astro) parses this exact
     // line at build time for the JSON-LD softwareVersion: keep the format.
-    const DASHBOARD_VERSION = '3.24.0';
+    const DASHBOARD_VERSION = '3.25.0';
     const FALLBACK_JSON_URL = 'https://raw.githubusercontent.com/stakemap-sol/Solana-Stake-Pools-Research/main/stakepool-data/mainnet-beta/820/mainnet-beta-4.json';
     const MANIFEST_URL = 'https://raw.githubusercontent.com/stakemap-sol/Solana-Stake-Pools-Research/main/stakepool-data/mainnet-beta/manifest.json';
     // Phase 3: R2 live data endpoints. The manifest may carry live_data_url and
@@ -9924,6 +9924,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 slot.programs = ok ? r.data.programs : null;
                 slot.why = ok && r.data.why && typeof r.data.why === 'object' ? r.data.why : null;
                 slot.testnet = ok && r.data.testnet && typeof r.data.testnet === 'object' ? r.data.testnet : null;
+                slot.reach = ok && Array.isArray(r.data.reach) ? r.data.reach.filter(x => x && x.lamports > 0 && x.text && Array.isArray(x.needs)) : [];
                 if (r.state === 'error') cvProgramsCache.delete(vote);
             }).catch(() => {
                 slot.state = 'none';
@@ -10389,6 +10390,7 @@ document.addEventListener('DOMContentLoaded', function () {
         const all = cvProgramRows(m, E);
         cvVdRenderCalc(m, E);
         cvVdRenderYield(m, E);
+        const within = cvVdRenderReach(m, E, all);
         const rows = all.filter(x => !x.out);
         const outs = all.filter(x => x.out);
         block.style.display = all.length ? '' : 'none';
@@ -10430,10 +10432,58 @@ document.addEventListener('DOMContentLoaded', function () {
         const also = rows.concat(outs).flatMap(x => [].concat(x.card.also || []).map(a => ({ r: x.r, src: x.src, card: { ahead: a } })));
         const rank = a => (a.ok ? 2 : (a.soon ? 1 : 0));
         const ahead = rows.filter(x => x.card.ahead).concat(also, losses).sort((a, b) => rank(a.card.ahead) - rank(b.card.ahead));
-        line.style.display = ahead.length ? '' : 'none';
-        line.innerHTML = ahead.map(({ r, card, src }) => '<button type="button" class="cv-ahead ' + (card.ahead.ok ? 'is-ok' : (card.ahead.soon ? 'is-soon' : 'is-no')) + '" data-pg-go="' + r.key + '">' + cvSourceLogoMini(src, 96) +
-            '<span>' + card.ahead.text + '</span>' + (card.ahead.soon ? '<i class="fas fa-clock" aria-hidden="true"></i>' : pgMark(card.ahead.ok)) + '<span class="cv-sr-only">' + (card.ahead.ok ? 'in order' : (card.ahead.soon ? 'to be done in time' : 'needs attention')) + '</span></button>').join('');
+        line.style.display = ahead.length || within ? '' : 'none';
+        const said = ahead.map(({ r, card, src }) => '<button type="button" class="cv-ahead ' + (card.ahead.ok ? 'is-ok' : (card.ahead.soon ? 'is-soon' : 'is-no')) + '" data-pg-go="' + r.key + '">' + cvSourceLogoMini(src, 96) +
+            '<span>' + card.ahead.text + '</span>' + (card.ahead.soon ? '<i class="fas fa-clock" aria-hidden="true"></i>' : pgMark(card.ahead.ok)) + '<span class="cv-sr-only">' + (card.ahead.ok ? 'in order' : (card.ahead.soon ? 'to be done in time' : 'needs attention')) + '</span></button>');
+        // (what needs attention first, then what is within reach, then what is in order)
+        const calm = ahead.findIndex(x => x.card.ahead.ok || x.card.ahead.soon);
+        if (within) said.splice(calm < 0 ? said.length : calm, 0, within);
+        line.innerHTML = said.join('');
         if (all.length) cvOpenBlock(document.getElementById('validator-detail-view'));
+    }
+
+    // ---------- stake within reach (v3.25.0) ----------
+    // What a program would give this validator for one change or two: `reach` in
+    // its file, worked out by the rules of each program with everybody else as
+    // they are. The sentences come with the data. Returns the line for the head
+    // of the page.
+    function cvVdRenderReach(m, E, all) {
+        const block = document.getElementById('cv-vd-reach');
+        if (!block) return '';
+        const slot = cvLoadPrograms(m.vote);
+        const live = E === Number(latestEpochNumber);
+        const list = (live && slot && slot.reach ? slot.reach : []).filter(x => x.epoch >= E - PG_LAG).sort((a, b) => b.lamports - a.lamports);
+        block.style.display = list.length ? '' : 'none';
+        if (!list.length) return '';
+        const entry = m.epochs.find(e => e.epoch === E);
+        const now = entry ? entry.active : 0;
+        const sum = list.reduce((a, x) => a + x.lamports, 0);
+        // (stake that a program is about to take back is part of what it would give: it stays)
+        const stays = list.map(x => { const p = all.find(q => q.r.key === x.program); return p ? Math.min(x.lamports, Math.max(0, p.r.now - (p.r.rec.target || 0))) : 0; });
+        const kept = stays.reduce((a, l) => a + l, 0);
+        const sol = l => pgSol(l).replace(/\.0(?=[MK])/, '');
+        const paint = (x, i) => STAKER_COLORS[x.group] || cvPaletteColor(i);
+        const who = x => { const s = cvTlSource(x.group); return s && s.title ? s : { title: x.name, group: x.group }; };
+        const free = list.filter(x => !x.needs.length);
+        const row = (x, i) => {
+            const at = x.text.indexOf(': ');
+            const what = at > 0 ? x.text.slice(0, at) : x.text;
+            const then = at > 0 ? x.text.slice(at + 2) : '';
+            return '<li style="--c:' + paint(x, i) + '"><span class="cv-re-who">' + cvSourceLogoMini(who(x), 96) + '<small>' + escapeHtml(who(x).title) + '</small></span><b class="cv-re-sol">+' + sol(x.lamports) + '</b><p><b>' + escapeHtml(what) + '.</b> ' +
+                escapeHtml(then.charAt(0).toUpperCase() + then.slice(1)) + (stays[i] >= 1e11 ? ' ' + sol(stays[i]) + ' of it lie here today and would stay.' : '') + '</p>' + (PG_ORDER.indexOf(x.program) >= 0 ? '<button type="button" class="cv-re-go" data-pg-go="' + escapeHtml(x.program) + '">Its rules<i class="fas fa-arrow-down" aria-hidden="true"></i></button>' : '') + '</li>';
+        };
+        // Blocks of one's own and BAM do not go together: said to those it concerns.
+        const vault = slot.programs && slot.programs.vault && slot.programs.vault.epochs ? slot.programs.vault.epochs[slot.programs.vault.epochs.length - 1] : null;
+        const duel = list.some(x => x.needs.some(n => n.key === 'bam')) && vault && (vault.parts || []).some(p => p.key === 'performance' && p.lamports > 0);
+        document.getElementById('cv-vd-reach-body').innerHTML =
+            '<div class="cv-re-sum"><span><small>Now</small><b>' + pgSol(now) + '</b></span><span class="to"><small>' + (list.length > 1 ? 'With all of it' : 'With it') + '</small><b>' + pgSol(now + sum - kept) + '</b></span>' +
+            '<div class="cv-re-bar" aria-hidden="true"><i class="now" style="flex-grow:' + Math.max(1, Math.round((now - kept) / 1e12)) + '"></i>' + list.map((x, i) => '<i style="--c:' + paint(x, i) + ';flex-grow:' + Math.max(1, Math.round(x.lamports / 1e12)) + '"></i>').join('') + '</div></div>' +
+            '<ol class="cv-re-list">' + list.map(row).join('') + '</ol>' +
+            '<p class="cv-re-note">' + (duel ? 'Elite performance of The Vault goes only to validators that build their own blocks, so it would go with BAM. ' : '') + 'Worked out by the rules of every program from its last plan, auction or selection, with everybody else as they are. The next one decides anew.</p>';
+        if (sum < 1e12) return '';
+        const one = list.length === 1 && list[0].needs.length === 1 ? list[0].text.split(/ \(now | ?: /)[0] : '';
+        return '<button type="button" class="cv-ahead is-reach" data-re-go="1">' + cvSourceLogoMini(who(list[0]), 96) + '<span><b>+' + sol(sum) + ' within reach</b>' + (one ? ': ' + escapeHtml(pgLow(one)) : (list.length > 1 ? ' from ' + list.length + ' programs' : '') + (free.length ? ', a part of it by itself' : '')) +
+            '</span><i class="fas fa-arrow-up-right-dots" aria-hidden="true"></i></button>';
     }
 
     // ---------- the page of a program: what comes next for everybody in it ----------
@@ -10455,6 +10505,28 @@ document.addEventListener('DOMContentLoaded', function () {
             cvProgramFiles.set(key, p);
         }
         return cvProgramFiles.get(key);
+    }
+    // Who could get stake of a program with one change or two (programs/reach.json,
+    // the same numbers as on the pages of the validators), the smallest change first.
+    let cvReachAll = null;
+    const loadReachAll = () => {
+        if (!cvReachAll) cvReachAll = cvFetchJsonState(cvProgramsUrl + 'reach.json').then(r => (r.state === 'ok' && r.data && Array.isArray(r.data.rows) && Array.isArray(r.data.fields) ? r.data : null)).catch(() => null).then(d => { if (!d) cvReachAll = null; return d; });
+        return cvReachAll;
+    };
+    const RE_NEEDS = { bam: 'BAM', mev_commission: 'MEV commission', commission: 'commission', bond: 'bond', bid: 'bid', version: 'client version', testnet: 'testnet node', company: 'hosting company', skip_rate: 'skipped blocks', directed: 'directed stake' };
+    const RE_ONLY = { bam: 'need only BAM', mev_commission: 'only a lower MEV commission', commission: 'only a lower commission', bond: 'need only a bond', bid: 'only a higher bid', version: 'need only a newer client', testnet: 'only good epochs on testnet', none: 'nothing at all' };
+    function paReach(file, key) {
+        const P = file && file.programs && file.programs[key];
+        if (!P) return null;
+        const at = Object.fromEntries(file.fields.map((f, i) => [f, i]));
+        const rows = file.rows.filter(r => r[at.program] === key).map(r => ({ vote: r[at.vote], ok: true, out: true, reach: true, stake: r[at.lamports], n: r[at.needs].length,
+            why: r[at.needs].length ? r[at.needs].map(k => ({ key: k, text: RE_NEEDS[k] || pgLow(String(k).replace(/_/g, ' ')) })) : [{ key: 'none', text: 'nothing to change' }] })).sort((x, y) => x.n - y.n || y.stake - x.stake);
+        if (!rows.length) return null;
+        const most = Math.max.apply(null, rows.map(r => r.n));
+        const only = new Map();
+        rows.filter(r => r.n < 2).forEach(r => only.set(r.why[0].key, (only.get(r.why[0].key) || 0) + 1));
+        const top = Array.from(only).sort((x, y) => y[1] - x[1]).filter(x => x[1] > 2 && RE_ONLY[x[0]]).slice(0, 2);
+        return { rows, epoch: P.epoch, text: '<b>Within reach:</b> ' + formatNumber(rows.length, 0) + (rows.length === 1 ? ' validator' : ' validators') + ' could get stake here with ' + (most < 2 ? 'one change' : most === 2 ? 'one change or two' : 'one to three changes') + (top.length ? ': ' + top.map(x => formatNumber(x[1], 0) + ' ' + RE_ONLY[x[0]]).join(', ') : '') + '.' };
     }
     // Those a program leaves out, with its reasons: who holds something of it first.
     function paOut(d, test, own) {
@@ -10611,6 +10683,10 @@ document.addEventListener('DOMContentLoaded', function () {
             line.innerHTML = lineHtml(mine.model);
             cvPoolAheadRender();
             cvOpenBlock(document.getElementById('pool-detail-view'));
+            loadReachAll().then(file => {
+                mine.reach = paReach(file, key);
+                if (cvPa === mine && mine.reach) cvPoolAheadRender();
+            });
             if (d.rules_url) cvFetchJsonState(cvProgramsUrl + key + '/' + d.rules_url).then(r => {
                 if (cvPa !== mine || r.state !== 'ok') return;
                 mine.rules = r.data;
@@ -10628,23 +10704,24 @@ document.addEventListener('DOMContentLoaded', function () {
         const out = M.out || [];
         const test = (M.test && M.test.rows) || [];
         const soon = (M.soon && M.soon.rows) || [];
+        const near = (p.reach && p.reach.rows) || [];
         const found = words ? M.rows.concat(out.filter(r => !M.rows.some(x => x.vote === r.vote))).filter(r => label(r.vote).toLowerCase().indexOf(words) >= 0 || r.vote.toLowerCase().indexOf(words) === 0 || String(info(r.vote).identity_pubkey || '').toLowerCase().indexOf(words) === 0) : null;
         const no = M.rows.filter(r => !r.ok);
-        const list = found || (p.view === 'all' ? M.rows : (p.view === 'no' ? no : (p.view === 'test' ? test : p.view === 'soon' ? soon : p.view === 'out' ? out.filter(r => !p.reason || r.why.some(w => w.key === p.reason)) : M.rows.slice(Math.max(0, M.seats - 6), M.seats + 6))));
+        const list = found || (p.view === 'all' ? M.rows : (p.view === 'no' ? no : (p.view === 'test' ? test : p.view === 'soon' ? soon : p.view === 'reach' ? near.filter(r => !p.reason || r.why.some(w => w.key === p.reason)) : p.view === 'out' ? out.filter(r => !p.reason || r.why.some(w => w.key === p.reason)) : M.rows.slice(Math.max(0, M.seats - 6), M.seats + 6))));
         document.getElementById('pool-ahead-title').innerHTML = escapeHtml(M.title) + ' <small class="cv-pg-lead is-kept">' + escapeHtml(M.lead) + '</small>';
-        const views = (M.first ? ['no', 'all'] : ['line', 'no', 'all']).concat(out.length ? ['out'] : [], test.length ? ['test'] : [], soon.length ? ['soon'] : []);
-        const names4 = { line: ['At the line', 0], test: ['Testnet', test.length], soon: [M.soon ? M.soon.label : '', soon.length], no: [M.outside, no.length], all: ['All', M.rows.length], out: [M.outHead ? M.outHead[0] : '', out.length] };
+        const views = (M.first ? ['no', 'all'] : ['line', 'no', 'all']).concat(out.length ? ['out'] : [], test.length ? ['test'] : [], soon.length ? ['soon'] : [], near.length ? ['reach'] : []);
+        const names4 = { line: ['At the line', 0], test: ['Testnet', test.length], soon: [M.soon ? M.soon.label : '', soon.length], reach: ['Within reach', near.length], no: [M.outside, no.length], all: ['All', M.rows.length], out: [M.outHead ? M.outHead[0] : '', out.length] };
         const body = document.getElementById('pool-ahead-body');
         const html = '<div class="cv-pa-top"><div class="cv-pg-ladder is-ok is-wide' + (M.seats / M.all > 0.84 ? ' is-tight' : '') + '" style="--seats:' + (M.seats / M.all * 100).toFixed(2) + '%"><div class="cv-pg-rail" aria-hidden="true"></div>' +
             '<div class="cv-pg-rail-text"><span>' + M.from + '</span><span class="seats">' + escapeHtml(M.rail[0]) + '</span><span>' + escapeHtml(M.rail[1]) + '</span></div></div>' +
-            '<p>' + M.text + '</p><small>' + escapeHtml(M.small) + '</small>' + (M.test ? '<p>' + M.test.text + '</p>' : '') + (M.soon ? '<p>' + M.soon.text + '</p>' : '') + (M.later || '') + '</div>' +
+            '<p>' + M.text + '</p><small>' + escapeHtml(M.small) + '</small>' + (M.test ? '<p>' + M.test.text + '</p>' : '') + (M.soon ? '<p>' + M.soon.text + '</p>' : '') + (p.reach ? '<p>' + p.reach.text + '</p>' : '') + (M.later || '') + '</div>' +
             '<div class="cv-pa-tools"><label class="cv-pa-find"><i class="fas fa-search" aria-hidden="true"></i><input type="search" id="pool-ahead-find" placeholder="Find a validator" aria-label="Find a validator in this list" value="' + escapeHtml(p.words) + '"></label>' +
             '<div class="cv-vd-toggle" role="group" aria-label="What the list shows">' + views.map(k => '<button type="button" data-pa-view="' + k + '" class="' + (!found && p.view === k ? 'active' : '') + '">' + escapeHtml(names4[k][0]) +
                 (k === 'line' ? '' : ' <span class="cv-tl-count">' + names4[k][1] + '</span>') + '</button>').join('') + '</div></div>';
         const who = r => '<span class="who">' + cvMiniLogoHtml(isValidHttpUrl(info(r.vote).icon_url) ? info(r.vote).icon_url : '', label(r.vote), info(r.vote).identity_pubkey || r.vote) + '<b>' + escapeHtml(label(r.vote)) + '</b></span>';
         const amount = r => '<span class="n s">' + (r.stake >= 1e8 ? shortSol(lamportsToSol(r.stake)) : '0') + '</span>';
         const step = r => (r.move === undefined ? '' : (r.move === null ? '<small class="new">new</small>' : (r.move ? '<small class="' + (r.move > 0 ? 'up' : 'down') + '"><i class="fas fa-caret-' + (r.move > 0 ? 'up' : 'down') + '" aria-hidden="true"></i>' + Math.abs(r.move) + '</small>' : '')));
-        const whyRow = r => '<a class="cv-pa-row is-why" data-cv-nav href="' + escapeHtml(validatorHref(r.vote)) + '">' + who(r) + '<span class="why">' + (r.seat ? '<em class="seat">has a seat today</em>' : '') +
+        const whyRow = r => '<a class="cv-pa-row is-why' + (r.reach ? ' is-reach' : '') + '" data-cv-nav href="' + escapeHtml(validatorHref(r.vote)) + '">' + who(r) + '<span class="why">' + (r.seat ? '<em class="seat">has a seat today</em>' : '') +
             (r.why.length ? r.why.map(w => '<em>' + escapeHtml(w.text) + '</em>').join('') : '<em>no reason given</em>') + '</span>' + amount(r) + '</a>';
         const row = r => (r.out ? whyRow(r) : '<a class="cv-pa-row ' + (r.ok ? 'is-ok' : 'is-no') + '" data-cv-nav href="' + escapeHtml(validatorHref(r.vote)) + '"><span class="no">' + (M.heads[0] ? r.no + step(r) : pgMark(r.ok)) + '</span>' + who(r) +
             '<span class="n" data-h="' + escapeHtml(M.heads[2]) + '">' + escapeHtml(r.note) + '</span><span class="n x" data-h="' + escapeHtml(M.heads[3]) + '">' + escapeHtml(r.extra) + '</span>' +
@@ -10658,10 +10735,10 @@ document.addEventListener('DOMContentLoaded', function () {
         const onlyOut = list.length > 0 && list.every(r => r.out);
         // The reasons with their counts: one chosen keeps those it holds back.
         const reasons = new Map();
-        out.forEach(r => r.why.forEach(w => reasons.set(w.key, { text: w.text, n: (reasons.get(w.key) || { n: 0 }).n + 1 })));
-        const filter = !found && p.view === 'out' && reasons.size > 1 ? '<div class="cv-pa-reasons" role="group" aria-label="Show one reason">' + Array.from(reasons, ([key, x]) => ({ key, ...x })).sort((a, b) => b.n - a.n).map(x =>
+        (p.view === 'reach' ? near : out).forEach(r => r.why.forEach(w => reasons.set(w.key, { text: w.text, n: (reasons.get(w.key) || { n: 0 }).n + 1 })));
+        const filter = !found && (p.view === 'out' || p.view === 'reach') && reasons.size > 1 ? '<div class="cv-pa-reasons" role="group" aria-label="Show one reason">' + Array.from(reasons, ([key, x]) => ({ key, ...x })).sort((a, b) => b.n - a.n).map(x =>
             '<button type="button" data-pa-reason="' + escapeHtml(x.key) + '" class="' + (p.reason === x.key ? 'active' : '') + '" aria-pressed="' + (p.reason === x.key) + '">' + escapeHtml(x.text) + ' <b>' + x.n + '</b></button>').join('') + '</div>' : '';
-        const head = onlyOut ? '<div class="cv-pa-row is-why is-head" aria-hidden="true"><span class="who">Validator</span><span class="why">' + escapeHtml(M.outHead[1]) + '</span><span class="n s">' + escapeHtml(M.outHead[2]) + '</span></div>'
+        const head = onlyOut ? '<div class="cv-pa-row is-why is-head" aria-hidden="true"><span class="who">Validator</span><span class="why">' + escapeHtml(p.view === 'reach' && !found ? 'What it takes' : M.outHead[1]) + '</span><span class="n s">' + escapeHtml(p.view === 'reach' && !found ? 'It would bring, SOL' : M.outHead[2]) + '</span></div>'
             : '<div class="cv-pa-row is-head" aria-hidden="true"><span class="no">' + escapeHtml(M.heads[0]) + '</span><span class="who">' + escapeHtml(M.heads[1]) + '</span><span class="n">' + escapeHtml(M.heads[2]) + '</span><span class="n x">' + escapeHtml(M.heads[3]) + '</span><span class="n s">' + escapeHtml(M.heads[4]) + '</span></div>';
         const listHtml = '<div class="cv-pa-list' + (M.heads[0] ? '' : ' is-plain') + '">' + filter + head + (rows || '<p class="cv-pa-none">Not in this list. The page of the validator says why.</p>') + '</div>';
         const typing = document.activeElement && document.activeElement.id === 'pool-ahead-find';
@@ -11239,9 +11316,11 @@ document.addEventListener('DOMContentLoaded', function () {
                 });
                 return;
             }
+            if (t.closest('[data-re-go]')) { const b = document.getElementById('cv-vd-reach'); if (b) b.scrollIntoView({ block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); return; }
             const pgGo = t.closest('[data-pg-go]');
             if (pgGo) {
-                const card = document.querySelector('.cv-pg-card[data-pg="' + pgGo.getAttribute('data-pg-go') + '"]');
+                const card = document.querySelector('#cv-vd-programs [data-pg="' + pgGo.getAttribute('data-pg-go') + '"]');
+                if (card && card.matches('details')) card.open = true;
                 document.querySelectorAll('.cv-pg-card.is-lit').forEach(x => x.classList.remove('is-lit'));
                 if (card) {
                     card.classList.add('is-lit');

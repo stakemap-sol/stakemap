@@ -259,3 +259,16 @@ test('the auction of Marinade and a rule that begins later', async () => {
   assert.match(say({ ...f, coming: [{ key: 'metrics', value: 25, limit: 5, reported: 0, from: '2027-01-04' }] }, 'sfdp', 'SFDP_STAKE'), / From 4 January 2027 the program also asks for metrics in every hour of an epoch, and this validator sent none in epoch 1126\.$/);
   assert.doesNotMatch(say({ ...f, coming: [] }, 'sfdp', 'SFDP_STAKE'), /2027/);
 });
+
+test('what would bring a validator more stake', () => {
+  const reach = [{ program: 'jito', name: 'Jito stake pool', group: 'JITO_POOL', epoch: 1125, lamports: 26956e9, needs: [{ key: 'bam', label: 'x', value: 0, limit: 6, rule: 'min', unit: 'epochs' }], text: 'Stay connected to BAM <b>: it would get a seat.' },
+    { program: 'marinade', name: 'Marinade', group: 'MARINADE', epoch: 1126, lamports: 3e13, needs: [], text: 'Nothing to change: as things stand.' }, { program: 'old', group: 'X', epoch: 1100, lamports: 9e15, needs: [], text: 'Old.' }];
+  const at = { ...shard, current: { ...epochs[5], epoch: 1126 } };
+  const p = validatorPage({ shard: at, list, programs: { programs: {}, reach } });
+  assert.match(p.body, /<h2 id="reach">How could CryptoVik get more stake\?<\/h2>/);
+  assert.match(p.body, /<b>30,000 SOL more from [^<]+\.<\/b> Nothing to change: as things stand\..*<b>26,956 SOL more from the Jito Stake Pool\.<\/b> Stay connected to BAM &lt;b&gt;:/s);
+  assert.doesNotMatch(p.body + p.md, /Old\.|undefined/);
+  assert.deepEqual(p.json.within_reach.map((x) => [x.program, x.sol, x.needs.length]), [['marinade', 30000, 0], ['jito', 26956, 1]]);
+  assert.doesNotMatch(validatorPage({ shard: at, list, programs: { programs: {} } }).body, /id="reach"/);
+});
+

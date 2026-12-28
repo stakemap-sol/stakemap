@@ -122,6 +122,18 @@ const SAY = {
   },
 };
 
+/**
+ * What would bring the validator more stake: `reach` of the same file, one
+ * entry per program, worked out by its rules. The sentences come with the data.
+ */
+export function withinReach(file, list, epoch) {
+  if (!Array.isArray(file?.reach)) return [];
+  return file.reach.filter((x) => x?.text && x.lamports > 0 && x.epoch >= epoch - LAG).sort((a, b) => b.lamports - a.lamports).map((x) => {
+    const s = stakerHere(x.group, list);
+    return { name: s.name, logo: s.logo, href: s.href, text: x.text, sum: `${fmtSol(x.lamports)} SOL more from ${s.name === 'The Vault' || !s.page?.the ? s.name : `the ${s.name}`}`, json: { program: x.program, name: s.name, sol: sol(x.lamports), needs: (x.needs || []).map((n) => ({ what: n.key, now: n.value ?? null, asked: n.limit ?? null, unit: n.unit || null })), text: x.text } };
+  });
+}
+
 /** Why a stake moved: `why` of the same file, by group, as [epoch, until, type, reason]. */
 export function moveReason(file, move) {
   const list = file?.why?.[move.name];

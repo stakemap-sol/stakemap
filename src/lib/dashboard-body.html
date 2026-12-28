@@ -146,6 +146,7 @@
 							  <li><i class="fas fa-server" aria-hidden="true"></i><b>Validators:</b> the whole network in one list. Join several words with + to compare. The two round signs of a validator, a key and a ballot box, copy its identity key and its vote account.</li>
 							  <li><i class="fas fa-timeline" aria-hidden="true"></i><b>Timeline:</b> who came, who left, and why, epoch by epoch. Every pool and every validator has a timeline of its own.</li>
 							  <li><i class="fas fa-id-card" aria-hidden="true"></i><b>The page of a validator:</b> who stakes with it, by which rules, what is expected next, and what a new staker would bring. Table, Cards and Bubbles show the same stakers; a dashed outline with "new" or "leaving" marks stake that is arriving or leaving as a whole.</li>
+							  <li><i class="fas fa-arrow-up-right-dots" aria-hidden="true"></i><b>Stake within reach:</b> what a validator could change to get more stake, program by program, with the amount it would have brought by the newest numbers. The amounts are worked out by the rules of each program, with everybody else as they are.</li>
 							  <li><i class="fas fa-gavel" aria-hidden="true"></i><b>The auction of Marinade:</b> what a validator won in the newest one, or the bond and the bid that would have been enough and what they would have cost. The page of the pool has every offer around the price.</li>
 							  <li><i class="fas fa-bell" aria-hidden="true"></i><b>Stake alerts:</b> the bell on the page of a validator has a free feed for Discord, Telegram, Slack, e-mail and feed readers. It tells what comes, what leaves and what puts stake at risk, up to a day before it counts.</li>
 							  <li><i class="fas fa-water" aria-hidden="true"></i><b>The page of a pool:</b> its stake over time, what it is given for, who comes next, and all of its validators.</li>
@@ -440,6 +441,13 @@
 					<h3><i class="fas fa-seedling"></i> <span>What a staker earned</span><button type="button" class="cv-copy-btn cv-block-link" data-block-link="yield" data-cv-copy="" data-cv-copied="Link copied" data-cv-tip="Copy the link to this block" aria-label="Copy the link to this block"><i class="fas fa-link cv-link-icon" aria-hidden="true"></i><i class="fas fa-check cv-copied-icon" aria-hidden="true"></i></button></h3>
 				</div>
 				<div id="cv-vd-yield-body"></div>
+			</div>
+
+			<div class="sp-block cv-vd-block" id="cv-vd-reach" data-block="reach" style="display:none;">
+				<div class="cv-vd-section-head">
+					<h3><i class="fas fa-arrow-up-right-dots"></i> <span>Stake within reach</span> <small class="cv-pg-lead">what would bring more, by the numbers of the programs</small><button type="button" class="cv-copy-btn cv-block-link" data-block-link="reach" data-cv-copy="" data-cv-copied="Link copied" data-cv-tip="Copy the link to this block" aria-label="Copy the link to this block"><i class="fas fa-link cv-link-icon" aria-hidden="true"></i><i class="fas fa-check cv-copied-icon" aria-hidden="true"></i></button></h3>
+				</div>
+				<div id="cv-vd-reach-body"></div>
 			</div>
 
 			<div class="sp-block cv-vd-block" id="cv-vd-programs" data-block="programs" style="display:none;">

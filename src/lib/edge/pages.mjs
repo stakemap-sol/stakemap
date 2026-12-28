@@ -3,7 +3,7 @@
 // Pure functions: data in, page out. Texts: ../page-texts/page-texts.mjs.
 
 import { cleanName, listTexts, stakerTexts, validatorTexts } from '../page-texts/page-texts.mjs';
-import { moveReason, programFacts, programHeading } from './programs.mjs';
+import { moveReason, programFacts, programHeading, withinReach } from './programs.mjs';
 import { tokenYield, validatorYield, yieldHtml, yieldMd } from './yields.mjs';
 import { stakeMoves } from './moves.mjs';
 import {
@@ -142,6 +142,7 @@ export function validatorPage({ shard, list, duplicate = false, programs = null,
   const names = [...new Set((shard.name_changes || []).map((c) => String(c.name || '').trim()).filter((n) => n && n !== String(shard.name || '').trim() && !/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(n)))];
   const website = /^https?:\/\//i.test(shard.website || '') ? shard.website : '';
   const gain = active ? validatorYield(earned, name) : null;
+  const reach = active ? withinReach(programs, list, epoch) : [];
 
   const body = `${crumbsHtml(crumbs)}
 <header class="top">${face(name, shard.icon_url, 'big')}<div><h1>${esc(texts.h1)}</h1><p class="keys-line">Vote account <code>${esc(vote)}</code></p><p class="keys-line">Identity <code>${esc(identity || '')}</code></p></div><a class="go" href="${esc(live)}">Open the live page</a></header>
@@ -159,6 +160,7 @@ ${shown.length ? `<section><h2>${esc(texts.headings.stakers)}</h2>${table(`Stake
     fmtSol(g.active), esc(share(g.active, active)), g.change === null || Math.abs(g.change) < HELD ? '0' : { html: signed(g.change), cls: g.change > 0 ? 'up' : 'down' },
   ]))}</section>` : ''}
 ${rules.length ? `<section><h2>${esc(programHeading(name, rules))}</h2><ul class="programs">${rules.map((r) => `<li>${face(r.name, r.logo)}<p>${esc(r.text)}${r.href ? ` ${link(r.href, `All validators of ${r.name === 'The Vault' ? r.name : `the ${r.name}`}`)}.` : ''}</p></li>`).join('')}</ul></section>` : ''}
+${reach.length ? `<section><h2 id="reach">How could ${esc(name)} get more stake?</h2><ul class="programs">${reach.map((r) => `<li>${face(r.name, r.logo)}<p><b>${esc(r.sum)}.</b> ${esc(r.text)}</p></li>`).join('')}</ul><p class="more">Worked out by the rules of every program from its last plan, auction or selection, with everybody else as they are. <a href="/delegation-programs/">What each program asks for</a></p></section>` : ''}
 ${yieldHtml(gain)}
 ${recent.length ? `<section><h2>What changed: who came to ${esc(name)} and who left</h2><ol class="moves">${recent.map((m) => `<li class="${m.type === 'passed' ? 'same' : m.up ? 'up' : 'down'}"><time datetime="${esc((m.ts || '').slice(0, 10))}">${m.now ? 'now' : esc(day(m.ts))}</time><span>${esc(moveLine(m))}<small>epoch ${m.until}, ${esc(fmtShort(m.before))} to ${esc(fmtShort(m.after))} SOL</small></span></li>`).join('')}</ol>${moves.length > recent.length ? `<p class="more"><a href="${esc(live)}">All ${moves.length} moves since epoch ${record[0].epoch} on the live page</a></p>` : ''}</section>` : ''}
 ${record.length > 2 ? `<section><h2>${esc(texts.headings.history)}</h2>${chart}${table(`Active stake of ${name} at the end of every month`, [{ text: 'Month' }, { text: 'Epoch', num: 1 }, { text: 'Active stake, SOL', num: 1 }, { text: 'Change', num: 1 }], months.map((p) => [esc(month(p.ts)), String(p.epoch), fmtSol(p.active), p.change === null ? '' : { html: signed(p.change), cls: p.change > 0 ? 'up' : p.change < 0 ? 'down' : '' }]), 'narrow')}</section>` : ''}
@@ -171,6 +173,7 @@ ${sourceBlock({ epoch, date, live, files })}`;
     commission_percent: setup.commission ?? null, mev_commission_percent: setup.mevCommission ?? null, client: setup.client || null, version: setup.version || null, vote_account_age_epochs: age,
     stakers: shown.map((g) => ({ name: g.name, group: g.group, url: g.href ? HOME + g.href : null, active_sol: lamports(g.active), share_percent: active ? Math.round((g.active / active) * 1e4) / 100 : 0, change_sol: g.change === null ? null : lamports(g.change) })),
     programs: rules.map((r) => r.json),
+    ...(reach.length ? { within_reach: reach.map((r) => r.json) } : {}),
     ...(gain ? { yield: gain.json } : {}),
     moves: recent.map((m) => ({ date: (m.ts || '').slice(0, 10) || null, epoch: m.until, what: moveText(m, list), why: m.why || null, type: m.type, staker: stakerHere(m.name, list).name, before_sol: lamports(m.before), after_sol: lamports(m.after) })),
     history_by_month: months.map((p) => ({ month: p.ts.slice(0, 7), epoch: p.epoch, active_sol: lamports(p.active) })),
@@ -178,7 +181,7 @@ ${sourceBlock({ epoch, date, live, files })}`;
   };
   const md = `# ${texts.h1}\n\n${lead.join('\n\n')}\n\n- Vote account: ${vote}\n- Identity: ${identity || '-'}\n${website ? `- Site: ${website}\n` : ''}${names.length ? `- Earlier names: ${names.join(', ')}\n` : ''}${
     shown.length ? `\n## ${texts.headings.stakers}, epoch ${epoch}\n\n| Staker | Active stake, SOL | Share | Change |\n|---|---:|---:|---:|\n${shown.map((g) => `| ${g.href ? `[${g.name}](${HOME}${g.href})` : g.name} | ${fmtSol(g.active)} | ${fmtShare(g.active, active)} | ${g.change === null ? '' : signed(g.change)} |`).join('\n')}\n` : ''
-  }${rules.length ? `\n## ${programHeading(name, rules)}\n\n${rules.map((r) => `- ${r.text}`).join('\n')}\n` : ''}${yieldMd(gain)}${recent.length ? `\n## What changed\n\n${recent.map((m) => `- ${m.now ? 'Now' : day(m.ts)} (epoch ${m.until}): ${moveLine(m)}`).join('\n')}\n` : ''}${months.length > 1 ? `\n## ${texts.headings.history}\n\n| Month | Epoch | Active stake, SOL |\n|---|---:|---:|\n${months.map((p) => `| ${month(p.ts)} | ${p.epoch} | ${fmtSol(p.active)} |`).join('\n')}\n` : ''}${sourceMd({ epoch, url: HOME + path, live })}`;
+  }${rules.length ? `\n## ${programHeading(name, rules)}\n\n${rules.map((r) => `- ${r.text}`).join('\n')}\n` : ''}${reach.length ? `\n## How could ${name} get more stake?\n\n${reach.map((r) => `- ${r.sum}. ${r.text}`).join('\n')}\n` : ''}${yieldMd(gain)}${recent.length ? `\n## What changed\n\n${recent.map((m) => `- ${m.now ? 'Now' : day(m.ts)} (epoch ${m.until}): ${moveLine(m)}`).join('\n')}\n` : ''}${months.length > 1 ? `\n## ${texts.headings.history}\n\n| Month | Epoch | Active stake, SOL |\n|---|---:|---:|\n${months.map((p) => `| ${month(p.ts)} | ${p.epoch} | ${fmtSol(p.active)} |`).join('\n')}\n` : ''}${sourceMd({ epoch, url: HOME + path, live })}`;
 
   return {
     path, title: texts.title, description: texts.description, robots: active ? '' : 'noindex,follow', date, files,
