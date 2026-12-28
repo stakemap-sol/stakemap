@@ -139,6 +139,8 @@ check(llms.status === 200 && llms.body.startsWith('# '), 'llms.txt', 'answers 20
 const told = [...new Set(llms.body.match(/https:\/\/[^\s)"<>]+/g) || [])].map((u) => u.replace(/[.,;:]+$/, '').replace('VOTE_ACCOUNT', KNOWN).replace('GROUP', 'JITO_POOL').replace('KEY', 'sfdp')).filter((u) => /^https:\/\/(stakemap\.info|data\.stakemap\.info)\//.test(u) && !/\/v1\/$/.test(u));
 for (const url of told) {
   const answer = await fetch(url.replace(HOME, ORIGIN), { method: 'HEAD', headers: { 'User-Agent': 'stakemap-check/1.0' } }).catch(() => ({ status: 0 }));
+  // (the server for assistants takes questions only by POST and says so)
+  if (url.endsWith('/mcp') && answer.status === 405) continue;
   if (answer.status >= 400 || !answer.status) note('FAULT', 'llms.txt', 'every link in it works', `${answer.status} ${url}`);
 }
 
