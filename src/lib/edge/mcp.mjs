@@ -204,7 +204,7 @@ async function delegationStatus({ validator: query }) {
     out.push(lines.join('\n'));
   }
   if (file.testnet?.outlook) out.push(`## Its testnet node\n\n${file.testnet.outlook.label}. The Foundation wants ${file.testnet.needed} good testnet epochs of the last ${file.testnet.of}, it has ${file.testnet.good}.`);
-  out.push(`---\nData: StakeMap, from the interfaces of the programs - ${pageOf(v)}#programs`);
+  out.push(`---\nData: StakeMap, from the interfaces of the programs - ${pageOf(v)}#roadmap`);
   return out.join('\n\n');
 }
 
@@ -217,7 +217,7 @@ async function withinReach({ validator: query, program, limit = 30 }) {
     const mine = (await data(`programs/by-validator/${v.vote}.json`))?.reach || [];
     if (!mine.length && !(await data('programs/reach.json'))) throw new Say('This is not published yet.');
     const text = mine.length ? mine.map(reachLine).join('\n') : 'No change that is in its own hands would bring stake from the programs that are read. "delegation_status" says why.';
-    return `# Stake within reach of ${nameOf(v)}\n\n${text}\n\n${note}\n\n---\nData: StakeMap - ${pageOf(v)}#programs`;
+    return `# Stake within reach of ${nameOf(v)}\n\n${text}\n\n${note}\n\n---\nData: StakeMap - ${pageOf(v)}#roadmap`;
   }
   const file = await data('programs/reach.json');
   if (!file) throw new Say('This is not published yet.');

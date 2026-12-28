@@ -8670,7 +8670,6 @@ body.dark-theme-body #stake-pool-dashboard .cv-find-panel {
     min-width: 0;
     margin: 0;
     box-sizing: border-box;
-    scroll-margin-top: 70px;
 }
 #stake-pool-dashboard .cv-cats + .cv-empty-pools,
 #stake-pool-dashboard .cv-list + .cv-cat,
@@ -8681,7 +8680,6 @@ body.dark-theme-body #stake-pool-dashboard .cv-find-panel {
 }
 #stake-pool-dashboard .cv-list {
     --n: 1;
-    scroll-margin-top: 70px;
 }
 @container cvlist (min-width: 685px) {
     #stake-pool-dashboard .cv-cats {
@@ -14843,7 +14841,6 @@ body.dark-theme-body #stake-pool-dashboard .cv-year-text b {
     font-size: 14px;
     text-align: left;
     cursor: pointer;
-    scroll-margin-top: 110px;
     transition: border-color .18s ease;
 }
 #stake-pool-dashboard .cv-rm-tile.is-ok { --pg: var(--cv-in); }
@@ -15207,4 +15204,68 @@ body.dark-theme-body #stake-pool-dashboard .cv-year-text b {
 }
 #stake-pool-dashboard .cv-src-card .card-main-content > .cv-ow .cv-ow-keys b {
     font-size: 13px;
+}
+/* ---- on this page: one line of sections under the bar ---- */
+.cv-sub-nav {
+    display: flex;
+    gap: 2px;
+    padding: 0 16px 6px;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+}
+.cv-sub-nav[hidden] {
+    display: none;
+}
+.cv-sub-nav::-webkit-scrollbar {
+    display: none;
+}
+.cv-sub-nav button {
+    flex: none;
+    height: 28px;
+    padding: 0 12px;
+    border: 0;
+    border-radius: 999px;
+    background: none;
+    color: #56606b;
+    font: inherit;
+    font-size: 13.5px;
+    font-weight: 500;
+    line-height: 28px;
+    white-space: nowrap;
+    cursor: pointer;
+}
+.cv-sub-nav button:first-child {
+    margin-left: -12px;
+}
+.cv-sub-nav button.is-on,
+.cv-sub-nav button.is-on:first-child {
+    margin-left: 0;
+    background: rgba(11, 117, 108, .11);
+    color: #0b756c;
+    font-weight: 600;
+}
+.cv-sub-nav button:focus-visible {
+    outline: 2px solid #0b756c;
+    outline-offset: -2px;
+}
+@media (hover: hover) {
+    .cv-sub-nav button:hover {
+        color: #0b756c;
+    }
+}
+body.dark-theme-body .cv-sub-nav button {
+    color: #a3a9b0;
+}
+body.dark-theme-body .cv-sub-nav button.is-on {
+    background: rgba(45, 212, 191, .14);
+    color: #2dd4bf;
+}
+body.dark-theme-body .cv-sub-nav button:focus-visible {
+    outline-color: #2dd4bf;
+}
+@media (hover: hover) {
+    body.dark-theme-body .cv-sub-nav button:hover {
+        color: #2dd4bf;
+    }
 }

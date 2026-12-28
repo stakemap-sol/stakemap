@@ -1686,6 +1686,8 @@ document.addEventListener('DOMContentLoaded', function () {
                 barInner.style.maxWidth = 'none';
                 barInner.style.paddingLeft = Math.max(8, Math.round(hr.left + (parseFloat(hs.paddingLeft) || 0) - br.left)) + 'px';
                 barInner.style.paddingRight = Math.max(8, Math.round(br.right - hr.right + (parseFloat(hs.paddingRight) || 0))) + 'px';
+                const nav = subheaderEl.querySelector('.cv-sub-nav');
+                if (nav) { nav.style.paddingLeft = barInner.style.paddingLeft; nav.style.paddingRight = barInner.style.paddingRight; }
             }
         }
     }
@@ -1699,6 +1701,94 @@ document.addEventListener('DOMContentLoaded', function () {
         el.removeAttribute('title');
         if (text && (always || SUBHEADER_HOVER)) el.setAttribute('data-cv-tip', text);
         else el.removeAttribute('data-cv-tip');
+    }
+
+    // ---------- on this page (v3.28.0) ----------
+    // One line of sections under the bar, the same wherever a page has more
+    // than one: a click goes there, and the line shows where one is. A
+    // section is an element with data-nav, its value is the word of the line.
+    // Brings something under the bar. A short way is a slide, a long one a
+    // step; what is drawn on the way moves the place, so it is taken again
+    // until it is right or the visitor moves himself.
+    function cvGo(el) {
+        const off = () => el.getBoundingClientRect().top - parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--cv-sticky-offset') || '80');
+        const slide = !calmMotion() && Math.abs(off()) < 2.5 * window.innerHeight;
+        el.scrollIntoView({ block: 'start', behavior: slide ? 'smooth' : 'auto' });
+        const signs = ['wheel', 'touchstart', 'pointerdown', 'keydown'];
+        let left = 5;
+        const stop = () => { left = 0; signs.forEach(n => window.removeEventListener(n, stop)); };
+        setTimeout(() => signs.forEach(n => window.addEventListener(n, stop, { passive: true })), 0);
+        let was = window.scrollY;
+        const again = () => {
+            if (left <= 0) return;
+            if (Math.abs(window.scrollY - was) > 2 && slide && left > 1) { was = window.scrollY; setTimeout(again, 120); return; }    // (still sliding)
+            was = window.scrollY;
+            left -= 1;
+            if (Math.abs(off()) > 4) el.scrollIntoView({ block: 'start', behavior: 'auto' });
+            if (left > 0) setTimeout(again, 180); else stop();
+        };
+        setTimeout(again, slide ? 160 : 60);
+    }
+    const navName = words => words.replace(/ (stake pools|pools|protocols|programs)$/i, '');
+    let cvNavList = [];
+    let cvNavAsked = null;
+    let cvNavTimer = 0;
+    let cvNavFrame = 0;
+    function cvNavSync() {
+        if (!subheaderEl) return;
+        let nav = subheaderEl.querySelector('.cv-sub-nav');
+        if (!nav) {
+            nav = document.createElement('nav');
+            nav.className = 'cv-sub-nav';
+            nav.hidden = true;
+            nav.setAttribute('aria-label', 'On this page');
+            subheaderEl.appendChild(nav);
+            nav.addEventListener('click', (e) => {
+                const b = e.target.closest('button[data-to]');
+                const el = b && cvNavList[Number(b.getAttribute('data-to'))];
+                if (!el) return;
+                cvNavAsked = el;
+                cvGo(el);
+                const block = el.getAttribute('data-block');
+                if (block) window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search + '#' + block);
+            });
+        }
+        const list = Array.from(document.querySelectorAll('#stake-pool-dashboard [data-nav]')).filter(el => el.offsetParent && el.offsetHeight > 0);
+        cvNavList = list.length > 1 ? list : [];
+        const words = cvNavList.map(el => el.getAttribute('data-nav'));
+        if (nav.dataset.words !== words.join('|')) {
+            nav.dataset.words = words.join('|');
+            nav.innerHTML = words.map((w, i) => '<button type="button" data-to="' + i + '">' + escapeHtml(w) + '</button>').join('');
+            nav.hidden = !words.length;
+            nav.scrollLeft = 0;
+            subheaderPlace();
+        }
+        cvNavMark();
+    }
+    function cvNavMark() {
+        const nav = subheaderEl && subheaderEl.querySelector('.cv-sub-nav');
+        if (!nav || !cvNavList.length) return;
+        const line = subheaderEl.getBoundingClientRect().bottom + 40;
+        let on = -1;
+        // (sections side by side: the one that was asked for, else the first of them)
+        let top = -1e9;
+        cvNavList.forEach((el, i) => { const y = el.getBoundingClientRect().top; if (y <= line && (y > top + 6 || (Math.abs(y - top) <= 6 && el === cvNavAsked))) { on = i; top = y; } });
+        // (at the end of the page the last section is meant, however short it is)
+        if (window.scrollY > 40 && window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4) on = cvNavList.length - 1;
+        if (nav.dataset.on === String(on)) return;
+        nav.dataset.on = String(on);
+        Array.from(nav.children).forEach((b, i) => { b.classList.toggle('is-on', i === on); if (i === on) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current'); });
+        const b = nav.children[on];
+        if (b && nav.scrollWidth > nav.clientWidth) nav.scrollTo({ left: b.offsetLeft - nav.offsetLeft - (nav.clientWidth - b.offsetWidth) / 2, behavior: calmMotion() ? 'auto' : 'smooth' });
+        else if (on < 0) nav.scrollLeft = 0;
+    }
+    const cvNavSoon = () => { clearTimeout(cvNavTimer); cvNavTimer = setTimeout(cvNavSync, 80); };
+    function cvNavInit() {
+        window.addEventListener('scroll', () => { if (!cvNavFrame) cvNavFrame = requestAnimationFrame(() => { cvNavFrame = 0; cvNavMark(); }); }, { passive: true });
+        // (a section that comes or goes changes the height of its page)
+        if (!('ResizeObserver' in window)) return;
+        const watch = new ResizeObserver(cvNavSoon);
+        ['validator-detail-view', 'pool-detail-view', 'groups-grid-container', 'tab-content-docs', 'tab-content-timeline', 'validators-table-container'].forEach(id => { const el = document.getElementById(id); if (el) watch.observe(el); });
     }
 
     // How long ago a snapshot was taken, in words.
@@ -1907,6 +1997,7 @@ document.addEventListener('DOMContentLoaded', function () {
         subheaderBindSelect(subheaderEpochSelect);
         subheaderSyncEpoch();
         subheaderPlace();
+        cvNavSoon();
         cvYearLine();
     }
 
@@ -3792,7 +3883,7 @@ document.addEventListener('DOMContentLoaded', function () {
             if (!n) return;
             const title = categoryName(cat);
             const size = cards.length ? ' cv-cat-n' + Math.min(3, cards.length) : ' cv-cat-tiles';
-            html += '<div class="category-section cv-cat' + size + '" data-deck-box data-cat="' + escapeHtml(cat) + '">' +
+            html += '<div class="category-section cv-cat' + size + '" data-deck-box data-cat="' + escapeHtml(cat) + '" data-nav="' + escapeHtml(navName(categoryName(cat))) + '">' +
                 '<div class="category-header"><div class="title">' + escapeHtml(title) + '</div><div class="cv-cat-tools">' +
                 (cat === 'OTHER' && n === 1 ? '' : '<div class="meta">' + poolsCount(n, cat) + '</div>') + (cards.length > 1 ? pagerHtml() : '') + '</div></div>' +
                 (cards.length ? deckHtml(cards.map(card).join(''), cat, title, cards.length, cards.length > columns) : '') +
@@ -3870,7 +3961,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 const list = p.list.filter(g => (g.category || 'OTHER') === cat);
                 if (!list.length) return;
                 const sum = list.reduce((a, g) => a + g.total_active_lamports, 0);
-                rows += '<div class="cv-st-group"><span>' + escapeHtml(categoryName(cat)) + '</span><span class="cv-st-group-meta">' + poolsCount(list.length, cat) + ', ' + cardSol(lamportsToSol(sum)).text + ' SOL, ' +
+                rows += '<div class="cv-st-group" data-nav="' + escapeHtml(navName(categoryName(cat))) + '"><span>' + escapeHtml(categoryName(cat)) + '</span><span class="cv-st-group-meta">' + poolsCount(list.length, cat) + ', ' + cardSol(lamportsToSol(sum)).text + ' SOL, ' +
                     shareText(cvNetworkActive > 0 ? sum / cvNetworkActive * 100 : 0) + '</span></div>' + part(list, cat);
             });
         } else {
@@ -10940,7 +11031,7 @@ document.addEventListener('DOMContentLoaded', function () {
         const tile = grid.querySelector('[data-rm="' + key + '"]');
         if (!go) { const back = tile || grid.querySelector('[data-rm]'); if (back && key) back.focus({ preventScroll: true }); return; }
         const to = tile || document.getElementById('cv-vd-roadmap');
-        to.scrollIntoView({ block: 'start', behavior: calmMotion() ? 'auto' : 'smooth' });
+        cvGo(to);
     }
     const rmLive = box => box.querySelectorAll('[data-how-live]').forEach(pgHowLive);
     const rmTilesHtml = (rows, m, E) => rows.map(x => rmTileHtml(x, m, E) + (cvRm.open === x.r.key ? rmPanelHtml(x, m, E) : '')).join('');
@@ -13310,7 +13401,8 @@ document.addEventListener('DOMContentLoaded', function () {
         
         
         window.addEventListener('resize', refreshDescCollapsers);
-        window.addEventListener('resize', debounce(() => { mapPaint(); mapNamesPlace(); }, 150));
+        window.addEventListener('resize', debounce(() => { mapPaint(); mapNamesPlace(); cvNavSync(); }, 150));
+        cvNavInit();
         if (document.fonts && document.fonts.ready) document.fonts.ready.then(mapNamesPlace);     // (widths of the real font)
         window.addEventListener('resize', redrawAllChartsDebounced);
         window.addEventListener('scroll', window.hidePoolTooltip, { passive: true });

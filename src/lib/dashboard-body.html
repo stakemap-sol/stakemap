@@ -98,7 +98,7 @@
 
 				<div id="tab-content-docs" class="sp-tab-content">
 					<h2 class="sp-block-header cv-docs-title">Documentation & Resources<img class="cv-decor-sign" src="/brand/decor/signpost.webp" alt="" aria-hidden="true" width="46" height="50" loading="lazy"></h2>
-					<div class="doc-card support-banner">
+					<div class="doc-card support-banner" data-nav="Support">
 						<h3><img class="cv-decor-heart" src="/brand/decor/heart.webp" alt="" aria-hidden="true" width="28" height="28" loading="lazy">Support the Project</h3>
 						<p>Your support helps keep this research alive and StakeMap running. Please consider:</p>
 						<div class="support-links">
@@ -121,7 +121,7 @@
 					</div>
 
 					<div class="docs-grid-main">
-						<div class="doc-card doc-intro">
+						<div class="doc-card doc-intro" data-nav="The land">
 							<h3><i class="fas fa-mountain-sun"></i>How to Read the Land</h3>
 							<ul>
 							  <li><b>The height is stake.</b> The higher the land, the more stake there was in that epoch, and where you see only water there was none.</li>
@@ -132,7 +132,7 @@
 							  <li><b>Two looks:</b> the two signs over a chart change every chart between the land and plain areas, and your choice stays.</li>
 							</ul>
 						</div>
-						<div class="doc-card">
+						<div class="doc-card" data-nav="How it counts">
 							<h3><i class="fas fa-scale-balanced"></i>How StakeMap Counts</h3>
 							<ul>
 							  <li><b>Live:</b> the stake of every validator is read every few minutes, and an open page takes the new numbers by itself.</li>
@@ -142,23 +142,22 @@
 							</ul>
 							<p class="small-note"><b>Vote account age</b> counts the epochs in which a vote account voted. It is a property of the vote account: a validator that moves to a new vote account starts again from zero. The numbers come from the Jito validator history where it covers the account and from this project's own records otherwise; "&ge; N" means the account is older than those records reach.</p>
 						</div>
-						<div class="doc-card doc-wide">
+						<div class="doc-card doc-wide" data-nav="What is where">
 							<h3><i class="fas fa-signs-post"></i>What Is Where</h3>
 							<ul>
-							  <li><i class="fas fa-layer-group" aria-hidden="true"></i><b>Pools:</b> every staker with a name as cards, as a table or on the map. In the card of an owner with several programs, such as the Solana Foundation, a click on a part shows it alone. The search finds pools, tokens, validators and keys at once.</li>
+							  <li><i class="fas fa-layer-group" aria-hidden="true"></i><b>Pools:</b> every staker with a name as cards, as a table or on the map, where a land grows with the stake. In the card of an owner with several programs, such as the Solana Foundation, a click on a part shows it alone. The search finds pools, tokens, validators and keys at once.</li>
 							  <li><i class="fas fa-server" aria-hidden="true"></i><b>Validators:</b> the whole network in one list. Join several words with + to compare. The two round signs of a validator, a key and a ballot box, copy its identity key and its vote account.</li>
 							  <li><i class="fas fa-timeline" aria-hidden="true"></i><b>Timeline:</b> who came, who left, and why, epoch by epoch. Every pool and every validator has a timeline of its own.</li>
-							  <li><i class="fas fa-id-card" aria-hidden="true"></i><b>The page of a validator:</b> who stakes with it, by which rules, what is expected next, and what a new staker would bring. Table, Cards and Bubbles show the same stakers; a dashed outline with "new" or "leaving" marks stake that is arriving or leaving as a whole.</li>
-							  <li><i class="fas fa-arrow-up-right-dots" aria-hidden="true"></i><b>Stake within reach:</b> what a validator could change to get more stake, program by program, with the amount it would have brought by the newest numbers. The amounts are worked out by the rules of each program, with everybody else as they are.</li>
-							  <li><i class="fas fa-gavel" aria-hidden="true"></i><b>The auction of Marinade:</b> what a validator won in the newest one, or the bond and the bid that would have been enough and what they would have cost. The page of the pool has every offer around the price.</li>
+							  <li><i class="fas fa-id-card" aria-hidden="true"></i><b>The page of a validator:</b> who stakes with it, what each part of the stake is given for, and what a staker earned. Table, Cards and Bubbles show the same stakers; a dashed outline with "new" or "leaving" marks stake that is arriving or leaving as a whole.</li>
+							  <li><i class="fas fa-route" aria-hidden="true"></i><b>The roadmap of a validator:</b> what comes for its stake and when, what has to be done before it, and what would bring more. The amounts are worked out by the rules of each program, with everybody else as they are. A click on a program opens its rules, the ways to its stake and a small calculator.</li>
 							  <li><i class="fas fa-bell" aria-hidden="true"></i><b>Stake alerts:</b> the bell on the page of a validator has a free feed for Discord, Telegram, Slack, e-mail and feed readers. It tells what comes, what leaves and what puts stake at risk, up to a day before it counts.</li>
-							  <li><i class="fas fa-water" aria-hidden="true"></i><b>The page of a pool:</b> its stake over time, what it is given for, who comes next, and all of its validators.</li>
+							  <li><i class="fas fa-water" aria-hidden="true"></i><b>The page of a pool:</b> its stake over time, what it is given for, who comes next, and all of its validators. The page of Marinade has every offer around the price of its auction.</li>
 							  <li><i class="fas fa-seedling" aria-hidden="true"></i><b>Where a validator can get stake:</b> every program and pool with published rules, what it asks for and how to get in, <a href="/delegation-programs/">side by side</a>.</li>
 							</ul>
 						</div>
 					</div>
 
-					<div class="docs-grid">
+					<div class="docs-grid" data-nav="Data and tools">
 					  <div class="doc-card">
 						<h3><i class="fas fa-code-branch"></i>Add a Pool or a Holder</h3>
 						<p>All names on StakeMap come from one open list, a CSV file on GitHub. If one is missing there, please add it with a pull request.</p>
@@ -278,7 +277,7 @@
 				</div>
 			</div>
 			
-			<div class="sp-block cv-vd-block cv-land-block" id="pool-land-block" data-block="stake">
+			<div class="sp-block cv-vd-block cv-land-block" id="pool-land-block" data-block="stake" data-nav="Stake">
 				<div class="cv-vd-section-head">
 					<h3><i class="fas fa-mountain-sun"></i> <span id="pool-land-title">Stake over time</span><button type="button" class="cv-copy-btn cv-block-link" data-block-link="stake" data-cv-copy="" data-cv-copied="Link copied" data-cv-tip="Copy the link to this block" aria-label="Copy the link to this block"><i class="fas fa-link cv-link-icon" aria-hidden="true"></i><i class="fas fa-check cv-copied-icon" aria-hidden="true"></i></button></h3>
 					<span class="cv-vd-toggle cv-vd-toggle-sm cv-look" data-cv-look role="group" aria-label="Look of the charts"></span>
@@ -288,7 +287,7 @@
 
 			
 			<!-- What the holder of the token of this pool earned, measured -->
-			<div class="sp-block cv-vd-block" id="pool-yield" data-block="yield" style="display:none;">
+			<div class="sp-block cv-vd-block" id="pool-yield" data-block="yield" data-nav="Earned" style="display:none;">
 				<div class="cv-vd-section-head">
 					<h3><i class="fas fa-seedling"></i> <span id="pool-yield-title"></span><button type="button" class="cv-copy-btn cv-block-link" data-block-link="yield" data-cv-copy="" data-cv-copied="Link copied" data-cv-tip="Copy the link to this block" aria-label="Copy the link to this block"><i class="fas fa-link cv-link-icon" aria-hidden="true"></i><i class="fas fa-check cv-copied-icon" aria-hidden="true"></i></button></h3>
 				</div>
@@ -296,7 +295,7 @@
 			</div>
 
 			<!-- What the stake is for: the shares of a pool by reason, one can be looked at alone -->
-			<div class="sp-block cv-vd-block" id="pool-why" data-block="shares" style="display:none;">
+			<div class="sp-block cv-vd-block" id="pool-why" data-block="shares" data-nav="Shares" style="display:none;">
 				<div class="cv-vd-section-head">
 					<h3><i class="fas fa-layer-group"></i> <span id="pool-why-title"></span><button type="button" class="cv-copy-btn cv-block-link" data-block-link="shares" data-cv-copy="" data-cv-copied="Link copied" data-cv-tip="Copy the link to this block" aria-label="Copy the link to this block"><i class="fas fa-link cv-link-icon" aria-hidden="true"></i><i class="fas fa-check cv-copied-icon" aria-hidden="true"></i></button></h3>
 				</div>
@@ -306,7 +305,7 @@
 			</div>
 
 			<!-- What comes next: seats of the next choice, the next client version -->
-			<div class="sp-block cv-vd-block" id="pool-ahead" data-block="next" style="display:none;">
+			<div class="sp-block cv-vd-block" id="pool-ahead" data-block="next" data-nav="What comes" style="display:none;">
 				<div class="cv-vd-section-head">
 					<h3><i class="fas fa-ranking-star"></i> <span id="pool-ahead-title"></span><button type="button" class="cv-copy-btn cv-block-link" data-block-link="next" data-cv-copy="" data-cv-copied="Link copied" data-cv-tip="Copy the link to this block" aria-label="Copy the link to this block"><i class="fas fa-link cv-link-icon" aria-hidden="true"></i><i class="fas fa-check cv-copied-icon" aria-hidden="true"></i></button></h3>
 				</div>
@@ -314,7 +313,7 @@
 			</div>
 
 			<!-- Validators table -->
-			<div class="sp-block pool-validators-section" data-block="validators">
+			<div class="sp-block pool-validators-section" data-block="validators" data-nav="Validators">
 				<div class="cv-vd-section-head">
 					<h3><i class="fas fa-server"></i> <span id="pool-validators-title">Validators</span><button type="button" class="cv-copy-btn cv-block-link" data-block-link="validators" data-cv-copy="" data-cv-copied="Link copied" data-cv-tip="Copy the link to the validators" aria-label="Copy the link to the validators"><i class="fas fa-link cv-link-icon" aria-hidden="true"></i><i class="fas fa-check cv-copied-icon" aria-hidden="true"></i></button></h3>
 				</div>
@@ -348,7 +347,7 @@
 				<div id="pool-validators-table" class="pool-validators-table"></div>
 			</div>
 			
-			<div class="sp-block cv-vd-block" id="pool-timeline" data-block="timeline" style="display:none;">
+			<div class="sp-block cv-vd-block" id="pool-timeline" data-block="timeline" data-nav="Timeline" style="display:none;">
 				<div class="cv-vd-section-head">
 					<h3><i class="fas fa-timeline"></i> <span>Timeline</span><button type="button" class="cv-copy-btn cv-block-link" data-block-link="timeline" data-cv-copy="" data-cv-copied="Link copied" data-cv-tip="Copy the link to the timeline" aria-label="Copy the link to the timeline"><i class="fas fa-link cv-link-icon" aria-hidden="true"></i><i class="fas fa-check cv-copied-icon" aria-hidden="true"></i></button></h3>
 					<div class="cv-vd-toggle" id="pool-tl-filter" role="group" aria-label="What the timeline shows"></div>
@@ -356,7 +355,7 @@
 				<div id="pool-tl-body"></div>
 			</div>
 
-			<div class="sp-block pool-extended-info" id="pool-extended-info" style="display:none;">
+			<div class="sp-block pool-extended-info" id="pool-extended-info" data-nav="Rules" style="display:none;">
 				<h3><i class="fas fa-info-circle"></i> Pool Requirements & Rules</h3>
 				<div id="pool-extended-content" class="pool-extended-content">
 				</div>
@@ -412,7 +411,7 @@
 				<div id="cv-vd-ahead" style="display:none;"></div>
 			</div>
 
-			<div class="sp-block cv-vd-block cv-land-block" id="cv-tl-chart-block" data-block="stake">
+			<div class="sp-block cv-vd-block cv-land-block" id="cv-tl-chart-block" data-block="stake" data-nav="Stake">
 				<div class="cv-vd-section-head">
 					<h3><i class="fas fa-mountain-sun"></i> <span id="cv-vd-land-title">Stake over time</span><button type="button" class="cv-copy-btn cv-block-link" data-block-link="stake" data-cv-copy="" data-cv-copied="Link copied" data-cv-tip="Copy the link to this block" aria-label="Copy the link to this block"><i class="fas fa-link cv-link-icon" aria-hidden="true"></i><i class="fas fa-check cv-copied-icon" aria-hidden="true"></i></button></h3>
 					<span class="cv-vd-toggle cv-vd-toggle-sm cv-look" data-cv-look role="group" aria-label="Look of the charts"></span>
@@ -421,7 +420,7 @@
 			</div>
 
 			<!-- What comes for the stake of this validator, what would bring more, and every program it is in -->
-			<div class="sp-block cv-vd-block" id="cv-vd-roadmap" data-block="roadmap" style="display:none;">
+			<div class="sp-block cv-vd-block" id="cv-vd-roadmap" data-block="roadmap" data-nav="Roadmap" style="display:none;">
 				<div class="cv-vd-section-head">
 					<h3><i class="fas fa-route"></i> <span id="cv-vd-roadmap-title">Roadmap</span> <small class="cv-pg-lead" id="cv-vd-roadmap-lead"></small><button type="button" class="cv-copy-btn cv-block-link" data-block-link="roadmap" data-cv-copy="" data-cv-copied="Link copied" data-cv-tip="Copy the link to the roadmap" aria-label="Copy the link to the roadmap"><i class="fas fa-link cv-link-icon" aria-hidden="true"></i><i class="fas fa-check cv-copied-icon" aria-hidden="true"></i></button></h3>
 				</div>
@@ -429,7 +428,7 @@
 				<a class="cv-pg-all" href="/delegation-programs/">All programs that stake with validators, and what they ask for</a>
 			</div>
 
-			<div class="sp-block cv-vd-block cv-vd-sources">
+			<div class="sp-block cv-vd-block cv-vd-sources" data-block="stakers" data-nav="Stakers">
 				<div class="cv-vd-section-head">
 					<div>
 						<h3><i class="fas fa-layer-group"></i> <span id="cv-vd-sources-title">Stakers</span></h3>
@@ -448,14 +447,14 @@
 			</div>
 
 			<!-- What a staker earned here, measured, beside the middle of the network -->
-			<div class="sp-block cv-vd-block" id="cv-vd-yield" data-block="yield" style="display:none;">
+			<div class="sp-block cv-vd-block" id="cv-vd-yield" data-block="yield" data-nav="Earned" style="display:none;">
 				<div class="cv-vd-section-head">
 					<h3><i class="fas fa-seedling"></i> <span>What a staker earned</span><button type="button" class="cv-copy-btn cv-block-link" data-block-link="yield" data-cv-copy="" data-cv-copied="Link copied" data-cv-tip="Copy the link to this block" aria-label="Copy the link to this block"><i class="fas fa-link cv-link-icon" aria-hidden="true"></i><i class="fas fa-check cv-copied-icon" aria-hidden="true"></i></button></h3>
 				</div>
 				<div id="cv-vd-yield-body"></div>
 			</div>
 
-			<div class="sp-block cv-vd-block cv-vd-changes" data-block="timeline">
+			<div class="sp-block cv-vd-block cv-vd-changes" data-block="timeline" data-nav="Timeline">
 				<div class="cv-vd-section-head">
 					<h3><i class="fas fa-timeline"></i> <span id="cv-vd-changes-title">Timeline</span><button type="button" class="cv-copy-btn cv-block-link" data-block-link="timeline" data-cv-copy="" data-cv-copied="Link copied" data-cv-tip="Copy the link to the timeline" aria-label="Copy the link to the timeline"><i class="fas fa-link cv-link-icon" aria-hidden="true"></i><i class="fas fa-check cv-copied-icon" aria-hidden="true"></i></button></h3>
 					<div class="cv-vd-toggle" id="cv-tl-filter" role="group" aria-label="What the timeline shows"></div>
