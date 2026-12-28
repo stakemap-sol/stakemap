@@ -1735,4 +1735,214 @@ import Layout from '../layouts/Layout.astro';
       display: none;
     }
   }
+  /* ---- where a wallet stakes (/wallet/) ---- */
+  .sm-page .wal-find input {
+    font-variant-ligatures: none;
+  }
+  .sm-page .wal-try {
+    margin: 12px 0 0;
+    color: var(--color-text-muted);
+    font-size: 14.5px;
+  }
+  .sm-page .wal-say {
+    margin: 0 0 26px;
+    padding: 14px 18px;
+    border: 1px solid var(--color-border);
+    border-radius: 12px;
+    background: var(--color-card);
+  }
+  .sm-page .wal-say.is-wait {
+    opacity: .7;
+  }
+  .sm-page .wal-card {
+    --w0: #0f8f86;
+    --w1: #d08a1d;
+    --w2: #7459c6;
+    --w3: #3f7fd1;
+    --w4: #c9507a;
+    --w5: #9aa5ad;
+    margin: 0 0 34px;
+    padding: 20px;
+    border: 1px solid var(--color-border);
+    border-radius: 16px;
+    background: var(--color-card);
+  }
+  :root[data-theme='dark'] .sm-page .wal-card {
+    --w0: #2dd4bf;
+    --w1: #f0b84a;
+    --w2: #b7a3ff;
+    --w3: #7db4ff;
+    --w4: #ff8fb3;
+    --w5: #7d878f;
+  }
+  .sm-page .wal-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+  }
+  .sm-page .wal-head h2 {
+    margin: 2px 0 0;
+    font-size: 26px;
+  }
+  .sm-page .wal-card small {
+    display: block;
+    color: var(--color-text-muted);
+    font-size: 13.5px;
+    font-weight: 400;
+  }
+  .sm-page .wal-card small.up,
+  .sm-page .wal-card .up {
+    color: #137333;
+  }
+  .sm-page .wal-card small.down,
+  .sm-page .wal-card .down {
+    color: #c22333;
+  }
+  :root[data-theme='dark'] .sm-page .wal-card small.up,
+  :root[data-theme='dark'] .sm-page .wal-card .up {
+    color: #34b655;
+  }
+  :root[data-theme='dark'] .sm-page .wal-card small.down,
+  :root[data-theme='dark'] .sm-page .wal-card .down {
+    color: #f26d78;
+  }
+  .sm-page .wal-bar {
+    display: flex;
+    gap: 2px;
+    height: 14px;
+    margin: 18px 0 4px;
+    overflow: hidden;
+    border-radius: 7px;
+  }
+  .sm-page .wal-bar i {
+    min-width: 2px;
+  }
+  .sm-page .wal-facts {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+    gap: 10px;
+    margin: 16px 0 0;
+  }
+  .sm-page .wal-facts div {
+    padding: 12px 14px;
+    border-radius: 12px;
+    background: var(--color-bg);
+  }
+  .sm-page .wal-facts dd {
+    margin: 2px 0 0;
+    font-size: 21px;
+    font-weight: 700;
+  }
+  .sm-page .wal-notes {
+    margin: 18px 0 0;
+    padding: 12px 16px;
+    border-left: 4px solid #e0862b;
+    border-radius: 10px;
+    background: color-mix(in srgb, #e0862b 9%, transparent);
+  }
+  .sm-page .wal-notes[hidden],
+  .sm-page .wal-list li[hidden] {
+    display: none;
+  }
+  .sm-page .wal-notes h3 {
+    margin: 0 0 6px;
+    font-size: 16px;
+  }
+  .sm-page .wal-notes ul {
+    margin: 0;
+    padding-left: 18px;
+  }
+  .sm-page .wal-notes li + li {
+    margin-top: 6px;
+  }
+  .sm-page .wal-list {
+    margin: 18px 0 14px;
+    padding: 0;
+    list-style: none;
+  }
+  .sm-page .wal-list li {
+    display: grid;
+    grid-template-columns: 44px minmax(0, 1fr) 120px 130px;
+    align-items: center;
+    gap: 4px 14px;
+    padding: 12px 0 12px 12px;
+    border-top: 1px solid var(--color-border);
+    box-shadow: inset 4px 0 0 var(--w);
+  }
+  .sm-page .wal-who b {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .sm-page .wal-sol,
+  .sm-page .wal-year {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+  .sm-page .wal-sol b,
+  .sm-page .wal-year b {
+    font-size: 17px;
+  }
+  .sm-page .wal-moves {
+    grid-column: 2 / -1;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 14px;
+    font-size: 14px;
+    font-weight: 600;
+  }
+  .sm-page .wal-foot,
+  .sm-page .wal-maker {
+    margin: 14px 0 0;
+    font-size: 14.5px;
+  }
+  .sm-page .wal-foot {
+    color: var(--color-text-muted);
+  }
+  .sm-page .wal-maker {
+    padding-top: 14px;
+    border-top: 1px solid var(--color-border);
+  }
+  .sm-page .wal-q h2 {
+    font-size: 19px;
+  }
+  @media (max-width: 640px) {
+    .sm-page .wal-card {
+      padding: 16px 14px;
+    }
+    .sm-page .wal-head h2 {
+      font-size: 21px;
+    }
+    .sm-page .wal-head .yr-b {
+      padding: 8px 12px;
+      font-size: 14px;
+      white-space: nowrap;
+    }
+    .sm-page .wal-facts {
+      grid-template-columns: 1fr 1fr;
+    }
+    .sm-page .wal-facts dd {
+      font-size: 18px;
+    }
+    .sm-page .wal-facts div:last-child:nth-child(odd) {
+      grid-column: 1 / -1;
+    }
+    .sm-page .wal-list li {
+      grid-template-columns: 36px minmax(0, 1fr) auto;
+      gap: 4px 10px;
+    }
+    .sm-page .wal-list .face {
+      width: 32px;
+      height: 32px;
+    }
+    .sm-page .wal-who {
+      grid-column: 2 / -1;
+    }
+    .sm-page .wal-sol {
+      grid-column: 2;
+      text-align: left;
+    }
+  }
 </style>

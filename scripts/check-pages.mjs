@@ -243,6 +243,20 @@ else {
       check((await get(`${ORIGIN}/dashboard-assets/compare.js`)).status === 200, path, 'the comparison has its script');
     }
   }
+  const wallet = await get(`${ORIGIN}/wallet/`);
+  if (wallet.status !== 200) note('todo', '/wallet/', 'where a wallet stakes', `status ${wallet.status}`);
+  else {
+    const path = '/wallet/';
+    const p = common('list', wallet, path);
+    const file = JSON.parse((await get(`${DATA}/wallets/index.json`)).body);
+    if (p) {
+      unique(p.titles[0], path);
+      await twins(p, path);
+      check(p.text.includes(file.now.wallets.toLocaleString('en-US')), path, 'the number of wallets of the data stands in the text', String(file.now.wallets));
+      check(!/<form[^>]*\baction=/.test(wallet.body), path, 'the address of a wallet is sent to nobody');
+      check((await get(`${ORIGIN}/dashboard-assets/wallet.js`)).status === 200, path, 'the page has its script');
+    }
+  }
   const unlocks = await get(`${ORIGIN}/unlocks/`);
   if (unlocks.status !== 200) note('todo', '/unlocks/', 'when locked stake opens', `status ${unlocks.status}`);
   else {
