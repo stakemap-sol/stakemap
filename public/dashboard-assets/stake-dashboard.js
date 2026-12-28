@@ -5,7 +5,7 @@ document.addEventListener('DOMContentLoaded', function () {
     // Dashboard release version, shown in the info line. The wrapper page
     // (src/pages/index.astro) parses this exact
     // line at build time for the JSON-LD softwareVersion: keep the format.
-    const DASHBOARD_VERSION = '3.31.0';
+    const DASHBOARD_VERSION = '3.31.1';
     const FALLBACK_JSON_URL = 'https://raw.githubusercontent.com/stakemap-sol/Solana-Stake-Pools-Research/main/stakepool-data/mainnet-beta/820/mainnet-beta-4.json';
     const MANIFEST_URL = 'https://raw.githubusercontent.com/stakemap-sol/Solana-Stake-Pools-Research/main/stakepool-data/mainnet-beta/manifest.json';
     // Phase 3: R2 live data endpoints. The manifest may carry live_data_url and
@@ -3343,7 +3343,12 @@ document.addEventListener('DOMContentLoaded', function () {
         if (!isOut(go)) return past ? 'had no order to leave yet' : 'has no order to leave yet';
         return past ? sol(go) + ' left with that epoch, ' + sol(stay) + ' had no order to leave yet' : sol(go) + ' leave with this epoch, ' + sol(stay) + ' have no order to leave yet';
     }
-    const outTipRow = (out, stay, past) => (isOut(out) ? cvTipRow(OUT_SIGN, 'Taken out by holders', formatNumber(lamportsToSol(out), 2) + ' SOL') + '<div class="cv-tip-note">' + outWords(out, stay, past).replace(/^./, c => c.toUpperCase()) + '</div>' : '');
+    // (a token has holders; where there is none, the owners took their stake back: the same rows for which the moves say so)
+    const outNoToken = name => /^(MARINADE|MAR_SELECT|BOND_STAKE|LIDO_POOL)$/.test(name) || NO_POOLS.has(name) || (cvOwners.has(name) && cvMembers(name).every(outNoToken));
+    const outBy = name => (outNoToken(name) ? 'taken back by its owners' : 'taken out by holders');
+    const outHead = name => outBy(name).replace(/^./, c => c.toUpperCase());
+    const outWhy = name => (outNoToken(name) ? 'The keys of this stake are with its owners again. It counts here until it is gone.' : 'Whoever gives the token of a pool back can take stake instead of SOL. It counts with the pool until it is gone.');
+    const outTipRow = (name, out, stay, past) => (isOut(out) ? cvTipRow(OUT_SIGN, outHead(name), formatNumber(lamportsToSol(out), 2) + ' SOL') + '<div class="cv-tip-note">' + outWords(out, stay, past).replace(/^./, c => c.toUpperCase()) + '</div>' : '');
     function getResolvedGroups(validator, snapshotDefs) {
         const aggs = validator && validator.aggregations;
         if (!aggs) return [];
@@ -7619,8 +7624,8 @@ document.addEventListener('DOMContentLoaded', function () {
         // quieter than the colour of the stake that moves now)
         const tipChange = delta => (delta ? cvTipRow(cvTipIco('change'), 'Change vs epoch ' + (E - 1), cvSignedSol(delta).text + ' SOL',
             (delta > 0 ? 'is-up' : 'is-down') + ' is-soft') : '');
-        const outOf = g => outTag(g.out, isOut(g.out) ? 'Taken out by holders: ' + outWords(g.out, g.stay, isPast) : '');
-        const tipDetails = g => cvTipRow(cvTipIco('active-stake'), 'Active stake', exact(g.active)) + outTipRow(g.out, g.stay, isPast) +
+        const outOf = g => outTag(g.out, isOut(g.out) ? outHead(g.name) + ': ' + outWords(g.out, g.stay, isPast) : '');
+        const tipDetails = g => cvTipRow(cvTipIco('active-stake'), 'Active stake', exact(g.active)) + outTipRow(g.name, g.out, g.stay, isPast) +
             cvTipRow(cvTipIco('share'), 'Share of validator', pct(g)) +
             (g.activating > 0 ? cvTipRow(cvTipIco('activating'), 'Activating', '+' + exact(g.activating), 'is-up') : '') +
             (g.deactivating > 0 ? cvTipRow(cvTipIco('deactivating'), 'Deactivating', '-' + exact(g.deactivating), 'is-down') : '') +
@@ -7909,7 +7914,7 @@ document.addEventListener('DOMContentLoaded', function () {
             return headCellsHtml([
                 { icon: 'active-stake', label: isOut(g.out) ? outTag(g.out) : 'Active stake', value: sol > 0 ? shown.text : '0',
                     tip: (isPast || !shown.exact || isOut(g.out)) ? 'Active stake' + (isPast ? ' in epoch ' + E : '') + ': ' + formatNumber(sol, 2) + ' SOL' +
-                        (isOut(g.out) ? '\nOf it taken out by holders: ' + formatNumber(lamportsToSol(g.out), 2) + ' SOL, ' + outWords(g.out, g.stay, isPast) : '') : '' },
+                        (isOut(g.out) ? '\nOf it ' + outBy(g.name) + ': ' + formatNumber(lamportsToSol(g.out), 2) + ' SOL, ' + outWords(g.out, g.stay, isPast) : '') : '' },
                 { icon: 'share', label: 'Share of validator', value: g.past ? '0%' : pct(g), tip: isPast ? 'Share of the validator stake in epoch ' + E : '' }
             ]);
         };
@@ -8633,7 +8638,7 @@ document.addEventListener('DOMContentLoaded', function () {
             (past ? '<div class="pool-tooltip-epoch">Epoch ' + escapeHtml(String(past)) + '</div>' : '') +
             (state ? '<div class="cv-tip-state"><span class="cv-state is-' + state + '">' + state + '</span>All pool stake here is ' +
                 (state === 'new' ? 'activating' : 'deactivating') + '</div>' : '') +
-            cvTipRow(poolLogo, cvHere('Stake in this pool'), exact(ps.active_lamports)) + outTipRow(ps.taken_out_lamports, ps.taken_out_staying_lamports, past) +
+            cvTipRow(poolLogo, cvHere('Stake in this pool'), exact(ps.active_lamports)) + outTipRow(currentPoolGroup, ps.taken_out_lamports, ps.taken_out_staying_lamports, past) +
             poolBubParts.filter(p => p.of(v) >= PART_MIN).map(p => cvTipRow('<i class="cv-rk-dot ' + p.cls + '"' + (p.paint ? ' style="' + p.paint + '"' : '') + ' aria-hidden="true"></i>', escapeHtml(p.label), formatNumber(lamportsToSol(p.of(v)), 0) + ' SOL')).join('') +
             (share ? cvTipRow(cvTipIco('share'), 'Share of the pool', share) : '') +
             ((ps.activating_lamports || 0) >= MIN_ACTIVE_STAKE ? cvTipRow(cvTipIco('activating'), 'Activating', '+' + exact(ps.activating_lamports), 'is-up') : '') +
@@ -9073,7 +9078,7 @@ document.addEventListener('DOMContentLoaded', function () {
     }
     // (apart: what holders have taken out, a part of what left)
     const landOut = e => (!e ? 0 : e.out !== undefined ? e.out : (e.groups || []).reduce((a, g) => a + (g.out || 0), 0));
-    const landMoves = (n, by) => ({ title: 'Came and left', fmt: cvTlShort, v: by.map(e => (e ? e.activating || 0 : 0)), down: by.map(e => (e ? e.deactivating || 0 : 0)), apart: by.map(landOut) });
+    const landMoves = (n, by, name) => ({ title: 'Came and left', apartName: name ? outHead(name) : 'Taken out', fmt: cvTlShort, v: by.map(e => (e ? e.activating || 0 : 0)), down: by.map(e => (e ? e.deactivating || 0 : 0)), apart: by.map(landOut) });
     // How much of the stake of the page holders have taken out, and what comes of
     // it: the line under the title of the land, with the sign that hatches it there.
     let poolOutNow = { out: 0, stay: 0 };
@@ -9086,9 +9091,10 @@ document.addEventListener('DOMContentLoaded', function () {
         const now = isOut(out) && (out >= 1e12 || out >= active * 0.001);
         const seen = epochs.some(e => e.out >= 1e13 || (e.out >= 1e12 && e.out >= e.active * 0.01));
         box.hidden = !now && !seen;
-        box.innerHTML = '<span data-cv-tip="Whoever gives the token of a pool back can take stake instead of SOL. It counts with the pool until it is gone.">' + OUT_SIGN + (now
-            ? '<b>' + formatNumber(lamportsToSol(out), 0) + ' SOL</b> of this stake ' + (past ? 'had been' : 'was') + ' taken out by holders' + (stay === null ? '' : (isOut(stay) && isOut(out - stay) ? ': ' : ' and ') + outWords(out, stay, past)) + '.'
-            : 'Taken out by holders, gone with the next epoch') + '</span>';
+        const name = currentPoolGroup;
+        box.innerHTML = '<span data-cv-tip="' + outWhy(name) + '">' + OUT_SIGN + (now
+            ? '<b>' + formatNumber(lamportsToSol(out), 0) + ' SOL</b> of this stake ' + (past ? 'had been ' : 'was ') + outBy(name) + (stay === null ? '' : (isOut(stay) && isOut(out - stay) ? ': ' : ' and ') + outWords(out, stay, past)) + '.'
+            : outHead(name) + ', gone with the next epoch') + '</span>';
     }
     // The land of a pool, of an owner (a layer for each of its programs).
     let poolLand = null;
@@ -9110,7 +9116,7 @@ document.addEventListener('DOMContentLoaded', function () {
     function cvPoolLandDraw() {
         if (!poolLand) return;
         cvRenderLayers(document.getElementById('pool-land'), poolLand.m, { pick: poolLand.pick, seed: poolLand.group, onEpoch: cvPoolSelectEpoch, strips: (e0, n, by) => [
-            landMoves(n, by),
+            landMoves(n, by, poolLand.group),
             { name: 'Validators', title: 'Validators', fmt: v => formatNumber(v, 0), v: by.map(e => (e && e.validators !== null && e.validators !== undefined ? e.validators : null)) }
         ] });
     }
@@ -9786,7 +9792,7 @@ document.addEventListener('DOMContentLoaded', function () {
         if (outs && !opts.bars) paths += '<defs><pattern id="' + box.id + '-out" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)"><rect class="cv-out-a" width="5" height="5"/><rect class="cv-out-b" width="2.4" height="5"/></pattern></defs><path class="cv-ly-out" d="' + outs + '" fill="url(#' + box.id + '-out)"/>';
         // (what a pool counts and the chain does not show is hatched, as in its bar)
         const hatch = opts.hatch ? '<i class="cv-ly-hatch" aria-hidden="true" style="clip-path:polygon(0 100%,' + Array.from({ length: Math.ceil(crown.length / every) + 1 }, (_, j) => Math.min(last, j * every)).map(x => (Math.min(W, x) / W * 100).toFixed(2) + '% ' + ((foot - crown[x]) / H * 100).toFixed(2) + '%').join(',') + ',100% 100%)"></i>' : '';
-        const told = outs && opts.outNote ? '<p class="cv-out-line" data-cv-tip="Whoever gives the token of a pool back can take stake instead of SOL. It counts with the pool until it is gone.">' + OUT_SIGN + 'Taken out by holders, gone with the next epoch</p>' : '';
+        const told = outs && opts.outNote ? '<p class="cv-out-line" data-cv-tip="Whoever gives the token of a pool back can take stake instead of SOL. It counts with the pool until it is gone.">' + OUT_SIGN + 'Taken out of its pool, gone with the next epoch</p>' : '';
         box.innerHTML = (opts.words ? '' : cvLayersLegendHtml(list, E !== null && E >= e0 && E < e0 + n ? E - e0 : n - 1, lone, m)) + told + '<div class="cv-ly-plot' + (fresh ? ' is-new' : '') + (opts.bars ? ' is-bars' : '') + (plain ? ' is-plain' : '') + '" style="height:' + H + 'px">' + (opts.bars || plain ? '' : '<canvas class="cv-land" aria-hidden="true"></canvas>') +
             '<svg viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" aria-hidden="true">' + paths + mark +
             '<line class="tracker-line-svg" x1="-999" x2="-999" y1="0" y2="' + H + '"></line></svg>' + hatch + (opts.bars ? '' : tags + numbers) + pin + '<div class="pool-tooltip cv-flow-tip cv-ly-tip" aria-hidden="true"></div></div>' +
@@ -10012,7 +10018,7 @@ document.addEventListener('DOMContentLoaded', function () {
     function landStripRows(strips, i) {
         const row = (name, value, cls) => '<div class="cv-flow-row cv-strip-row"><span class="cv-flow-name">' + name + '</span><span class="cv-flow-val' + (cls ? ' ' + cls : '') + '">' + value + '</span></div>';
         return (strips || []).map(s => (s.down
-            ? (s.v[i] > 0 ? row('Came', '+' + s.fmt(s.v[i]), 'is-in') : '') + (s.down[i] > 0 ? row('Left', '-' + s.fmt(s.down[i]), 'is-out') : '') + (s.apart && isOut(s.apart[i]) ? row(OUT_SIGN + 'Taken out by holders', s.fmt(s.apart[i])) : '')
+            ? (s.v[i] > 0 ? row('Came', '+' + s.fmt(s.v[i]), 'is-in') : '') + (s.down[i] > 0 ? row('Left', '-' + s.fmt(s.down[i]), 'is-out') : '') + (s.apart && isOut(s.apart[i]) ? row(OUT_SIGN + s.apartName, s.fmt(s.apart[i])) : '')
             : (s.v[i] === null || s.v[i] === undefined ? '' : row(s.name, s.fmt(s.v[i]))))).join('');
     }
     function cvLayersWire(box) {
@@ -14036,7 +14042,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 if (outHere) {
                     // (the sign of the line above the list, the words stand in the tip)
                     inPool.label = '<span class="cv-out">' + OUT_SIGN + formatCompact(lamportsToSol(validator.poolStake.taken_out_lamports)) + '</span>';
-                    inPool.tip += '\nOf it taken out by holders: ' + formatNumber(lamportsToSol(validator.poolStake.taken_out_lamports), 2) + ' SOL, ' + outWords(validator.poolStake.taken_out_lamports, validator.poolStake.taken_out_staying_lamports, pastEpoch);
+                    inPool.tip += '\nOf it ' + outBy(currentPoolGroup) + ': ' + formatNumber(lamportsToSol(validator.poolStake.taken_out_lamports), 2) + ' SOL, ' + outWords(validator.poolStake.taken_out_lamports, validator.poolStake.taken_out_staying_lamports, pastEpoch);
                 }
                 const partsRow = partsLine(validator);
                 const activating = flowCell('activating', 'Activating', validator.poolStake.activating_lamports, pastEpoch);
