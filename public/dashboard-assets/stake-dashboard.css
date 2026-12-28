@@ -14496,3 +14496,114 @@ body.dark-theme-body #stake-pool-dashboard .cv-al-bot a.is-second {
         grid-template-columns: minmax(0, 1fr);
     }
 }
+
+/* ---- the line that leads to the year (v3.12.7) ---- */
+#stake-pool-dashboard .cv-year:not([hidden]) {
+    position: relative;
+    display: flex;
+    align-items: stretch;
+    margin: 0;
+    border: 1px solid var(--border-color);
+    border-radius: 14px;
+    background: linear-gradient(90deg, rgb(127 208 232 / 20%), rgb(140 210 90 / 16%) 34%, rgb(240 180 69 / 18%) 68%, transparent), var(--card-bg);
+}
+#stake-pool-dashboard .cv-year a {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    gap: 6px 14px;
+    min-width: 0;
+    padding: 7px 16px 7px 12px;
+    color: var(--text-color);
+    font-size: 15.5px;
+    line-height: 1.35;
+    text-decoration: none;
+}
+#stake-pool-dashboard .cv-year img {
+    flex: none;
+    width: auto;
+    height: 40px;
+}
+#stake-pool-dashboard .cv-year-text {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+#stake-pool-dashboard .cv-year-text b {
+    color: #a5640c;
+    font-weight: 800;
+}
+body.dark-theme-body #stake-pool-dashboard .cv-year-text b {
+    color: #f0b445;
+}
+#stake-pool-dashboard .cv-year-text strong {
+    font-weight: 700;
+    white-space: nowrap;
+}
+#stake-pool-dashboard .cv-year-go {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 7px;
+    margin-left: auto;
+    color: var(--header-color);
+    font-weight: 600;
+}
+#stake-pool-dashboard .cv-year-brief {
+    display: none;
+}
+#stake-pool-dashboard .cv-year-go i {
+    font-size: 11px;
+    transition: transform 0.18s;
+}
+#stake-pool-dashboard .cv-year a:hover .cv-year-go i {
+    transform: translateX(3px);
+}
+#stake-pool-dashboard .cv-year button {
+    flex: none;
+    width: 42px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--secondary-text-color);
+    font-size: 15px;
+    cursor: pointer;
+}
+#stake-pool-dashboard .cv-year button:hover {
+    color: var(--text-color);
+}
+@media (max-width: 720px) {
+    #stake-pool-dashboard .cv-year .cv-year-long {
+        display: none;
+    }
+    #stake-pool-dashboard .cv-year .cv-year-brief {
+        display: inline;
+    }
+    #stake-pool-dashboard .cv-year a {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr);
+        gap: 1px 11px;
+        padding: 8px 10px;
+        font-size: 14.5px;
+    }
+    #stake-pool-dashboard .cv-year img {
+        grid-row: 1 / 3;
+        width: 78px;
+        height: auto;
+    }
+    #stake-pool-dashboard .cv-year-text {
+        align-self: end;
+    }
+    #stake-pool-dashboard .cv-year-go {
+        align-self: start;
+        margin: 0;
+        font-size: 14px;
+    }
+    #stake-pool-dashboard .cv-year button {
+        width: 38px;
+    }
+}
+@media (max-width: 360px) {
+    #stake-pool-dashboard .cv-year img {
+        width: 52px;
+    }
+}

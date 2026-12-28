@@ -11,6 +11,7 @@ import { badgeSvg, stakerBadge, validatorBadge } from './badge.mjs';
 import { unlocksCalendar, unlocksPage } from './unlocks.mjs';
 import { yieldsPage } from './yields.mjs';
 import { intoShell } from './shell.mjs';
+import { YEAR, networkYear, pathOf, poolYear, readYear, validatorYear } from './year.mjs';
 
 const KEY = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
 const FRESH = 600; // seconds a finished page may be served from the cache
@@ -98,7 +99,7 @@ export const validators = (ctx) => answer(ctx, async (url) => {
   }
   if (!KEY.test(id)) throw new NotFound();
   // (what the programs say and what a staker earned are extras: a page never fails for them)
-  const [shard, list, programs, earned, cards] = await Promise.all([data(`validators/${id}.json`), data('stakers/index.json'), extra(`programs/by-validator/${id}.json`), extra(`yields/by-validator/${id}.json`), form === 'html' ? cardList() : null]);
+  const [shard, list, programs, earned, cards, ownYear] = await Promise.all([data(`validators/${id}.json`), data('stakers/index.json'), extra(`programs/by-validator/${id}.json`), extra(`yields/by-validator/${id}.json`), form === 'html' ? cardList() : null, extra(`year/${YEAR}/${id}.json`)]);
   if (!shard) {
     // Not a vote account: perhaps the identity of a validator.
     const index = must(await data('validators/index.json'), 'index');
@@ -107,7 +108,7 @@ export const validators = (ctx) => answer(ctx, async (url) => {
     return moved(`/validators/${v.vote}${form === 'html' ? '/' : `.${form}`}`);
   }
   if (form === 'html' && !slash) return moved(`/validators/${id}/${url.search}`);
-  return give(ctx, url, withCard(validatorPage({ shard, list: readStakerList(must(list, 'list')), duplicate: shard.same_name === true, programs, earned }), cards, 'validators', id), form);
+  return give(ctx, url, withYear(withCard(validatorPage({ shard, list: readStakerList(must(list, 'list')), duplicate: shard.same_name === true, programs, earned }), cards, 'validators', id), ownYear), form);
 });
 
 export const stakers = (ctx) => answer(ctx, async (url) => {
@@ -204,7 +205,7 @@ const xml = (urls) => `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="ht
 export const sitemapValidators = (ctx) => answer(ctx, async () => {
   const [index, list] = await Promise.all([data('validators/index.json'), data('stakers/index.json')]);
   const date = must(list, 'list').ts;
-  return send(xml([{ path: '/validators/', date }, ...withStake(must(index, 'index')).map((v) => ({ path: `/validators/${v.vote}/`, date }))]), 'application/xml');
+  return send(xml([{ path: '/validators/', date }, ...withStake(must(index, 'index')).map((v) => ({ path: `/validators/${v.vote}/`, date })), ...(await yearPaths())]), 'application/xml');
 });
 export const sitemapStakers = (ctx) => answer(ctx, async () => {
   const [raw, yields, stories, locked] = await Promise.all([data('stakers/index.json'), extra('yields/network.json'), extra('digest/index.json'), extra('unlocks.json')]);
@@ -256,4 +257,51 @@ export async function home(ctx) {
     console.error('home', error?.message);
     return asset;
   }
+}
+
+// ---- the year: /2026/, /2026/<name or vote account>/, /2026/pools/<name>/ -------
+
+/** A line on the page of a validator that leads to its year. */
+function withYear(page, x) {
+  if (!x || !x.active_now || !(x.earned >= 1)) return page;
+  const words = `${YEAR}: its stakers earned ${Math.round(x.earned).toLocaleString('en-US')} SOL`;
+  return { ...page, body: page.body.replace('</header>', () => `</header><p class="yr-line"><a href="/${YEAR}/${x.vote}/">${words}</a></p>`), md: `${page.md}\nIts year ${words}. ${HOME}/${YEAR}/${x.vote}/\n` };
+}
+
+export const year = (ctx) => answer(ctx, async (url) => {
+  const root = `/${YEAR}`;
+  if (url.pathname === root) return moved(`${root}/${url.search}`);
+  const top = url.pathname.match(/^\/\d{4}\.(json|md)$/);
+  const { form, id, slash } = top ? { form: top[1], id: '' } : split(url.pathname, `${root}/`);
+  const [raw, shown, stakersRaw] = await Promise.all([data(`year/${YEAR}.json`), data(`cards/${YEAR}/index.json`), data('stakers/index.json')]);
+  if (!raw || !shown) throw new NotFound();
+  const n = readYear(raw);
+  const list = readStakerList(must(stakersRaw, 'list'));
+  const pageOf = (group) => allPages().find((p) => p.group === group) || null;
+  if (!id) return give(ctx, url, networkYear({ n, shown, list, pageOf }), form);
+  if (form === 'html' && !slash) return moved(`${root}/${id}/${url.search}`);
+  // A name that is not there (any more): the list with the name in its field.
+  const search = () => { if (form !== 'html') throw new NotFound(); return new Response(null, { status: 302, headers: { Location: `${root}/?q=${encodeURIComponent(id.slice(0, 80))}`, 'Cache-Control': 'no-store' } }); };
+  if (id.startsWith('pools/')) {
+    const key = id.slice(6); // (the app knows a pool by its group, the page has a name)
+    const page = pageOfSlug(key.toLowerCase()) || pageOf(key);
+    const x = page && n.pools.find((p) => p.group === page.group);
+    if (!x || !(shown.pools || []).includes(x.group)) return search();
+    if (form === 'html' && key !== page.slug) return moved(poolPath(page));
+    const shard = await data(`stakers/${x.group}.json`).catch(() => null);
+    return give(ctx, url, poolYear({ x, page, n, list, ends: new Map((shard?.history?.epochs || []).map((e, i) => [e, shard.history.ts?.[i]])) }), form);
+  }
+  const row = KEY.test(id) ? n.byVote.get(id) : n.bySlug.get(id.toLowerCase());
+  if (!row || !shown.validators.includes(row.vote)) return search();
+  if (form === 'html' && `${root}/${id}/` !== pathOf(row)) return moved(pathOf(row));
+  const [x, shard] = await Promise.all([data(`year/${YEAR}/${row.vote}.json`), data(`validators/${row.vote}.json`).catch(() => null)]);
+  return give(ctx, url, validatorYear({ x: must(x, 'the year of the validator'), n, list, ends: new Map((shard?.epochs || []).map((e) => [e.epoch, e.ts])) }), form);
+});
+/** For the sitemap: every page of the year that has a picture. */
+async function yearPaths() {
+  const [raw, shown] = await Promise.all([data(`year/${YEAR}.json`), data(`cards/${YEAR}/index.json`)]).catch(() => []);
+  if (!raw || !shown) return [];
+  const n = readYear(raw);
+  const pools = (shown.pools || []).map((g) => allPages().find((p) => p.group === g)).filter(Boolean).map((p) => `/${YEAR}/pools/${p.slug}/`);
+  return [`/${YEAR}/`, ...pools, ...shown.validators.map((v) => n.byVote.get(v)).filter(Boolean).map(pathOf)].map((path) => ({ path, date: n.to }));
 }

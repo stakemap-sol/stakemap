@@ -16,6 +16,7 @@
 - All validators with stake, each with a page of its own: https://stakemap.info/validators/
 - All stake pools, delegation programs, exchanges and large holders: https://stakemap.info/stakers/
 - Where a validator can get stake: every delegation program and pool with published rules, what it asks for, how to apply, how much it gives now: https://stakemap.info/delegation-programs/ (also https://stakemap.info/delegation-programs.json and https://stakemap.info/delegation-programs.md)
+- The year 2026 of every validator and of every pool token: what stakers earned, what 1,000 SOL became, who came, each with a picture to share: https://stakemap.info/2026/ (also as .json and .md), one of them https://stakemap.info/2026/VOTE_ACCOUNT/
 - Who stakes with one validator, as text: https://stakemap.info/validators/VOTE_ACCOUNT/ (add .json or .md to the key instead of the slash for JSON or Markdown; an identity key leads to the same page)
 - Which validators one pool or program stakes with: https://stakemap.info/stakers/jito/, https://stakemap.info/stakers/sfdp/ and so on, also as .json and .md
 - What SOL stakers really earned with every validator and with every pool token, measured on the chain since July 2025: https://stakemap.info/yields/ (also as .json and .md; up to four side by side: https://stakemap.info/yields/?compare=VOTE_ACCOUNT,VOTE_ACCOUNT)
@@ -41,6 +42,7 @@ Base: https://data.stakemap.info/v1/ (additive versioning: /v1/ keeps working). 
 - Per-epoch history of every pool: https://data.stakemap.info/v1/mainnet-beta/aggregated-history.json
 - Index of validators: https://data.stakemap.info/v1/mainnet-beta/validators/index.json
 - History of one validator: https://data.stakemap.info/v1/mainnet-beta/validators/VOTE_ACCOUNT.json
+- The year in numbers, all validators and one of them: https://data.stakemap.info/v1/mainnet-beta/year/2026.json and https://data.stakemap.info/v1/mainnet-beta/year/2026/VOTE_ACCOUNT.json
 - All pools, programs and holders with their stake: https://data.stakemap.info/v1/mainnet-beta/stakers/index.json
 - One of them with its validators and its history: https://data.stakemap.info/v1/mainnet-beta/stakers/GROUP.json
 - Who came and who left in the last ten epochs: https://data.stakemap.info/v1/mainnet-beta/events/latest.json
