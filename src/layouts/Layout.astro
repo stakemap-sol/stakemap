@@ -16,9 +16,11 @@ interface Props {
   jsonLd?: object | object[];
   // When true: robots noindex, no canonical, no social cards, no JSON-LD.
   noindex?: boolean;
+  // When true: this page loads no Plausible, so a visit to it is not counted.
+  uncounted?: boolean;
 }
 
-const { title, description, ogImage, jsonLd, noindex = false } = Astro.props;
+const { title, description, ogImage, jsonLd, noindex = false, uncounted = false } = Astro.props;
 
 const finalTitle = title ?? SITE.title;
 const finalDesc = description ?? SITE.description;
@@ -127,8 +129,8 @@ const plausibleInit =
   </script>
 
   <!-- Plausible analytics: production builds only -->
-  {import.meta.env.PROD && <script is:inline async src={SITE.plausibleSrc}></script>}
-  {import.meta.env.PROD && <script is:inline set:html={plausibleInit}></script>}
+  {import.meta.env.PROD && !uncounted && <script is:inline async src={SITE.plausibleSrc}></script>}
+  {import.meta.env.PROD && !uncounted && <script is:inline set:html={plausibleInit}></script>}
 
   {allJsonLd.length > 0 && <JsonLd data={allJsonLd} />}
 

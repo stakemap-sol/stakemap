@@ -3985,7 +3985,8 @@ document.addEventListener('DOMContentLoaded', function () {
     // the islands take their places around the largest one. On a narrow screen
     // they stand one under another. The season is the one of the epoch on the page.
     const MAP_STEP = 12;            // one step of the grid of the lands, in units of the map
-    const MAP_COAST = 21;           // from a land to the water
+    const MAP_COAST = 24;           // from a land to the water
+    const MAP_NARROW = 760;         // below this width the islands stand one under another
     const MAP_CELL = 10;            // the raster on which islands look for their places
     const MAP_SEASONS = [['winter', 'fa-snowflake'], ['spring', 'fa-seedling'], ['summer', 'fa-sun'], ['autumn', 'fa-leaf']];
     let mapSeason = null;           // chosen by the visitor; without it the epoch decides
@@ -3997,7 +3998,7 @@ document.addEventListener('DOMContentLoaded', function () {
     // The lands of one island, the largest in the middle: s = side in steps, x and y = middle of its top face.
     function mapPack(sides, wide) {
         const put = [];
-        const gap = 2;
+        const gap = 3;
         sides.forEach(s => {
             const reach = 6 + Math.ceil(Math.sqrt(put.reduce((a, t) => a + (t.s + gap) * (t.s + gap), 0)) * 0.95 + s);
             let best = null;
@@ -4068,7 +4069,7 @@ document.addEventListener('DOMContentLoaded', function () {
             const top = lands.reduce((a, t) => (t.y - t.w / 4 < a.y - a.w / 4 ? t : a));
             const sign = [top.x, Math.max(top.y - top.w / 4 - 30, Math.min(...lands.map(t => t.y - t.w * 0.42)) - 6)];
             const cells = [];
-            const room = MAP_COAST + 26;
+            const room = MAP_COAST + (narrow ? 30 : 44);
             for (let y = Math.floor(box[1] / MAP_CELL); y <= box[3] / MAP_CELL; y++) for (let x = Math.floor(box[0] / MAP_CELL); x <= box[2] / MAP_CELL; x++) {
                 const X = (x + 0.5) * MAP_CELL, Y = (y + 0.5) * MAP_CELL;
                 if (field(X, Y) < room || (Math.abs(X - sign[0]) < 110 && Y > sign[1] - 34 && Y < sign[1])) cells.push([x, y]);
@@ -4080,7 +4081,7 @@ document.addEventListener('DOMContentLoaded', function () {
         const cellKey = (x, y) => x * 4096 + y;
         const spots = [];
         const half = narrow ? 27 : 90;
-        for (let y = -90; y <= (narrow ? 700 : 90); y += 2) for (let x = -half; x <= half; x += 2) spots.push([x, y, narrow ? y + Math.abs(x) * 0.3 : Math.pow(x / 1.62, 2) + y * y]);
+        for (let y = -90; y <= (narrow ? 700 : 90); y += 2) for (let x = -half; x <= half; x += 2) spots.push([x, y, narrow ? y + Math.abs(x) * 0.3 : Math.pow(x / 1.7, 2) + y * y]);
         spots.sort((a, b) => a[2] - b[2]);
         isles.slice().sort((a, b) => b.cells.length - a.cells.length).forEach(isle => {
             const cx = Math.round(isle.cells.reduce((a, c) => a + c[0], 0) / isle.cells.length), cy = Math.round(isle.cells.reduce((a, c) => a + c[1], 0) / isle.cells.length);
@@ -4121,11 +4122,17 @@ document.addEventListener('DOMContentLoaded', function () {
         return out.sort((a, b) => a.y - b.y);
     }
     // The sea and the ground under the lands.
-    const MAP_SKIN = {      // sea (deep, shallow), side of the island, its beach, its ground
-        winter: ['#2a8fb4', '#8fdcee', '#4d7489', '#e9f1f6', '#ffffff'],
-        spring: ['#1f9fb8', '#86e3e0', '#7b6a4c', '#f3e2b4', '#b7dd8b'],
-        summer: ['#0f9fbd', '#7be6e2', '#86693f', '#f6dfa3', '#8ccb6b'],
-        autumn: ['#1c7f9c', '#7ccfd4', '#7a5736', '#eccf94', '#dcae62']
+    const MAP_SKIN = {      // sea (above, below), shallow water, side of the island, its beach, its ground
+        winter: ['#3aa9cb', '#1d7ea6', '#a9e6f4', '#4d7489', '#e6eff5', '#ffffff'],
+        spring: ['#33b9cc', '#148aa8', '#9deae6', '#7b6a4c', '#f3e2b4', '#b7dd8b'],
+        summer: ['#22b7d0', '#0a86ab', '#8fecea', '#86693f', '#f6dfa3', '#8ccb6b'],
+        autumn: ['#2f96b1', '#146a8c', '#92d8de', '#7a5736', '#eccf94', '#dcae62']
+    };
+    const MAP_NIGHT = {     // the same under the moon: dark water, a land that is still easy to see
+        winter: ['#143a63', '#0b2342', '#4f9cc9', '#31506f', '#9db7d3', '#c3d5e9'],
+        spring: ['#103f5e', '#09263f', '#3f9fb0', '#3d3b33', '#a59a6b', '#6d9a63'],
+        summer: ['#0f4161', '#082742', '#3da7b8', '#40372a', '#ab9560', '#5b9160'],
+        autumn: ['#143a5a', '#0a2340', '#4a95ae', '#41301f', '#a88a55', '#b27a43']
     };
     function mapPaint() {
         const map = document.querySelector('#groups-grid-container .cv-map');
@@ -4138,12 +4145,27 @@ document.addEventListener('DOMContentLoaded', function () {
         canvas.height = Math.round(plan.h * k);
         const c = canvas.getContext('2d');
         c.scale(k, k);
-        const [deep, shallow, side, beach, ground] = MAP_SKIN[season];
+        const [above, below, shallow, side, beach, ground] = (dark ? MAP_NIGHT : MAP_SKIN)[season];
         const sea = c.createLinearGradient(0, 0, plan.w * 0.3, plan.h);
-        sea.addColorStop(0, shadeOf(deep, 14));
-        sea.addColorStop(1, shadeOf(deep, -22));
+        sea.addColorStop(0, above);
+        sea.addColorStop(1, below);
         c.fillStyle = sea;
         c.fillRect(0, 0, plan.w, plan.h);
+        const r = landRandom('sea');
+        if (dark) {
+            const moon = c.createRadialGradient(plan.w * 0.8, 0, 10, plan.w * 0.8, 0, plan.w * 0.55);
+            moon.addColorStop(0, 'rgba(190,222,255,.3)');
+            moon.addColorStop(1, 'rgba(190,222,255,0)');
+            c.fillStyle = moon;
+            c.fillRect(0, 0, plan.w, plan.h);
+        }
+        c.strokeStyle = dark ? 'rgba(170,215,245,.34)' : 'rgba(255,255,255,.6)';
+        c.lineWidth = 2;
+        c.lineCap = 'round';
+        for (let i = plan.w * plan.h / 26000; i > 0; i--) {
+            const x = r() * plan.w, y = r() * plan.h, n = 1 + Math.floor(r() * 2.4);
+            for (let k = 0; k < n; k++) { const w = 9 + r() * 8; c.beginPath(); c.moveTo(x + k * 9, y + k * 5); c.lineTo(x + k * 9 + w, y + k * 5 - w * 0.5); c.stroke(); }
+        }
         const trace = (rings, dy) => {
             c.beginPath();
             rings.forEach(r => {
@@ -4172,12 +4194,6 @@ document.addEventListener('DOMContentLoaded', function () {
             c.globalAlpha = 0.16; c.fillStyle = '#0b2a3a'; c.beginPath(); c.ellipse(t.x + t.w * 0.12, t.y, t.w * 0.5, t.w * 0.2, 0, 0, 7); c.fill(); c.globalAlpha = 1;
             c.drawImage(sheet, q[0], q[1], q[2], q[3], t.x - t.w / 2, t.y - high + 1.5, t.w, high);
         }));
-        if (dark) {
-            c.globalCompositeOperation = 'multiply';
-            c.fillStyle = '#4a6a92';
-            c.fillRect(0, 0, plan.w, plan.h);
-            c.globalCompositeOperation = 'source-over';
-        }
     }
     const shadeOf = (hex, by) => '#' + [1, 3, 5].map(i => Math.max(0, Math.min(255, parseInt(hex.slice(i, i + 2), 16) + by)).toString(16).padStart(2, '0')).join('');
     function poolsMapHtml(p, width) {
@@ -4186,9 +4202,9 @@ document.addEventListener('DOMContentLoaded', function () {
         // (the largest staker has a land of its own among the stake without a known owner)
         const apart = [].concat(...p.list.map(g => (g.name === 'OTHER_STAKES' && g.parts ? g.parts : [g])));
         const groups = p.categories.concat(p.categories.indexOf('OTHER') < 0 ? ['OTHER'] : []).map(cat => ({ cat, list: apart.filter(g => (g.category || 'OTHER') === cat).sort((a, b) => b.total_active_lamports - a.total_active_lamports) })).filter(G => G.list.length);
-        const narrow = width < 760;
+        const narrow = width < MAP_NARROW;
         const plan = mapPlan(groups, narrow);
-        mapNow = { plan, season };
+        mapNow = { plan, season, narrow };
         const by = new Map(apart.map(g => [g.name, g]));
         const x = v => (v / plan.w * 100).toFixed(3) + '%';
         const y = v => (v / plan.h * 100).toFixed(3) + '%';
@@ -9450,6 +9466,12 @@ document.addEventListener('DOMContentLoaded', function () {
         };
         take();
     }
+    // (a link to another block of the page that is open)
+    window.addEventListener('hashchange', () => {
+        if (!/^#[a-z-]{3,24}$/.test(window.location.hash)) return;
+        cvBlockWanted = window.location.hash.slice(1);
+        ['validator-detail-view', 'pool-detail-view'].forEach(id => { const view = document.getElementById(id); if (view && view.offsetParent) cvOpenBlock(view); });
+    });
 
     // ============================================================
     // MOVES OF STAKE (v3.5.0): who came to a pool and who left it,
@@ -13401,7 +13423,13 @@ document.addEventListener('DOMContentLoaded', function () {
         
         
         window.addEventListener('resize', refreshDescCollapsers);
-        window.addEventListener('resize', debounce(() => { mapPaint(); mapNamesPlace(); cvNavSync(); }, 150));
+        window.addEventListener('resize', debounce(() => {
+            // (a map that becomes narrow or wide lays itself out anew)
+            const map = document.querySelector('#groups-grid-container .cv-map');
+            if (map && mapNow && map.clientWidth && document.getElementById('groups-grid-container').clientWidth < MAP_NARROW !== mapNow.narrow) rerenderPools();
+            else { mapPaint(); mapNamesPlace(); }
+            cvNavSync();
+        }, 150));
         cvNavInit();
         if (document.fonts && document.fonts.ready) document.fonts.ready.then(mapNamesPlace);     // (widths of the real font)
         window.addEventListener('resize', redrawAllChartsDebounced);

@@ -290,7 +290,7 @@ export function stakerTexts(p) {
     `Every epoch since ${p.since || 'July 2025'}.`,
   ]);
 
-  const lead = [`${The}${page.token && page.what.includes(page.token) ? name : full} is ${page.what}.`];
+  const lead = [`${The}${page.token && page.what.includes(page.token) ? name : full} ${page.many ? 'are' : 'is'} ${page.what}.`];
   let now = `At epoch ${p.epoch} (${fmtDate(p.date)}) ${fill(says, fmtSol(p.active)).replace('{who}', 'it')}`;
   if (one && p.largest) now += `, ${p.largest.name}`;
   lead.push(`${now}. That is ${fmtShare(p.active, p.network)} of all active stake on Solana.`);

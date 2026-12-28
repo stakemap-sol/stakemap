@@ -10706,8 +10706,10 @@ body.dark-theme-body #stake-pool-dashboard .cv-pg-checks li em {
 #stake-pool-dashboard #sorting-bar.is-off {
     display: none;
 }
+/* (the lands stand over one another by their place, inside the map and nowhere else) */
 #stake-pool-dashboard .cv-map-box {
     position: relative;
+    isolation: isolate;
 }
 #stake-pool-dashboard .cv-map-scroll {
     overflow-x: auto;
@@ -10848,7 +10850,7 @@ body.dark-theme-body #stake-pool-dashboard .cv-map-name {
 }
 #stake-pool-dashboard .cv-map-seasons {
     position: absolute;
-    z-index: 3;
+    z-index: 3002;
     bottom: 12px;
     left: 12px;
     display: flex;
@@ -11023,7 +11025,7 @@ body.dark-theme-body #stake-pool-dashboard .cv-map-seasons button.active {
 }
 /* (night over the islands: the tiles go dark with the land) */
 body.dark-theme-body #stake-pool-dashboard .cv-map .cv-plot-tile {
-    filter: brightness(0.55) saturate(0.9);
+    filter: brightness(0.86) saturate(1.05);
 }
 /* (a plot without any logo needs no landscape) */
 #stake-pool-dashboard .cv-plot:not(:has(> img[data-logo-iso])) > .cv-plot-tile {

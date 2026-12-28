@@ -7,7 +7,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import test from 'node:test';
-import { COLORS, bands, readStakerList, usePages } from '../src/lib/edge/kit.mjs';
+import { COLORS, bands, pageOfSlug, readStakerList, stakerOf, usePages } from '../src/lib/edge/kit.mjs';
 import { withCard } from '../src/lib/edge/handlers.mjs';
 import { homeFacts, programsList, stakerPage, stakersList, validatorPage, validatorsList } from '../src/lib/edge/pages.mjs';
 import { intoShell } from '../src/lib/edge/shell.mjs';
@@ -328,6 +328,24 @@ test('a sign for the own site of a validator or a pool', async () => {
   const pool = stakerBadge(PAGES.find((p) => p.slug === 'jito'), [part], list);
   assert.equal(pool.line, '9.00M SOL with 2 validators');
   assert.deepEqual(pool.values, [7e15, 8e15, 9e15]);
+});
+
+test('a pool that the registry has just taken in has its page from the data alone', () => {
+  const fresh = readStakerList({
+    epoch: 1129, ts, network: 4e17, validators: 691, fields: ['group', 'name', 'category', 'image', 'url', 'active', 'validators', 'previous'],
+    stakers: [['FOO_SOL', BAD, 'PRIVATE_STAKEPOOLS', 'https://x/imgs/default.png', '', 2e12, 1, 1e12], ['IA_SOL', 'inshAllah SOL', 'PRIVATE_STAKEPOOLS', 'https://x/imgs/default.png', '', 2e13, 1, 1e13], ['OTHER', 'OTHER', 'OTHER', '', '', 3e17, 600, 3e17], ['GONE_SOL', 'Gone', 'PRIVATE_STAKEPOOLS', '', '', 5e6, 0, 5e6]],
+  });
+  assert.equal(stakerOf('FOO_SOL', fresh).href, '/stakers/foo-sol/');
+  assert.equal(stakerOf('FOO_SOL', fresh).logo, null); // the plain picture says nothing, the initials do
+  assert.equal(stakerOf('IA_SOL', fresh).logo, '/pool-logos/96/iasol.webp');
+  assert.equal(stakerOf('OTHER', fresh).href, null);
+  assert.equal(stakerOf('GONE_SOL', fresh).href, null);
+  const page = stakerPage({ page: pageOfSlug('foo-sol'), list: fresh, parts: [{ group: 'FOO_SOL', epoch: 1129, ts, network: 4e17, active: 2e12, previous: 1e12, left: [], keys: [], validators: [[VOTE, 'CryptoVik', 2e12, 0, 0, 1e12]], history: { epochs: [1127, 1128], ts: [ts, ts], active: [1e12, 1e12], validators: [1, 1] } }] });
+  assert.match(plain(page.body), /is a stake pool on Solana\./);
+  assert.doesNotMatch(page.body, /<script>alert|undefined|NaN/);
+  assert.match(plain(stakersList({ list: fresh }).body), /href="\/stakers\/foo-sol\/"/);
+  const small = pageOfSlug('small-stake-pools');
+  assert.equal(small.group, 'MINOR_POOL');
 });
 
 // ---- /2026/ ----

@@ -35,8 +35,9 @@ export default defineConfig({
     sitemap({
       // Every build restamps the pages: data pages change with the epoch.
       lastmod: new Date(),
-      // The frame of the pages made at the edge is not a page.
-      filter: (page) => !page.includes('/shell/'),
+      // The frame of the pages made at the edge is not a page, and the switch
+      // for those who work on the site is for nobody else.
+      filter: (page) => !/\/(shell|not-me)\//.test(page),
       // These two are made at the edge, from the data of the epoch.
       customSitemaps: ['https://stakemap.info/sitemap-validators.xml', 'https://stakemap.info/sitemap-stakers.xml'],
     }),

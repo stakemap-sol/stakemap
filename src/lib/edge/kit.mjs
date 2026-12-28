@@ -42,11 +42,32 @@ export const allPages = () => PAGES;
 export const programTexts = () => PROGRAMS;
 export const programText = (slug) => PROGRAMS.find((p) => p.slug === slug) || null;
 
+// A pool that the registry has and nobody has written about yet still has its
+// page: name, numbers and past come from the data, the address from its group.
+const NO_PAGE = new Set(['OTHER', 'OTHER_STAKES']);
+const WHAT = {
+  DELEGATION_PROGRAMS: 'a program that delegates stake to Solana validators', CEX_POOL: 'an exchange that stakes SOL', DEX_POOL: 'a DeFi protocol that stakes SOL',
+  OWN_STAKES: 'stake that comes from validators themselves', BIG_OLD_LOCK_STAKES: 'a large holder of staked SOL',
+};
+function pagesOf(rows) {
+  rows.forEach((r) => {
+    const slug = String(r.group).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+    if (!slug || BY_GROUP.has(r.group) || BY_SLUG.has(slug) || NO_PAGE.has(r.group) || !(r.active >= 1e9) || PAGES.some((p) => p.groups?.includes(r.group))) return;
+    const page = { group: r.group, slug, name: r.name || r.group, what: WHAT[r.category] || 'a stake pool on Solana', byData: true };
+    PAGES = [...PAGES, page];
+    BY_GROUP.set(r.group, page);
+    BY_SLUG.set(slug, page);
+  });
+}
+// Signs that are drawn while the registry still names a plain picture.
+const SIGNS = { IA_SOL: 'iasol', PHASE_YIELD: 'yield', FUSE_SOL: 'fusesol', HYLO_SOL_PLUS: 'hylosol_plus' };
+
 /** Name, address and logo of a staker; `list` is stakers/index.json. */
 export function stakerOf(group, list) {
   const page = BY_GROUP.get(group);
   const row = list?.byGroup?.get(group);
-  const stem = (row?.image || '').split('/').pop().split('?')[0].replace(/\.[a-z0-9]+$/i, '');
+  const file = (row?.image || '').split('/').pop().split('?')[0].replace(/\.[a-z0-9]+$/i, '');
+  const stem = row && SIGNS[group] ? SIGNS[group] : file === 'default' ? '' : file;
   return {
     group,
     page: page || null,
@@ -71,6 +92,7 @@ export function readStakerList(raw) {
     active: r[at.active], validators: r[at.validators], previous: r[at.previous],
     funded: r[at.funded] ?? null, median: r[at.median] ?? null, // with 100 SOL or more, and the middle one of them
   }));
+  pagesOf(rows);
   return { ...raw, rows, byGroup: new Map(rows.map((r) => [r.group, r])) };
 }
 
