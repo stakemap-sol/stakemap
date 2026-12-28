@@ -1901,8 +1901,9 @@ document.addEventListener('DOMContentLoaded', function () {
         const tab = q.get('tab');
         if (!group && tab && tab !== 'validators' && tab !== 'pools') return null;
         if (!group && safeStorage.getItem(YEAR_LINE.key) === String(YEAR_LINE.year)) return null;
+        // (the small file of the year: the sums and the pools, without the long lists)
         const n = await cvYearFile('-short');
-        if (!n) return null;
+        if (!n) return group ? null : { href: root, html: year + ' on Solana, validator by validator', go: 'Find your validator', close: true };
         if (!group) return { href: root, html: year + ' on Solana: ' + (n.kept > 0 ? 'stake' : 'stakers') + ' earned <strong>' + formatNumber((n.earned + (n.kept || 0)) / 1e6, 1) + 'M SOL</strong>', go: '<span class="cv-year-long">What did your validator bring?</span><span class="cv-year-brief">Find your validator</span>', close: true };
         const at = Object.fromEntries((n.pools_fields || []).map((f, i) => [f, i]));
         const p = (n.pools || []).find(r => r[at.group] === group);
