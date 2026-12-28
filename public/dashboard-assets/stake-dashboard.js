@@ -5,7 +5,7 @@ document.addEventListener('DOMContentLoaded', function () {
     // Dashboard release version, shown in the info line. The wrapper page
     // (src/pages/index.astro) parses this exact
     // line at build time for the JSON-LD softwareVersion: keep the format.
-    const DASHBOARD_VERSION = '3.27.0';
+    const DASHBOARD_VERSION = '3.28.0';
     const FALLBACK_JSON_URL = 'https://raw.githubusercontent.com/stakemap-sol/Solana-Stake-Pools-Research/main/stakepool-data/mainnet-beta/820/mainnet-beta-4.json';
     const MANIFEST_URL = 'https://raw.githubusercontent.com/stakemap-sol/Solana-Stake-Pools-Research/main/stakepool-data/mainnet-beta/manifest.json';
     // Phase 3: R2 live data endpoints. The manifest may carry live_data_url and
@@ -931,7 +931,7 @@ document.addEventListener('DOMContentLoaded', function () {
         // Deduplicate variant URLs across all pool defs
         const variantUrls = new Set();
         latestPoolDefinitions.forEach(def => {
-            const url = buildVariantUrl(def.image, suffix);
+            const url = String(def.image || '').indexOf(window.location.origin) === 0 ? null : buildVariantUrl(def.image, suffix);
             if (url && !(url in logoVariantCache)) {
                 variantUrls.add(url);
             }
@@ -985,6 +985,15 @@ document.addEventListener('DOMContentLoaded', function () {
     })();
     const isoLogoFailed = new Set();
 
+    // Pools whose sign is drawn while the registry still names the plain picture.
+    const SIGNS_AHEAD = { IA_SOL: 'iasol', PHASE_YIELD: 'yield', FUSE_SOL: 'fusesol', HYLO_SOL_PLUS: 'hylosol_plus' };
+    const signsAhead = defs => {
+        (defs || []).forEach(d => {
+            const sign = d && SIGNS_AHEAD[d.group];
+            if (sign && ISO_LOGOS && ISO_LOGOS.stems.has(sign) && String(d.image || '').indexOf(sign + '.') < 0) d.image = new URL(ISO_LOGOS.base + '256/' + sign + '.webp', window.location.href).href;
+        });
+        return defs;
+    };
     function isoStemUrl(stem, isDark, size) {
         if (!ISO_LOGOS || !size || !stem) return null;
         // (on a tile, that is in a large size, the coin of JupSOL reads better than its pale lines, and
@@ -1151,7 +1160,7 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     // ---------- the tiles of the large pools (v3.10.0) ----------
-    // A large pool stands on a tile of its own, in the season of the epoch on
+    // A pool with a drawn land stands on it, in the season of the epoch on
     // the page: public/brand/tiles/pools/<name>/<season>-<width>.webp. Below
     // POOL_TILE_MIN it stands on the plain tile (again), like all the others.
     // The programs of one owner stand on the same land.
@@ -1167,7 +1176,7 @@ document.addEventListener('DOMContentLoaded', function () {
         JUPITER_PERPS: 'jupiter-perps', LARGEST_STAKER: 'largest-staker', BACKPACK_POOL: 'backpack', CRYPTO_COM_POOL: 'crypto-com', JAPAN_SOL: 'japan',
         DEFIN_POOL: 'definity', RAIKU_SOL: 'raiku', BONK_POOL: 'bonksol', ID_STAKE: 'node-identity'
     };
-    const POOL_TILE_MIN = 4e5;      // SOL
+    const POOL_TILE_MIN = 1000;     // SOL, the limit of the small pools on the main page
     const plotTileUrl = (group, season, width) => '/brand/tiles/pools/' + POOL_TILES[group] + '/' + season + '-' + width + '.webp';
     function seasonOf(epoch) {
         const ts = Date.parse((((epochMap && epochMap.get(Number(epoch))) || {}).metadata || {}).timestamp_utc);
@@ -2596,7 +2605,18 @@ document.addEventListener('DOMContentLoaded', function () {
     // ============================================
     // CHART FUNCTIONS
     // ============================================
-    // The small chart of a card: opts.hill = the pool whose land it is.
+    // Under the chart of a card: the first epoch, the highest, the last one.
+    function cardRange(data, format) {
+        const last = data[data.length - 1];
+        const top = data.reduce((a, d) => (d.value > a.value ? d : a), data[0]);
+        const cell = (d, word) => '<span><small>' + word + d.epoch + '</small><span class="value">' + format(d.value) + '</span></span>';
+        return '<div class="chart-range-labels is-two">' + cell(data[0], '') + (top !== data[0] && top !== last && top.value > Math.max(data[0].value, last.value) * 1.02 ? cell(top, 'highest, ') : '') + cell(last, '') + '</div>';
+    }
+    // A hill stands on its ground: a stake that falls to nothing reaches the
+    // foot, one that loses a few percent stays above the middle.
+    const hillFloor = (min, max) => Math.max(0, 2 * min - max);
+    // The small chart of a card: opts.hill = the pool whose land it is,
+    // opts.layers = the parts it is made of (hillLayers).
     function renderInteractiveChart(container, data, title = 'Active Stake', highlightEpoch = null, opts = null) {
         if (!container || !data || data.length === 0) {
             if (container) container.style.display = 'none';
@@ -2628,21 +2648,21 @@ document.addEventListener('DOMContentLoaded', function () {
         }
         container.__cvDrawnWidth = width;
 
-        // (in a row of cards it takes the room that a longer neighbour leaves)
-        let height = 60;
+        // (the card of a pool: a line under the chart with two rows, where an
+        // owner has its parts, so all cards of a row are of one height)
+        const card = !!(opts || {}).card;
+        const layers = (opts || {}).layers || null;
+        const height = card ? (layers ? 76 : 84) : 60;
         const PADDING = 5;
-        if ((opts || {}).grow) {
-            container.innerHTML = '';
-            height = Math.max(60, Math.min(200, container.clientHeight - 46));
-        }
         // Positions of the points on the chart.
         const toPoints = () => {
             const values = data.map(d => d.value);
-            const minVal = Math.min(...values);
             const maxVal = Math.max(...values);
-            const range = maxVal - minVal === 0 ? 1 : maxVal - minVal;
+            const least = Math.min(...values);
             // (stake that stays within a thousandth is a flat line, not a cliff)
-            const flat = maxVal - minVal < maxVal * 1e-3;
+            const flat = maxVal - least < maxVal * 1e-3;
+            const minVal = hill ? hillFloor(least, maxVal) : least;
+            const range = maxVal - minVal === 0 ? 1 : maxVal - minVal;
             return data.map((d, i) => ({
                 x: (i / (data.length - 1 || 1)) * width,
                 y: height - PADDING - (flat ? 0.6 : (d.value - minVal) / range) * (height - 2 * PADDING),
@@ -2720,10 +2740,10 @@ document.addEventListener('DOMContentLoaded', function () {
                     <line class="tracker-line-svg" x1="-999" x2="-999" y1="0" y2="${height}"></line>
                     <circle class="tracker-dot-svg" cx="-999" cy="-999" r="4.5"></circle>
                 </svg>
-                <div class="chart-range-labels">
+                ${card ? (layers ? '' : cardRange(data, formatValue)) : `<div class="chart-range-labels">
                     <span>${edge(data[0])}</span>
                     <span>${edge(data[data.length - 1])}</span>
-                </div>`;
+                </div>`}`;
 
             if (marker) {
                 const badge = document.createElement('div');
@@ -2765,7 +2785,7 @@ document.addEventListener('DOMContentLoaded', function () {
             container.classList.remove('is-hill');
             const box = container.querySelector('svg');
             box.style.height = height + 'px';
-            if (hill && !cvPlain) landMini(container, points, width, height, hill);
+            if (hill && !cvPlain) landMini(container, points, width, height, hill, layers);
 
             container.querySelectorAll('.chart-path-line').forEach((line) => {
                 const length = line.getTotalLength();
@@ -2892,6 +2912,7 @@ document.addEventListener('DOMContentLoaded', function () {
         // results arrive, swapping in _light/_dark variants that do exist.
         refreshAllPoolLogos(isDark);
         scanLogoVariants(isDark, () => refreshAllPoolLogos(isDark));
+        mapPaint();
         // (the lands are pictures: day and night are painted)
         landsPaint();
     }
@@ -3268,7 +3289,8 @@ document.addEventListener('DOMContentLoaded', function () {
     // A program keeps its colour everywhere: its place in the list of the owner.
     const OWNER_COLORS = ['var(--header-color)', '#63c2b3', '#e2a63b', '#8a6fd1'];
     // (its colour is a shade of the colour of its owner, the same on the land, in the bars and in the rows)
-    const cvPartPaint = name => '--c:' + (STAKER_COLORS[name] || OWNER_COLORS[cvPartNo(name)]);
+    const cvPartColor = name => STAKER_COLORS[name] || OWNER_COLORS[cvPartNo(name)];
+    const cvPartPaint = name => '--c:' + cvPartColor(name);
     const cvPartNo = name => { const o = cvOwners.get(cvOwnerByGroup.get(name)); return o ? o.groups.findIndex(p => p.group === name) % 4 : 0; };
     // The parts of an owner are programs or pools where they choose validators by
     // rules of their own; an exchange, or a holder without a name, has parts.
@@ -3331,8 +3353,8 @@ document.addEventListener('DOMContentLoaded', function () {
         const sum = parts.reduce((a, x) => a + x.total_active_lamports, 0) || 1;
         const off = x => (picked && picked !== x.name ? ' class="is-off"' : '');
         return '<div class="cv-ow' + (cls ? ' ' + cls : '') + '"><div class="cv-ow-bar" aria-hidden="true">' + parts.map(x => '<i data-ow-part="' + escapeHtml(x.name) + '"' + off(x) + ' style="flex-grow:' + Math.max(4, Math.round(x.total_active_lamports / sum * 1000)) + ';' + cvPartPaint(x.name) + '"></i>').join('') + '</div>' +
-            '<div class="cv-ow-keys" role="group" aria-label="What this card shows"><button type="button" class="cv-ow-all" data-ow-part="" aria-pressed="' + !picked + '">All</button>' +
-            parts.map(x => '<button type="button" data-ow-part="' + escapeHtml(x.name) + '" aria-pressed="' + (picked === x.name) + '" style="' + cvPartPaint(x.name) + '"><i aria-hidden="true"></i>' + escapeHtml(cvPartLabel(x.name)) + ' <b>' + shortSol(lamportsToSol(x.total_active_lamports)) + '</b></button>').join('') + '</div></div>';
+            '<div class="cv-ow-keys' + (picked ? ' has-pick' : '') + '" role="group" aria-label="Show one part alone">' +
+            parts.map(x => '<button type="button" data-ow-part="' + escapeHtml(x.name) + '" aria-pressed="' + (picked === x.name) + '" style="' + cvPartPaint(x.name) + '" data-cv-tip="' + escapeHtml(cvPartLabel(x.name) + (picked === x.name ? '\nClick for all of them' : '')) + '"><small><i aria-hidden="true"></i>' + escapeHtml(cvPartLabel(x.name).replace(/ (Program|Stake)$/, '')) + '</small><b>' + shortSol(lamportsToSol(x.total_active_lamports)) + '</b></button>').join('') + '</div></div>';
     }
 
     // poolDefs supplies category and key metadata for the rendered cards.
@@ -3409,7 +3431,7 @@ document.addEventListener('DOMContentLoaded', function () {
     // name (a real link to the pool page), two head cells, the chart of the
     // active stake, four small cells, one line of the description (it opens
     // in place) and a row with the site of the pool and its keys.
-    function poolCardHtml(g, sparklineData, highlightEpoch, isStale = false, selEpoch = null, owner = null) {
+    function poolCardHtml(g, sparklineData, highlightEpoch, isStale = false, selEpoch = null, owner = null, layers = null) {
         const title = cleanText(g.definition.long_name) || g.name;
         const displayTitle = g.name === 'OTHER' ? (owner ? cvPartLabel('OTHER') : 'Other Stakes') : title;
         const epoch = isStale ? Number(selEpoch) : Number(latestEpochNumber);
@@ -3420,7 +3442,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
         const hasChart = !!sparklineData && sparklineData.length >= 1;
         const chartContainerId = `chart-container-${g.name.replace(/\s+/g, '-')}-${Math.random().toString(36).slice(2,7)}`;
-        if (hasChart) chartsToRedraw.push({ id: chartContainerId, data: sparklineData, title: '', highlightEpoch, lazy: true, opts: { hill: g.name, grow: true } });
+        if (hasChart) chartsToRedraw.push({ id: chartContainerId, data: sparklineData, title: '', highlightEpoch, lazy: true, opts: { hill: g.name, card: true, layers } });
 
         // The sprite stands on a plot (see POOL PLOTS); at that size the
         // larger sprite file is needed. data-logo-default lets a theme switch
@@ -3582,6 +3604,7 @@ document.addEventListener('DOMContentLoaded', function () {
     // seen for the first time, and the line under it opens all cards at once.
     // The pager stands in the header of the same section.
     const pagerHtml = (cls) => '<span class="cv-pager' + (cls ? ' ' + cls : '') + '" hidden>' +
+        '<button type="button" class="cv-pager-btn is-first" aria-label="Back to the first pools" hidden><i class="fas fa-angles-left" aria-hidden="true"></i></button>' +
         '<button type="button" class="cv-pager-btn is-prev" aria-label="Previous pools"><i class="fas fa-chevron-left" aria-hidden="true"></i></button>' +
         '<span class="cv-pager-pos" aria-live="polite"></span>' +
         '<button type="button" class="cv-pager-btn is-next" aria-label="Next pools"><i class="fas fa-chevron-right" aria-hidden="true"></i></button></span>';
@@ -3619,6 +3642,7 @@ document.addEventListener('DOMContentLoaded', function () {
             const text = (from === to ? String(from) : from + '-' + to) + ' of ' + total;
             const pos = p.querySelector('.cv-pager-pos');
             if (pos.textContent !== text) pos.textContent = text;
+            p.querySelector('.is-first').hidden = s.first <= s.per + 1;     // (from the third page on: one page back is the arrow)
             p.querySelector('.is-prev').disabled = !s.prev;
             p.querySelector('.is-next').disabled = !s.next;
         });
@@ -3635,6 +3659,7 @@ document.addEventListener('DOMContentLoaded', function () {
         deckLearned = true;
         track.scrollBy({ left: (back ? -1 : 1) * s.per * s.step, behavior: calmMotion() ? 'auto' : 'smooth' });
     }
+    const deckFirst = track => track.scrollTo({ left: 0, behavior: calmMotion() ? 'auto' : 'smooth' });
     // The small move of a row that is seen for the first time: until the
     // visitor has paged a row once, then he knows.
     let deckLearned = false;
@@ -3670,7 +3695,7 @@ document.addEventListener('DOMContentLoaded', function () {
         const box = btn.closest('[data-deck-box]');
         const track = box ? box.querySelector('.cv-deck-track') : null;
         if (!track) return;
-        deckGo(track, btn.classList.contains('is-prev'));
+        if (btn.classList.contains('is-first')) deckFirst(track); else deckGo(track, btn.classList.contains('is-prev'));
         // A page of two rows is taller than a phone or a small screen: after
         // the pager under it the new page starts at its top.
         if (btn.closest('.cv-pager').classList.contains('is-foot') && box.getBoundingClientRect().top < 0) {
@@ -3743,7 +3768,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
     let poolsCard = null;               // one card of the list again, by the name of its owner
     function poolsCardsHtml(p, columns, width) {
-        const card = g => { const x = ownerPicked(g); return poolCardHtml(x || g, p.series((x || g).name), p.highlightEpoch, p.isStale, p.selEpoch, x ? g : null); };
+        const card = g => { const x = ownerPicked(g); return poolCardHtml(x || g, p.series((x || g).name), p.highlightEpoch, p.isStale, p.selEpoch, x ? g : null, g.parts ? hillLayers((x ? [x] : g.parts).map(y => y.name), p.series) : null); };
         poolsCard = name => { const g = p.list.find(x => x.name === name); return g ? card(g) : ''; };
         const small = p.list.filter(isSmallPool);
         const big = p.list.filter(g => !isSmallPool(g));
@@ -3861,99 +3886,273 @@ document.addEventListener('DOMContentLoaded', function () {
             rows + '</div>' + scrollArrowsHtml('x') + '</div>';
     }
 
-    // ---------- the map (v3.8.0): a third view of the same list ----------
-    // Islands are categories, plots are pools. A picture of 1536 x 1024, one
-    // for every season and all with the same plots, lies under the logos. A
-    // pool takes a plot of its island by its stake, the largest plot first;
-    // how many found none stands on the sign of the island, which opens the
-    // category as cards. The land under the clouds is the stake without a
-    // known owner. The season is the one of the epoch on the page.
-    const MAP_W = 1536;
-    const MAP_H = 1024;
-    // sign: where the name of the island stands (middle of its lower edge);
-    // plots: middle of the top face and width of the tile.
-    const MAP_ISLANDS = {
-        DELEGATION_PROGRAMS: { sign: [332, 180], plots: [[332, 284, 226], [233, 392, 110], [198, 331, 80], [348, 429, 72], [446, 366, 62]] },
-        PERFORMANCE_POOLS: { sign: [608, 60], plots: [[608, 134, 148], [668, 211, 80], [569, 234, 64]] },
-        PRIVATE_STAKEPOOLS: { sign: [718, 712], plots: [[719, 772, 148], [793, 843, 80], [621, 821, 62], [679, 864, 58]] },
-        PAID_STAKEPOOLS: { sign: [172, 642], plots: [[181, 527, 106]] },
-        DEX_POOL: { sign: [388, 528], plots: [[389, 612, 150], [453, 694, 88], [321, 693, 84]] },
-        MINOR_POOLS: { sign: [600, 640], plots: [[599, 662, 34]] },
-        OWN_STAKES: { sign: [442, 798], plots: [[442, 841, 78], [484, 890, 30]] },
-        CEX_POOL: { sign: [1256, 160], plots: [[1336, 342, 140], [1260, 285, 94], [1187, 330, 82], [1243, 368, 60], [1153, 288, 54], [1321, 253, 52], [1195, 253, 50], [1263, 231, 42], [1364, 280, 42]] },
-        COMMUNITY_POOLS: { sign: [1096, 666], plots: [[1190, 804, 112], [1037, 817, 88], [1101, 757, 76], [1165, 719, 70], [1040, 714, 70], [977, 765, 68]] },
-        BIG_OLD_LOCK_STAKES: { sign: [1262, 456], plots: [[1261, 519, 150], [1344, 603, 88]] },
-        OTHER: { sign: [812, 384], plots: [[812, 478, 200], [1046, 476, 112]] }
-    };
+    // ---------- the map (v3.28.0): a third view of the same list ----------
+    // Islands are categories, lands are pools: the more stake, the larger the
+    // land. The map is laid out from the list itself, so a pool that comes,
+    // grows or leaves finds its place without a new picture: an island is
+    // packed from its largest land outwards, a coast is drawn around it, then
+    // the islands take their places around the largest one. On a narrow screen
+    // they stand one under another. The season is the one of the epoch on the page.
+    const MAP_STEP = 12;            // one step of the grid of the lands, in units of the map
+    const MAP_COAST = 21;           // from a land to the water
+    const MAP_CELL = 10;            // the raster on which islands look for their places
     const MAP_SEASONS = [['winter', 'fa-snowflake'], ['spring', 'fa-seedling'], ['summer', 'fa-sun'], ['autumn', 'fa-leaf']];
     let mapSeason = null;           // chosen by the visitor; without it the epoch decides
-    // The name on a plot: without the words that every pool has.
+    let mapNow = null;              // { plan, season } of the map on the page
+    const mapPlans = new Map();
+    const mapSide = sol => Math.max(4, Math.min(17, Math.round(15 * Math.pow(sol / 3e7, 0.36))));
+    // The name on a land: without the words that every pool has.
     const mapName = g => (poolTitle(g).replace(/^Solana Foundation (?=\S)/, '').replace(/ (liquid staking|stake ?pool|staked sol|wrapped sol|staked|delegation program|delegation pool|performance pool|discretionary stake|stake|pool)$/i, '') || poolTitle(g));
-    function poolsMapHtml(p) {
+    // The lands of one island, the largest in the middle: s = side in steps, x and y = middle of its top face.
+    function mapPack(sides, wide) {
+        const put = [];
+        const gap = 2;
+        sides.forEach(s => {
+            const reach = 6 + Math.ceil(Math.sqrt(put.reduce((a, t) => a + (t.s + gap) * (t.s + gap), 0)) * 0.95 + s);
+            let best = null;
+            for (let i = -reach; i <= reach && put.length; i++) for (let j = -reach; j <= reach; j++) {
+                const ci = i + s / 2, cj = j + s / 2;
+                const cost = Math.pow((ci - cj) / 2 / wide, 2) + Math.pow((ci + cj) / 4, 2);
+                if (best && cost >= best.cost) continue;
+                if (put.every(t => i >= t.i + t.s + gap || t.i >= i + s + gap || j >= t.j + t.s + gap || t.j >= j + s + gap)) best = { i, j, cost };
+            }
+            put.push({ s, i: best ? best.i : -Math.round(s / 2), j: best ? best.j : -Math.round(s / 2) });
+        });
+        return put.map(t => ({ w: t.s * MAP_STEP, x: (t.i - t.j) * MAP_STEP / 2, y: (t.i + t.j + t.s) * MAP_STEP / 4 }));
+    }
+    // How far a point is from the lands of an island (soft where two meet), with bays.
+    function mapField(lands, seed) {
+        const soft = 10;
+        const near = lands.map(t => [t.x, t.y, t.w / 2, t.w / 4]);
+        return (x, y) => {
+            let sum = 0;
+            for (const [tx, ty, a, b] of near) {
+                const px = Math.abs(x - tx), py = Math.abs(y - ty);
+                if (px > a + 100 || py > b + 100) continue;
+                // (the distance to the edge of a rhombus, less than 0 inside)
+                const h = Math.max(-1, Math.min(1, ((a - 2 * px) * a - (b - 2 * py) * b) / (a * a + b * b)));
+                const d = Math.hypot(px - 0.5 * a * (1 - h), py - 0.5 * b * (1 + h)) * Math.sign(px * b + py * a - a * b);
+                sum += Math.exp(-d / soft);
+            }
+            return (sum > 0 ? -soft * Math.log(sum) : 200) - 2.6 * (Math.sin(x / 27 + seed) + Math.sin(y / 15 + seed * 2.1) + Math.sin((x - y) / 39 + seed * 3.7));
+        };
+    }
+    // The line where a field has a value: closed rings of points (marching squares).
+    function mapRings(grid, level) {
+        const { v, nx, ny, x0, y0, step } = grid;
+        const at = (i, j) => v[j * nx + i];
+        const next = new Map();
+        const key = p => p[0].toFixed(2) + ',' + p[1].toFixed(2);
+        const cut = (i, j, k, l) => { const a = at(i, j), b = at(k, l), t = (level - a) / (b - a); return [x0 + (i + (k - i) * t) * step, y0 + (j + (l - j) * t) * step]; };
+        for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) {
+            const a = at(i, j) < level, b = at(i + 1, j) < level, c = at(i + 1, j + 1) < level, d = at(i, j + 1) < level;
+            const n = (a ? 8 : 0) + (b ? 4 : 0) + (c ? 2 : 0) + (d ? 1 : 0);
+            if (!n || n === 15) continue;
+            const T = () => cut(i, j, i + 1, j), R = () => cut(i + 1, j, i + 1, j + 1), B = () => cut(i, j + 1, i + 1, j + 1), L = () => cut(i, j, i, j + 1);
+            const lines = { 1: [[B, L]], 2: [[R, B]], 3: [[R, L]], 4: [[T, R]], 5: [[T, L], [B, R]], 6: [[T, B]], 7: [[T, L]], 8: [[L, T]], 9: [[B, T]], 10: [[L, B], [R, T]], 11: [[R, T]], 12: [[L, R]], 13: [[B, R]], 14: [[L, B]] }[n];
+            lines.forEach(([p, q]) => { const s = p(); next.set(key(s), [s, q()]); });
+        }
+        const rings = [];
+        while (next.size) {
+            const ring = [];
+            let k = next.keys().next().value;
+            while (next.has(k)) { const [s, e] = next.get(k); next.delete(k); ring.push(s); k = key(e); }
+            if (ring.length > 8) rings.push(ring);
+        }
+        return rings;
+    }
+    // The whole map: islands = [{ cat, sum, lands: [{ g, w, x, y }], rings }], w and h = its size.
+    function mapPlan(groups, narrow) {
+        const mark = groups.map(G => G.cat + ':' + G.list.map(g => g.name + mapSide(lamportsToSol(g.total_active_lamports))).join()).join('|') + narrow;
+        if (mapPlans.has(mark)) return mapPlans.get(mark);
+        const isles = groups.map((G, n) => {
+            const lands = mapPack(G.list.map(g => mapSide(lamportsToSol(g.total_active_lamports))), narrow ? 0.8 : 1.25).map((t, i) => ({ ...t, name: G.list[i].name }));
+            const field = mapField(lands, n * 1.7 + 0.6);
+            const box = [Math.min(...lands.map(t => t.x - t.w / 2)) - 90, Math.min(...lands.map(t => t.y - t.w / 4)) - 90, Math.max(...lands.map(t => t.x + t.w / 2)) + 90, Math.max(...lands.map(t => t.y + t.w / 4)) + 90];
+            const step = 7;
+            const grid = { step, x0: box[0], y0: box[1], nx: Math.ceil((box[2] - box[0]) / step) + 1, ny: Math.ceil((box[3] - box[1]) / step) + 1 };
+            grid.v = new Float32Array(grid.nx * grid.ny);
+            for (let j = 0; j < grid.ny; j++) for (let i = 0; i < grid.nx; i++) grid.v[j * grid.nx + i] = field(box[0] + i * step, box[1] + j * step);
+            // The name of the island stands over its northern coast.
+            const top = lands.reduce((a, t) => (t.y - t.w / 4 < a.y - a.w / 4 ? t : a));
+            const sign = [top.x, Math.max(top.y - top.w / 4 - 30, Math.min(...lands.map(t => t.y - t.w * 0.42)) - 6)];
+            const cells = [];
+            const room = MAP_COAST + 26;
+            for (let y = Math.floor(box[1] / MAP_CELL); y <= box[3] / MAP_CELL; y++) for (let x = Math.floor(box[0] / MAP_CELL); x <= box[2] / MAP_CELL; x++) {
+                const X = (x + 0.5) * MAP_CELL, Y = (y + 0.5) * MAP_CELL;
+                if (field(X, Y) < room || (Math.abs(X - sign[0]) < 110 && Y > sign[1] - 34 && Y < sign[1])) cells.push([x, y]);
+            }
+            return { cat: G.cat, lands, grid, sign, cells, sum: G.list.reduce((a, g) => a + g.total_active_lamports, 0) };
+        });
+        // The islands, the largest first, each one as near to the middle as it can.
+        const taken = new Set();
+        const cellKey = (x, y) => x * 4096 + y;
+        const spots = [];
+        const half = narrow ? 27 : 90;
+        for (let y = -90; y <= (narrow ? 700 : 90); y += 2) for (let x = -half; x <= half; x += 2) spots.push([x, y, narrow ? y + Math.abs(x) * 0.3 : Math.pow(x / 1.62, 2) + y * y]);
+        spots.sort((a, b) => a[2] - b[2]);
+        isles.slice().sort((a, b) => b.cells.length - a.cells.length).forEach(isle => {
+            const cx = Math.round(isle.cells.reduce((a, c) => a + c[0], 0) / isle.cells.length), cy = Math.round(isle.cells.reduce((a, c) => a + c[1], 0) / isle.cells.length);
+            const spot = spots.find(([x, y]) => isle.cells.every(c => !taken.has(cellKey(c[0] - cx + x + 2048, c[1] - cy + y + 2048)) && (!narrow || Math.abs(c[0] - cx + x) <= half))) || [0, 0];
+            isle.dx = (spot[0] - cx) * MAP_CELL;
+            isle.dy = (spot[1] - cy) * MAP_CELL;
+            isle.cells.forEach(c => taken.add(cellKey(c[0] - cx + spot[0] + 2048, c[1] - cy + spot[1] + 2048)));
+        });
+        const all = isles.flatMap(i => i.cells.map(c => [c[0] * MAP_CELL + i.dx, c[1] * MAP_CELL + i.dy]));
+        const x0 = Math.min(...all.map(c => c[0])) - 6, y0 = Math.min(...all.map(c => c[1])) - 6;
+        const w = Math.max(...all.map(c => c[0])) - x0 + MAP_CELL + 6, h = Math.max(...all.map(c => c[1])) - y0 + MAP_CELL + 6;
+        isles.forEach(i => {
+            i.dx -= x0; i.dy -= y0;
+            i.lands.forEach(t => { t.x += i.dx; t.y += i.dy; });
+            i.sign = [Math.max(110, Math.min(w - 110, i.sign[0] + i.dx)), i.sign[1] + i.dy];
+            i.grid.x0 += i.dx; i.grid.y0 += i.dy;
+            i.rings = [21, 10, 0, -8].map(d => mapRings(i.grid, MAP_COAST + d));
+            i.cells = i.grid = null;
+            i.mid = i.lands.reduce((a, t) => a + t.y, 0) / i.lands.length;
+            i.groves = mapGroves(i, 7 + i.lands.length * 13);
+        });
+        const plan = { isles, w: Math.round(w), h: Math.round(h) };
+        if (mapPlans.size > 12) mapPlans.clear();
+        mapPlans.set(mark, plan);
+        return plan;
+    }
+    // Small groves on the free ground of an island: along its coast, away from the lands.
+    function mapGroves(isle, seed) {
+        const r = landRandom('isle' + seed);
+        const out = [];
+        isle.rings[3].forEach(ring => {
+            for (let i = Math.floor(r() * 5); i < ring.length; i += 3 + Math.floor(r() * 5)) {
+                const [x, y] = ring[i];
+                const back = y < isle.mid;
+                if (r() < (back ? 0.55 : 0.2) && isle.lands.every(t => Math.abs(x - t.x) / (t.w / 2 + 12) + Math.abs(y - t.y) / (t.w / 4 + 9) > 1) && Math.abs(x - isle.sign[0]) + Math.max(0, y - isle.sign[1]) * 3 > 60) out.push({ x, y, w: 11 + r() * 7, kind: r() < 0.6 ? 'pine' : (r() < 0.6 ? 'tree' : 'bush') });
+            }
+        });
+        return out.sort((a, b) => a.y - b.y);
+    }
+    // The sea and the ground under the lands.
+    const MAP_SKIN = {      // sea (deep, shallow), side of the island, its beach, its ground
+        winter: ['#2a8fb4', '#8fdcee', '#4d7489', '#e9f1f6', '#ffffff'],
+        spring: ['#1f9fb8', '#86e3e0', '#7b6a4c', '#f3e2b4', '#b7dd8b'],
+        summer: ['#0f9fbd', '#7be6e2', '#86693f', '#f6dfa3', '#8ccb6b'],
+        autumn: ['#1c7f9c', '#7ccfd4', '#7a5736', '#eccf94', '#dcae62']
+    };
+    function mapPaint() {
+        const map = document.querySelector('#groups-grid-container .cv-map');
+        const canvas = map && map.querySelector('canvas');
+        if (!canvas || !mapNow || !map.clientWidth) return;
+        const { plan, season } = mapNow;
+        const dark = document.body.classList.contains('dark-theme-body');
+        const k = Math.min(2, window.devicePixelRatio || 1) * map.clientWidth / plan.w;
+        canvas.width = Math.round(plan.w * k);
+        canvas.height = Math.round(plan.h * k);
+        const c = canvas.getContext('2d');
+        c.scale(k, k);
+        const [deep, shallow, side, beach, ground] = MAP_SKIN[season];
+        const sea = c.createLinearGradient(0, 0, plan.w * 0.3, plan.h);
+        sea.addColorStop(0, shadeOf(deep, 14));
+        sea.addColorStop(1, shadeOf(deep, -22));
+        c.fillStyle = sea;
+        c.fillRect(0, 0, plan.w, plan.h);
+        const trace = (rings, dy) => {
+            c.beginPath();
+            rings.forEach(r => {
+                const mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + dy];
+                const m0 = mid(r[r.length - 1], r[0]);
+                c.moveTo(m0[0], m0[1]);
+                r.forEach((p, i) => { const m = mid(p, r[(i + 1) % r.length]); c.quadraticCurveTo(p[0], p[1] + dy, m[0], m[1]); });
+                c.closePath();
+            });
+        };
+        plan.isles.forEach(isle => {
+            const [far, near, coast, inner] = isle.rings;
+            c.globalAlpha = 0.34; c.fillStyle = shallow; trace(far, 6); c.fill();
+            c.globalAlpha = 0.6; trace(near, 5); c.fill();
+            c.globalAlpha = 0.85; c.strokeStyle = '#fff'; c.lineWidth = 2; trace(near, 5); c.stroke();
+            c.globalAlpha = 1;
+            c.fillStyle = side; trace(coast, 9); c.fill();
+            c.fillStyle = shadeOf(side, 16); trace(coast, 5); c.fill();
+            c.fillStyle = beach; trace(coast, 0); c.fill();
+            c.fillStyle = ground; trace(inner, 0); c.fill();
+        });
+        const sheet = landPlants();
+        if (sheet) plan.isles.forEach(isle => isle.groves.forEach(t => {
+            const q = LAND_PLANTS[season][t.kind];
+            const high = t.w * q[3] / q[2];
+            c.globalAlpha = 0.16; c.fillStyle = '#0b2a3a'; c.beginPath(); c.ellipse(t.x + t.w * 0.12, t.y, t.w * 0.5, t.w * 0.2, 0, 0, 7); c.fill(); c.globalAlpha = 1;
+            c.drawImage(sheet, q[0], q[1], q[2], q[3], t.x - t.w / 2, t.y - high + 1.5, t.w, high);
+        }));
+        if (dark) {
+            c.globalCompositeOperation = 'multiply';
+            c.fillStyle = '#4a6a92';
+            c.fillRect(0, 0, plan.w, plan.h);
+            c.globalCompositeOperation = 'source-over';
+        }
+    }
+    const shadeOf = (hex, by) => '#' + [1, 3, 5].map(i => Math.max(0, Math.min(255, parseInt(hex.slice(i, i + 2), 16) + by)).toString(16).padStart(2, '0')).join('');
+    function poolsMapHtml(p, width) {
         const dark = document.body.classList.contains('dark-theme-body');
         const season = mapSeason || seasonOf(p.epoch);
-        const x = v => (v / MAP_W * 100).toFixed(3) + '%';
-        const y = v => (v / MAP_H * 100).toFixed(3) + '%';
-        const plot = (g, [cx, cy, w]) => {
+        // (the largest staker has a land of its own among the stake without a known owner)
+        const apart = [].concat(...p.list.map(g => (g.name === 'OTHER_STAKES' && g.parts ? g.parts : [g])));
+        const groups = p.categories.concat(p.categories.indexOf('OTHER') < 0 ? ['OTHER'] : []).map(cat => ({ cat, list: apart.filter(g => (g.category || 'OTHER') === cat).sort((a, b) => b.total_active_lamports - a.total_active_lamports) })).filter(G => G.list.length);
+        const narrow = width < 760;
+        const plan = mapPlan(groups, narrow);
+        mapNow = { plan, season };
+        const by = new Map(apart.map(g => [g.name, g]));
+        const x = v => (v / plan.w * 100).toFixed(3) + '%';
+        const y = v => (v / plan.h * 100).toFixed(3) + '%';
+        const land = (t) => {
+            const g = by.get(t.name);
             const sum = cardSol(lamportsToSol(g.total_active_lamports)).text;
             const n = g.active_validator_count;
             const img = g.name === 'OTHER' ? otherIsoImg(256)
                 : '<img src="' + escapeHtml(resolveLogoUrlSync((g.definition || {}).image || '', dark, 256)) + '" data-logo-default="' + escapeHtml((g.definition || {}).image || '') + '" data-logo-iso="256" alt="" decoding="async">';
-            // (the middle of the top face stands at 0.5325 of the width of a plot below its top)
-            return '<a class="cv-map-plot cv-plot' + (w < 66 ? ' is-small' : '') + '" data-at="' + [cx, cy, w].join(' ') + '" data-cv-nav href="' + escapeHtml(poolHref(g.name, p.epoch)) + '" style="left:' + x(cx - w / 2) + ';top:' + y(cy - 0.5325 * w) + ';--w:' + (w / MAP_W * 100).toFixed(3) + 'cqw"' +
-                ' data-cv-tip="' + escapeHtml(poolTitle(g) + '\n' + sum + ' SOL, ' + formatNumber(n) + (n === 1 ? ' validator' : ' validators')) + '" aria-label="' + escapeHtml(poolTitle(g) + ', ' + sum + ' SOL') + '">' + plotTileHtml(g.name, p.epoch, w > 160 ? 480 : 256, lamportsToSol(g.total_active_lamports), season) + img +
-                // (the sign says it for the land under the clouds; a tiny plot has a tooltip)
-                (g.name !== 'OTHER' && w > 56 ? '<span class="cv-map-name"><b>' + escapeHtml(mapName(g)) + '</b><small>' + sum + '</small></span>' : '') + '</a>';
+            // (the middle of the top face stands at 0.5325 of the width of a land below its top)
+            return '<a class="cv-map-plot cv-plot' + (t.w < 66 ? ' is-small' : '') + '" data-at="' + [t.x, t.y, t.w].join(' ') + '" data-cv-nav href="' + escapeHtml(poolHref(g.name, p.epoch)) + '" style="left:' + x(t.x - t.w / 2) + ';top:' + y(t.y - 0.5325 * t.w) + ';z-index:' + Math.round(t.y + 1) + ';--w:' + (t.w / plan.w * 100).toFixed(3) + 'cqw"' +
+                ' data-cv-tip="' + escapeHtml(poolTitle(g) + '\n' + sum + ' SOL, ' + formatNumber(n) + (n === 1 ? ' validator' : ' validators')) + '" aria-label="' + escapeHtml(poolTitle(g) + ', ' + sum + ' SOL') + '">' + plotTileHtml(g.name, p.epoch, t.w > 160 ? 480 : 256, lamportsToSol(g.total_active_lamports), season) + img +
+                '</a>';
         };
-        let html = '';
-        let homeless = 0;
-        // (the largest staker has a plot of its own on the land without a known owner)
-        const apart = [].concat(...p.list.map(g => (g.name === 'OTHER_STAKES' && g.parts ? g.parts : [g])));
-        p.categories.concat(p.categories.indexOf('OTHER') < 0 ? ['OTHER'] : []).forEach(cat => {
-            const list = apart.filter(g => (g.category || 'OTHER') === cat).sort((a, b) => b.total_active_lamports - a.total_active_lamports);
-            const isle = MAP_ISLANDS[cat];
-            if (!list.length) return;
-            if (!isle) { homeless += list.length; return; }
-            const rest = Math.max(0, list.length - isle.plots.length);
-            const sum = list.reduce((a, g) => a + g.total_active_lamports, 0);
-            html += list.slice(0, isle.plots.length).map((g, i) => plot(g, isle.plots[i])).join('') +
-                '<button type="button" class="cv-map-sign' + (cat === 'OTHER' ? ' is-other' : '') + '" data-map-cat="' + escapeHtml(cat) + '" style="left:' + x(isle.sign[0]) + ';top:' + y(isle.sign[1]) + '">' +
-                escapeHtml(cat === 'OTHER' ? 'Stake without a known owner' : categoryName(cat)) + ' <b>' + cardSol(lamportsToSol(sum)).text + '</b>' + (rest ? '<em>+' + rest + '</em>' : '') + '</button>';
-        });
-        return '<div class="cv-map-box"><div class="cv-map-scroll" data-cv-scroll="x"><div class="cv-map" data-season="' + season + '">' + html + '</div></div>' +
+        // (the names lie over all lands; the sign of the island says it for the stake without a known owner)
+        const label = t => (t.w < 58 || t.name === 'OTHER' ? '' : '<span class="cv-map-name" data-at="' + [t.x, t.y, t.w].join(' ') + '" style="left:' + x(t.x) + ';top:' + y(t.y + 0.2595 * t.w) + '"><b>' + escapeHtml(mapName(by.get(t.name))) + '</b><small>' + cardSol(lamportsToSol(by.get(t.name).total_active_lamports)).text + '</small></span>');
+        const html = plan.isles.map(isle => isle.lands.slice().sort((a, b) => a.y - b.y).map(land).join('') + isle.lands.map(label).join('') +
+            '<button type="button" class="cv-map-sign' + (isle.cat === 'OTHER' ? ' is-other' : '') + '" data-map-cat="' + escapeHtml(isle.cat) + '" data-at="' + isle.sign.join(' ') + '" style="left:' + x(isle.sign[0]) + ';top:' + y(isle.sign[1]) + '">' +
+            escapeHtml(isle.cat === 'OTHER' ? 'Stake without a known owner' : categoryName(isle.cat)) + ' <b>' + cardSol(lamportsToSol(isle.sum)).text + '</b></button>').join('');
+        return '<div class="cv-map-box"><div class="cv-map-scroll" data-cv-scroll="x"><div class="cv-map" data-season="' + season + '" style="aspect-ratio:' + plan.w + ' / ' + plan.h + '"><canvas aria-hidden="true"></canvas>' + html + '</div></div>' +
             '<div class="cv-map-seasons" role="group" aria-label="Season of the map">' + MAP_SEASONS.map(([key, icon]) => '<button type="button" data-map-season="' + key + '" class="' + (key === season ? 'active' : '') + '" aria-pressed="' + (key === season) + '" aria-label="' +
                 key.charAt(0).toUpperCase() + key.slice(1) + '" data-cv-tip="' + key.charAt(0).toUpperCase() + key.slice(1) + '"><i class="fas ' + icon + '" aria-hidden="true"></i></button>').join('') + '</div></div>' +
-            '<p class="cv-map-note">Islands are categories, plots are pools: the more stake, the larger the plot. A sign opens the whole category.' +
-            (homeless ? ' ' + homeless + (homeless === 1 ? ' more pool stands' : ' more pools stand') + ' in the cards and in the table.' : '') + '</p>';
+            '<p class="cv-map-note">Islands are categories, lands are pools: the more stake, the larger the land. A sign opens the whole category.</p>';
     }
 
-    // The names stand under their plots where there is room. A name moves a
-    // little to the side before it touches a logo, a sign or another name,
-    // then it gives up its amount, then it stays away (the tooltip has it).
-    // Counted in the units of the picture, the largest plots first.
+    // The names stand under their lands where there is room. A name moves a
+    // little to the side before it touches a sign or another name, then it
+    // gives up its amount, then it stays away (the tooltip has it). Counted in
+    // the units of the map, the largest lands first.
     function mapNamesPlace() {
         const map = document.querySelector('#groups-grid-container .cv-map');
-        if (!map || !map.clientWidth) return;
-        const unit = MAP_W / map.clientWidth;
-        const plots = Array.from(map.querySelectorAll('.cv-map-plot')).map(el => {
-            const [cx, cy, w] = el.getAttribute('data-at').split(' ').map(Number);
+        if (!map || !map.clientWidth || !mapNow) return;
+        const W = mapNow.plan.w, H = mapNow.plan.h;
+        const unit = W / map.clientWidth;
+        const names = new Map(Array.from(map.querySelectorAll('.cv-map-name')).map(el => [el.getAttribute('data-at'), el]));
+        const lands = Array.from(map.querySelectorAll('.cv-map-plot')).map(el => {
+            const at = el.getAttribute('data-at');
+            const [cx, cy, w] = at.split(' ').map(Number);
             const half = w * (w < 66 ? 0.36 : 0.3);
-            return { cx, cy, w, name: el.querySelector('.cv-map-name'), logo: [cx - half, cy - w * (w < 66 ? 0.46 : 0.36), cx + half, cy + w * 0.16] };
+            return { cx, cy, w, name: names.get(at), logo: [cx - half, cy - w * (w < 66 ? 0.46 : 0.36), cx + half, cy + w * 0.12] };
         }).sort((a, b) => b.w - a.w);
         const signs = Array.from(map.querySelectorAll('.cv-map-sign')).map(el => {
-            const [cx, bottom] = MAP_ISLANDS[el.getAttribute('data-map-cat')].sign;
+            const [cx, bottom] = el.getAttribute('data-at').split(' ').map(Number);
             const half = el.offsetWidth * unit / 2;
             return [cx - half, bottom - el.offsetHeight * unit, cx + half, bottom];
         });
-        const names = [];
+        const put = [];
         // The part of a name that would lie on something else (0 to 1).
         const covered = (box, own) => {
-            if (box[0] < 4 || box[2] > MAP_W - 4 || box[3] > MAP_H - 4) return 1;
+            if (box[0] < 4 || box[2] > W - 4 || box[3] > H - 4) return 1;
             const on = o => Math.max(0, Math.min(box[2], o[2]) - Math.max(box[0], o[0])) * Math.max(0, Math.min(box[3], o[3]) - Math.max(box[1], o[1]));
             const sum = list => list.reduce((a, o) => a + on(o), 0);
-            return (sum(plots.filter(p => p !== own).map(p => p.logo)) + 2 * sum(signs.concat(names))) / ((box[2] - box[0]) * (box[3] - box[1]));
+            return (sum(lands.filter(p => p !== own).map(p => p.logo)) + 2 * sum(signs.concat(put))) / ((box[2] - box[0]) * (box[3] - box[1]));
         };
-        plots.forEach(p => {
+        lands.forEach(p => {
             if (!p.name) return;
             p.name.classList.remove('is-short', 'is-away');
             const top = p.cy + 0.2595 * p.w;
@@ -3962,16 +4161,18 @@ document.addEventListener('DOMContentLoaded', function () {
                 p.name.classList.toggle('is-short', short);
                 const half = p.name.offsetWidth * unit / 2;
                 const tall = p.name.offsetHeight * unit;
-                const box = dx => [p.cx + dx - half, top, p.cx + dx + half, top + tall];
                 let best = null;
-                for (let dx = -reach; dx <= reach; dx += 6) {
-                    const cost = covered(box(dx), p);
-                    const rank = cost + Math.abs(dx) / reach * 0.04;
-                    if (cost <= 0.14 && (!best || rank < best.rank)) best = { dx, rank };
+                // (under its land, or a little higher over the front edge)
+                for (const dy of [0, -0.07 * p.w, 0.05 * p.w]) for (let dx = -reach; dx <= reach; dx += 6) {
+                    const box = [p.cx + dx - half, top + dy, p.cx + dx + half, top + dy + tall];
+                    const cost = covered(box, p);
+                    const rank = cost + Math.abs(dx) / reach * 0.04 + Math.abs(dy) / p.w * 0.2;
+                    if (cost <= 0.14 && (!best || rank < best.rank)) best = { dx, dy, rank, box };
                 }
                 if (!best) continue;
-                p.name.style.marginLeft = (best.dx / MAP_W * 100).toFixed(3) + 'cqw';
-                names.push(box(best.dx));
+                p.name.style.marginLeft = (best.dx / W * 100).toFixed(3) + 'cqw';
+                p.name.style.marginTop = (best.dy / W * 100).toFixed(3) + 'cqw';
+                put.push(best.box);
                 return;
             }
             p.name.classList.add('is-away');
@@ -4028,9 +4229,10 @@ document.addEventListener('DOMContentLoaded', function () {
         const columns = poolsColumns(width);
         container.dataset.columns = String(columns);
         const slid = (container.querySelector('.cv-map-scroll') || {}).scrollLeft;
-        container.innerHTML = (poolsView === 'table' ? poolsTableHtml(p) : (poolsView === 'map' ? poolsMapHtml(p) : poolsCardsHtml(p, columns, width))) + poolsEmptyHtml(p);
+        container.innerHTML = (poolsView === 'table' ? poolsTableHtml(p) : (poolsView === 'map' ? poolsMapHtml(p, width) : poolsCardsHtml(p, columns, width))) + poolsEmptyHtml(p);
         if (slid && container.querySelector('.cv-map-scroll')) container.querySelector('.cv-map-scroll').scrollLeft = slid;
         plotsReady(container);
+        mapPaint();
         mapNamesPlace();
         deckRestore(container, places);
         scrollHint(container.querySelector('.cv-pools-table .cv-st'));
@@ -4125,16 +4327,13 @@ document.addEventListener('DOMContentLoaded', function () {
         const season = at('#groups-grid-container [data-map-season]');
         if (season) {
             mapSeason = season.getAttribute('data-map-season');
-            // (the picture first, then the change: no empty sea between two seasons)
-            const picture = new Image();
-            const turn = () => {
-                const map = document.querySelector('#groups-grid-container .cv-map');
-                if (!map || mapSeason !== season.getAttribute('data-map-season')) return;
+            const map = document.querySelector('#groups-grid-container .cv-map');
+            if (map && mapNow) {
+                mapNow.season = mapSeason;
                 map.setAttribute('data-season', mapSeason);
                 map.querySelectorAll('.cv-plot-tile').forEach(t => { t.src = t.getAttribute('src').replace(/[a-z]+(-\d+\.webp)$/, mapSeason + '$1'); });
-            };
-            picture.src = '/brand/map/' + mapSeason + '.webp';
-            picture.decode().then(turn, turn);
+                mapPaint();
+            }
             season.parentNode.querySelectorAll('button').forEach(b => { b.classList.toggle('active', b === season); b.setAttribute('aria-pressed', String(b === season)); });
             return;
         }
@@ -4676,7 +4875,7 @@ document.addEventListener('DOMContentLoaded', function () {
         const defs = live.pool_definitions;
         const other = latestPoolDefinitions.find(d => d.group === 'OTHER');
         if (other && !defs.some(d => d.group === 'OTHER')) defs.push(other);
-        latestPoolDefinitions = defs;
+        latestPoolDefinitions = signsAhead(defs);
         buildCanonicalKeyGroup(defs);
         invalidateGroupResolution();
         epochMap.set(E, live);
@@ -6107,9 +6306,10 @@ document.addEventListener('DOMContentLoaded', function () {
         let grid = '';
         let body = '';
         const vals = points.map(p => p.value);
-        const minV = Math.min.apply(null, vals);
         const maxV = Math.max.apply(null, vals);
-        const flat = maxV === minV;
+        const least = Math.min.apply(null, vals);
+        const flat = maxV === least;
+        const minV = opts.hill && !flat ? hillFloor(least, maxV) : least;
         const frac = v => (flat ? 0.5 : (v - minV) / (maxV - minV));
         const yUp = p => H - PAD - frac(p.value) * (H - 2 * PAD);
         const defs = '<defs><linearGradient id="' + id + '-fill" x1="0" y1="0" x2="0" y2="1">' +
@@ -8606,7 +8806,33 @@ document.addEventListener('DOMContentLoaded', function () {
             c.fillRect(0, 0, W, H);
             c.globalCompositeOperation = 'source-over';
         }
-        if (sheet && L.peak !== null) put(LAND_PLANTS.flag, L.peak, 11, 2);
+        if (L.peak !== null) {
+            // The flag of the highest point: white with a dark edge, so it is seen on the sky of both themes.
+            const x = Math.round(L.peak);
+            const y = foot - top[x] + 2;
+            const way = x > W - 22 ? -1 : 1;
+            c.lineCap = c.lineJoin = 'round';
+            c.beginPath();
+            c.moveTo(x, y);
+            c.lineTo(x, y - 25);
+            c.strokeStyle = LAND_INK;
+            c.lineWidth = 4;
+            c.stroke();
+            c.strokeStyle = '#d9a55c';
+            c.lineWidth = 1.8;
+            c.stroke();
+            c.beginPath();
+            c.moveTo(x, y - 25);
+            c.bezierCurveTo(x + way * 5, y - 28, x + way * 10, y - 22, x + way * 16, y - 25);
+            c.lineTo(x + way * 16, y - 14.5);
+            c.bezierCurveTo(x + way * 10, y - 11.5, x + way * 5, y - 17.5, x, y - 14.5);
+            c.closePath();
+            c.fillStyle = '#fff';
+            c.fill();
+            c.strokeStyle = LAND_INK;
+            c.lineWidth = 1.5;
+            c.stroke();
+        }
         // The water in front of everything, and stars at night.
         const wave = x => foot + 0.8 * Math.sin(x / 9);
         if (sea) {
@@ -8801,7 +9027,7 @@ document.addEventListener('DOMContentLoaded', function () {
         const amount = i => (opts.amount ? opts.amount(sums[i]) : formatNumber(lamportsToSol(sums[i]), 0) + ' SOL') + ' in epoch ' + (e0 + i) + day(i);
         const high = i => foot - rise(sums[i]);
         // (near the right edge the number of the peak stands on the other side of its flag)
-        const flip = X(top) + 72 > W - 58;
+        const flip = X(top) + 81 > W - 58;
         const peak = sums[top] > sums[n - 1] * 1.02 && (X(top) < W - 96 || (W - X(top) > 20 && high(n - 1) - high(top) > 20));
         // (a land that is cut at its foot says how much the lowest point is)
         let low = '';
@@ -8811,7 +9037,7 @@ document.addEventListener('DOMContentLoaded', function () {
             const x = Math.max(34, Math.min(W - 34, X(i)));
             low = '<span class="cv-land-no is-low" style="left:' + x.toFixed(1) + 'px;top:' + (high(i) + 12).toFixed(1) + 'px" data-cv-tip="' + escapeHtml('The least: ' + amount(i)) + '">' + fmt(sums[i]) + '</span>';
         }
-        const numbers = (peak ? '<span class="cv-land-no" style="' + (flip ? 'right:' + (W - X(top) + 10).toFixed(1) : 'left:' + (Math.max(10, X(top)) + 12).toFixed(1)) + 'px;top:' + (high(top) - 36).toFixed(1) + 'px" data-cv-tip="' + escapeHtml('The most: ' + amount(top)) + '">' + fmt(sums[top]) + '</span>' : '') +
+        const numbers = (peak ? '<span class="cv-land-no" style="' + (flip ? 'right:' + (W - X(top) + 10).toFixed(1) : 'left:' + (Math.max(10, X(top)) + 21).toFixed(1)) + 'px;top:' + (high(top) - 36).toFixed(1) + 'px" data-cv-tip="' + escapeHtml('The most: ' + amount(top)) + '">' + fmt(sums[top]) + '</span>' : '') +
             (sums[n - 1] > 0 ? '<span class="cv-land-no" style="right:4px;top:' + Math.max(2, high(n - 1) - 36).toFixed(1) + 'px" data-cv-tip="' + escapeHtml(amount(n - 1)) + '">' + fmt(sums[n - 1]) + '</span>' : '') + low;
         const chosen = E !== null && E >= e0 && E < e0 + n - 1;
         const mark = chosen ? '<line class="selected-epoch-line" x1="' + X(E - e0).toFixed(1) + '" x2="' + X(E - e0).toFixed(1) + '" y1="0" y2="' + H + '"></line>' : '';
@@ -8861,7 +9087,7 @@ document.addEventListener('DOMContentLoaded', function () {
         for (let s = 0; n < list.length && s < sum * part; n++) s += stake(list[n]);
         return n;
     }
-    const landColor = group => (isRest(group) ? '#8A94A6' : STAKER_COLORS[cvOwners.has(group) ? cvOwners.get(group).groups[0].group : group] || cvPaletteColor(0));
+    const landColor = group => (group === 'OTHER' ? '#8A94A6' : STAKER_COLORS[cvOwners.has(group) ? cvOwners.get(group).groups[0].group : group] || cvPaletteColor(0));
     const landPct = (lamports, sum) => { const x = sum > 0 ? lamports / sum * 100 : 0; return (x > 0 && x < 0.1 ? '<0.1' : formatNumber(x, x < 10 ? 1 : 0)) + '%'; };
     function cvPoolSpread(group, epoch, validators, query) {
         const box = document.getElementById('pool-spread');
@@ -8910,11 +9136,14 @@ document.addEventListener('DOMContentLoaded', function () {
     // The line of the chart stays what it was (from the lowest to the highest
     // value), under it lies the soil of the pool with a light edge. At this size
     // the seasons would read as one more thing to understand, so they stay away.
-    function landMini(container, points, W, H, group) {
+    // The parts of an owner, epoch by epoch, for the hill of its card: the band
+    // of a part is as thick as its share of the stake in that epoch.
+    const hillLayers = (names, series) => names.map(name => ({ name, color: cvPartColor(name), at: new Map((series(name) || []).map(d => [Number(d.epoch), d.value])) }));
+    function landMini(container, points, W, H, group, layers) {
         const svg = container.querySelector('svg');
         if (!svg || points.length < 2) return;
         container.classList.add('is-hill');
-        container.__cvHill = { points, W, H, group };
+        container.__cvHill = { points, W, H, group, layers };
         const cv = document.createElement('canvas');
         cv.className = 'cv-hill';
         cv.setAttribute('aria-hidden', 'true');
@@ -8924,7 +9153,7 @@ document.addEventListener('DOMContentLoaded', function () {
     function landMiniPaint(container) {
         const cv = container.querySelector('canvas.cv-hill');
         if (!cv || !container.__cvHill) return;
-        const { points, W, H, group } = container.__cvHill;
+        const { points, W, H, group, layers } = container.__cvHill;
         const k = Math.min(2, window.devicePixelRatio || 1);
         const top = 8;
         cv.width = Math.round(W * k);
@@ -8945,6 +9174,18 @@ document.addEventListener('DOMContentLoaded', function () {
             y[x] = a.y + (b.y - a.y) * t;
             dry[x] = a.none && b.none ? 'sea' : 'land';
         }
+        // The ground line of every band, from the bottom up.
+        const bands = layers && layers.length > 1 ? (() => {
+            const parts = points.map(p => { const v = layers.map(l => l.at.get(Number(p.epoch)) || 0); const sum = v.reduce((a, x) => a + x, 0) || 1; let run = 0; return v.map(x => (run += x) / sum); });
+            const rows = layers.map(() => new Float64Array(N));
+            let i = 0;
+            for (let x = 0; x < N; x++) {
+                while (i < points.length - 2 && points[i + 1].x < x) i++;
+                const t = Math.max(0, Math.min(1, (x - points[i].x) / ((points[i + 1].x - points[i].x) || 1)));
+                layers.forEach((l, k) => { rows[k][x] = H - (H - y[x]) * (parts[i][k] + (parts[i + 1][k] - parts[i][k]) * t); });
+            }
+            return rows;
+        })() : null;
         const shape = (up, down, from, to) => {
             c.beginPath();
             for (let x = from; x <= to; x++) c.lineTo(x, up(x));
@@ -8963,8 +9204,12 @@ document.addEventListener('DOMContentLoaded', function () {
                 shape(() => H - 4, () => H, from, to);
                 return;
             }
-            c.fillStyle = landColor(group);
-            shape(x => y[x], () => H, from, to);
+            if (bands) {
+                layers.forEach((l, k) => { c.fillStyle = l.color; shape(x => bands[k][x], x => (k ? bands[k - 1][x] : H), from, to); });
+            } else {
+                c.fillStyle = landColor(group);
+                shape(x => y[x], () => H, from, to);
+            }
             c.fillStyle = deep;
             shape(x => y[x], () => H, from, to);
             c.beginPath();
@@ -11565,7 +11810,7 @@ document.addEventListener('DOMContentLoaded', function () {
             return;
         }
 
-        latestPoolDefinitions = fetched.latestData.pool_definitions || [];
+        latestPoolDefinitions = signsAhead(fetched.latestData.pool_definitions || []);
         if (fetched.latestData.entities) cvSetOwners(fetched.latestData.entities);
         cvProofs = fetched.latestData.proofs || {};
         // (a program that has the bare name of its owner in the registry says which one it is)
@@ -12952,7 +13197,7 @@ document.addEventListener('DOMContentLoaded', function () {
         
         
         window.addEventListener('resize', refreshDescCollapsers);
-        window.addEventListener('resize', debounce(mapNamesPlace, 150));
+        window.addEventListener('resize', debounce(() => { mapPaint(); mapNamesPlace(); }, 150));
         if (document.fonts && document.fonts.ready) document.fonts.ready.then(mapNamesPlace);     // (widths of the real font)
         window.addEventListener('resize', redrawAllChartsDebounced);
         window.addEventListener('scroll', window.hidePoolTooltip, { passive: true });

@@ -10727,32 +10727,18 @@ body.dark-theme-body #stake-pool-dashboard .cv-pg-checks li em {
     container-type: inline-size;
     position: relative;
     width: 100%;
-    min-width: 880px;
     height: auto;
-    aspect-ratio: 1536 / 1024;
     overflow: hidden;
-    background: center / 100% 100% no-repeat;
-    transition: background-image 0.6s ease;
 }
-@media (prefers-reduced-motion: reduce) {
-    #stake-pool-dashboard .cv-map {
-        transition: none;
-    }
+#stake-pool-dashboard .cv-map > canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
 }
-#stake-pool-dashboard .cv-map[data-season="winter"] { background-image: url("/brand/map/winter.webp"); }
-#stake-pool-dashboard .cv-map[data-season="spring"] { background-image: url("/brand/map/spring.webp"); }
-#stake-pool-dashboard .cv-map[data-season="summer"] { background-image: url("/brand/map/summer.webp"); }
-#stake-pool-dashboard .cv-map[data-season="autumn"] { background-image: url("/brand/map/autumn.webp"); }
 /* Night on the dark theme: the land goes dark, the logos stay lit. */
 body.dark-theme-body #stake-pool-dashboard .cv-map-scroll {
     background: #06303f;
-}
-body.dark-theme-body #stake-pool-dashboard .cv-map::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    background: linear-gradient(160deg, #1d3f6e, #14305a 45%, #10264a);
-    mix-blend-mode: multiply;
 }
 #stake-pool-dashboard .cv-map-scroll .cv-map > .cv-map-plot.cv-plot {
     --plot-w: var(--w);
@@ -10785,8 +10771,7 @@ body.dark-theme-body #stake-pool-dashboard .cv-map-scroll .cv-map > .cv-map-plot
 }
 #stake-pool-dashboard .cv-map-name {
     position: absolute;
-    top: 88%;
-    left: 50%;
+    z-index: 3000;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -10818,7 +10803,7 @@ body.dark-theme-body #stake-pool-dashboard .cv-map-name {
 }
 #stake-pool-dashboard .cv-map-sign {
     position: absolute;
-    z-index: 2;
+    z-index: 3001;
     display: inline-flex;
     align-items: center;
     gap: 0.5em;
@@ -10854,7 +10839,6 @@ body.dark-theme-body #stake-pool-dashboard .cv-map-name {
         background: #0a4a4b;
     }
     #stake-pool-dashboard .cv-map-scroll .cv-map > .cv-map-plot:hover {
-        z-index: 3;
         transform: translateY(-4%);
     }
 }
@@ -13330,19 +13314,6 @@ body.dark-theme-body #stake-pool-dashboard .cv-share-row > a:hover {
         min-height: 32px;
     }
 }
-/* In a row of cards the chart takes the room that a longer neighbour leaves. */
-#stake-pool-dashboard .sp-pool-card .card-main-content {
-    flex: 1 1 auto;
-}
-#stake-pool-dashboard .sp-pool-card .interactive-chart-container {
-    flex: 1 1 auto;
-}
-#stake-pool-dashboard .sp-pool-card .interactive-chart-container > svg {
-    display: block;
-}
-#stake-pool-dashboard .sp-pool-card .interactive-chart-container .chart-range-labels {
-    line-height: 18px;
-}
 /* Who holds the stake of a pool: the largest first, the small ones together. */
 #stake-pool-dashboard #pool-spread {
     margin: 14px 0 20px;
@@ -14606,4 +14577,92 @@ body.dark-theme-body #stake-pool-dashboard .cv-year-text b {
     #stake-pool-dashboard .cv-year img {
         width: 52px;
     }
+}
+
+/* ---- cards of one height: the chart, and one line with two rows under it (v3.28.0) ---- */
+#stake-pool-dashboard .sp-pool-card .interactive-chart-container {
+    display: flex !important;
+    flex-direction: column;
+    min-height: 0;
+    padding: 12px 0 8px;
+}
+#stake-pool-dashboard .sp-pool-card .interactive-chart-container > svg {
+    display: block;
+    flex: none;
+}
+#stake-pool-dashboard .chart-range-labels.is-two {
+    gap: 8px;
+    margin-top: 6px;
+    line-height: 1.3;
+}
+#stake-pool-dashboard .chart-range-labels.is-two > span {
+    display: flex;
+    flex-direction: column;
+    white-space: nowrap;
+}
+#stake-pool-dashboard .chart-range-labels.is-two > span + span {
+    text-align: center;
+}
+#stake-pool-dashboard .chart-range-labels.is-two > span:last-child {
+    text-align: right;
+}
+#stake-pool-dashboard .chart-range-labels.is-two small {
+    font-size: 11.5px;
+}
+#stake-pool-dashboard .chart-range-labels.is-two .value {
+    font-size: 13.5px;
+}
+/* An owner: the chart stands on its parts. */
+#stake-pool-dashboard .sp-pool-card .interactive-chart-container:has(+ .cv-ow) {
+    padding-bottom: 0;
+    border-radius: 12px 12px 0 0;
+}
+#stake-pool-dashboard .sp-pool-card .card-main-content > .cv-ow {
+    margin-top: -8px;
+    padding: 0 0 5px;
+    border-radius: 0 0 12px 12px;
+}
+#stake-pool-dashboard .sp-pool-card .card-main-content > .cv-ow .cv-ow-bar {
+    height: 8px;
+    margin: 0;
+    border-radius: 0;
+}
+#stake-pool-dashboard .sp-pool-card .card-main-content > .cv-ow .cv-ow-keys {
+    display: grid;
+    grid-auto-columns: auto;
+    grid-auto-flow: column;
+    justify-content: space-between;
+    gap: 2px;
+    margin: 3px 5px 0;
+}
+#stake-pool-dashboard .card-main-content > .cv-ow .cv-ow-keys button {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0;
+    min-width: 0;
+    min-height: 0;
+    padding: 1px 7px 2px;
+    line-height: 1.3;
+    cursor: pointer;
+}
+#stake-pool-dashboard .card-main-content > .cv-ow .cv-ow-keys small {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 11.5px;
+    white-space: nowrap;
+}
+#stake-pool-dashboard .card-main-content > .cv-ow .cv-ow-keys small i {
+    width: 8px;
+    height: 8px;
+}
+#stake-pool-dashboard .card-main-content > .cv-ow .cv-ow-keys b {
+    font-size: 13.5px;
+}
+#stake-pool-dashboard .card-main-content > .cv-ow .cv-ow-keys.has-pick button[aria-pressed="false"] {
+    opacity: .62;
+}
+/* Back to the first cards. */
+#stake-pool-dashboard .cv-pager-btn.is-first[hidden] {
+    display: none;
 }

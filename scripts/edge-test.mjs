@@ -328,6 +328,7 @@ test('a sign for the own site of a validator or a pool', async () => {
   const pool = stakerBadge(PAGES.find((p) => p.slug === 'jito'), [part], list);
   assert.equal(pool.line, '9.00M SOL with 2 validators');
   assert.deepEqual(pool.values, [7e15, 8e15, 9e15]);
+});
 
 // ---- /2026/ ----
 const yearFile = (over = {}) => ({
