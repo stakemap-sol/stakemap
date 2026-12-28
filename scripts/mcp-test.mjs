@@ -39,7 +39,9 @@ const MUST = {
 };
 const MORE = {
   'programs/offers.json': { programs: { jito: { group: 'JITO_POOL', epoch: 1125, offers: [{ key: 'share', label: 'Equal share', how: 'A seat is worth 24,734 SOL.' }] } } },
-  [`programs/by-validator/${VOTE}.json`]: { vote: VOTE, testnet: { good: 10, of: 10, needed: 5, outlook: { label: 'Ready' } }, programs: {
+  'programs/reach.json': { programs: { marinade: { name: 'Marinade', epoch: 1126, validators: 1, one_change: 1 }, jito: { name: 'Jito stake pool', epoch: 1125, validators: 1, one_change: 1 } }, fields: ['vote', 'program', 'lamports', 'needs', 'text'],
+    rows: [[VOTE, 'marinade', 3e13, ['bond'], 'Fund a bond of 7 SOL.'], [OTHER, 'jito', 2.7e13, ['bam'], 'Stay connected to BAM.']] },
+  [`programs/by-validator/${VOTE}.json`]: { vote: VOTE, reach: [{ program: 'marinade', name: 'Marinade', lamports: 3e13, needs: [], text: 'Fund a bond of 7 SOL.' }], testnet: { good: 10, of: 10, needed: 5, outlook: { label: 'Ready' } }, programs: {
     jito: { name: 'Jito stake pool', group: 'JITO_POOL', epochs: [{ epoch: 1125, state: 'in', label: 'Has a seat', rank: 42, of: 312, target: 2e13, actual: 2e13, parts: [{ key: 'share', label: 'Equal share', lamports: 2e13 }], issues: [], checks: [{ label: 'Commission', rule: 'max', value: 0, limit: 5, unit: '%', ok: true }] }] },
     marinade: { name: 'Marinade', group: 'MARINADE', epochs: [{ epoch: 1126, state: 'no', label: 'Bond too small', target: 0, actual: 0, parts: [], issues: [{ key: 'bond', label: 'Bond too small for stake', value: 1.97, limit: 7 }], needs: { bid: 0.0155, bond: 7, stake: 3e13, cost: 0.46 }, coming: [{ key: 'x', label: 'Votes in time', from: '2027-01-04', value: 90, limit: 99, rule: 'min' }], checks: [] }] } } },
   [`alerts/${VOTE}.json`]: { alerts: [{ open: true, title: 'A warning', text: 'Look at it.' }, { open: false, title: 'An old one', text: 'Over.' }] },
@@ -129,7 +131,7 @@ test('the tools: read only, one way to call each', () => {
 });
 
 const ALL = [['validator', { validator: 'cryptovik' }], ['validator', { validator: VOTE }], ['validator', { validator: NODE }], ['validator', { validator: 'old name' }], ['staker', { name: 'jitosol' }], ['staker', { name: 'Jito', validators: 3 }],
-  ['delegation_programs', {}], ['delegation_programs', { program: 'jito' }], ['stake_moves', {}], ['stake_moves', { validator: 'CryptoVik' }], ['stake_moves', { staker: 'jito', direction: 'out', limit: 1 }],
+  ['stake_within_reach', { validator: 'CryptoVik' }], ['delegation_programs', {}], ['delegation_programs', { program: 'jito' }], ['stake_moves', {}], ['stake_moves', { validator: 'CryptoVik' }], ['stake_moves', { staker: 'jito', direction: 'out', limit: 1 }],
   ['what_changed', {}], ['what_changed', { period: 'week' }], ['yields', {}], ['yields', { validators: ['CryptoVik', OTHER] }], ['network', {}], ['unlocks', {}], ['unlocks', { days: 1 }]];
 
 test('every answer has its source, with all files and with the most needed ones', async () => {
@@ -155,7 +157,9 @@ test('what the answers say', async () => {
   const s = await say('delegation_status', { validator: 'CryptoVik' });
   assert.match(s, /## Marinade, epoch 1126: Bond too small/);
   assert.match(s, /In the way: Bond too small for stake \(1\.97, asked for 7\)/);
-  assert.match(s, /a bond of 7 SOL and a bid of 0\.0155 SOL .* for 30,000 SOL of stake at a cost of 0\.46 SOL an epoch/);
+  assert.match(s, /## Stake within reach\n\n- Marinade, 30,000 SOL more\. Fund a bond of 7 SOL\./);
+  assert.match(await say('stake_within_reach', { program: 'jito' }), /epoch 1125: 1 validators, 1 of them[\s\S]*\| Two\s+bars ## and a heading \| \w+ \| Jito stake pool \| 27,000 \| Stay connected to BAM\. \|/);
+  assert.match(await say('stake_within_reach', { program: 'nothing' }), /There are: Marinade, Jito stake pool\./);
   assert.match(s, /begins on 2027-01-04: Votes in time/);
   assert.match(await say('delegation_programs', { program: 'jito' }), /A seat is worth 24,734 SOL\./);
   assert.match(await say('staker', { name: 'Jito', validators: 3 }), /\(37 smaller validators are not listed here/);

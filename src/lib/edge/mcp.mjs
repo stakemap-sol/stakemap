@@ -160,7 +160,7 @@ async function staker({ name, validators = 25 }) {
     return `# ${row.name}\n\n${sol(row.active)} of active stake with ${row.validators} validators at epoch ${stakers.epoch}. Live page: ${HOME}/?pool=${p.group}`;
   }
   const parts = (await Promise.all((p.groups || [p.group]).map((g) => data(`stakers/${g}.json`)))).filter(Boolean);
-  if (!parts.length) throw new Say(`${p.name} has no stake at the moment.`);
+  if (!parts.length) throw new Say(`StakeMap has no stake of ${p.name} at epoch ${stakers.epoch}.`);
   const text = stakerPage({ page: p, parts, list: stakers }).md;
   // the table of the validators can have hundreds of rows, an answer needs the first ones
   const most = Math.min(Math.max(Number(validators) || 25, 1), 400);
@@ -194,6 +194,8 @@ async function delegationStatus({ validator: query }) {
   const file = await data(`programs/by-validator/${v.vote}.json`);
   if (!file?.programs) throw new Say(`No delegation program says anything about ${nameOf(v)} yet.`);
   const out = [`# ${nameOf(v)} in the delegation programs`, `Vote account ${v.vote}. What each program itself says or what follows from its published numbers. "Target" is what a program wants to stake, "holds" what it stakes.`];
+  const reach = file.reach || [];
+  if (reach.length) out.push(`## Stake within reach\n\n${reach.map(reachLine).join('\n')}`);
   for (const p of Object.values(file.programs)) {
     const e = p.epochs?.at(-1);
     if (!e) continue;
@@ -203,7 +205,7 @@ async function delegationStatus({ validator: query }) {
     if (e.place && e.of) lines.push(`- Place ${e.place} of ${e.of} by its offer`);
     lines.push(`- Target ${sol(e.target || 0)}, it holds ${sol(e.actual || 0)}${(e.parts || []).filter((x) => x.lamports).length ? `: ${e.parts.filter((x) => x.lamports).map((x) => `${x.label} ${sol(x.lamports)}`).join(', ')}` : ''}`);
     for (const i of e.issues || []) lines.push(`- In the way: ${i.label}${i.value != null && i.limit != null ? ` (${i.value}, asked for ${i.limit})` : ''}`);
-    if (e.needs) lines.push(`- What would have been enough in its last auction: a bond of ${e.needs.bond} SOL and a bid of ${e.needs.bid} SOL per 1,000 SOL and epoch, for ${sol(e.needs.stake)} of stake at a cost of ${e.needs.cost} SOL an epoch`);
+    if (e.needs && !reach.length) lines.push(`- What would have been enough in its last auction: a bond of ${e.needs.bond} SOL and a bid of ${e.needs.bid} SOL per 1,000 SOL and epoch, for ${sol(e.needs.stake)} of stake at a cost of ${e.needs.cost} SOL an epoch`);
     for (const c of e.coming || []) lines.push(`- Not ready for a rule that begins on ${c.from}: ${c.label} (${c.value ?? 'no value'}, ${c.rule === 'max' ? 'at most' : 'at least'} ${c.limit})`);
     if (e.checks?.length) lines.push('- Rules:', ...e.checks.map(checkLine));
     out.push(lines.join('\n'));
@@ -211,6 +213,31 @@ async function delegationStatus({ validator: query }) {
   if (file.testnet?.outlook) out.push(`## Its testnet node\n\n${file.testnet.outlook.label}. The Foundation wants ${file.testnet.needed} good testnet epochs of the last ${file.testnet.of}, it has ${file.testnet.good}.`);
   out.push(`---\nData: StakeMap, from the interfaces of the programs - ${pageOf(v)}#programs`);
   return out.join('\n\n');
+}
+
+const reachLine = (r) => `- ${r.name}, ${sol(r.lamports)} more. ${r.text}`;
+
+async function withinReach({ validator: query, program, limit = 30 }) {
+  const note = 'Every program on its own, by the numbers of its last plan, auction or selection, with everybody else as they are.';
+  if (query) {
+    const v = await theValidator(query);
+    const mine = (await data(`programs/by-validator/${v.vote}.json`))?.reach || [];
+    const text = mine.length ? mine.map(reachLine).join('\n') : 'No change that is in its own hands would bring stake from the programs that are read. "delegation_status" says why.';
+    return `# Stake within reach of ${nameOf(v)}\n\n${text}\n\n${note}\n\n---\nData: StakeMap - ${pageOf(v)}#programs`;
+  }
+  const file = await data('programs/reach.json');
+  if (!file) throw new Say('This list is not published yet.');
+  const at = Object.fromEntries(file.fields.map((f, i) => [f, i]));
+  const keys = Object.entries(file.programs);
+  const one = program ? keys.find(([key, p]) => simple(p.name).includes(simple(program)) || key === simple(program)) : null;
+  if (program && !one) throw new Say(`There is no list for "${cell(program)}". There are: ${keys.map(([, p]) => p.name).join(', ')}.`);
+  const names = new Map((await people()).validators.map((x) => [x.vote, nameOf(x)]));
+  const rows = file.rows.filter((r) => !one || r[at.program] === one[0]);
+  const most = Math.min(Math.max(Number(limit) || 30, 1), 100);
+  return [`# Stake within reach${one ? `: ${one[1].name}` : ''}`,
+    `${note} ${keys.filter(([key]) => !one || key === one[0]).map(([, p]) => `${p.name}, epoch ${p.epoch}: ${p.validators} validators, ${p.one_change} of them for a single change.`).join(' ')}`,
+    table(['Validator', 'Vote account', 'Program', 'SOL', 'What it takes'], rows.slice(0, most).map((r) => [names.get(r[at.vote]) || r[at.vote], r[at.vote], file.programs[r[at.program]].name, fmtSol(r[at.lamports]), r[at.text]])),
+    `${rows.length > most ? `${rows.length - most} more are not listed.\n\n` : ''}---\nData: StakeMap - ${HOME}/delegation-programs/`].join('\n\n');
 }
 
 const WORDS = { came: 'came', more: 'added', back: 'came back', less: 'took back a part', left: 'left' };
@@ -302,7 +329,8 @@ const TOOLS = [
   ['search', 'Find a validator, pool or holder', 'Find Solana validators, stake pools, delegation programs, exchanges and large holders by a part of the name, or a validator by its key. Use it when a name is not exact or several could be meant. The "id" of a result works as the name in every other tool.', { query: text('A name, a part of it, a vote account or an identity key') }, ['query'], search],
   ['validator', 'Who stakes with a validator', 'Everything about one Solana validator: who stakes with it (pools, programs, exchanges, holders) and how much, what changed and when, its place in every delegation program, commission and client, what is at risk right now, what its stakers really earned, and its stake month by month since July 2025.', { validator: VALIDATOR }, ['validator'], validator],
   ['staker', 'Where a pool or a holder stakes', 'One staker of Solana: a stake pool (Jito, Marinade, Jupiter, Sanctum ...), a delegation program (Solana Foundation, Firedancer ...), an exchange (Coinbase, Kraken, Binance ...) or a large holder. How it chooses validators, with which it stakes and how much, what changed, its history.', { name: text('Name of the pool, program, exchange or holder, or its token, for example Jito, mSOL, Solana Foundation, Coinbase'), validators: { type: 'integer', minimum: 1, maximum: 400, default: 25, description: 'How many of its validators to list, the largest first' } }, ['name'], staker],
-  ['delegation_status', 'Why programs stake with a validator, or do not', 'For one validator every delegation program and pool with published rules (Solana Foundation, Jito, Marinade, The Vault, JPool, Shinobi, BlazeStake, JagPool): its status and place, the target, every rule with its value and limit, what is in the way, and what would be enough. Use it for questions like "why did Jito leave", "what is missing for Marinade", "is it ready for the new rules".', { validator: VALIDATOR }, ['validator'], delegationStatus],
+  ['delegation_status', 'Why programs stake with a validator, or do not', 'For one validator every delegation program and pool with published rules (Solana Foundation, Jito, Marinade, The Vault, JPool, Shinobi, BlazeStake, JagPool): its status and place, the target, every rule with its value and limit, what is in the way, and what would bring more. Use it for questions like "why did Jito leave", "what is missing for Marinade", "is it ready for the new rules".', { validator: VALIDATOR }, ['validator'], delegationStatus],
+  ['stake_within_reach', 'What would bring a validator more stake', 'What a delegation program would give a validator for one change or two, and which change that is: a bond for the auction of Marinade, BAM for a seat in the pool of Jito, a client version for the Solana Foundation. For one validator, or for the whole network by program.', { validator: VALIDATOR, program: text('Without a validator: only this program, for example Jito'), limit: { type: 'integer', minimum: 1, maximum: 100, default: 30, description: 'Without a validator: how many rows' } }, [], withinReach],
   ['delegation_programs', 'How a validator gets stake', 'The delegation programs and stake pools that take validators: what each asks for, how to get in, how much it gives now and to how many. All of them, or one in detail.', { program: text('Leave it out for the whole list, or name one, for example Marinade') }, [], delegationPrograms],
   ['stake_moves', 'What stake came and left, and why', 'Moves of stake in the last ten epochs, with the reason where the program tells it: who came, left, added or took back. For the whole network, for one validator, for one pool, or both.', { validator: VALIDATOR, staker: text('Name of a pool, program or holder'), direction: { type: 'string', enum: ['all', 'in', 'out'], default: 'all', description: 'Only stake that came, or only stake that left' }, limit: { type: 'integer', minimum: 1, maximum: 100, default: 30, description: 'How many rows' } }, [], stakeMoves],
   ['what_changed', 'The story of an epoch or a week', 'What changed on Solana in plain sentences: which pools and programs added stake or took it back, from how many validators and why, who is new, the largest arrivals, the next unlock.', { period: text('"epoch" for the last one, "week" for the last seven days, or the number of an epoch from 1116 on') }, [], whatChanged],
