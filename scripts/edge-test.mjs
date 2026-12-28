@@ -162,3 +162,97 @@ test('one set of colours, and a land with its seasons', () => {
   assert.doesNotMatch(svg, /NaN|undefined|Infinity/);
   assert.doesNotMatch(bands('t', [{ key: 'X', name: 'x', values: [0, 0, 0] }], 'a', 'b', dates.slice(0, 3)), /NaN|undefined|Infinity|class="skin"/);
 });
+
+// ---- what stakers earned, and the epochs -------------------------------------------
+
+const { common } = await import('../src/lib/edge/pages.mjs');
+const { epochPage, epochsList, newestStories } = await import('../src/lib/edge/epochs.mjs');
+const { tokenYield, validatorYield, yieldsPage } = await import('../src/lib/edge/yields.mjs');
+const now = { epoch: 1125, commission: 0, mev_commission: 0, year30: 5.282, median30: 5.083, thousand: 1089.74, thousand_median: 1085.97, place: 109, ranked: 547, place_all: 11, ranked_all: 412, commission_max: 0, mev_commission_max: 0, raises: 0 };
+const earned = (change = {}) => ({ vote: VOTE, commission: [[820, 0]], mev_commission: [[820, 0]], now: { ...now, ...change } });
+const POOLS = { epoch: 1126, ranked: 36, ranked_all: 27, ranked_from: 10000, pools: [
+  { group: 'JITO_POOL', symbol: 'JitoSOL', name: 'Jito Staked SOL', sol: 9757607, epoch: 1126, price: 1.319001324, year30: 4.976, thousand: 1082.7, place: 25, place_all: 20, fee: 4, stake_withdraw_fee: 0.1, note: null },
+  { group: 'NEW_POOL', symbol: BAD, name: BAD, sol: 20000, epoch: 1126, price: 1.1, year30: null, thousand: null, place: null, place_all: null, note: `The price jumped ${BAD}` },
+  { group: 'SMALL', symbol: 'tinySOL', name: 'x', sol: 12, epoch: 1126, price: 1, year30: 5, thousand: null },
+] };
+
+test('what a staker earned, in sentences', () => {
+  const say = (x) => validatorYield(x, 'X')?.lines.join(' ');
+  assert.match(say(earned()), /^1,000 SOL staked with X in July 2025 are 1,089\.74 SOL today, place 11 of the 412 .* 1,085\.97 SOL\. .* 5\.28% a year, .* place 109 of 547\. The median validator pays 5\.08%\. It has kept nothing for itself, .* in all 306 epochs on record\. Past rates are no promise\.$/);
+  assert.match(say(earned({ commission: 5, commission_max: 5, raises: 1 })), /Its commission is 5%, and 0% of MEV\. It went up once since epoch 820, to 5% at the highest\./);
+  assert.match(say(earned({ mev_commission: null, commission: 4, commission_max: 4 })), /Its commission is 4%, the same in all 306 epochs on record\./);
+  const own = say(earned({ commission: 100, commission_max: 100, year30: 0, thousand: 1000 }));
+  assert.match(own, /^Its commission is 100%, so every reward goes to the validator itself/);
+  assert.doesNotMatch(own, /1,000 SOL|promise/);
+  assert.doesNotMatch(say(earned({ year30: 14 })), /a year/); // a gift or a hole in the record is no rate
+  assert.equal(say({ vote: VOTE, now: null }), undefined);
+  assert.equal(validatorYield(null, 'X'), null);
+  const p = validatorPage({ shard: { ...shard, current: { ...epochs[5], epoch: 1126 } }, list, earned: earned() });
+  assert.match(p.body, /<h2 id="yield">What did a staker of CryptoVik earn\?<\/h2>/);
+  assert.equal(p.json.yield.place_since_july_2025, 11);
+  assert.match(p.md, /## What did a staker of CryptoVik earn\?/);
+  assert.doesNotMatch(validatorPage({ shard, list }).body, /id="yield"/);
+});
+
+test('what the holder of a token earned', () => {
+  assert.match(tokenYield(POOLS, ['JITO_POOL']).lines.join(' '), /^1,000 SOL put into JitoSOL in July 2025 are 1,082\.70 SOL today, place 20 of 27 pool tokens, before a fee for leaving\. .*4\.98% a year, place 25 of 36\. The pool keeps 4% of the rewards and takes 0\.1% when stake leaves\. One JitoSOL is worth 1\.3190 SOL/);
+  assert.equal(tokenYield(POOLS, ['SFDP_STAKE']), null);
+  assert.equal(tokenYield(null, ['JITO_POOL']), null);
+  const page = PAGES.find((x) => x.group === 'JITO_POOL');
+  const part = { group: 'JITO_POOL', epoch: 1126, ts, active: 9e15, network: 4e17, previous: 9e15, left: 0, validators: [[VOTE, 'One', 9e15, 0, 0, 9e15]], keys: [], history: { epochs: [1124, 1125], active: [9e15, 9e15], validators: [1, 1], ts: [ts, ts] } };
+  assert.match(stakerPage({ page, parts: [part], list, pools: POOLS }).body, /What did a holder of JitoSOL earn\?/);
+  assert.doesNotMatch(stakerPage({ page, parts: [part], list }).body, /What did a holder/);
+});
+
+test('the page of the yields', () => {
+  const fields = ['vote', 'stake', 'commission', 'mev_commission', 'year30', 'thousand', 'place', 'place_all', 'commission_max', 'mev_commission_max', 'raises'];
+  const row = (i) => [VOTE.slice(0, 40) + 'abcdefghijkmnopqrstuvwxyz'[i % 25] + '123', 20000, i % 7, i % 3 ? 0 : null, i % 9 ? 5 + i / 100 : null, i < 130 ? 1090 - i / 8 : null, i + 1, i < 130 ? i + 1 : null, i % 7, 0, 0];
+  const latest = { epoch: 1125, thousand_median: 1085.97, ranked: 140, ranked_all: 130, network: { 30: { median: 5.083, best_tenth: 5.373, by_stake: 5.018 } }, fields, validators: Array.from({ length: 140 }, (_, i) => row(i)) };
+  const index = { validators: latest.validators.map((r, i) => ({ vote: r[0], name: i ? `V${i}` : BAD })) };
+  for (const pools of [POOLS, null]) {
+    const p = yieldsPage({ latest, pools, index, list }, common);
+    const html = intoShell(shell, p);
+    assert.doesNotMatch(p.body + p.md + JSON.stringify(p.json), /undefined|NaN|Infinity|\[object/);
+    assert.doesNotMatch(html, /<script>alert/);
+    assert.ok(p.title.length <= 62 && p.description.length >= 70 && p.description.length <= 160, p.description);
+    assert.match(html, /<link rel="canonical" href="https:\/\/stakemap.info\/yields\/">/);
+    assert.match(html, /rel="alternate" type="application\/json" href="https:\/\/stakemap.info\/yields.json"/);
+    assert.equal((p.body.match(/h0/g) || []).length, 130 - latest.validators.filter((r) => r[5] && r[5] < 1074).length, 'a dot for every validator on the line');
+    assert.equal(/JitoSOL/.test(p.body), pools === POOLS);
+    assert.doesNotMatch(p.body, /tinySOL/); // (too small a pool for a place)
+  }
+});
+
+test('the pages of the epochs', () => {
+  const story = { epoch: 1125, ended: ts, title: `Epoch 1125: the ${BAD} is down by 1.2M SOL`, text: ['Epoch 1125 of Solana ended.', `Up most: ${BAD}.`], network: { active: 4.16e17, next: 4.15e17, change: -1e15, validators: 691, median_rate: 144811 },
+    groups: [{ group: 'JITO_POOL', name: 'Jito Stake Pool', before: 9e15, after: 9.1e15, change: 1e14 }], moves: [{ vote: VOTE, validator: BAD, group: 'JITO_POOL', name: 'Jito Stake Pool', type: 'more', change: 3e13, why: 'got a seat <b>' }, { vote: VOTE, validator: '', group: 'NEW_POOL', name: BAD, type: 'left', change: -2e13, why: null }] };
+  const index = { epochs: [{ epoch: 1125, ended: ts, title: story.title }, { epoch: 1124, ended: ts, title: 'Epoch 1124: Marinade Stake is up by 170,000 SOL' }] };
+  const p = epochPage({ story, index, list }, common);
+  const html = intoShell(shell, p);
+  assert.doesNotMatch(p.body + p.md + JSON.stringify(p.json), /undefined|NaN|\[object/);
+  assert.doesNotMatch(html, /<script>alert/);
+  assert.match(p.body, /got a seat &lt;b&gt;/);
+  assert.match(p.body, /href="\/epochs\/1124\/"/);
+  assert.doesNotMatch(p.body, /href="\/epochs\/1126\/"/);
+  assert.match(html, /rel="alternate" type="application\/atom\+xml" href="https:\/\/data.stakemap.info\/v1\/mainnet-beta\/digest\/epochs.xml"/);
+  assert.ok(p.jsonld.some((x) => x['@type'] === 'Article'));
+  for (const week of [null, { title: 'The week', text: ['One.', BAD] }]) {
+    const all = epochsList({ index, week }, common);
+    assert.doesNotMatch(intoShell(shell, all), /<script>alert|undefined|NaN/);
+    assert.equal((all.body.match(/href="\/epochs\/\d+\/"/g) || []).length, 2);
+  }
+  assert.match(newestStories(index).html, /\/epochs\/1125\//);
+  assert.equal(newestStories(null).html, '');
+});
+
+test('the auction of Marinade and a rule that begins later', async () => {
+  const { programFacts } = await import('../src/lib/edge/programs.mjs');
+  const say = (rec, key = 'marinade', group = 'MARINADE') => programFacts({ programs: { [key]: { group, epochs: [{ epoch: 1126, ...rec }] } } }, list, 1126)[0]?.text || '';
+  assert.match(say({ state: 'applied', target: 0, actual: 0, bond: 1.97, bid: 0.0777, place: 17, of: 82, issues: [{ key: 'bond', label: 'Bond too small for stake' }], needs: { bond: 7, bid: 0.0155, stake: 3e13, cost: 0.46 } }), /its bond of 1\.97 SOL is too small, and one of 7 SOL would have won 30,000 SOL, for about 0\.46 SOL an epoch out of the bond\.$/);
+  assert.match(say({ state: 'in', target: 0, actual: 4e13, bond: 25, bid: 0.02, place: 58, of: 82, issues: [{ key: 'price', label: 'Offer below the price of the auction' }], needs: { bond: 25, bid: 0.0232, stake: 8.3e13, cost: 1.92 } }), /^It was outbid .* place 58 of 82 .* A bid of 0\.0232 SOL .* It still holds 40,000 SOL/);
+  assert.match(say({ state: 'in', target: 7e13, actual: 4e12, place: 11, of: 82, issues: [] }), /^It won 70,000 SOL .* It holds 4,000 SOL of the pool/);
+  assert.equal(say({ state: 'out', target: 0, actual: 0, issues: [{ key: 'blacklist', label: 'On the exclusion list of the pool' }] }), '');
+  const f = { state: 'in', label: 'Bonus', target: 7e13, actual: 7e13, parts: [], issues: [], checks: [] };
+  assert.match(say({ ...f, coming: [{ key: 'metrics', value: 25, limit: 5, reported: 0, from: '2027-01-04' }] }, 'sfdp', 'SFDP_STAKE'), / From 4 January 2027 the program also asks for metrics in every hour of an epoch, and this validator sent none in epoch 1126\.$/);
+  assert.doesNotMatch(say({ ...f, coming: [] }, 'sfdp', 'SFDP_STAKE'), /2027/);
+});

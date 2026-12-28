@@ -215,6 +215,38 @@ else {
     }
   }
 
+  // (these two begin with their data: until then they answer 404)
+  const yields = await get(`${ORIGIN}/yields/`);
+  if (yields.status !== 200) note('todo', '/yields/', 'what stakers earned', `status ${yields.status}`);
+  else {
+    const path = '/yields/';
+    const p = common('list', yields, path);
+    const file = JSON.parse((await get(`${DATA}/yields/latest.json`)).body);
+    if (p) {
+      unique(p.titles[0], path);
+      await twins(p, path);
+      check(p.text.includes(`${file.network['30'].median.toFixed(2)}% a year`), path, 'the median of the data stands in the text', String(file.network['30'].median));
+      check(new Set(p.hrefs.filter((h) => /\/validators\/[1-9A-HJ-NP-Za-km-z]{32,44}\/$/.test(h))).size >= file.ranked_all, path, 'links to every validator of the table');
+      check(typesOf(p.jsonld).includes('ItemList'), path, 'JSON-LD ItemList');
+    }
+  }
+  const all = await get(`${ORIGIN}/epochs/`);
+  if (all.status !== 200) note('todo', '/epochs/', 'the pages of the epochs', `status ${all.status}`);
+  else {
+    const p = common('list', all, '/epochs/');
+    const list = JSON.parse((await get(`${DATA}/digest/index.json`)).body).epochs;
+    if (p) check(new Set(p.hrefs.filter((h) => /\/epochs\/\d+\/$/.test(h))).size === list.length, '/epochs/', 'links to every epoch');
+    for (const e of [list[0], list.at(-1)]) {
+      const path = `/epochs/${e.epoch}/`;
+      const one = common('epoch', await get(`${ORIGIN}${path}`), path);
+      if (!one) continue;
+      unique(one.titles[0], path);
+      await twins(one, path);
+      check(one.text.includes(`Epoch ${e.epoch} of Solana`), path, 'names its epoch');
+      check(one.alternates.some((x) => x.type === 'application/atom+xml'), path, 'names the feed');
+    }
+  }
+
   for (const v of chosen.values()) {
     const { vote_pubkey: vote, identity_pubkey: identity } = v.info;
     const path = `/validators/${vote}/`;

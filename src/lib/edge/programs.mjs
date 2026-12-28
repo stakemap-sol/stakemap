@@ -46,6 +46,15 @@ function turn(list) {
   return ` In epoch ${is.epoch} its target went from ${fmtSol(was.target || 0)} to ${fmtSol(is.target || 0)} SOL${because}.`;
 }
 
+const small = (v) => String(Number(Number(v).toFixed(Math.abs(v) < 0.1 ? 4 : Math.abs(v) < 10 ? 3 : 2)));
+const dayOf = (iso) => new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+/** Rules that a program has announced and that this validator would not meet today. */
+const coming = (rec) => (rec.coming || []).filter((c) => c?.from).map((c) => {
+  const [asks, is] = c.key === 'metrics' ? ['metrics in every hour of an epoch', c.reported === 0 ? `sent none in epoch ${rec.epoch}` : `missed ${c.value} hours of epoch ${rec.epoch}`]
+    : c.key === 'votes' ? [`${c.limit}% voting performance`, `had ${Number(Number(c.value).toFixed(1))}% in epoch ${rec.epoch}`] : [low(String(c.label || c.key)), `does not meet this by epoch ${rec.epoch}`];
+  return ` From ${dayOf(c.from)} the program also asks for ${asks}, and this validator ${is}.`;
+}).join('');
+
 const SAY = {
   sfdp(p, rec) {
     const name = 'delegation program of the Solana Foundation';
@@ -54,7 +63,7 @@ const SAY = {
     const checks = rec.checks || [];
     const met = checks.filter((c) => c.ok).length;
     if (!(rec.target > 0)) return `${is} in the ${name}${since} and gets nothing from it for epoch ${rec.epoch}${why(rec.issues) ? `, because ${why(rec.issues)}` : ''}.`;
-    return `${is} in the ${name}${since}. For epoch ${rec.epoch} the verdict of the program is ${rec.label}, with a target of ${planned(rec)}.${checks.length ? ` It meets ${met === checks.length ? `all ${met}` : `${met} of ${checks.length}`} rules that the program checks.` : ''}`;
+    return `${is} in the ${name}${since}. For epoch ${rec.epoch} the verdict of the program is ${rec.label}, with a target of ${planned(rec)}.${checks.length ? ` It meets ${met === checks.length ? `all ${met}` : `${met} of ${checks.length}`} rules that the program checks.` : ''}${coming(rec)}`;
   },
   jito(p, rec, name) {
     const a = rec.ahead;
@@ -66,6 +75,19 @@ const SAY = {
     if (rec.state === 'in') return `It has a seat in the ${name}, place ${rec.rank} of ${rec.of} in the last selection.${later}`;
     const reason = why(rec.issues) || (a && !a.place && why(a.issues));
     return reason || a?.place ? `It has no seat in the ${name}${reason ? `, because ${reason}` : ''}.${later}` : '';
+  },
+  marinade(p, rec, name) {
+    const auction = `the stake auction of ${name} in epoch ${rec.epoch}`;
+    const place = rec.place ? `, place ${rec.place} of ${rec.of} by its offer to stakers` : '';
+    if (rec.target > 0) return `It won ${fmtSol(rec.target)} SOL in ${auction}${place}. It holds ${fmtSol(rec.actual || 0)} SOL of the pool, which moves its stake step by step.`;
+    const n = rec.needs;
+    const holds = (rec.actual || 0) >= 1e10 ? ` It still holds ${fmtSol(rec.actual)} SOL of the pool, which moves its stake step by step.` : '';
+    if (n?.stake > 0) {
+      const cost = `would have won ${fmtSol(n.stake)} SOL, for about ${small(n.cost)} SOL an epoch out of the bond`;
+      if (!(rec.bond >= n.bond)) return `It won nothing in ${auction}: ${rec.bond > 0 ? `its bond of ${small(rec.bond)} SOL is too small, and` : 'it has no bond, and'} one of ${small(n.bond)} SOL ${cost}.${holds}`;
+      return `It was outbid in ${auction}${place}. A bid of ${small(n.bid)} SOL an epoch for every 1,000 SOL ${cost}.${holds}`;
+    }
+    return holds && !(rec.issues || []).some((i) => i.key === 'blacklist') && reasons(rec.issues) ? `It won nothing in ${auction}: ${reasons(rec.issues)}.${holds}` : '';
   },
   vault(p, rec, name, client) {
     if (rec.state !== 'in' || !(rec.target > 0)) return '';
@@ -107,7 +129,7 @@ export function moveReason(file, move) {
   return (list.find((w) => w[1] === move.until && w[2] === move.type) || list.find((w) => w[1] === move.until))?.[3] || '';
 }
 
-const SHORT = { sfdp: 'SFDP', jito: 'the Jito pool', vault: 'The Vault', jpool: 'JPool', jag: 'JagPool', blaze: 'BlazeStake', shinobi: 'Shinobi' };
+const SHORT = { sfdp: 'SFDP', jito: 'the Jito pool', marinade: 'the auction of Marinade', vault: 'The Vault', jpool: 'JPool', jag: 'JagPool', blaze: 'BlazeStake', shinobi: 'Shinobi' };
 
 /** "Is CryptoVik in SFDP, the Jito pool and The Vault": the heading says what the sentences answer. */
 export const programHeading = (name, facts) => `Is ${name} in ${and(facts.map((f) => f.short))}`;
@@ -128,9 +150,11 @@ export function programFacts(file, list, epoch, client) {
       group: p.group, name: s.name, short: SHORT[key], href: s.href, logo: s.logo, text,
       json: {
         name: s.name, group: p.group, url: s.href ? HOME + s.href : null, epoch: rec.epoch, in: rec.state === 'in', verdict: rec.label, target_sol: rec.target > 0 ? sol(rec.target) : 0,
-        target_parts: Object.fromEntries(parts(rec).map((x) => [x.key, sol(x.lamports)])), place: rec.rank || null, places: rec.of || null,
+        target_parts: Object.fromEntries(parts(rec).map((x) => [x.key, sol(x.lamports)])), place: rec.rank || rec.place || null, places: rec.of || null,
         next_selection: a ? { place: a.place || null, places: a.of || null, seats: a.seats || null } : null,
-        score: typeof rec.score === 'number' ? rec.score : null, rules_met: (rec.checks || []).filter((c) => c.ok).length, rules: (rec.checks || []).length, issues: (rec.issues || []).map((i) => i.key), text,
+        score: typeof rec.score === 'number' ? rec.score : null, rules_met: (rec.checks || []).filter((c) => c.ok).length, rules: (rec.checks || []).length, issues: (rec.issues || []).map((i) => i.key),
+        ...(rec.coming?.length ? { rules_to_come: rec.coming.map((c) => ({ rule: c.key, from: c.from, limit: c.limit, value: c.value })) } : {}),
+        ...(key === 'marinade' ? { offer_sol: rec.offer ?? null, bond_sol: rec.bond ?? 0, would_have_been_enough: rec.needs ? { bond_sol: rec.needs.bond, bid_sol: rec.needs.bid, stake_sol: sol(rec.needs.stake), cost_sol_per_epoch: rec.needs.cost } : null } : {}), text,
       },
     };
   }).filter(Boolean);

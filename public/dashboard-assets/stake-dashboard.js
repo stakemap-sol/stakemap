@@ -5,7 +5,7 @@ document.addEventListener('DOMContentLoaded', function () {
     // Dashboard release version, shown in the info line. The wrapper page
     // (src/pages/index.astro) parses this exact
     // line at build time for the JSON-LD softwareVersion: keep the format.
-    const DASHBOARD_VERSION = '3.22.0';
+    const DASHBOARD_VERSION = '3.23.0';
     const FALLBACK_JSON_URL = 'https://raw.githubusercontent.com/stakemap-sol/Solana-Stake-Pools-Research/main/stakepool-data/mainnet-beta/820/mainnet-beta-4.json';
     const MANIFEST_URL = 'https://raw.githubusercontent.com/stakemap-sol/Solana-Stake-Pools-Research/main/stakepool-data/mainnet-beta/manifest.json';
     // Phase 3: R2 live data endpoints. The manifest may carry live_data_url and
@@ -9374,6 +9374,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 (cvStories.week && cvStories.latest ? '<div class="cv-vd-toggle cv-vd-toggle-sm" role="group" aria-label="The epoch or the week">' + button('latest', 'Epoch') + button('week', 'Week') + '</div>' : '') + '</div>' +
                 '<h3>' + escapeHtml(what) + '</h3><ul>' + text.slice(0, cvStoryAll ? text.length : 3).map(t => '<li>' + escapeHtml(t) + '</li>').join('') + '</ul>' +
                 '<div class="cv-di-foot">' + (text.length > 3 && !cvStoryAll ? '<button type="button" class="cv-al-more" data-story-all="1">The whole story<i class="fas fa-chevron-down" aria-hidden="true"></i></button>' : '') +
+                '<a href="/epochs/' + (cvStoryPick === 'latest' && Number(d.epoch) > 0 ? Number(d.epoch) + '/' : '') + '"><i class="fas fa-book-open" aria-hidden="true"></i>' + (cvStoryPick === 'latest' ? 'All its moves' : 'Every epoch') + '</a>' +
                 '<a href="' + escapeHtml(cvDigestUrl + 'epochs.xml') + '" target="_blank" rel="noopener"><i class="fas fa-rss" aria-hidden="true"></i>Every epoch as a feed</a></div>';
             box.hidden = false;
         };
@@ -9723,7 +9724,7 @@ document.addEventListener('DOMContentLoaded', function () {
         Promise.all([yiFile('network.json'), yiFile('by-validator/' + encodeURIComponent(m.vote) + '.json')]).then(([net, y]) => {
             if (!cvVd || cvVd.vote !== m.vote || cvVd.selectedEpoch !== Number(latestEpochNumber)) return;
             const v = y && y.now;                       // (null = no stake any more)
-            if (!v || !net || !Array.isArray(y.inflation)) return;
+            if (!v || !net || !Array.isArray(y.inflation) || (v.commission >= 100 && !v.raises)) return;     // (one that serves only its owner has no rate for others)
             const mid = { median: v['median' + YI_SPAN] };
             const tiles = [];
             if (yiReal(v['year' + YI_SPAN], mid.median)) {
@@ -9749,7 +9750,7 @@ document.addEventListener('DOMContentLoaded', function () {
             block.dataset.vote = m.vote;
             block.style.display = '';
             document.getElementById('cv-vd-yield-body').innerHTML = '<div class="cv-yi-tiles">' + tiles.join('') + '</div><div class="cv-yi-chart"></div>' +
-                '<p class="cv-yi-note">Measured on the chain by epoch ' + v.epoch + ': rewards and MEV as they arrive in the stake accounts, after every commission. Past rates are no promise.</p>';
+                '<p class="cv-yi-note">Measured on the chain by epoch ' + v.epoch + ': rewards and MEV as they arrive in the stake accounts, after every commission. Past rates are no promise. <a href="/yields/">All validators side by side</a></p>';
             yiChart(block.querySelector('.cv-yi-chart'), y, net, m.displayName);
             cvOpenBlock(document.getElementById('validator-detail-view'));
         });
@@ -9864,7 +9865,7 @@ document.addEventListener('DOMContentLoaded', function () {
             block.style.display = '';
             document.getElementById('pool-yield-title').textContent = 'What a holder of ' + token + ' earned';
             document.getElementById('pool-yield-body').innerHTML = '<div class="cv-yi-tiles">' + tiles.join('') + '</div>' + (p.thousand && long.length > 5 ? '<div class="cv-yi-row-head"><b>1,000 SOL of ' + since + ' in every token</b><small>before a fee for leaving</small></div><div class="cv-yi-swarm"></div>' : '') +
-                '<p class="cv-yi-note">Measured by the price of the token in the account of the pool, epoch ' + d.first_epoch + ' to ' + p.epoch + '. Past rates are no promise.</p>';
+                '<p class="cv-yi-note">Measured by the price of the token in the account of the pool, epoch ' + d.first_epoch + ' to ' + p.epoch + '. Past rates are no promise. <a href="/yields/">All tokens and validators side by side</a></p>';
             const box = block.querySelector('.cv-yi-swarm');
             if (box) yiSwarm(box, long, p.group, all.thousand_median);
             cvOpenBlock(document.getElementById('pool-detail-view'));
@@ -10224,15 +10225,15 @@ document.addEventListener('DOMContentLoaded', function () {
             const won = rec.target > 0;
             const held = ' in the auction of epoch ' + rec.epoch;
             const sol = lamports => pgSol(lamports).replace(/\.0(?=[MK])/, '');
-            // (what the blocks of such a stake bring on average, next to what it costs)
-            const block = Number((r.prog.rewards || {}).block) || 0;
-            const brings = lamports => (block > 0 ? ' The blocks of this stake would bring about ' + pgNum(lamportsToSol(lamports) / 1000 * block) + ' SOL on average.' : '');
+            // (what the blocks of this validator bring with such a stake, next to what it costs)
+            const block = Number(r.prog.block) || 0;
+            const brings = lamports => (block > 0 ? ' Its blocks would bring about ' + pgNum(lamportsToSol(lamports) / 1000 * block) + ' SOL with this stake.' : '');
             const out = { pill: [won ? 'good' : 'mute', rec.label], plan: won ? 'won ' + sol(rec.target).replace(' SOL', '') : '', next: '', ahead: null };
             const place = rec.place ? 'Place ' + rec.place + ' of ' + rec.of + ' by its offer to stakers' : '';
             const w = !won && rec.needs && rec.needs.stake > 0 ? rec.needs : null;
             if (won) {
                 out.next = '<p>' + (place ? '<b>' + place + '</b>' + held + '.' : '') + ({ bond: ' Its bond of <b>' + pgNum(rec.bond) + ' SOL</b> carries no more.', wish: ' It asks for no more stake.', share: ' One validator can get no more of the pool.', price: ' It was the last one that got stake.' }[rec.limit] || '') +
-                    (rec.pays > 0 ? ' It pays ' + pgNum(rec.pays) + ' SOL an epoch for every 1,000 SOL.' : '') + '</p>' + (rec.limit === 'bond' ? pgStairs(rec) : '');
+                    (rec.pays > 0 ? ' It pays ' + pgNum(rec.pays) + ' SOL an epoch for every 1,000 SOL, out of the bond.' : '') + '</p>' + (rec.limit === 'bond' ? pgStairs(rec) : '');
             } else if (w) {
                 const asks = [];
                 if (!(rec.bond >= w.bond)) asks.push('a bond of <b>' + pgNum(w.bond) + ' SOL</b>' + (rec.bond > 0 ? ' (it has ' + pgNum(rec.bond) + ')' : ''));
@@ -10241,7 +10242,7 @@ document.addEventListener('DOMContentLoaded', function () {
                     const all = asks.join(' and ');
                     const first = all.charAt(0).toUpperCase() + all.slice(1);
                     out.say = first + ' would have won <b>' + sol(w.stake) + '</b>' + held;
-                    out.next = '<p>' + (place ? '<b>' + place + '.</b> ' : '') + first + ' would have won <b>' + sol(w.stake) + '</b>' + held + ', for about ' + pgNum(w.cost) + ' SOL an epoch.' + brings(w.stake) + '</p>' + pgStairs(rec);
+                    out.next = '<p>' + (place ? '<b>' + place + '.</b> ' : '') + first + ' would have won <b>' + sol(w.stake) + '</b>' + held + ', for about ' + pgNum(w.cost) + ' SOL an epoch out of the bond.' + brings(w.stake) + '</p>' + pgStairs(rec);
                 } else out.why = pgIssues(rec.issues);
             } else out.why = pgIssues(rec.issues);
             const gap = r.live ? pgGap(r.now, rec.target || 0) : 0;

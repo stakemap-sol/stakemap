@@ -48,7 +48,7 @@
         "auction": {
           "label": "Won in the auction",
           "what": "The best offers to stakers get stake first, each up to what its bond covers, what it asks for, and 15% of the pool.",
-          "how": "Create a bond with the Validator Bonds tool, put at least 7 SOL into it and set a bid. All winners pay the same price, so a higher bid is safer and costs no more."
+          "how": "Create a bond with the Validator Bonds tool, put at least 7 SOL into it and set a bid. All winners pay the same price, so a higher bid is safer and costs no more. The price comes out of the bond in every epoch, so the bond has to be filled up from time to time."
         }
       }
     },

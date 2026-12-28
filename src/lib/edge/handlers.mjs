@@ -5,7 +5,9 @@
 
 import { DATA, HELD, HOME, allPages, pageOfSlug, readStakerList, withStake } from './kit.mjs';
 export { usePages } from './kit.mjs';
-import { homeFacts, programsList, stakerPage, stakersList, validatorPage, validatorsList } from './pages.mjs';
+import { common, homeFacts, programsList, stakerPage, stakersList, validatorPage, validatorsList } from './pages.mjs';
+import { epochPage, epochsList, newestStories } from './epochs.mjs';
+import { yieldsPage } from './yields.mjs';
 import { intoShell } from './shell.mjs';
 
 const KEY = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
@@ -24,7 +26,8 @@ async function data(path, base = DATA) {
  * with stake and for every staker, cards/index.json names them. Without that
  * list, or when a page is not in it, the picture of the site stays.
  */
-const cardList = () => data('cards/index.json').catch(() => null);
+const extra = (path) => data(path).catch(() => null); // what a page can do without
+const cardList = () => extra('cards/index.json');
 export function withCard(page, cards, kind, id) {
   if (cards?.[kind]?.includes(id)) page.card = { url: `${DATA}/cards/${kind}/${id}.jpg?e=${cards.epoch}`, alt: page.title };
   return page;
@@ -92,8 +95,8 @@ export const validators = (ctx) => answer(ctx, async (url) => {
     return give(ctx, url, validatorsList({ index: must(index, 'index'), list: readStakerList(must(list, 'list')) }), 'html');
   }
   if (!KEY.test(id)) throw new NotFound();
-  // (what the programs say is an extra: a page never waits or fails for it)
-  const [shard, list, programs, cards] = await Promise.all([data(`validators/${id}.json`), data('stakers/index.json'), data(`programs/by-validator/${id}.json`).catch(() => null), form === 'html' ? cardList() : null]);
+  // (what the programs say and what a staker earned are extras: a page never fails for them)
+  const [shard, list, programs, earned, cards] = await Promise.all([data(`validators/${id}.json`), data('stakers/index.json'), extra(`programs/by-validator/${id}.json`), extra(`yields/by-validator/${id}.json`), form === 'html' ? cardList() : null]);
   if (!shard) {
     // Not a vote account: perhaps the identity of a validator.
     const index = must(await data('validators/index.json'), 'index');
@@ -102,7 +105,7 @@ export const validators = (ctx) => answer(ctx, async (url) => {
     return moved(`/validators/${v.vote}${form === 'html' ? '/' : `.${form}`}`);
   }
   if (form === 'html' && !slash) return moved(`/validators/${id}/${url.search}`);
-  return give(ctx, url, withCard(validatorPage({ shard, list: readStakerList(must(list, 'list')), duplicate: shard.same_name === true, programs }), cards, 'validators', id), form);
+  return give(ctx, url, withCard(validatorPage({ shard, list: readStakerList(must(list, 'list')), duplicate: shard.same_name === true, programs, earned }), cards, 'validators', id), form);
 });
 
 export const stakers = (ctx) => answer(ctx, async (url) => {
@@ -118,10 +121,10 @@ export const stakers = (ctx) => answer(ctx, async (url) => {
     throw new NotFound();
   }
   if (form === 'html' && !slash) return moved(`/stakers/${id}/${url.search}`);
-  const [cards, ...files] = await Promise.all([form === 'html' ? cardList() : null, ...(page.groups || [page.group]).map((g) => data(`stakers/${g}.json`))]);
+  const [cards, pools, ...files] = await Promise.all([form === 'html' ? cardList() : null, extra('yields/pools.json'), ...(page.groups || [page.group]).map((g) => data(`stakers/${g}.json`))]);
   const parts = files.filter(Boolean);
   if (!parts.length) throw new NotFound();
-  return give(ctx, url, withCard(stakerPage({ page, parts, list }), cards, 'stakers', page.slug), form);
+  return give(ctx, url, withCard(stakerPage({ page, parts, list, pools }), cards, 'stakers', page.slug), form);
 });
 
 /** /delegation-programs/, and the same as .json and .md */
@@ -129,8 +132,33 @@ export const delegationPrograms = (ctx) => answer(ctx, async (url) => {
   if (url.pathname === '/delegation-programs') return moved(`/delegation-programs/${url.search}`);
   const form = url.pathname.match(/^\/delegation-programs(?:\/|\.(json|md))$/);
   if (!form) throw new NotFound();
-  const [list, offers] = await Promise.all([data('stakers/index.json'), data('programs/offers.json').catch(() => null)]);
+  const [list, offers] = await Promise.all([data('stakers/index.json'), extra('programs/offers.json')]);
   return give(ctx, url, programsList({ list: readStakerList(must(list, 'list')), offers }), form[1] || 'html');
+});
+
+/** /yields/, and the same as .json and .md: what stakers earned, validators and pool tokens side by side. */
+export const yields = (ctx) => answer(ctx, async (url) => {
+  if (url.pathname === '/yields') return moved(`/yields/${url.search}`);
+  const form = url.pathname.match(/^\/yields(?:\/|\.(json|md))$/);
+  if (!form) throw new NotFound();
+  const [latest, pools, index, list] = await Promise.all([data('yields/latest.json'), extra('yields/pools.json'), data('validators/index.json'), data('stakers/index.json')]);
+  if (!latest) throw new NotFound(); // (the page begins with its data)
+  return give(ctx, url, yieldsPage({ latest, pools, index: must(index, 'index'), list: readStakerList(must(list, 'list')) }, common), form[1] || 'html');
+});
+
+/** /epochs/ and /epochs/<n>/, the page also as .json and .md: what changed in an epoch and why. */
+export const epochs = (ctx) => answer(ctx, async (url) => {
+  if (url.pathname === '/epochs') return moved(`/epochs/${url.search}`);
+  const twin = url.pathname.match(/^\/epochs\.(json|md)$/);
+  const { form, id, slash } = twin ? { form: twin[1], id: '' } : split(url.pathname, '/epochs/');
+  const index = await data('digest/index.json');
+  if (!index?.epochs?.length) throw new NotFound(); // (the pages begin with their data)
+  if (!id) return give(ctx, url, epochsList({ index, week: await extra('digest/week.json') }, common), form);
+  if (!/^\d{3,5}$/.test(id) || !index.epochs.some((e) => e.epoch === Number(id))) throw new NotFound();
+  if (form === 'html' && !slash) return moved(`/epochs/${id}/${url.search}`);
+  const [story, list] = await Promise.all([data(`digest/${id}.json`), data('stakers/index.json')]);
+  if (!story) throw new NotFound();
+  return give(ctx, url, epochPage({ story, index, list: readStakerList(must(list, 'list')) }, common), form);
 });
 
 const xml = (urls) => `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map((u) => `<url><loc>${HOME}${u.path}</loc><lastmod>${u.date}</lastmod></url>`).join('\n')}\n</urlset>\n`;
@@ -140,9 +168,11 @@ export const sitemapValidators = (ctx) => answer(ctx, async () => {
   return send(xml([{ path: '/validators/', date }, ...withStake(must(index, 'index')).map((v) => ({ path: `/validators/${v.vote}/`, date }))]), 'application/xml');
 });
 export const sitemapStakers = (ctx) => answer(ctx, async () => {
-  const list = readStakerList(must(await data('stakers/index.json'), 'list'));
+  const [raw, yields, stories] = await Promise.all([data('stakers/index.json'), extra('yields/network.json'), extra('digest/index.json')]);
+  const list = readStakerList(must(raw, 'list'));
+  const own = [...(yields ? [{ path: '/yields/', date: list.ts }] : []), ...(stories?.epochs?.length ? [{ path: '/epochs/', date: stories.epochs[0].ended }, ...stories.epochs.map((e) => ({ path: `/epochs/${e.epoch}/`, date: e.ended }))] : [])];
   const alive = (p) => (p.groups || [p.group]).some((g) => (list.byGroup.get(g)?.active || 0) >= HELD);
-  return send(xml([{ path: '/stakers/', date: list.ts }, { path: '/delegation-programs/', date: list.ts }, ...allPages().filter(alive).map((p) => ({ path: `/stakers/${p.slug}/`, date: list.ts }))]), 'application/xml');
+  return send(xml([{ path: '/stakers/', date: list.ts }, { path: '/delegation-programs/', date: list.ts }, ...own, ...allPages().filter(alive).map((p) => ({ path: `/stakers/${p.slug}/`, date: list.ts }))]), 'application/xml');
 });
 
 /**
@@ -176,8 +206,9 @@ export async function home(ctx) {
   try {
     if (asset.status !== 200 || !(asset.headers.get('content-type') || '').includes('text/html')) return asset;
     const copy = asset.clone();
-    const list = readStakerList(must(await data('stakers/index.json'), 'list'));
-    const html = (await copy.text()).replace(/<\/main>/, () => `${homeFacts({ list })}</main>`);
+    const [raw, stories, yields] = await Promise.all([data('stakers/index.json'), extra('digest/index.json'), extra('yields/network.json')]);
+    const news = newestStories(stories);
+    const html = (await copy.text()).replace(/<\/main>/, () => `${homeFacts({ list: readStakerList(must(raw, 'list')), news: news.html, yields: Boolean(yields) })}</main>`).replace(/<\/head>/, () => `${news.head}</head>`);
     const headers = new Headers(asset.headers);
     headers.delete('content-length');
     headers.delete('etag');

@@ -14276,3 +14276,27 @@ body.dark-theme-body #stake-pool-dashboard .cv-al-bot a.is-second {
     font-size: .86em;
     overflow-wrap: anywhere;
 }
+
+/* ==========================================================================
+   THE WAY FROM THE APP TO THE PAGES OF THE EPOCHS AND THE YIELDS (v3.23.0)
+   ========================================================================== */
+#stake-pool-dashboard .cv-di-foot {
+    flex-wrap: wrap;
+    gap: 8px 20px;
+}
+#stake-pool-dashboard .cv-di-foot a + a {
+    margin-left: 0;
+}
+#stake-pool-dashboard .cv-di-foot a[href^="/epochs/"] {
+    color: var(--header-color);
+    font-weight: 600;
+}
+#stake-pool-dashboard .cv-yi-note a {
+    color: var(--header-color);
+    white-space: nowrap;
+}
+@media (max-width: 480px) {
+    #stake-pool-dashboard .cv-di-foot a {
+        margin-left: 0;
+    }
+}

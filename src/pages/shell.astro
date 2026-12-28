@@ -383,6 +383,70 @@ import Layout from '../layouts/Layout.astro';
       grid-template-columns: minmax(0, 1fr);
     }
   }
+  /* The story of an epoch, the list of all epochs, the way to the neighbours. */
+  .sm-page .story {
+    display: grid;
+    gap: 9px;
+    margin: 0;
+    padding: 0 0 0 20px;
+    font-size: 16px;
+    line-height: 1.55;
+  }
+  .sm-page .story li::marker {
+    color: var(--color-primary);
+  }
+  .sm-page .top .keys-line {
+    margin: 0 0 6px;
+  }
+  .sm-page .epochs {
+    display: grid;
+    gap: 8px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .sm-page .epochs a {
+    display: grid;
+    grid-template-columns: 116px minmax(0, 1fr);
+    align-items: center;
+    gap: 4px 14px;
+    padding: 12px 14px;
+    border: 1px solid var(--color-border);
+    border-radius: 12px;
+    background: var(--color-card);
+    color: var(--color-text);
+    line-height: 1.4;
+    text-decoration: none;
+  }
+  .sm-page .epochs a:hover {
+    border-color: var(--color-primary);
+  }
+  .sm-page .epochs time {
+    font-weight: 700;
+  }
+  .sm-page .epochs small {
+    display: block;
+    font-size: 12.5px;
+    font-weight: 400;
+    color: var(--color-text-muted);
+  }
+  .sm-page .pager {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: 30px;
+    font-weight: 600;
+  }
+  .sm-page .pager a {
+    padding: 9px 14px;
+    border: 1px solid var(--color-border);
+    border-radius: 10px;
+    background: var(--color-card);
+    text-decoration: none;
+  }
+  .sm-page .pager a:hover {
+    border-color: var(--color-primary);
+  }
   .sm-page .moves {
     list-style: none;
     margin: 0;
@@ -426,6 +490,198 @@ import Layout from '../layouts/Layout.astro';
   }
   .sm-page .more {
     margin-top: 10px;
+  }
+  /* What 1,000 SOL have become: every validator a dot, the pool tokens under the line. */
+  .sm-page .field {
+    --k0: #0f8f86;
+    --k1: #e0a02c;
+    --k2: #d4545f;
+    margin: 34px 0 0;
+  }
+  :root[data-theme='dark'] .sm-page .field {
+    --k0: #2dd4bf;
+    --k1: #f0b84a;
+    --k2: #ff7682;
+  }
+  .sm-page .field .dots {
+    position: relative;
+    height: calc(var(--rows) * 6.6px);
+    max-height: 260px;
+    border-bottom: 1px solid var(--color-border);
+  }
+  .sm-page .field svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+  }
+  .sm-page .field path {
+    fill: none;
+    stroke-width: 6px;
+    stroke-linecap: round;
+    vector-effect: non-scaling-stroke;
+  }
+  .sm-page .field path.k0 {
+    stroke: var(--k0);
+  }
+  .sm-page .field path.k1 {
+    stroke: var(--k1);
+  }
+  .sm-page .field path.k2 {
+    stroke: var(--k2);
+  }
+  .sm-page .field .mid {
+    position: absolute;
+    top: -20px;
+    bottom: 0;
+    width: 0;
+    border-left: 2px dashed color-mix(in srgb, var(--color-text) 55%, transparent);
+    font-style: normal;
+  }
+  .sm-page .field .mid b {
+    position: absolute;
+    top: -5px;
+    right: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+    color: var(--color-text-muted);
+  }
+  .sm-page .field .axis {
+    position: relative;
+    height: 27px;
+    font-size: 12.5px;
+    font-variant-numeric: tabular-nums;
+    color: var(--color-text-muted);
+  }
+  .sm-page .field .axis span {
+    position: absolute;
+    top: 5px;
+    transform: translateX(-50%);
+  }
+  .sm-page .field .axis span::before {
+    content: "";
+    position: absolute;
+    top: -5px;
+    left: 50%;
+    height: 5px;
+    border-left: 1px solid var(--color-text-muted);
+  }
+  .sm-page .field .tokens {
+    position: relative;
+    height: calc(var(--wide) * 32px);
+    margin: 4px 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  .sm-page .field .tokens li {
+    position: absolute;
+    top: calc(var(--w) * 32px);
+    transform: translateX(-50%);
+  }
+  .sm-page .field .tokens a {
+    display: block;
+    border-radius: 50%;
+    text-decoration: none;
+  }
+  .sm-page .field .tokens .face {
+    display: flex;
+    width: 28px;
+    height: 28px;
+    border: 1px solid var(--color-border);
+    font-size: 10px;
+  }
+  .sm-page .field .tokens a::after {
+    content: attr(data-say);
+    position: absolute;
+    z-index: 2;
+    bottom: calc(100% + 6px);
+    left: 50%;
+    padding: 5px 9px;
+    transform: translateX(-50%);
+    border-radius: 8px;
+    background: var(--color-text);
+    color: var(--color-bg);
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity .12s;
+  }
+  .sm-page .field .tokens .start a::after {
+    left: 0;
+    transform: none;
+  }
+  .sm-page .field .tokens .end a::after {
+    right: 0;
+    left: auto;
+    transform: none;
+  }
+  .sm-page .field .tokens a:hover::after,
+  .sm-page .field .tokens a:focus-visible::after {
+    opacity: 1;
+  }
+  .sm-page .field .tokens a:hover .face {
+    border-color: var(--color-primary);
+  }
+  .sm-page .field figcaption {
+    margin-top: 12px;
+    font-size: 14px;
+    line-height: 1.5;
+    color: var(--color-text-muted);
+  }
+  .sm-page .field .keys {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 18px;
+    margin: 0 0 6px;
+    padding: 0;
+    list-style: none;
+    color: var(--color-text);
+  }
+  .sm-page .field .keys li {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+  }
+  .sm-page .field .keys i {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--k0);
+  }
+  .sm-page .field .keys .k1 {
+    background: var(--k1);
+  }
+  .sm-page .field .keys .k2 {
+    background: var(--k2);
+  }
+  .sm-page .who small {
+    display: block;
+    font-size: 12.5px;
+    color: var(--color-text-muted);
+  }
+  .sm-page .quiet {
+    color: var(--color-text-muted);
+  }
+  @media (max-width: 620px) {
+    .sm-page .field .dots {
+      height: calc(var(--rows) * 3.6px);
+    }
+    .sm-page .field path {
+      stroke-width: 3.2px;
+    }
+    .sm-page .field .tokens {
+      height: calc(var(--phone) * 27px);
+    }
+    .sm-page .field .tokens li {
+      top: calc(var(--p) * 27px);
+    }
+    .sm-page .field .tokens .face {
+      width: 24px;
+      height: 24px;
+    }
   }
   .sm-page .bands {
     margin: 0 0 16px;
