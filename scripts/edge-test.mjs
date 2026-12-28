@@ -126,3 +126,71 @@ test('every program with its rules, its stake and the way in', () => {
     assert.ok(x.apply && /^https:/.test(x.link), x.slug);
   }
 });
+
+// ---- /2026/ ----
+const yearFile = (over = {}) => ({
+  year: 2026, first_epoch: 904, last_epoch: 1125, epochs: 222, from: '2026-01-01T12:00:00+00:00', to: '2026-12-27T04:21:12+00:00', whole: false,
+  validators: 6, active_validators: 5, earned: 17200000, earned_mev: 390000, kept: 1710000, kept_full: 900000, full_commission: 57, ranked: 489, median_thousand: 1054.33, signs: { best: 3, zero: 119, tenth: 45, double: 62, magnet: 40, new: 104, every: 489 },
+  stakers_fields: ['group', 'first', 'last', 'validators_first', 'validators_last'], stakers: [['JITO_POOL', 9e15, 12e15, 300, 416], ['NEW_POOL', 0, 5e12, 0, 2], ['SF_INCENTIVE', 1e15, 3e15, 50, 60], ['SFDP_STAKE', 1e16, 1e16, 300, 310], ['OTHER', 1e16, 9e16, 9, 9]],
+  pools_ranked: 40, pools_median_thousand: 1055, pools_fields: ['group', 'name', 'symbol', 'earned', 'thousand', 'place', 'stake_first', 'stake', 'validators_first', 'validators', 'joined', 'ever', 'began', 'signs'],
+  pools: [['JITO_POOL', 'Jito', 'JitoSOL', 589987, 1055.18, 21, 9e15, 12e15, 300, 416, 120, 470, false, ['wide']], ['PHASE_POOL', 'Phase', '', null, null, null, 0, 5e13, 0, 86, 86, 86, 1080, ['new']]],
+  fields: ['vote', 'name', 'earned', 'thousand', 'place', 'stake', 'givers', 'joined', 'signs'],
+  rows: [['Hel1us11111111111111111111111111111111111111', 'Helius', 840677, 1055.86, 90, 1.6e16, 5, 0, ['zero', 'every']], [VOTE, 'CryptoVik', 8481.77, 1056.61, 69, 1.5e14, 7, 2, ['zero', 'every']], ['Pr1vate1111111111111111111111111111111111111', 'private', 9000, 1050, 400, 2e14, 1, 0, []],
+    ['Pr1vate2222222222222222222222222222222222222', 'Private', 8000, null, null, 1e14, 1, 0, []], ['Ev111111111111111111111111111111111111111111', BAD, 0, null, null, 3e14, 0, 0, ['new']], ['He11us11111111111111111111111111111111111111', 'helius', 12, null, null, 1e12, 0, 0, []]],
+  ...over,
+});
+const one = { year: 2026, epochs: 222, whole: false, vote: VOTE, name: 'CryptoVik', with_stake: 222, measured: 222, active_now: true, earned: 8481.77, earned_mev: 250.1, thousand: 1056.61, stake_first: 1.4e14, stake: 1.5e14, stake_high: [952, 2.338e14], givers: ['SFDP_STAKE', 'JITO_POOL', 'NEW_POOL'], joined: [['NEW_POOL', 1062]], began: false, place: 69, of: 489, signs: ['zero', 'every'], median_thousand: 1054.33 };
+const { networkYear, pathOf, poolYear, readYear, validatorYear } = await import('../src/lib/edge/year.mjs');
+const pageOf = (group) => PAGES.find((p) => p.group === group) || null;
+
+test('the year: an address by name only where the name is of one, or of one far larger', () => {
+  const n = readYear(yearFile());
+  const path = Object.fromEntries(n.rows.map((r) => [r.vote.slice(0, 7), pathOf(r)]));
+  assert.equal(path['Fhks5gu'], '/2026/cryptovik/');
+  assert.equal(path['Hel1us1'], '/2026/helius/', 'the large one keeps its name');
+  assert.equal(path['He11us1'], '/2026/He11us11111111111111111111111111111111111111/', 'the small one of the same name has its key');
+  assert.match(path['Pr1vate'], /^\/2026\/Pr1vate/, 'two of one size: nobody has the name');
+});
+
+test('the year of a validator: what it is glad to show', () => {
+  const n = readYear(yearFile());
+  const ends = new Map([[1061, '2026-10-02T10:00:00+00:00'], [951, '2026-04-04T10:00:00+00:00']]);
+  const p = validatorYear({ x: one, n, list, ends });
+  const html = intoShell(shell, p);
+  assert.match(html, /<title>CryptoVik in 2026: 8,482 SOL for its stakers/);
+  assert.match(html, /place 69 of the 489 validators/);
+  assert.match(html, /property="og:image" content="https:\/\/data\.stakemap\.info\/v1\/mainnet-beta\/cards\/2026\/Fhks5g[^"]+\.jpg\?v=1125"/);
+  assert.match(html, /since October</);
+  assert.match(html, /April, epoch 952/);
+  assert.match(html, /119 validators can say that/);
+  assert.match(p.body, /so far/);
+  // the lower half has its result and no place; less stake than on 1 January is not said
+  const low = validatorYear({ x: { ...one, place: 400, thousand: 1050.02, stake: 5e13 }, n, list, ends });
+  assert.doesNotMatch(low.body + low.md, /place 400|median validator|on 1 January to/);
+  assert.match(low.body, /1,050\.02 SOL/);
+  // a validator that keeps all rewards: no zero, no "earned"
+  const none = validatorYear({ x: { ...one, vote: 'Ev111111111111111111111111111111111111111111', name: BAD, earned: 0, thousand: null, place: undefined, givers: [], joined: [], signs: ['new'], began: 1000 }, n, list });
+  assert.doesNotMatch(none.body, /earned 0 SOL|undefined|NaN|<script>alert/);
+  assert.doesNotMatch(intoShell(shell, none).replace(/<script type="application\/ld\+json">[\s\S]*?<\/script>/g, ''), /<script>alert/);
+  // a complete year is not "so far"
+  assert.doesNotMatch(validatorYear({ x: { ...one, whole: true }, n: readYear(yearFile({ whole: true })), list, ends }).body, /so far|go on until/);
+});
+
+test('the year of a pool and of the network', () => {
+  const n = readYear(yearFile());
+  const jito = poolYear({ x: n.pools[0], page: pageOf('JITO_POOL'), n, list });
+  assert.match(jito.body, /The holders of JitoSOL earned 589,987 SOL in 2026 so far/);
+  assert.match(jito.body, /funds 416 validators/);
+  assert.doesNotMatch(jito.body, /place 21/, 'the lower half has no place');
+  const phase = poolYear({ x: n.pools[1], page: pageOf('PHASE_POOL'), n, list });
+  assert.doesNotMatch(phase.body + phase.md, /undefined|NaN|null|earned 0/);
+  const shown = { validators: n.rows.slice(0, 5).map((r) => r.vote), pools: ['JITO_POOL', 'PHASE_POOL'] };
+  const all = networkYear({ n, shown, list, pageOf });
+  const html = intoShell(shell, all);
+  assert.equal((html.match(/data-yr="/g) || []).length, 5, 'only who has a picture');
+  assert.doesNotMatch(html.replace(/<script type="application\/ld\+json">[\s\S]*?<\/script>/g, ''), /<script>alert|undefined|NaN/);
+  assert.match(all.body, /younger than the year[^<]*: <a href="\/2026\/pools\/phase/);
+  assert.match(all.body, /Solana Foundation<\/a><\/span><\/td><td class="num aside">11\.00M/, 'the programs of the Foundation together');
+  assert.doesNotMatch(all.body.slice(all.body.indexOf('Who added')), /data-yr|A&lt;b&gt;/, 'nobody without a stake of 1 January');
+  assert.equal(all.json.validators.length, 5);
+});

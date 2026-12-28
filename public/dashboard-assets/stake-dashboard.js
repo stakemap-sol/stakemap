@@ -5,7 +5,7 @@ document.addEventListener('DOMContentLoaded', function () {
     // Dashboard release version, shown in the info line. The wrapper page
     // (src/pages/index.astro) parses this exact
     // line at build time for the JSON-LD softwareVersion: keep the format.
-    const DASHBOARD_VERSION = '3.12.6';
+    const DASHBOARD_VERSION = '3.12.7';
     const FALLBACK_JSON_URL = 'https://raw.githubusercontent.com/stakemap-sol/Solana-Stake-Pools-Research/main/stakepool-data/mainnet-beta/820/mainnet-beta-4.json';
     const MANIFEST_URL = 'https://raw.githubusercontent.com/stakemap-sol/Solana-Stake-Pools-Research/main/stakepool-data/mainnet-beta/manifest.json';
     // Phase 3: R2 live data endpoints. The manifest may carry live_data_url and
@@ -1862,6 +1862,66 @@ document.addEventListener('DOMContentLoaded', function () {
         subheaderBindSelect(subheaderEpochSelect);
         subheaderSyncEpoch();
         subheaderPlace();
+        cvYearLine();
+    }
+
+    // ---------- the year as a picture (v3.12.7) ----------
+    // year_url of the manifest: the pages /2026/ have their numbers. Until
+    // YEAR_LINE.last a line above the page leads to them: from the lists to
+    // all validators, from a validator or a pool to its own year. On the lists
+    // it can be closed for good.
+    const YEAR_LINE = { year: 2026, last: Date.UTC(2027, 0, 20), key: 'cvYearLine' };
+    let cvYearUrl = null;
+    let cvYearSeq = 0;
+    const cvYearFiles = new Map();          // file -> a promise of what is in it, null when there is none
+    function cvSetYearUrl(manifest) {
+        cvYearUrl = manifest && typeof manifest.year_url === 'string' && manifest.year_url && Date.now() < YEAR_LINE.last ? dataApiUrl(manifest.year_url).replace(/\/?$/, '/') : null;
+        cvYearLine();
+    }
+    function cvYearFile(name) {
+        if (!cvYearFiles.has(name)) {
+            cvYearFiles.set(name, cvFetchJsonState(cvYearUrl + YEAR_LINE.year + name + '.json').then(r => (r.state === 'ok' ? r.data : null))
+                .catch(() => { cvYearFiles.delete(name); return null; }));
+        }
+        return cvYearFiles.get(name);
+    }
+    // -> { href, html } of the line for the page that is open, or null
+    async function cvYearWords() {
+        const q = new URLSearchParams(window.location.search);
+        const year = '<b>' + YEAR_LINE.year + '</b>';
+        const whole = v => formatNumber(v, 0) + ' SOL';
+        const root = '/' + YEAR_LINE.year + '/';
+        if (q.get('validator')) {
+            const m = cvVd;
+            const x = m && await cvYearFile('/' + m.vote);
+            if (!x || !x.active_now) return null;
+            return { href: root + m.vote + '/', html: escapeHtml(m.displayName) + ' in ' + year + (x.earned >= 1 ? ': its stakers earned <strong>' + whole(x.earned) + '</strong>' : ''), go: 'See the year' };
+        }
+        const group = q.get('pool');
+        const tab = q.get('tab');
+        if (!group && tab && tab !== 'validators' && tab !== 'pools') return null;
+        if (!group && safeStorage.getItem(YEAR_LINE.key) === String(YEAR_LINE.year)) return null;
+        const n = await cvYearFile('-short');
+        if (!n) return null;
+        if (!group) return { href: root, html: year + ' on Solana: stakers earned <strong>' + formatNumber(n.earned / 1e6, 1) + 'M SOL</strong>', go: '<span class="cv-year-long">What did your validator bring?</span><span class="cv-year-brief">Find your validator</span>', close: true };
+        const at = Object.fromEntries((n.pools_fields || []).map((f, i) => [f, i]));
+        const p = (n.pools || []).find(r => r[at.group] === group);
+        const def = p && latestPoolDefinitions.find(d => d.group === group);
+        if (!def) return null;
+        return { href: root + 'pools/' + group + '/', html: escapeHtml(cleanText(def.long_name) || def.short_name || group) + ' in ' + year + (p[at.earned] >= 1 ? ': its holders earned <strong>' + whole(p[at.earned]) + '</strong>' : ''), go: 'See the year' };
+    }
+    async function cvYearLine() {
+        const box = document.getElementById('cv-year');
+        if (!box) return;
+        const seq = ++cvYearSeq;
+        const words = cvYearUrl ? await cvYearWords().catch(() => null) : null;
+        if (seq !== cvYearSeq) return;
+        box.hidden = !words;
+        box.innerHTML = !words ? '' : '<a href="' + escapeHtml(words.href) + '"><img src="/brand/decor/year-strip.webp" alt="" width="188" height="46" decoding="async">' +
+            '<span class="cv-year-text">' + words.html + '</span><span class="cv-year-go">' + words.go + '<i class="fas fa-chevron-right" aria-hidden="true"></i></span></a>' +
+            (words.close ? '<button type="button" aria-label="Close this line"><i class="fas fa-xmark" aria-hidden="true"></i></button>' : '');
+        const close = box.querySelector('button');
+        if (close) close.addEventListener('click', () => { safeStorage.setItem(YEAR_LINE.key, String(YEAR_LINE.year)); cvYearLine(); });
     }
 
     function subheaderShowTab(tab) {
@@ -5215,6 +5275,7 @@ document.addEventListener('DOMContentLoaded', function () {
             const manifest = await fetchJsonWithCache(MANIFEST_URL, 'manifest', MANIFEST_TIMEOUT_MS);
             cvSetEventsUrl(manifest);
             cvSetProgramsUrl(manifest);
+            cvSetYearUrl(manifest);
 
             // Phase 3: start the staleness monitor as soon as the manifest is
             // known (it may carry a custom status_url).

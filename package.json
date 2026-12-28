@@ -1,7 +1,7 @@
 {
   "name": "stakemap",
   "type": "module",
-  "version": "3.12.6",
+  "version": "3.12.7",
   "private": true,
   "description": "StakeMap - the map of Solana stake: which pools and programs stake on which validators",
   "license": "MIT",
