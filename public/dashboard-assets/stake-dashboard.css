@@ -3839,8 +3839,6 @@ body.dark-theme-body #stake-pool-dashboard .cv-vd-asof { border-color: #5c4a10; 
     padding: 1px 8px; border: 1px solid var(--border-color); border-radius: 999px;
     font-size: 11px; font-weight: 600; color: var(--secondary-text-color); white-space: nowrap;
 }
-#stake-pool-dashboard .cv-vd-filter { margin-top: 12px; font-size: 13px; color: var(--secondary-text-color); }
-#stake-pool-dashboard .cv-vd-filter b { color: var(--text-color); }
 #stake-pool-dashboard .cv-vd-linkbtn { padding: 0; border: 0; background: none; color: var(--header-color); font: inherit; text-decoration: underline; cursor: pointer; }
 #stake-pool-dashboard .cv-vd-linkbtn:disabled { color: var(--secondary-text-color); text-decoration: none; cursor: default; }
 /* Donut: a slice or a legend row picks a pool for the list below. */
@@ -10855,39 +10853,6 @@ body.dark-theme-body #stake-pool-dashboard .cv-map-name {
     outline-offset: 2px;
     border-radius: 10px;
 }
-#stake-pool-dashboard .cv-map-seasons {
-    position: absolute;
-    z-index: 3002;
-    bottom: 12px;
-    left: 12px;
-    display: flex;
-    gap: 2px;
-    padding: 3px;
-    border-radius: 999px;
-    background: color-mix(in srgb, var(--card-bg) 88%, transparent);
-    box-shadow: 0 2px 10px rgba(6, 45, 52, 0.25);
-}
-#stake-pool-dashboard .cv-map-seasons button {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 34px;
-    height: 34px;
-    padding: 0;
-    border: 0;
-    border-radius: 50%;
-    background: none;
-    color: var(--secondary-text-color);
-    font-size: 14px;
-    cursor: pointer;
-}
-#stake-pool-dashboard .cv-map-seasons button.active {
-    background: var(--header-color);
-    color: #fff;
-}
-body.dark-theme-body #stake-pool-dashboard .cv-map-seasons button.active {
-    color: #0c2b28;
-}
 #stake-pool-dashboard .cv-map-note {
     margin: 12px 4px 16px;
     font-size: 13px;
@@ -10980,137 +10945,9 @@ body.dark-theme-body #stake-pool-dashboard .cv-map-thing.is-cloud {
         animation: none !important;
     }
 }
-.cv-egg-tip {
-    max-width: 260px;
-    font-size: 13.5px;
-    line-height: 1.45;
-}
-.cv-egg-tip b {
-    display: block;
-    font-size: 14.5px;
-    font-weight: 700;
-}
-.cv-egg-tip p {
-    margin: 4px 0 0;
-}
-.cv-egg-tip small {
-    display: block;
-    margin-top: 8px;
-    font-size: 11.5px;
-    opacity: 0.72;
-}
-.cv-egg-tip button.cv-tip-go {
-    padding: 0;
-    border: 0;
-    background: none;
-    font: inherit;
-    cursor: pointer;
-}
-/* A narrow screen: the painted islands of the categories, one of them opens. */
-#stake-pool-dashboard .cv-isles {
-    position: relative;
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    padding: 12px 6px 14px;
-    border: 1px solid var(--border-color);
-    border-radius: 18px;
-    background: #2f80a8 0 0 / 340px 340px;
-}
-#stake-pool-dashboard .cv-isles[data-season="winter"] { --sea: url("/brand/map/sea-winter.webp"); }
-#stake-pool-dashboard .cv-isles[data-season="spring"] { --sea: url("/brand/map/sea-spring.webp"); }
-#stake-pool-dashboard .cv-isles[data-season="summer"] { --sea: url("/brand/map/sea-summer.webp"); }
-#stake-pool-dashboard .cv-isles[data-season="autumn"] { --sea: url("/brand/map/sea-autumn.webp"); }
-#stake-pool-dashboard .cv-isles {
-    background-image: var(--sea);
-}
-/* (moonlight, as on the painted map: the water keeps its waves and turns blue) */
-body.dark-theme-body #stake-pool-dashboard .cv-isles {
-    background-color: #4f78bb;
-    background-image: linear-gradient(rgba(6, 18, 50, 0.3), rgba(6, 18, 50, 0.3)), var(--sea);
-    background-blend-mode: normal, multiply;
-}
-#stake-pool-dashboard .cv-isle {
-    display: grid;
-    justify-items: center;
-    align-content: start;
-    min-width: 0;
-    padding: 0 2px 9px;
-    border: 0;
-    border-radius: 14px;
-    background: none;
-    color: #fff;
-    font-family: inherit;
-    text-align: center;
-    text-shadow: 0 1px 3px rgba(4, 34, 48, 0.85), 0 0 8px rgba(4, 34, 48, 0.45);
-    cursor: pointer;
-    -webkit-tap-highlight-color: transparent;
-}
-#stake-pool-dashboard .cv-isle .pic {
-    width: min(100%, 152px);
-    aspect-ratio: 450 / 312;
-    margin-bottom: -11px;
-    background: center / contain no-repeat;
-    transition: translate 0.2s ease;
-}
-#stake-pool-dashboard .cv-isle b {
-    position: relative;
-    font-size: 14px;
-    font-weight: 700;
-    line-height: 1.2;
-}
-#stake-pool-dashboard .cv-isle small {
-    position: relative;
-    font-size: 12.5px;
-    font-weight: 600;
-    line-height: 1.35;
-    color: #e4f8f5;
-    font-variant-numeric: tabular-nums;
-}
-#stake-pool-dashboard .cv-isle:active .pic {
-    translate: 0 -3px;
-}
-@media (hover: hover) {
-    #stake-pool-dashboard .cv-isle:hover .pic {
-        translate: 0 -4px;
-    }
-}
-#stake-pool-dashboard .cv-isle:focus-visible {
-    outline: 3px solid #ffd166;
-    outline-offset: -2px;
-}
-body.dark-theme-body #stake-pool-dashboard .cv-isle .pic {
-    filter: brightness(0.76) saturate(0.92);
-}
-#stake-pool-dashboard .cv-isles .cv-map-egg {
-    top: var(--y2);
-    left: 50%;
-}
-/* (the choice of the season stands in the corner at the left, next to the last island) */
-#stake-pool-dashboard .cv-isle:nth-child(odd):nth-last-child(2) {
-    grid-column: 2;
-}
-@media (min-width: 560px) {
-    #stake-pool-dashboard .cv-isle:nth-child(odd):nth-last-child(2) {
-        grid-column: auto;
-    }
-    #stake-pool-dashboard .cv-isles {
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-        padding: 18px 12px 62px;
-    }
-    #stake-pool-dashboard .cv-isle .pic {
-        width: min(100%, 210px);
-    }
-    #stake-pool-dashboard .cv-isles .cv-map-egg {
-        top: var(--y3);
-        left: 33.3%;
-    }
-    #stake-pool-dashboard .cv-isles .cv-map-egg + .cv-map-egg {
-        left: 66.7%;
-    }
-}
 #stake-pool-dashboard .cv-isle-head {
     display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-columns: auto minmax(0, 1fr);
     align-items: center;
     gap: 12px;
     min-height: 62px;
@@ -11145,11 +10982,6 @@ body.dark-theme-body #stake-pool-dashboard .cv-isle .pic {
     font-size: 13px;
     color: var(--secondary-text-color);
     font-variant-numeric: tabular-nums;
-}
-#stake-pool-dashboard .cv-isle-head .pic {
-    width: 78px;
-    aspect-ratio: 450 / 312;
-    background: center / contain no-repeat;
 }
 #stake-pool-dashboard .cv-map-box.is-one .cv-map-scroll {
     border-radius: 0 0 18px 18px;
@@ -11494,13 +11326,6 @@ body.dark-theme-body #stake-pool-dashboard .cv-map .cv-plot-tile {
 #stake-pool-dashboard .cv-pw-key.is-off {
     opacity: 0.55;
 }
-#stake-pool-dashboard .cv-pw-key i,
-#stake-pool-dashboard .cv-pw-head i {
-    width: 14px;
-    height: 14px;
-    margin-top: 2px;
-    border-radius: 4px;
-}
 #stake-pool-dashboard .cv-pw-key b {
     font-weight: 600;
     text-align: right;
@@ -11547,9 +11372,6 @@ body.dark-theme-body #stake-pool-dashboard .cv-map .cv-plot-tile {
     align-items: center;
     gap: 4px 10px;
     font-size: 15px;
-}
-#stake-pool-dashboard .cv-pw-head i {
-    margin: 0;
 }
 #stake-pool-dashboard .cv-pw-head span {
     color: var(--secondary-text-color);
@@ -11777,39 +11599,6 @@ body.dark-theme-body #stake-pool-dashboard .cv-plot[data-season="autumn"]:not(.h
     margin: 4px auto 16px;
     object-fit: contain;
 }
-#stake-pool-dashboard .cv-tile-seasons {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 8px;
-}
-#stake-pool-dashboard .cv-tile-seasons button {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    padding: 10px 6px;
-    border: 1px solid var(--border-color);
-    border-radius: 10px;
-    background: transparent;
-    color: var(--text-color);
-    font: inherit;
-    font-size: 14px;
-    font-weight: 600;
-    line-height: 1.2;
-    cursor: pointer;
-}
-#stake-pool-dashboard .cv-tile-seasons button:hover {
-    border-color: var(--header-color);
-    color: var(--header-color);
-}
-#stake-pool-dashboard .cv-tile-seasons button[aria-pressed="true"] {
-    border-color: var(--header-color);
-    background: var(--header-color);
-    color: #fff;
-}
-body.dark-theme-body #stake-pool-dashboard .cv-tile-seasons button[aria-pressed="true"] {
-    color: #062a27;
-}
 #stake-pool-dashboard .cv-tile-view > p {
     min-height: 4.5em;
     max-width: 640px;
@@ -11829,11 +11618,6 @@ body.dark-theme-body #stake-pool-dashboard .cv-tile-seasons button[aria-pressed=
 @media (max-width: 480px) {
     #stake-pool-dashboard .cv-tile-view {
         padding: 14px;
-    }
-    #stake-pool-dashboard .cv-tile-seasons button {
-        flex-direction: column;
-        gap: 5px;
-        font-size: 12px;
     }
 }
 
@@ -13449,13 +13233,6 @@ body.dark-theme-body #stake-pool-dashboard .cv-share-row > a:hover {
 #stake-pool-dashboard .cv-ow-keys button b {
     color: var(--text-color);
 }
-#stake-pool-dashboard .cv-ow-keys button i {
-    flex: none;
-    width: 9px;
-    height: 9px;
-    border-radius: 3px;
-    background: var(--c);
-}
 #stake-pool-dashboard .cv-ow-keys button:hover {
     border-color: var(--border-color);
     background: var(--card-bg);
@@ -14150,33 +13927,62 @@ body.dark-theme-body #stake-pool-dashboard .cv-al-line button {
     border-radius: 12px;
     background: var(--chart-bg-color);
 }
+#stake-pool-dashboard .cv-yi-line svg {
+    position: absolute;
+    inset: 0;
+    border-radius: 0 0 12px 12px;
+}
+#stake-pool-dashboard .cv-yi-line .land {
+    fill: color-mix(in srgb, var(--header-color) 62%, var(--chart-bg-color));
+}
+#stake-pool-dashboard .cv-yi-line .skin {
+    fill: none;
+    stroke: #6fb84a;
+    stroke-width: 4;
+    stroke-linejoin: round;
+}
+#stake-pool-dashboard .cv-yi-line .cut {
+    fill: var(--card-bg);
+}
 #stake-pool-dashboard .cv-yi-line .mid {
     position: absolute;
+    top: 4px;
+    border-left: 2px solid color-mix(in srgb, var(--secondary-text-color) 60%, transparent);
+}
+#stake-pool-dashboard .cv-yi-line .mid i {
+    position: absolute;
     top: 0;
-    bottom: 0;
-    border-left: 2px dashed color-mix(in srgb, var(--secondary-text-color) 55%, transparent);
+    left: -2px;
+    font-size: 15px;
+    color: var(--text-color);
 }
 #stake-pool-dashboard .cv-yi-dot {
     position: absolute;
     display: block;
-    border-radius: 50%;
-    opacity: .72;
-    transition: opacity .15s, transform .15s;
+    border-radius: 30%;
+    transition: transform .15s;
 }
 #stake-pool-dashboard .cv-yi-dot .cv-flow-logo {
     width: 100%;
     height: 100%;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    overflow: visible;
+}
+#stake-pool-dashboard .cv-yi-dot .cv-flow-logo img {
+    padding: 0;
+    filter: drop-shadow(0 1px 1.5px rgba(4, 34, 48, .38));
 }
 #stake-pool-dashboard .cv-yi-dot:hover,
 #stake-pool-dashboard .cv-yi-dot:focus-visible {
     z-index: 3;
-    opacity: 1;
-    transform: scale(1.12);
+    transform: scale(1.18);
 }
 #stake-pool-dashboard .cv-yi-dot.is-on {
     z-index: 2;
-    opacity: 1;
-    box-shadow: 0 0 0 3px var(--header-color);
+    background: var(--card-bg);
+    box-shadow: 0 0 0 3px var(--card-bg), 0 0 0 5px var(--header-color);
 }
 #stake-pool-dashboard .cv-yi-ends {
     position: relative;
@@ -14813,10 +14619,6 @@ body.dark-theme-body #stake-pool-dashboard .cv-year-text b {
     font-size: 11.5px;
     white-space: nowrap;
 }
-#stake-pool-dashboard .card-main-content > .cv-ow .cv-ow-keys small i {
-    width: 8px;
-    height: 8px;
-}
 #stake-pool-dashboard .card-main-content > .cv-ow .cv-ow-keys b {
     font-size: 13.5px;
 }
@@ -15271,13 +15073,6 @@ body.dark-theme-body #stake-pool-dashboard .cv-year-text b {
     font-size: 12px;
     color: var(--secondary-text-color);
 }
-#stake-pool-dashboard .cv-plan .cv-ow-keys small i {
-    flex: none;
-    width: 9px;
-    height: 9px;
-    border-radius: 3px;
-    background: var(--c);
-}
 #stake-pool-dashboard .cv-plan .cv-ow-keys b {
     font-size: 13.5px;
     font-variant-numeric: tabular-nums;
@@ -15356,11 +15151,6 @@ body.dark-theme-body #stake-pool-dashboard .cv-year-text b {
     min-width: 0;
     padding: 1px 7px;
     line-height: 1.3;
-}
-#stake-pool-dashboard .card-main-content > .cv-ow .cv-ow-keys > span small i {
-    flex: none;
-    border-radius: 3px;
-    background: var(--c);
 }
 #stake-pool-dashboard .cv-src-card .card-main-content > .cv-ow .cv-ow-keys small {
     font-size: 11px;
@@ -15703,30 +15493,14 @@ body.dark-theme-body .cv-sub-nav button:focus-visible {
     }
 }
 /* (the colours of the parts of a stake: the same on the land, in the bars, in the rows and on the orders of a list) */
-.cv-rk-dot,
-#stake-pool-dashboard .cv-vparts i {
+#stake-pool-dashboard .cv-vparts .bar i {
     display: inline-block;
     background: var(--c, var(--header-color));
 }
-.cv-rk-dot {
-    width: 10px;
-    height: 10px;
-    border-radius: 3px;
-}
-.cv-rk-dot.p0,
 #stake-pool-dashboard .cv-vparts .p0 { --c: var(--header-color); }
-.cv-rk-dot.p1,
 #stake-pool-dashboard .cv-vparts .p1 { --c: #63c2b3; }
-.cv-rk-dot.p2,
 #stake-pool-dashboard .cv-vparts .p2 { --c: #e2a63b; }
-.cv-rk-dot.p3,
 #stake-pool-dashboard .cv-vparts .p3 { --c: #8a6fd1; }
-/* (a tooltip stands outside of the page and knows none of its colours) */
-.pool-tooltip .cv-rk-dot {
-    margin: 0 5px;
-}
-.pool-tooltip .cv-rk-dot.p0 { --c: #0b756c; }
-body.dark-theme-body .pool-tooltip .cv-rk-dot.p0 { --c: #2dd4bf; }
 /* What the stake of a row consists of: a bar, and under it the amounts, every
    part in its own column in all rows. */
 #stake-pool-dashboard .cv-vparts {
@@ -15751,20 +15525,19 @@ body.dark-theme-body .pool-tooltip .cv-rk-dot.p0 { --c: #2dd4bf; }
     transition: opacity 0.16s ease;
 }
 #stake-pool-dashboard .cv-vparts .it {
+    --z: 22px;
     display: grid;
-    grid-template-columns: 7px minmax(0, 1fr);
+    grid-template-columns: var(--z) minmax(0, 1fr);
     align-items: center;
-    gap: 0 5px;
+    gap: 0 8px;
     min-width: 0;
     font-size: 12.5px;
     line-height: 1.25;
     white-space: nowrap;
     color: var(--text-color);
 }
-#stake-pool-dashboard .cv-vparts .it i {
-    width: 7px;
-    height: 7px;
-    border-radius: 2px;
+#stake-pool-dashboard .cv-vparts .it .cv-mark {
+    grid-row: 1 / span 2;
 }
 #stake-pool-dashboard .cv-vparts .it b {
     font-weight: 600;
@@ -15797,6 +15570,17 @@ body.dark-theme-body .pool-tooltip .cv-rk-dot.p0 { --c: #2dd4bf; }
     #stake-pool-dashboard .cv-vparts {
         gap: 5px 4px;
         padding: 5px 3px 3px;
+    }
+    #stake-pool-dashboard .cv-vparts .it {
+        --z: 19px;
+        gap: 2px 6px;
+    }
+    #stake-pool-dashboard .cv-vparts .it .cv-mark {
+        grid-row: 1;
+    }
+    #stake-pool-dashboard .cv-vparts .it small {
+        grid-column: 1 / -1;
+        grid-row: 2;
     }
 }
 /* (on a wide screen the orders by the stake of the pool and its parts stand on a line of their own) */
@@ -16239,19 +16023,425 @@ body.dark-theme-body #stake-pool-dashboard .cv-ships i {
         background: #124664;
     }
 }
-/* (two full columns: the choice of the season gets a line of its own under them) */
-#stake-pool-dashboard .cv-isles.is-even {
-    padding-bottom: 62px;
-}
-#stake-pool-dashboard .cv-isle.is-idle .pic {
-    position: relative;
-}
-#stake-pool-dashboard .cv-isle.is-idle .cv-ships {
-    --s: 25%;
-    inset: 9% 7% 17%;
-}
 @media (prefers-reduced-motion: reduce) {
     #stake-pool-dashboard .cv-ships i {
         animation: none !important;
+    }
+}
+/* THE MAP OF A NARROW SCREEN (v3.34.0): the same islands below each other. The
+   coast of an island is the edge of a button, boats and eggs stand over it. */
+#stake-pool-dashboard .cv-map.is-tall .cv-map-life {
+    z-index: 3003;
+}
+#stake-pool-dashboard .cv-map.is-tall .cv-map-fleet {
+    z-index: 3004;
+}
+#stake-pool-dashboard .cv-map-near {
+    position: absolute;
+    z-index: 3002;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    cursor: pointer;
+    transition: background 0.15s ease;
+    -webkit-tap-highlight-color: transparent;
+}
+#stake-pool-dashboard .cv-map-near:active,
+#stake-pool-dashboard .cv-map-near:has(+ .cv-map-sign:active) {
+    background: rgba(255, 255, 255, 0.3);
+}
+#stake-pool-dashboard .cv-map.is-tall .cv-map-sign {
+    z-index: 3003;
+    font-size: clamp(11px, 1.9cqw, 15px);
+}
+/* What an easter egg says (v3.34.0) */
+.pool-tooltip:has(.cv-egg-tip) {
+    max-width: min(330px, calc(100vw - 20px));
+    padding: 16px 18px;
+    border-radius: 16px;
+    background-color: rgba(255, 255, 255, 0.97);
+}
+body.dark-theme-body .pool-tooltip:has(.cv-egg-tip) {
+    background-color: rgba(16, 34, 42, 0.97);
+    border-color: rgba(120, 220, 210, 0.4);
+}
+.cv-egg-tip {
+    display: grid;
+    grid-template-columns: 52px minmax(0, 1fr);
+    gap: 0 12px;
+    align-items: center;
+    font-size: 15.5px;
+    line-height: 1.45;
+    color: #10302f;
+}
+body.dark-theme-body .cv-egg-tip {
+    color: #f2fbfa;
+}
+.cv-egg-tip > :not(.pic):not(b) {
+    grid-column: 1 / 3;
+}
+.cv-egg-tip .pic {
+    width: 52px;
+    height: 52px;
+    background: var(--day) center / contain no-repeat;
+}
+body.dark-theme-body .cv-egg-tip .pic {
+    background-image: var(--night);
+}
+.cv-egg-tip b {
+    font-size: 19px;
+    font-weight: 800;
+    line-height: 1.2;
+    color: #0b756c;
+}
+body.dark-theme-body .cv-egg-tip b {
+    color: #ffd98a;
+}
+.cv-egg-tip p {
+    margin: 8px 0 0;
+}
+.cv-egg-tip strong {
+    font-weight: 700;
+    white-space: nowrap;
+    color: #b3540b;
+}
+body.dark-theme-body .cv-egg-tip strong {
+    color: #6ff0de;
+}
+.cv-egg-tip .cv-tip-go {
+    font-size: 14.5px;
+}
+.cv-egg-tip button.cv-tip-go {
+    padding: 8px 0 0;
+    border-width: 1px 0 0;
+    background: none;
+    font-family: inherit;
+    cursor: pointer;
+}
+.cv-egg-tip small {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 9px;
+    margin-top: 10px;
+    font-size: 12.5px;
+    opacity: 0.82;
+}
+.cv-egg-tip .dots {
+    display: inline-flex;
+    gap: 4px;
+}
+.cv-egg-tip .dots i {
+    width: 7px;
+    height: 7px;
+    border: 1px solid currentColor;
+    border-radius: 50%;
+}
+.cv-egg-tip .dots .on {
+    border-color: #e2a63b;
+    background: #e2a63b;
+}
+.cv-egg-share {
+    justify-self: start;
+    margin-top: 10px;
+    padding: 6px 14px;
+    border: 1px solid currentColor;
+    border-radius: 999px;
+    font-size: 13px;
+    font-weight: 600;
+    color: inherit;
+    text-decoration: none;
+    opacity: 0.86;
+}
+@media (hover: hover) {
+    .cv-egg-share:hover {
+        opacity: 1;
+        color: #0b756c;
+    }
+    body.dark-theme-body .cv-egg-share:hover {
+        color: #ffd98a;
+    }
+}
+/* Snow, petals, sparks or leaves when something is found */
+#stake-pool-dashboard .cv-map[data-season="winter"] { --flake: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M12 2v20M3.3 7l17.4 10M20.7 7L3.3 17M12 6.500l-2.500-2.200M12 6.500l2.500-2.200M12 17.500l-2.500 2.200M12 17.500l2.500 2.200'/%3E%3C/g%3E%3C/svg%3E"); }
+#stake-pool-dashboard .cv-map[data-season="spring"] { --flake: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2c5 4 7 9 5 14-1.500 4-3.800 6-5 6s-3.500-2-5-6C5 11 7 6 12 2z' fill='%23f9aecb'/%3E%3Cpath d='M12 7v12' stroke='%23e07ba4' stroke-width='1.500' stroke-linecap='round'/%3E%3C/svg%3E"); }
+#stake-pool-dashboard .cv-map[data-season="summer"] { --flake: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 1l2.700 8.300L23 12l-8.300 2.700L12 23l-2.700-8.300L1 12l8.300-2.700z' fill='%23ffd84d'/%3E%3C/svg%3E"); }
+#stake-pool-dashboard .cv-map[data-season="autumn"] { --flake: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M4 20C3 10 9 3 21 3c0 12-7 18-17 17z' fill='%23e87d2e'/%3E%3Cpath d='M4 20C9 13 13 10 18 6.500' stroke='%23a34a12' stroke-width='1.700' stroke-linecap='round' fill='none'/%3E%3C/svg%3E"); }
+#stake-pool-dashboard .cv-burst {
+    position: absolute;
+    z-index: 3010;
+    width: 0;
+    height: 0;
+    pointer-events: none;
+}
+#stake-pool-dashboard .cv-burst.is-rain {
+    width: 100%;
+}
+#stake-pool-dashboard .cv-burst i {
+    position: absolute;
+    left: var(--l, 0);
+    width: var(--s);
+    height: var(--s);
+    margin: calc(var(--s) / -2) 0 0 calc(var(--s) / -2);
+    background: var(--flake) center / contain no-repeat;
+    filter: drop-shadow(0 1px 1.5px rgba(4, 34, 48, 0.45));
+    opacity: 0;
+    animation: cv-burst 1.7s cubic-bezier(0.12, 0.72, 0.3, 1) var(--d) both;
+}
+#stake-pool-dashboard .cv-burst.is-rain i {
+    animation: cv-rain 3.6s linear var(--d) both;
+}
+@keyframes cv-burst {
+    0% { transform: translate(0, 0) scale(0.2); opacity: 0; }
+    12% { opacity: 1; }
+    62% { opacity: 1; }
+    100% { transform: translate(var(--x), var(--y)) rotate(var(--r)) scale(1); opacity: 0; }
+}
+@keyframes cv-rain {
+    0% { transform: translate(0, -20px); opacity: 0; }
+    8% { opacity: 1; }
+    82% { opacity: 1; }
+    100% { transform: translate(var(--x), var(--y)) rotate(var(--r)); opacity: 0; }
+}
+/* THE MARK OF A PART (v3.34.0): the logo of the pool on the colour that the
+   part has in the bars, and a small sign of what this stake is for. */
+.cv-mark {
+    --c: #0b756c;
+    --ground: #fff;
+    position: relative;
+    display: inline-grid;
+    place-items: center;
+    flex: none;
+    width: var(--z, 24px);
+    height: var(--z, 24px);
+    border-radius: 30%;
+    background: color-mix(in srgb, var(--c) 26%, var(--ground));
+    box-shadow: inset 0 0 0 1.5px var(--c);
+}
+body.dark-theme-body .cv-mark {
+    --c: #2dd4bf;
+    --ground: #13262c;
+}
+.cv-mark.p1,
+body.dark-theme-body .cv-mark.p1 { --c: #63c2b3; }
+.cv-mark.p2,
+body.dark-theme-body .cv-mark.p2 { --c: #e2a63b; }
+.cv-mark.p3,
+body.dark-theme-body .cv-mark.p3 { --c: #8a6fd1; }
+.pool-tooltip .cv-mark { --header-color: #0b756c; }
+body.dark-theme-body .pool-tooltip .cv-mark { --header-color: #2dd4bf; }
+.cv-mark img,
+.cv-mark svg {
+    width: 80%;
+    height: 80%;
+    object-fit: contain;
+}
+.cv-mark.is-bare {
+    background: var(--c);
+}
+.cv-mark > i {
+    position: absolute;
+    right: -20%;
+    bottom: -18%;
+    display: grid;
+    place-items: center;
+    width: 60%;
+    height: 60%;
+    border-radius: 50%;
+    background: var(--ground);
+    box-shadow: 0 0 0 1.5px var(--c);
+    color: #10302f;
+    font-size: calc(var(--z, 24px) * 0.33);
+}
+body.dark-theme-body .cv-mark > i {
+    color: #eafaf7;
+}
+.pool-tooltip .cv-mark,
+#stake-pool-dashboard .cv-ly-tip .cv-mark {
+    --z: 20px;
+}
+.pool-tooltip .cv-mark:has(> i) {
+    margin-right: 2px;
+}
+.sort-btn .cv-mark,
+#stake-pool-dashboard .cv-rk-chip .cv-mark {
+    --z: 21px;
+    margin: -2px 3px -2px 0;
+}
+#stake-pool-dashboard .cv-pw-key {
+    grid-template-columns: 34px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 13px;
+}
+#stake-pool-dashboard .cv-pw-key .cv-mark {
+    --z: 32px;
+}
+#stake-pool-dashboard .cv-pw-head .cv-mark {
+    --z: 34px;
+    margin-right: 5px;
+}
+#stake-pool-dashboard .cv-pw-key .cv-mark > i,
+#stake-pool-dashboard .cv-pw-head .cv-mark > i {
+    width: 60%;
+    height: 60%;
+    margin: 0;
+    border-radius: 50%;
+}
+/* (under the bar of a card or of a row: the mark and the amount, the name below) */
+#stake-pool-dashboard .card-main-content > .cv-ow .cv-ow-keys button,
+#stake-pool-dashboard .card-main-content > .cv-ow .cv-ow-keys a,
+#stake-pool-dashboard .card-main-content > .cv-ow .cv-ow-keys > span,
+#stake-pool-dashboard .cv-plan .cv-ow-keys > span {
+    --z: 22px;
+    display: grid;
+    grid-template-columns: var(--z) minmax(0, 1fr);
+    align-items: center;
+    gap: 2px 8px;
+    padding-top: 4px;
+    padding-bottom: 3px;
+}
+#stake-pool-dashboard .cv-ow-keys .cv-mark {
+    grid-row: 1;
+    grid-column: 1;
+}
+#stake-pool-dashboard .card-main-content > .cv-ow .cv-ow-keys b,
+#stake-pool-dashboard .cv-plan .cv-ow-keys b {
+    grid-row: 1;
+    grid-column: 2;
+}
+#stake-pool-dashboard .card-main-content > .cv-ow .cv-ow-keys small,
+#stake-pool-dashboard .cv-plan .cv-ow-keys small {
+    grid-row: 2;
+    grid-column: 1 / -1;
+}
+/* A list that shows a part of itself: what is chosen, and the way back (v3.34.0) */
+#stake-pool-dashboard .cv-only {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 14px;
+    margin: 0 0 14px;
+    font-size: 14px;
+}
+#stake-pool-dashboard .cv-only-now {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    max-width: 100%;
+    min-height: 40px;
+    padding: 3px 4px 3px 12px;
+    border: 1.5px solid var(--header-color);
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--header-color) 9%, var(--card-bg));
+    line-height: 1.3;
+}
+#stake-pool-dashboard .cv-only-now:has(> .cv-flow-logo),
+#stake-pool-dashboard .cv-only-now:has(> .cv-mark) {
+    padding-left: 7px;
+}
+#stake-pool-dashboard .cv-only-now small {
+    font-size: 12.5px;
+    color: var(--secondary-text-color);
+}
+#stake-pool-dashboard .cv-only-now button {
+    display: inline-flex;
+    align-items: center;
+    flex: none;
+    gap: 7px;
+    min-height: 32px;
+    padding: 3px 13px;
+    border: 0;
+    border-radius: 999px;
+    background: var(--header-color);
+    color: #fff;
+    font: inherit;
+    font-size: 13.5px;
+    font-weight: 600;
+    cursor: pointer;
+}
+body.dark-theme-body #stake-pool-dashboard .cv-only-now button {
+    color: #06282a;
+}
+#stake-pool-dashboard .cv-only-now button:focus-visible {
+    outline: 2px solid var(--header-color);
+    outline-offset: 2px;
+}
+@media (hover: hover) {
+    #stake-pool-dashboard .cv-only-now button:hover {
+        filter: brightness(1.12);
+    }
+}
+#stake-pool-dashboard .cv-sp .cv-ow-keys a {
+    align-items: center;
+    gap: 6px;
+}
+#stake-pool-dashboard .cv-sp .cv-ow-keys .cv-flow-logo {
+    flex: none;
+    width: 20px;
+    height: 20px;
+    margin: 0;
+    font-size: 9px;
+}
+/* The parts of a pool on its card (v3.34.0) */
+#stake-pool-dashboard .cv-ow-bar .is-aim {
+    background-image: repeating-linear-gradient(-45deg, rgba(255, 255, 255, 0.34) 0 1.5px, transparent 1.5px 5px);
+}
+#stake-pool-dashboard .card-main-content > .cv-ow.is-parts .cv-ow-keys a {
+    --z: 20px;
+    gap: 2px 6px;
+    padding: 4px 3px 3px;
+    border-radius: 8px;
+    color: var(--secondary-text-color);
+    text-decoration: none;
+}
+@media (hover: hover) {
+    #stake-pool-dashboard .card-main-content > .cv-ow.is-parts .cv-ow-keys a:hover {
+        background: var(--card-bg);
+        color: var(--header-color);
+    }
+}
+#stake-pool-dashboard .card-main-content > .cv-ow.is-parts .cv-ow-keys small {
+    font-size: 11px;
+}
+#stake-pool-dashboard .card-main-content > .cv-ow.is-parts .cv-ow-keys b {
+    font-size: 13px;
+}
+#stake-pool-dashboard .sp-pool-card .interactive-chart-container:has(+ .cv-ow) .chart-range-labels {
+    display: none;
+}
+/* The moment a block tells about (v3.34.0) */
+#stake-pool-dashboard .cv-when {
+    display: inline-block;
+    margin-right: 9px;
+    padding: 2px 10px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--header-color) 14%, transparent);
+    color: var(--header-color);
+    font-size: 12.5px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+#stake-pool-dashboard .cv-when.is-past {
+    background: color-mix(in srgb, #e2a63b 22%, transparent);
+    color: var(--text-color);
+}
+/* (no room for four in one line: two and two, the name beside the mark) */
+#stake-pool-dashboard .cv-ow.is-parts {
+    container: cvow / inline-size;
+}
+@container cvow (max-width: 272px) {
+    #stake-pool-dashboard .sp-pool-card .card-main-content > .cv-ow.is-parts .cv-ow-keys {
+        grid-auto-flow: row;
+        grid-template-columns: 1fr 1fr;
+    }
+    #stake-pool-dashboard .card-main-content > .cv-ow.is-parts .cv-ow-keys a {
+        --z: 24px;
+        gap: 0 9px;
+    }
+    #stake-pool-dashboard .card-main-content > .cv-ow.is-parts .cv-ow-keys .cv-mark {
+        grid-row: 1 / span 2;
+    }
+    #stake-pool-dashboard .card-main-content > .cv-ow.is-parts .cv-ow-keys small {
+        grid-column: 2;
     }
 }
