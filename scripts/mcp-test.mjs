@@ -41,7 +41,7 @@ const MORE = {
   'programs/offers.json': { programs: { jito: { group: 'JITO_POOL', epoch: 1125, offers: [{ key: 'share', label: 'Equal share', how: 'A seat is worth 24,734 SOL.' }] } } },
   'programs/reach.json': { programs: { marinade: { name: 'Marinade', epoch: 1126, validators: 1, one_change: 1 }, jito: { name: 'Jito stake pool', epoch: 1125, validators: 1, one_change: 1 } }, fields: ['vote', 'program', 'lamports', 'needs', 'text'],
     rows: [[VOTE, 'marinade', 3e13, ['bond'], 'Fund a bond of 7 SOL.'], [OTHER, 'jito', 2.7e13, ['bam'], 'Stay connected to BAM.']] },
-  [`programs/by-validator/${VOTE}.json`]: { vote: VOTE, reach: [{ program: 'marinade', name: 'Marinade', lamports: 3e13, needs: [], text: 'Fund a bond of 7 SOL.' }], testnet: { good: 10, of: 10, needed: 5, outlook: { label: 'Ready' } }, programs: {
+  [`programs/by-validator/${VOTE}.json`]: { vote: VOTE, reach: [{ program: 'marinade', name: 'Marinade', group: 'MARINADE', epoch: 1126, lamports: 3e13, needs: [], text: 'Fund a bond of 7 SOL.' }], testnet: { good: 10, of: 10, needed: 5, outlook: { label: 'Ready' } }, programs: {
     jito: { name: 'Jito stake pool', group: 'JITO_POOL', epochs: [{ epoch: 1125, state: 'in', label: 'Has a seat', rank: 42, of: 312, target: 2e13, actual: 2e13, parts: [{ key: 'share', label: 'Equal share', lamports: 2e13 }], issues: [], checks: [{ label: 'Commission', rule: 'max', value: 0, limit: 5, unit: '%', ok: true }] }] },
     marinade: { name: 'Marinade', group: 'MARINADE', epochs: [{ epoch: 1126, state: 'no', label: 'Bond too small', target: 0, actual: 0, parts: [], issues: [{ key: 'bond', label: 'Bond too small for stake', value: 1.97, limit: 7 }], needs: { bid: 0.0155, bond: 7, stake: 3e13, cost: 0.46 }, coming: [{ key: 'x', label: 'Votes in time', from: '2027-01-04', value: 90, limit: 99, rule: 'min' }], checks: [] }] } } },
   [`alerts/${VOTE}.json`]: { alerts: [{ open: true, title: 'A warning', text: 'Look at it.' }, { open: false, title: 'An old one', text: 'Over.' }] },
@@ -154,8 +154,11 @@ test('what the answers say', async () => {
   const v = await say('validator', { validator: 'CryptoVik' });
   assert.match(v, /## What moves or is at risk now\n\n- A warning\. Look at it\.\n/);
   assert.doesNotMatch(v, /An old one/);
-  assert.match(v, /## Stake within reach\n\n- Marinade, 30,000 SOL more\./);
-  assert.match(v, /1,000 SOL staked with it in July 2025 are 1,089\.70 SOL today, place 11 of 412/);
+  // (the page itself says what is within reach and what a staker earned, once)
+  assert.equal((v.match(/Fund a bond of 7 SOL\./g) || []).length, 1);
+  assert.match(v, /## How could CryptoVik get more stake\?/);
+  assert.match(v, /1,000 SOL staked with CryptoVik in July 2025 are 1,089\.70 SOL today, place 11 of the 412 validators/);
+  assert.match(await say('yields', { validators: ['CryptoVik'] }), new RegExp(`https://stakemap\\.info/yields/\\?compare=${VOTE}`));
   const s = await say('delegation_status', { validator: 'CryptoVik' });
   assert.match(s, /## Marinade, epoch 1126: Bond too small/);
   assert.match(s, /In the way: Bond too small for stake \(1\.97, asked for 7\)/);

@@ -300,6 +300,13 @@ for (const [group, [active]] of Object.entries(last.groups)) {
 
 export const NOTES = [
   {
+    title: 'Ask with your assistant',
+    text: [
+      `StakeMap answers assistants directly, over the Model Context Protocol: add ${SITE.url}/mcp as a connector to Claude, ChatGPT or any other client that takes a remote server. It only reads, and no key is needed.`,
+      'Then ask in your own words: who stakes with my validator, why did a pool take its stake back, what would bring me more stake, what changed on Solana this week. Every answer comes with the page it is taken from and with its epoch.',
+    ],
+  },
+  {
     title: 'What the numbers mean',
     text: [
       'All amounts are lamports, and 1 SOL is 1,000,000,000 lamports. Active stake counts now, activating stake starts with the next epoch, deactivating stake leaves with it. Inside one epoch the active stake of a validator does not change.',

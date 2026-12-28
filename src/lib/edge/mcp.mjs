@@ -136,22 +136,14 @@ async function fetchOne({ id }) {
 async function validator({ validator: query }) {
   const v = await theValidator(query);
   const [shard, stakers, programs, alerts, yields] = await Promise.all([v.shard || data(`validators/${v.vote}.json`), list(), extra(`programs/by-validator/${v.vote}.json`), extra(`alerts/${v.vote}.json`), extra(`yields/by-validator/${v.vote}.json`)]);
-  const text = validatorPage({ shard: must(shard, 'the file of the validator'), list: stakers, duplicate: shard.same_name === true, programs }).md;
+  const text = validatorPage({ shard: must(shard, 'the file of the validator'), list: stakers, duplicate: shard.same_name === true, programs, earned: yields }).md;
   const open = (alerts?.alerts || []).filter((a) => a.open);
   const more = [];
   if (open.length) more.push(`## What moves or is at risk now\n\n${open.slice(0, 10).map((a) => `- ${a.title}. ${a.text}`).join('\n')}`);
-  if (programs?.reach?.length) more.push(`## Stake within reach\n\n${programs.reach.map(reachLine).join('\n')}`);
-  if (yields?.now?.year30 != null) more.push(`## What a staker earned\n\n${earned(yields.now)}`);
   // (the lines about the source stay at the end)
   const end = text.lastIndexOf('\n---\n');
   return more.length && end > 0 ? `${text.slice(0, end)}\n${more.join('\n\n')}\n${text.slice(end)}` : [text, ...more].join('\n\n');
 }
-
-const earned = (now) => [
-  `${pct(now.year30)} a year at the pace of the last 30 epochs, MEV included${now.median30 != null ? `; the validator in the middle ${pct(now.median30)}` : ''}${now.place ? `, place ${now.place} of ${now.ranked}` : ''}.`,
-  now.thousand != null ? `1,000 SOL staked with it in July 2025 are ${sum(now.thousand)} SOL today${now.place_all ? `, place ${now.place_all} of ${now.ranked_all}` : ''}${now.thousand_median ? `; with the validator in the middle ${sum(now.thousand_median)} SOL` : ''}.` : '',
-  'Measured on the chain, not estimated. Past rates are no promise.',
-].filter(Boolean).join(' ');
 
 async function staker({ name, validators = 25 }) {
   const stakers = await list();
@@ -176,8 +168,8 @@ async function staker({ name, validators = 25 }) {
 }
 
 async function delegationPrograms({ program }) {
-  const [stakers, offers] = await Promise.all([list(), extra('programs/offers.json')]);
-  const text = programsList({ list: stakers, offers }).md;
+  const [stakers, offers, reach] = await Promise.all([list(), extra('programs/offers.json'), extra('programs/reach.json')]);
+  const text = programsList({ list: stakers, offers, reach }).md;
   if (!program) return text;
   const sections = text.split(/\n(?=## )/);
   const names = sections.slice(1).map((s) => ({ name: s.split('\n')[0].slice(3).trim(), text: s }));
@@ -269,7 +261,7 @@ async function whatChanged({ period = 'epoch' }) {
   const number = String(period).match(/^\d{3,5}$/)?.[0];
   const told = await data(`digest/${number || (period === 'week' ? 'week' : 'latest')}.json`);
   if (!told) throw new Say(number ? `There is no story of epoch ${number}. They begin with epoch 1116; "epoch" gives the newest one.` : 'The story is not written yet, please ask again in an hour.');
-  return [`# ${told.title}`, ...told.text, `---\nData: StakeMap, a story for every epoch - ${HOME} (feed: ${DATA}/digest/epochs.xml)`].join('\n\n');
+  return [`# ${told.title}`, ...told.text, `---\nData: StakeMap, a story for every epoch - ${HOME}/epochs/${period === 'week' || !told.epoch ? '' : `${told.epoch}/`} (feed: ${DATA}/digest/epochs.xml)`].join('\n\n');
 }
 
 async function yieldsOf({ validators = [], top = 10 }) {
@@ -280,13 +272,15 @@ async function yieldsOf({ validators = [], top = 10 }) {
   const row = (r) => [names.get(r[at.vote]) || r[at.vote], r[at.vote], r[at.year30] == null ? 'not measured' : pct(r[at.year30]), r[at.year90] == null ? '' : pct(r[at.year90]), sum(r[at.thousand]), r[at.place] ?? '', `${r[at.commission]}%`, `${(r[at.mev_commission] ?? 0) / 100}%`, `${r[at.commission_max]}% and ${(r[at.mev_commission_max] ?? 0) / 100}%`];
   const heads = ['Validator', 'Vote account', 'A year, last 30 epochs', 'last 90', '1,000 SOL of July 2025 are now', 'Place', 'Commission', 'MEV commission', 'Highest since July 2025'];
   const n = file.network['30'];
+  const votes = []; // for the link to the comparison
   const out = [`# What stakers really earned, epoch ${file.epoch}`,
-    `Measured on the chain: inflation, MEV and shared fees as they arrive on a stake account, after commission. The validator in the middle ${pct(n.median)} a year at the pace of the last 30 epochs, the best tenth from ${pct(n.best_tenth)} on. 1,000 SOL staked in July 2025 are ${sum(file.thousand_median)} SOL with the validator in the middle of the ${file.ranked_all} that were there all the time.`];
+    `Measured on the chain: inflation, MEV and shared fees as they arrive on a stake account, after commission. The median validator ${pct(n.median)} a year at the pace of the last 30 epochs, the best tenth from ${pct(n.best_tenth)} on. 1,000 SOL staked in July 2025 are ${sum(file.thousand_median)} SOL with the median validator of the ${file.ranked_all} that were there all the time.`];
   if (validators.length) {
     const rows = [];
     for (const query of validators.slice(0, 10)) {
       const v = await theValidator(query);
       const r = file.validators.find((x) => x[at.vote] === v.vote);
+      if (r) votes.push(v.vote);
       rows.push(r ? row(r) : [nameOf(v), v.vote, 'not measured', '', '', '', '', '', '']);
     }
     out.push(table(heads, rows));
@@ -299,7 +293,7 @@ async function yieldsOf({ validators = [], top = 10 }) {
       out.push('## Pool tokens, before a fee for leaving', table(['Token', 'Pool', 'A year, last 30 epochs', '1,000 SOL of July 2025 are now', 'Fee for leaving'], tokens.map((p) => [p.symbol || p.name, stakerOf(p.group, stakers).name, p.year30 == null ? 'no rate' : pct(p.year30), sum(p.thousand), p.sol_withdraw_fee == null ? '' : `${p.sol_withdraw_fee}%`])));
     }
   }
-  out.push(`Past rates are no promise.\n\n---\nData: StakeMap - ${HOME}`);
+  out.push(`Past rates are no promise.\n\n---\nData: StakeMap - ${HOME}/yields/${votes.length ? `?compare=${votes.slice(0, 4).join(',')}` : ''}`);
   return out.join('\n\n');
 }
 
@@ -322,7 +316,7 @@ async function unlocks({ days = 60 }) {
   const all = (x) => x.reduce((a, d) => a + d.lamports, 0);
   return [`# Staked SOL that is still locked`, `${sol(all(file.days.filter((d) => d.date >= today)))} are staked and locked. In the next ${most} days ${sol(all(rows))} open.`,
     rows.length ? table(['Day', 'SOL that opens', 'Accounts'], rows.slice(0, 80).map((d) => [d.date, fmtSol(d.lamports), d.accounts ?? ''])) : 'Nothing opens in these days.',
-    `An open lockup lets the owner take the stake back, it does not mean that it is sold.\n\n---\nData: StakeMap, from every stake account of the network - ${HOME}`].join('\n\n');
+    `An open lockup lets the owner take the stake back, it does not mean that it is sold.\n\n---\nData: StakeMap, from every stake account of the network - ${HOME}/unlocks/`].join('\n\n');
 }
 
 const text = (description) => ({ type: 'string', description, maxLength: 200 });

@@ -18,6 +18,11 @@
 - Where a validator can get stake: every delegation program and pool with published rules, what it asks for, how to apply, how much it gives now: https://stakemap.info/delegation-programs/ (also https://stakemap.info/delegation-programs.json and https://stakemap.info/delegation-programs.md)
 - Who stakes with one validator, as text: https://stakemap.info/validators/VOTE_ACCOUNT/ (add .json or .md to the key instead of the slash for JSON or Markdown; an identity key leads to the same page)
 - Which validators one pool or program stakes with: https://stakemap.info/stakers/jito/, https://stakemap.info/stakers/sfdp/ and so on, also as .json and .md
+- What SOL stakers really earned with every validator and with every pool token, measured on the chain since July 2025: https://stakemap.info/yields/ (also as .json and .md; up to four side by side: https://stakemap.info/yields/?compare=VOTE_ACCOUNT,VOTE_ACCOUNT)
+- What changed in an epoch and why, a page for every epoch: https://stakemap.info/epochs/, one of them https://stakemap.info/epochs/1125/ (also as .json and .md)
+- When the locked stake opens, by month and by day: https://stakemap.info/unlocks/ (also as .json, .md and as a calendar to subscribe to: https://stakemap.info/unlocks.ics)
+- Ask StakeMap from an assistant (Model Context Protocol, read only, no key): https://stakemap.info/mcp
+- A small sign with the stake of a validator or a pool for a website (SVG): https://stakemap.info/badge/VOTE_ACCOUNT.svg, https://stakemap.info/badge/jito.svg
 - A pool or a program: https://stakemap.info/?pool=GROUP (GROUP is the "group" column of the registry, for example JITO_POOL)
 - A validator: https://stakemap.info/?validator=VOTE_ACCOUNT (an identity key works too)
 - A past epoch: add &epoch=N to either link
