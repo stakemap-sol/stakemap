@@ -11286,10 +11286,8 @@ body.dark-theme-body #stake-pool-dashboard .cv-map .cv-plot-tile {
     color: var(--secondary-text-color);
     font-size: 14px;
 }
-#stake-pool-dashboard .cv-pw-head button,
-#stake-pool-dashboard .cv-pw-more {
+#stake-pool-dashboard .cv-pw-head button {
     min-height: 34px;
-    margin-left: auto;
     padding: 4px 12px;
     border: 1px solid var(--border-color);
     border-radius: 999px;
@@ -11315,77 +11313,6 @@ body.dark-theme-body #stake-pool-dashboard .cv-map .cv-plot-tile {
 }
 #stake-pool-dashboard .cv-pw-one > p a .fas {
     font-size: 10px;
-}
-#stake-pool-dashboard .cv-pw-list {
-    margin-top: 10px;
-}
-#stake-pool-dashboard a.cv-pw-row {
-    display: grid;
-    grid-template-columns: minmax(150px, 1.1fr) minmax(60px, 1.6fr) 96px 92px;
-    align-items: center;
-    gap: 6px 14px;
-    min-height: 42px;
-    padding: 5px 0;
-    border-top: 1px solid var(--border-color);
-    color: var(--text-color);
-    font-size: 14px;
-    text-decoration: none;
-}
-#stake-pool-dashboard a.cv-pw-row:hover .who b {
-    color: var(--header-color);
-}
-#stake-pool-dashboard .cv-pw-row .who {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    min-width: 0;
-}
-#stake-pool-dashboard .cv-pw-row .who .cv-flow-logo {
-    flex: 0 0 26px;
-    width: 26px;
-    height: 26px;
-}
-#stake-pool-dashboard .cv-pw-row .who b {
-    overflow: hidden;
-    font-weight: 500;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-#stake-pool-dashboard .cv-pw-row .bar i {
-    display: block;
-    height: 9px;
-    min-width: 4px;
-    border-radius: 999px;
-}
-#stake-pool-dashboard .cv-pw-row .n {
-    font-weight: 600;
-    text-align: right;
-    white-space: nowrap;
-    font-variant-numeric: tabular-nums;
-}
-#stake-pool-dashboard .cv-pw-row .of {
-    font-size: 12.5px;
-    text-align: right;
-    white-space: nowrap;
-    color: var(--secondary-text-color);
-    font-variant-numeric: tabular-nums;
-}
-#stake-pool-dashboard .cv-pw-more {
-    display: block;
-    margin: 12px auto 0;
-}
-@media (max-width: 620px) {
-    #stake-pool-dashboard a.cv-pw-row {
-        grid-template-columns: minmax(0, 1fr) auto;
-    }
-    #stake-pool-dashboard .cv-pw-row .bar {
-        grid-row: 2;
-        grid-column: 1;
-    }
-    #stake-pool-dashboard .cv-pw-row .of {
-        grid-row: 2;
-        grid-column: 2;
-    }
 }
 
 /* ============================================================
@@ -12607,51 +12534,6 @@ body.dark-theme-body #stake-pool-dashboard .cv-map-scroll .cv-map[data-season="a
 }
 #stake-pool-dashboard .cv-st-row.is-part .cv-st-bar i {
     background: var(--c);
-}
-/* The page: the programs above the charts; the line and the count of the
-   owner as a whole would say the same twice. */
-
-#stake-pool-dashboard .cv-pw.is-owner .cv-pw-bar a {
-    flex: 1 1 0;
-    min-width: 12px;
-    border-radius: 4px;
-    background: var(--c);
-    transition: opacity 0.16s ease;
-}
-#stake-pool-dashboard .cv-pw.is-owner .cv-pw-bar a:first-child {
-    border-radius: 13px 4px 4px 13px;
-}
-#stake-pool-dashboard .cv-pw.is-owner .cv-pw-bar a:last-child {
-    border-radius: 4px 13px 13px 4px;
-}
-#stake-pool-dashboard .cv-pw.is-owner a.cv-pw-key {
-    text-decoration: none;
-}
-#stake-pool-dashboard a.cv-ow-tag {
-    color: var(--header-color);
-    text-decoration: none;
-}
-#stake-pool-dashboard a.cv-ow-tag:hover {
-    text-decoration: underline;
-}
-/* The stake of a row by program: a thin line at the foot of its cell. */
-#stake-pool-dashboard .cv-vrow-in {
-    position: relative;
-}
-#stake-pool-dashboard .cv-vrow-parts {
-    position: absolute;
-    right: 10px;
-    bottom: 6px;
-    left: 10px;
-    display: flex;
-    gap: 2px;
-    height: 4px;
-    border-radius: 999px;
-    overflow: hidden;
-}
-#stake-pool-dashboard .cv-vrow-parts i {
-    min-width: 3px;
-    background: var(--c, var(--header-color));
 }
 /* The page of a validator: an owner as one row, one card, one bubble. */
 #stake-pool-dashboard .cv-st-bar.has-parts {
@@ -15442,5 +15324,431 @@ body.dark-theme-body .cv-sub-nav button:focus-visible {
 @media (max-width: 340px) {
     #stake-pool-dashboard .cv-pg-stairs span b {
         font-size: 9.5px;
+    }
+}
+
+/* ---- TOPS BY THE KIND OF STAKE (v3.29.0): the list of validators by what they have from one pool or one part of it ---- */
+#stake-pool-dashboard .cv-rk:empty {
+    display: none;
+}
+#stake-pool-dashboard .cv-rk {
+    margin: -2px 0 14px;
+}
+#stake-pool-dashboard .cv-rk-now,
+#stake-pool-dashboard .cv-rk-parts,
+#stake-pool-dashboard .cv-rk-pools {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+}
+#stake-pool-dashboard .cv-rk-now {
+    position: relative;
+    gap: 6px 12px;
+    padding-right: 40px;
+}
+#stake-pool-dashboard .cv-rk-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    min-height: 34px;
+    padding: 4px 12px;
+    border: 1px solid var(--border-color);
+    border-radius: 999px;
+    background: var(--card-bg);
+    color: var(--text-color);
+    font: inherit;
+    font-size: 13.5px;
+    white-space: nowrap;
+    cursor: pointer;
+}
+#stake-pool-dashboard .cv-rk-chip .cv-flow-logo,
+#stake-pool-dashboard .cv-rk-chip > img {
+    flex: none;
+    width: 24px;
+    height: 24px;
+    margin-left: -7px;
+}
+#stake-pool-dashboard .cv-rk-chip > .fas {
+    font-size: 10px;
+    color: var(--secondary-text-color);
+}
+#stake-pool-dashboard .cv-rk-chip.is-pool {
+    border-color: var(--header-color);
+    font-weight: 600;
+}
+#stake-pool-dashboard .cv-rk-chip.is-on {
+    border-color: var(--header-color);
+    background: color-mix(in srgb, var(--header-color) 14%, var(--card-bg));
+    color: var(--header-color);
+    font-weight: 600;
+}
+#stake-pool-dashboard .cv-rk-chip.is-more {
+    border-style: dashed;
+    color: var(--header-color);
+}
+@media (hover: hover) {
+    #stake-pool-dashboard .cv-rk-chip:hover {
+        border-color: var(--header-color);
+    }
+}
+#stake-pool-dashboard .cv-rk-chip:focus-visible,
+#stake-pool-dashboard .cv-rk-x:focus-visible {
+    outline: 2px solid var(--header-color);
+    outline-offset: 2px;
+}
+#stake-pool-dashboard .cv-rk-x {
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: 34px;
+    height: 34px;
+    border: 0;
+    border-radius: 50%;
+    background: none;
+    color: var(--secondary-text-color);
+    font-size: 16px;
+    cursor: pointer;
+}
+#stake-pool-dashboard .cv-rk-say {
+    margin: 9px 2px 0;
+    font-size: 13.5px;
+    line-height: 1.5;
+    color: var(--secondary-text-color);
+}
+#stake-pool-dashboard .cv-rk-say a {
+    color: var(--header-color);
+}
+#stake-pool-dashboard .stake-stat.is-from {
+    border: 1px solid var(--header-color);
+    background: color-mix(in srgb, var(--header-color) 10%, transparent);
+    font-weight: 700;
+}
+#stake-pool-dashboard .stake-stat.is-from .cv-flow-logo {
+    width: 22px;
+    height: 22px;
+}
+@media (max-width: 640px) {
+    #stake-pool-dashboard .cv-rk-parts {
+        flex-basis: 100%;
+    }
+}
+/* (the colours of the parts of a stake: the same on the land, in the bars, in the rows and on the orders of a list) */
+.cv-rk-dot,
+#stake-pool-dashboard .cv-vparts i {
+    display: inline-block;
+    background: var(--c, var(--header-color));
+}
+.cv-rk-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 3px;
+}
+.cv-rk-dot.p0,
+#stake-pool-dashboard .cv-vparts .p0 { --c: var(--header-color); }
+.cv-rk-dot.p1,
+#stake-pool-dashboard .cv-vparts .p1 { --c: #63c2b3; }
+.cv-rk-dot.p2,
+#stake-pool-dashboard .cv-vparts .p2 { --c: #e2a63b; }
+.cv-rk-dot.p3,
+#stake-pool-dashboard .cv-vparts .p3 { --c: #8a6fd1; }
+/* (a tooltip stands outside of the page and knows none of its colours) */
+.pool-tooltip .cv-rk-dot {
+    margin: 0 5px;
+}
+.pool-tooltip .cv-rk-dot.p0 { --c: #0b756c; }
+body.dark-theme-body .pool-tooltip .cv-rk-dot.p0 { --c: #2dd4bf; }
+/* What the stake of a row consists of: a bar, and under it the amounts, every
+   part in its own column in all rows. */
+#stake-pool-dashboard .cv-vparts {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: repeat(var(--n, 2), minmax(0, 1fr));
+    align-content: center;
+    gap: 5px 7px;
+    min-width: 0;
+    padding: 2px 3px 1px;
+}
+#stake-pool-dashboard .cv-vparts .bar {
+    grid-column: 1 / -1;
+    display: flex;
+    gap: 2px;
+    height: 5px;
+    border-radius: 999px;
+    overflow: hidden;
+}
+#stake-pool-dashboard .cv-vparts .bar i {
+    min-width: 3px;
+    transition: opacity 0.16s ease;
+}
+#stake-pool-dashboard .cv-vparts .it {
+    display: grid;
+    grid-template-columns: 7px minmax(0, 1fr);
+    align-items: center;
+    gap: 0 5px;
+    min-width: 0;
+    font-size: 12.5px;
+    line-height: 1.25;
+    white-space: nowrap;
+    color: var(--text-color);
+}
+#stake-pool-dashboard .cv-vparts .it i {
+    width: 7px;
+    height: 7px;
+    border-radius: 2px;
+}
+#stake-pool-dashboard .cv-vparts .it b {
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+#stake-pool-dashboard .cv-vparts .it small {
+    grid-column: 2;
+    overflow: hidden;
+    font-size: 11px;
+    text-overflow: ellipsis;
+    color: var(--secondary-text-color);
+}
+#stake-pool-dashboard .cv-vparts .is-off {
+    opacity: 0.38;
+}
+@container cvrows (min-width: 700px) {
+    #stake-pool-dashboard .cv-vrow-cells.has-parts .cv-vrow-total {
+        grid-row: 1 / span 2;
+    }
+    #stake-pool-dashboard .cv-vrow-cells.has-parts .cv-vparts {
+        grid-column: 2 / -1;
+    }
+    #stake-pool-dashboard .cv-vrow-cells.has-parts .cv-vrow-in,
+    #stake-pool-dashboard .cv-vrow-cells.has-parts .cv-vrow-flow {
+        padding-top: 5px;
+        padding-bottom: 5px;
+    }
+}
+@container cvrows (max-width: 429.98px) {
+    #stake-pool-dashboard .cv-vparts {
+        gap: 5px 4px;
+        padding: 5px 3px 3px;
+    }
+}
+/* (on a wide screen the orders by the stake of the pool and its parts stand on a line of their own) */
+.cv-sortbar .cv-sort-break {
+    flex: 0 0 100%;
+    height: 0;
+    margin-top: -8px;
+}
+@media (max-width: 560px) {
+    .cv-sortbar .cv-sort-break {
+        display: none;
+    }
+}
+#stake-pool-dashboard .cv-vrows.has-part .cv-vrow-in .cv-cell-text small {
+    position: static;
+    width: auto;
+    height: auto;
+    clip-path: none;
+}
+/* (in the list of all validators the same line stands under the chips of the validator) */
+#stake-pool-dashboard .validator-item > .validator-main-info > .cv-vparts {
+    grid-column: 3;
+    width: 100%;
+    margin-top: 4px;
+}
+@media (max-width: 768px) {
+    #stake-pool-dashboard .validator-item > .validator-main-info > .cv-vparts {
+        grid-column: 1 / -1;
+        max-width: 420px;
+    }
+}
+#stake-pool-dashboard .cv-rk-lead {
+    margin-right: 4px;
+    font-size: 13.5px;
+    color: var(--secondary-text-color);
+}
+/* The head of a chosen share: its words, the way to its validators, the way back to all shares. */
+#stake-pool-dashboard .cv-pw-head .go {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-left: auto;
+}
+#stake-pool-dashboard .cv-pw-head .go .is-main {
+    border-color: var(--header-color);
+    background: var(--header-color);
+    color: var(--cv-on-accent, #fff);
+    font-weight: 600;
+}
+body.dark-theme-body #stake-pool-dashboard .cv-pw-head .go .is-main {
+    color: #0c1f1c;
+}
+#stake-pool-dashboard .cv-pw-head .go .fas {
+    margin-left: 7px;
+    font-size: 11px;
+}
+@media (max-width: 620px) {
+    #stake-pool-dashboard .cv-pw-head .go {
+        flex-basis: 100%;
+        margin: 6px 0 2px;
+    }
+    #stake-pool-dashboard .cv-pw-head .go button {
+        flex: 1 1 auto;
+        min-height: 40px;
+    }
+}
+
+/* ---- AN OWNER AND ITS PROGRAMS (v3.29.0): one row of tabs at the top of each of their pages ---- */
+#stake-pool-dashboard .cv-fam[hidden] {
+    display: none;
+}
+#stake-pool-dashboard .cv-fam {
+    display: grid;
+    grid-template-columns: repeat(var(--n, 4), minmax(0, 1fr));
+    gap: 8px;
+    margin-bottom: 24px;
+    padding: 8px;
+    border: 1px solid var(--border-color);
+    border-radius: 18px;
+    background: var(--card-bg);
+}
+#stake-pool-dashboard a.cv-fam-tab {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 11px;
+    min-height: 58px;
+    padding: 7px 12px;
+    border: 1px solid transparent;
+    border-radius: 11px;
+    color: var(--text-color);
+    line-height: 1.3;
+    text-decoration: none;
+    transition: background-color 0.16s ease, border-color 0.16s ease;
+}
+#stake-pool-dashboard .cv-fam-tab .cv-flow-logo {
+    width: 38px;
+    height: 38px;
+}
+#stake-pool-dashboard .cv-fam-tab b {
+    display: block;
+    font-size: 14.5px;
+    font-weight: 600;
+}
+#stake-pool-dashboard .cv-fam-tab small {
+    display: block;
+    font-size: 12.5px;
+    color: var(--secondary-text-color);
+    font-variant-numeric: tabular-nums;
+}
+#stake-pool-dashboard .cv-fam-tab.is-on {
+    border-color: var(--header-color);
+    background: color-mix(in srgb, var(--header-color) 9%, var(--card-bg));
+}
+#stake-pool-dashboard .cv-fam-tab.is-on b {
+    color: var(--header-color);
+}
+@media (hover: hover) {
+    #stake-pool-dashboard a.cv-fam-tab:not(.is-on):hover {
+        border-color: var(--border-color);
+        background: color-mix(in srgb, var(--header-color) 8%, var(--card-bg));
+    }
+}
+#stake-pool-dashboard a.cv-fam-tab:focus-visible {
+    outline: 2px solid var(--header-color);
+    outline-offset: 1px;
+}
+@media (max-width: 900px) {
+    #stake-pool-dashboard .cv-fam {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 6px;
+    }
+    #stake-pool-dashboard .cv-fam.is-odd > :first-child {
+        grid-column: 1 / -1;
+    }
+}
+@media (max-width: 560px) {
+    #stake-pool-dashboard .cv-fam-wide {
+        display: none;
+    }
+    #stake-pool-dashboard .cv-fam {
+        margin-bottom: 16px;
+        padding: 6px;
+    }
+    #stake-pool-dashboard a.cv-fam-tab {
+        gap: 8px;
+        min-height: 54px;
+        padding: 6px 7px;
+    }
+    #stake-pool-dashboard .cv-fam-tab .cv-flow-logo {
+        width: 30px;
+        height: 30px;
+    }
+    #stake-pool-dashboard .cv-fam-tab b {
+        font-size: 13px;
+    }
+    #stake-pool-dashboard .cv-fam-tab small {
+        font-size: 11.5px;
+    }
+}
+@media (max-width: 350px) {
+    #stake-pool-dashboard a.cv-fam-tab {
+        gap: 6px;
+        padding: 6px 5px;
+    }
+    #stake-pool-dashboard .cv-fam-tab .cv-flow-logo {
+        width: 25px;
+        height: 25px;
+    }
+    #stake-pool-dashboard .cv-fam-tab b {
+        font-size: 12.5px;
+    }
+    /* (the logo of the owner is there already: the name of the program gets the room) */
+    .cv-subheader.has-owner .cv-subheader-logo {
+        display: none;
+    }
+}
+/* The line under the header: the owner stands between the list and its program,
+   in the same dress as the way back to the list. */
+a.cv-sub-owner {
+    display: inline-flex;
+    align-items: center;
+    flex-shrink: 0;
+    gap: 7px;
+    margin-left: -4px;
+    padding: 3px 8px 3px 4px;
+    border-radius: 8px;
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1.25;
+    color: #495057;
+    white-space: nowrap;
+    text-decoration: none;
+    -webkit-tap-highlight-color: transparent;
+}
+a.cv-sub-owner:hover {
+    background: rgba(128, 128, 128, 0.14);
+    color: #212529;
+}
+body.dark-theme-body a.cv-sub-owner {
+    color: #c3c8cd;
+}
+body.dark-theme-body a.cv-sub-owner:hover {
+    color: #f1f3f5;
+}
+a.cv-sub-owner[hidden] {
+    display: none;
+}
+.cv-sub-owner-logo {
+    display: flex;
+    line-height: 0;
+}
+.cv-sub-owner-logo .cv-flow-logo {
+    width: 26px;
+    height: 26px;
+}
+@media (max-width: 860px) {
+    .cv-sub-owner-title {
+        display: none;
+    }
+    a.cv-sub-owner {
+        padding: 3px 2px;
     }
 }
