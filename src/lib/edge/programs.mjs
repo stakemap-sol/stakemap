@@ -2,7 +2,7 @@
 // programs/by-validator/<vote>.json of the data API, written once per epoch.
 // What a program means to give is called its target, stake on the chain is called stake.
 
-import { HOME, fmtSol, stakerHere } from './kit.mjs';
+import { HOME, START_EPOCH, fmtSol, stakerHere } from './kit.mjs';
 
 const LAG = 3; // a record this many epochs old still speaks for today
 const ISSUES = {
@@ -46,6 +46,15 @@ function turn(list) {
   return ` In epoch ${is.epoch} its target went from ${fmtSol(was.target || 0)} to ${fmtSol(is.target || 0)} SOL${because}.`;
 }
 
+const small = (v) => String(Number(Number(v).toFixed(Math.abs(v) < 0.1 ? 4 : Math.abs(v) < 10 ? 3 : 2)));
+const dayOf = (iso) => new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+/** Rules that a program has announced and that this validator would not meet today. */
+const coming = (rec) => (rec.coming || []).filter((c) => c?.from).map((c) => {
+  const [asks, is] = c.key === 'metrics' ? ['metrics in every hour of an epoch', c.reported === 0 ? `sent none in epoch ${rec.epoch}` : `missed ${c.value} hours of epoch ${rec.epoch}`]
+    : c.key === 'votes' ? [`${c.limit}% voting performance`, `had ${Number(Number(c.value).toFixed(1))}% in epoch ${rec.epoch}`] : [low(String(c.label || c.key)), `does not meet this by epoch ${rec.epoch}`];
+  return ` From ${dayOf(c.from)} the program also asks for ${asks}, and this validator ${is}.`;
+}).join('');
+
 const SAY = {
   sfdp(p, rec) {
     const name = 'delegation program of the Solana Foundation';
@@ -54,7 +63,7 @@ const SAY = {
     const checks = rec.checks || [];
     const met = checks.filter((c) => c.ok).length;
     if (!(rec.target > 0)) return `${is} in the ${name}${since} and gets nothing from it for epoch ${rec.epoch}${why(rec.issues) ? `, because ${why(rec.issues)}` : ''}.`;
-    return `${is} in the ${name}${since}. For epoch ${rec.epoch} the verdict of the program is ${rec.label}, with a target of ${planned(rec)}.${checks.length ? ` It meets ${met === checks.length ? `all ${met}` : `${met} of ${checks.length}`} rules that the program checks.` : ''}`;
+    return `${is} in the ${name}${since}. For epoch ${rec.epoch} the verdict of the program is ${rec.label}, with a target of ${planned(rec)}.${checks.length ? ` It meets ${met === checks.length ? `all ${met}` : `${met} of ${checks.length}`} rules that the program checks.` : ''}${coming(rec)}`;
   },
   jito(p, rec, name) {
     const a = rec.ahead;
@@ -66,6 +75,19 @@ const SAY = {
     if (rec.state === 'in') return `It has a seat in the ${name}, place ${rec.rank} of ${rec.of} in the last selection.${later}`;
     const reason = why(rec.issues) || (a && !a.place && why(a.issues));
     return reason || a?.place ? `It has no seat in the ${name}${reason ? `, because ${reason}` : ''}.${later}` : '';
+  },
+  marinade(p, rec, name) {
+    const auction = `the stake auction of ${name} in epoch ${rec.epoch}`;
+    const place = rec.place ? `, place ${rec.place} of ${rec.of} by its offer to stakers` : '';
+    if (rec.target > 0) return `It won ${fmtSol(rec.target)} SOL in ${auction}${place}. It holds ${fmtSol(rec.actual || 0)} SOL of the pool, which moves its stake step by step.`;
+    const n = rec.needs;
+    const holds = (rec.actual || 0) >= 1e10 ? ` It still holds ${fmtSol(rec.actual)} SOL of the pool, which moves its stake step by step.` : '';
+    if (n?.stake > 0) {
+      const cost = `would have won ${fmtSol(n.stake)} SOL, for about ${small(n.cost)} SOL an epoch out of the bond`;
+      if (!(rec.bond >= n.bond)) return `It won nothing in ${auction}: ${rec.bond > 0 ? `its bond of ${small(rec.bond)} SOL is too small, and` : 'it has no bond, and'} one of ${small(n.bond)} SOL ${cost}.${holds}`;
+      return `It was outbid in ${auction}${place}. A bid of ${small(n.bid)} SOL an epoch for every 1,000 SOL ${cost}.${holds}`;
+    }
+    return holds && !(rec.issues || []).some((i) => i.key === 'blacklist') && reasons(rec.issues) ? `It won nothing in ${auction}: ${reasons(rec.issues)}.${holds}` : '';
   },
   vault(p, rec, name, client) {
     if (rec.state !== 'in' || !(rec.target > 0)) return '';
@@ -100,7 +122,48 @@ const SAY = {
   },
 };
 
-const SHORT = { sfdp: 'SFDP', jito: 'the Jito pool', vault: 'The Vault', jpool: 'JPool', jag: 'JagPool', blaze: 'BlazeStake', shinobi: 'Shinobi' };
+/**
+ * What would bring the validator more stake: `reach` of the same file, one
+ * entry per program, worked out by its rules. The sentences come with the data.
+ */
+export function withinReach(file, list, epoch) {
+  if (!Array.isArray(file?.reach)) return [];
+  return file.reach.filter((x) => x?.text && x.lamports > 0 && x.epoch >= epoch - LAG).sort((a, b) => b.lamports - a.lamports).map((x) => {
+    const s = stakerHere(x.group, list);
+    return { name: s.name, logo: s.logo, href: s.href, text: x.text, sum: `${fmtSol(x.lamports)} SOL more from ${s.name === 'The Vault' || !s.page?.the ? s.name : `the ${s.name}`}`, json: { program: x.program, name: s.name, sol: sol(x.lamports), needs: (x.needs || []).map((n) => ({ what: n.key, now: n.value ?? null, asked: n.limit ?? null, unit: n.unit || null })), text: x.text } };
+  });
+}
+
+/** Why a stake moved: `why` of the same file, by group, as [epoch, until, type, reason]. */
+export function moveReason(file, move) {
+  const list = file?.why?.[move.name];
+  if (!Array.isArray(list) || move.now) return '';
+  return (list.find((w) => w[1] === move.until && w[2] === move.type) || list.find((w) => w[1] === move.until))?.[3] || '';
+}
+
+// Eight more publish what they look for and not what they decided (basis = "rules"):
+// the chain says who is in, and their measured rules say who may ask.
+const BY_RULES = { select: 'Marinade Select', phase: 'Phase', stke: 'SOL Strategies', dyno: 'DynoSOL', firedancer: 'the Firedancer program', definity: 'Definity', star: 'StarPool', layer33: 'Layer33' };
+const holds = (p, rec, name) => (rec.state === 'in' && (rec.actual || 0) >= 1e9
+  ? `${name[0].toUpperCase()}${name.slice(1)} stakes ${fmtSol(rec.actual)} SOL with it${rec.since ? `, ${rec.since > START_EPOCH ? `since epoch ${rec.since}` : 'since before July 2025'}` : ''}${rec.label === 'Leaving' ? ', and this stake is on its way out' : ''}.` : '');
+/** A program for teams of some regions only. No file knows where a team lives, so it is never "can ask". */
+export const REGIONS = { definity: 'Asia-Pacific, the Middle East, Africa or South America' };
+
+/**
+ * Where a validator may ask for stake: it meets every rule that can be measured,
+ * the recommended ones too. The team decides, so this is never "within reach".
+ */
+export function mayAsk(file, list, epoch) {
+  const open = Object.keys(BY_RULES).filter((key) => !REGIONS[key]).map((key) => ({ key, p: file?.programs?.[key] })).filter(({ p }) => {
+    const rec = p?.epochs?.at?.(-1);
+    return rec && /^https:/.test(p.apply || '') && rec.epoch >= epoch - LAG && rec.state !== 'in' && !rec.issues?.length && rec.checks?.length && rec.checks.every((c) => c.ok);
+  }).map(({ key, p }) => ({ program: key, name: stakerHere(p.group, list).name, apply: p.apply }));
+  if (!open.length) return null;
+  const say = (names) => `It can ask for stake at ${and(names)}: it meets every rule there that can be measured, and the team${open.length > 1 ? 's decide' : ' decides'} about the rest.`;
+  return { list: open, text: say(open.map((x) => x.name)), say };
+}
+
+const SHORT = { ...BY_RULES, sfdp: 'SFDP', jito: 'the Jito pool', marinade: 'the auction of Marinade', vault: 'The Vault', jpool: 'JPool', jag: 'JagPool', blaze: 'BlazeStake', shinobi: 'Shinobi' };
 
 /** "Is CryptoVik in SFDP, the Jito pool and The Vault": the heading says what the sentences answer. */
 export const programHeading = (name, facts) => `Is ${name} in ${and(facts.map((f) => f.short))}`;
@@ -109,21 +172,24 @@ export const programHeading = (name, facts) => `Is ${name} in ${and(facts.map((f
 export function programFacts(file, list, epoch, client) {
   const programs = file?.programs;
   if (!programs || typeof programs !== 'object') return [];
-  return Object.keys(SAY).map((key) => {
+  return [...Object.keys(SAY), ...Object.keys(BY_RULES)].map((key) => {
     const p = programs[key];
     const rec = p?.epochs?.at?.(-1);
     if (!rec || rec.epoch < epoch - LAG) return null;
     const s = stakerHere(p.group, list);
-    const text = SAY[key](p, rec, s.name, client);
+    const rules = p.basis === 'rules';
+    const text = rules ? holds(p, rec, `${s.page?.the ? 'the ' : ''}${s.name}`) : SAY[key]?.(p, rec, s.name, client);
     if (!text) return null;
     const a = rec.ahead;
     return {
       group: p.group, name: s.name, short: SHORT[key], href: s.href, logo: s.logo, text,
       json: {
-        name: s.name, group: p.group, url: s.href ? HOME + s.href : null, epoch: rec.epoch, in: rec.state === 'in', verdict: rec.label, target_sol: rec.target > 0 ? sol(rec.target) : 0,
-        target_parts: Object.fromEntries(parts(rec).map((x) => [x.key, sol(x.lamports)])), place: rec.rank || null, places: rec.of || null,
+        name: s.name, group: p.group, url: s.href ? HOME + s.href : null, epoch: rec.epoch, in: rec.state === 'in', verdict: rec.label, target_sol: rules ? null : rec.target > 0 ? sol(rec.target) : 0, ...(rules ? { holds_sol: sol(rec.actual || 0), since_epoch: rec.since ?? null } : {}),
+        target_parts: Object.fromEntries(parts(rec).map((x) => [x.key, sol(x.lamports)])), place: rec.rank || rec.place || null, places: rec.of || null,
         next_selection: a ? { place: a.place || null, places: a.of || null, seats: a.seats || null } : null,
-        score: typeof rec.score === 'number' ? rec.score : null, rules_met: (rec.checks || []).filter((c) => c.ok).length, rules: (rec.checks || []).length, issues: (rec.issues || []).map((i) => i.key), text,
+        score: typeof rec.score === 'number' ? rec.score : null, rules_met: (rec.checks || []).filter((c) => c.ok).length, rules: (rec.checks || []).length, issues: (rec.issues || []).map((i) => i.key),
+        ...(rec.coming?.length ? { rules_to_come: rec.coming.map((c) => ({ rule: c.key, from: c.from, limit: c.limit, value: c.value })) } : {}),
+        ...(key === 'marinade' ? { offer_sol: rec.offer ?? null, bond_sol: rec.bond ?? 0, would_have_been_enough: rec.needs ? { bond_sol: rec.needs.bond, bid_sol: rec.needs.bid, stake_sol: sol(rec.needs.stake), cost_sol_per_epoch: rec.needs.cost } : null } : {}), text,
       },
     };
   }).filter(Boolean);

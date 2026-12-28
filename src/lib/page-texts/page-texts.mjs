@@ -60,6 +60,16 @@ function cutPromo(s) {
  */
 export function cleanName(raw) {
   if (!raw) return null;
+  // (the same 700 names on every page with a list: each is worked out once)
+  if (!CLEAN.has(raw)) {
+    if (CLEAN.size > 4000) CLEAN.clear();
+    CLEAN.set(raw, cleaned(raw));
+  }
+  return CLEAN.get(raw);
+}
+const CLEAN = new Map();
+
+function cleaned(raw) {
   const flat = raw
     .replace(/\\[nrt]/g, ' ')
     .replace(/[\u2013\u2014]/g, '-')
@@ -129,14 +139,13 @@ export function fmtShare(part, whole) {
   return `${p.toFixed(1).replace(/\.0$/, '')}%`;
 }
 
+// (written by hand: a locale formatter for every row costs more than the rest of a page)
+export const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+
 /** 25 December 2026 (UTC). */
 export function fmtDate(iso) {
-  return new Date(iso).toLocaleDateString('en-GB', {
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-    timeZone: 'UTC',
-  });
+  const d = new Date(iso);
+  return `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
 }
 
 const count = (n, one, many = `${one}s`) => `${n.toLocaleString('en-US')} ${n === 1 ? one : many}`;
@@ -281,7 +290,7 @@ export function stakerTexts(p) {
     `Every epoch since ${p.since || 'July 2025'}.`,
   ]);
 
-  const lead = [`${The}${page.token && page.what.includes(page.token) ? name : full} is ${page.what}.`];
+  const lead = [`${The}${page.token && page.what.includes(page.token) ? name : full} ${page.many ? 'are' : 'is'} ${page.what}.`];
   let now = `At epoch ${p.epoch} (${fmtDate(p.date)}) ${fill(says, fmtSol(p.active)).replace('{who}', 'it')}`;
   if (one && p.largest) now += `, ${p.largest.name}`;
   lead.push(`${now}. That is ${fmtShare(p.active, p.network)} of all active stake on Solana.`);

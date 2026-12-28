@@ -5,6 +5,7 @@
 // 3. Names stay data, wrong questions get an answer in words.
 
 import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
 import test from 'node:test';
 import { usePages } from '../src/lib/edge/kit.mjs';
 import { LEGACY, MODERN, mcp, tools } from '../src/lib/edge/mcp.mjs';
@@ -41,7 +42,7 @@ const MORE = {
   'programs/offers.json': { programs: { jito: { group: 'JITO_POOL', epoch: 1125, offers: [{ key: 'share', label: 'Equal share', how: 'A seat is worth 24,734 SOL.' }] } } },
   'programs/reach.json': { programs: { marinade: { name: 'Marinade', epoch: 1126, validators: 1, one_change: 1 }, jito: { name: 'Jito stake pool', epoch: 1125, validators: 1, one_change: 1 } }, fields: ['vote', 'program', 'lamports', 'needs', 'text'],
     rows: [[VOTE, 'marinade', 3e13, ['bond'], 'Fund a bond of 7 SOL.'], [OTHER, 'jito', 2.7e13, ['bam'], 'Stay connected to BAM.']] },
-  [`programs/by-validator/${VOTE}.json`]: { vote: VOTE, reach: [{ program: 'marinade', name: 'Marinade', lamports: 3e13, needs: [], text: 'Fund a bond of 7 SOL.' }], testnet: { good: 10, of: 10, needed: 5, outlook: { label: 'Ready' } }, programs: {
+  [`programs/by-validator/${VOTE}.json`]: { vote: VOTE, reach: [{ program: 'marinade', name: 'Marinade', group: 'MARINADE', epoch: 1126, lamports: 3e13, needs: [], text: 'Fund a bond of 7 SOL.' }], testnet: { good: 10, of: 10, needed: 5, outlook: { label: 'Ready' } }, programs: {
     jito: { name: 'Jito stake pool', group: 'JITO_POOL', epochs: [{ epoch: 1125, state: 'in', label: 'Has a seat', rank: 42, of: 312, target: 2e13, actual: 2e13, parts: [{ key: 'share', label: 'Equal share', lamports: 2e13 }], issues: [], checks: [{ label: 'Commission', rule: 'max', value: 0, limit: 5, unit: '%', ok: true }] }] },
     marinade: { name: 'Marinade', group: 'MARINADE', epochs: [{ epoch: 1126, state: 'no', label: 'Bond too small', target: 0, actual: 0, parts: [], issues: [{ key: 'bond', label: 'Bond too small for stake', value: 1.97, limit: 7 }], needs: { bid: 0.0155, bond: 7, stake: 3e13, cost: 0.46 }, coming: [{ key: 'x', label: 'Votes in time', from: '2027-01-04', value: 90, limit: 99, rule: 'min' }], checks: [] }] } } },
   [`alerts/${VOTE}.json`]: { alerts: [{ open: true, title: 'A warning', text: 'Look at it.' }, { open: false, title: 'An old one', text: 'Over.' }] },
@@ -154,8 +155,11 @@ test('what the answers say', async () => {
   const v = await say('validator', { validator: 'CryptoVik' });
   assert.match(v, /## What moves or is at risk now\n\n- A warning\. Look at it\.\n/);
   assert.doesNotMatch(v, /An old one/);
-  assert.match(v, /## Stake within reach\n\n- Marinade, 30,000 SOL more\./);
-  assert.match(v, /1,000 SOL staked with it in July 2025 are 1,089\.70 SOL today, place 11 of 412/);
+  // (the page itself says what is within reach and what a staker earned, once)
+  assert.equal((v.match(/Fund a bond of 7 SOL\./g) || []).length, 1);
+  assert.match(v, /## How could CryptoVik get more stake\?/);
+  assert.match(v, /1,000 SOL staked with CryptoVik in July 2025 are 1,089\.70 SOL today, place 11 of the 412 validators/);
+  assert.match(await say('yields', { validators: ['CryptoVik'] }), new RegExp(`https://stakemap\\.info/yields/\\?compare=${VOTE}`));
   const s = await say('delegation_status', { validator: 'CryptoVik' });
   assert.match(s, /## Marinade, epoch 1126: Bond too small/);
   assert.match(s, /In the way: Bond too small for stake \(1\.97, asked for 7\)/);
@@ -185,6 +189,53 @@ test('search and fetch in the shape that research modes read', async () => {
     const page = (await ask('fetch', { id })).structuredContent;
     assert.ok(page.id === id && page.title && page.text.length > 200 && page.url.startsWith('https://stakemap.info/'));
   }
+});
+
+test('a wallet: where it stakes, what leaves, what lies idle', async () => {
+  const mark = crypto.createHash('sha256').update(NODE).digest('hex');
+  const put = (rows, idle) => { files = { ...MUST, ...MORE, 'wallets/votes-1125.json': { epoch: 1125, votes: [OTHER, VOTE] }, [`wallets/${mark.slice(0, 3)}.json`]: { epoch: 1125, votes_file: 'votes-1125.json', wallets: rows ? { [mark.slice(3, 19)]: rows } : {}, idle: idle ? { [mark.slice(3, 19)]: idle } : {} } }; };
+  put([[1, 100e9, 50e9], [0, 30e9, 0, 30e9, 12e9]], [75e9, 2]);
+  const text = await say('wallet', { address: `the wallet ${NODE} please` });
+  assert.match(text, /180 SOL with 2 validators at the end of epoch 1125\./);
+  assert.match(text, /\| CryptoVik \| Fhks\w+ \| 150 \| active, 50 begin with the next epoch \| 5\.28% \| 0% \| 0% \|/);
+  assert.match(text, /\| 30 \| active, 30 leave with the next epoch, 12 still locked \| 4\.90% \| 5% \| 10% \|/);
+  assert.match(text, /- 75 SOL lie in 2 stake accounts of this wallet without a validator/);
+  put(null, [70e9, 1]);
+  assert.match(await say('wallet', { address: NODE }), /^Nothing of the wallet \w+ is staked now\. 70 SOL lie in 1 stake account of/);
+  put(null, null);
+  assert.match(await say('wallet', { address: NODE }), /has no native stake/);
+  assert.match(await say('wallet', { address: 'mine' }), /no address of a Solana wallet/);
+  files = MUST;
+  assert.match(await say('wallet', { address: NODE }), /not published yet/);
+});
+
+test('the year: a validator, a pool, the network', async () => {
+  const head = { year: 2026, first_epoch: 904, last_epoch: 1125, from: '2026-01-01T03:59:00+00:00', to: '2026-12-27T04:21:00+00:00', whole: false };
+  files = { ...MUST, 'year/2026.json': { ...head, earned: 17155150, kept: 6092302, kept_full: 5457587, full_commission: 114, median_thousand: 1054.33, signs: { zero: 119, new: 177 },
+    stakers: [['OTHER', 1e17, 2e17, 9, 9], ['JITO_POOL', 9e15, 9.7e15, 331, 300], ['KRAKEN', 7e15, 6e15, 2, 2]], pools_ranked: 44, pools_median_thousand: 1053.75,
+    pools_fields: ['group', 'name', 'symbol', 'earned', 'thousand', 'place', 'stake_first', 'stake', 'validators_first', 'validators', 'joined', 'ever', 'began', 'signs'],
+    pools: [['JITO_POOL', 'Jito Stake Pool', 'JitoSOL', 560394.97, 1052.77, 25, 14.2e15, 9.7e15, 331, 300, 122, 539, false, ['wide']]] },
+  [`year/2026/${VOTE}.json`]: { ...head, vote: VOTE, name: 'CryptoVik', active_now: true, earned: 8482.1, earned_mev: 120.5, thousand: 1056.61, place: 69, of: 489, median_thousand: 1054.33, stake_first: 1.2e14, stake: 1.5e14, stake_high: [1100, 1.9e14],
+    commission_max: 0, mev_commission_max: 0, givers: ['JITO_POOL'], joined: [['JITO_POOL', 1090]], signs: ['zero', 'every'] } };
+  const mine = await say('year', { validator: 'CryptoVik' });
+  assert.match(mine, /Its stakers earned 8,482\.10 SOL/);
+  assert.match(mine, /1,056\.61 SOL now, place 69 of 489 validators; the median validator made 1,054\.33/);
+  assert.match(mine, /Came in 2026: Jito[^\n]*\(epoch 1090\)/);
+  assert.match(mine, /- 0% commission and 0% MEV commission in every epoch\n- rewards in every epoch/);
+  assert.match(mine, new RegExp(`cards/2026/${VOTE}\\.jpg`));
+  const pool = await say('year', { pool: 'JitoSOL' });
+  assert.match(pool, /The holders of JitoSOL earned 560,394\.97 SOL/);
+  assert.match(pool, /place 25 of 44 pools; the median pool made 1,053\.75/);
+  assert.match(pool, /It funds 300 validators with 100 SOL or more, 122 of them not when the year opened; 539 at any time/);
+  assert.match(pool, /cards\/2026\/JITO_POOL\.jpg/);
+  const all = await say('year', {});
+  assert.match(all, /All stake earned about 23\.2M SOL: 17\.2M reached the stakers, 6\.1M stayed with the validators/);
+  assert.match(all, /114 validators that take 100%/);
+  assert.match(all, /\| JitoSOL \| Jito[^|]* \| 560,394\.97 \| 1,052\.77 \| 300 \|/);
+  assert.doesNotMatch(all, /Kraken/i); // who staked less is not listed
+  assert.match(await say('year', { validator: OTHER }), /had no stake in the part of 2026/);
+  files = MUST;
+  assert.match(await say('year', {}), /not published yet/);
 });
 
 test('names stay data', async () => {

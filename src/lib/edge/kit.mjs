@@ -1,7 +1,7 @@
 // Small parts of the pages made at the edge: numbers, names, tables, the chart.
 // Pure functions, no I/O.
 
-import { fmtDate, fmtShare, fmtShort, fmtSol } from '../page-texts/page-texts.mjs';
+import { MONTHS, fmtDate, fmtShare, fmtShort, fmtSol } from '../page-texts/page-texts.mjs';
 
 export const HOME = 'https://stakemap.info';
 export const DATA = 'https://data.stakemap.info/v1/mainnet-beta';
@@ -19,8 +19,6 @@ const ENTITIES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ENTITIES[c]);
 export const share = (part, whole) => fmtShare(part, whole).replace('less than ', '<').replace('more than ', '>');
 export const signed = (lamports) => `${lamports > 0 ? '+' : lamports < 0 ? '-' : ''}${fmtSol(Math.abs(lamports))}`;
-// (written by hand: a locale formatter per row costs more than the whole page)
-const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 export const day = (iso) => { if (!iso) return ''; const d = new Date(iso); return `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()].slice(0, 3)} ${d.getUTCFullYear()}`; };
 export const month = (iso) => { const d = new Date(iso); return `${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}`; };
 export { fmtDate, fmtShare, fmtShort, fmtSol };
@@ -44,11 +42,32 @@ export const allPages = () => PAGES;
 export const programTexts = () => PROGRAMS;
 export const programText = (slug) => PROGRAMS.find((p) => p.slug === slug) || null;
 
+// A pool that the registry has and nobody has written about yet still has its
+// page: name, numbers and past come from the data, the address from its group.
+const NO_PAGE = new Set(['OTHER']);
+const WHAT = {
+  DELEGATION_PROGRAMS: 'a program that delegates stake to Solana validators', CEX_POOL: 'an exchange that stakes SOL', DEX_POOL: 'a DeFi protocol that stakes SOL',
+  OWN_STAKES: 'stake that comes from validators themselves', BIG_OLD_LOCK_STAKES: 'a large holder of staked SOL',
+};
+function pagesOf(rows) {
+  rows.forEach((r) => {
+    const slug = String(r.group).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+    if (!slug || BY_GROUP.has(r.group) || BY_SLUG.has(slug) || NO_PAGE.has(r.group) || !(r.active >= 1e9) || PAGES.some((p) => p.groups?.includes(r.group))) return;
+    const page = { group: r.group, slug, name: r.name || r.group, what: WHAT[r.category] || 'a stake pool on Solana', byData: true };
+    PAGES = [...PAGES, page];
+    BY_GROUP.set(r.group, page);
+    BY_SLUG.set(slug, page);
+  });
+}
+// Signs that are drawn while the registry still names a plain picture.
+const SIGNS = { IA_SOL: 'iasol', PHASE_YIELD: 'yield', FUSE_SOL: 'fusesol', HYLO_SOL_PLUS: 'hylosol_plus' };
+
 /** Name, address and logo of a staker; `list` is stakers/index.json. */
 export function stakerOf(group, list) {
   const page = BY_GROUP.get(group);
   const row = list?.byGroup?.get(group);
-  const stem = (row?.image || '').split('/').pop().split('?')[0].replace(/\.[a-z0-9]+$/i, '');
+  const file = (row?.image || '').split('/').pop().split('?')[0].replace(/\.[a-z0-9]+$/i, '');
+  const stem = row && SIGNS[group] ? SIGNS[group] : file === 'default' ? '' : file;
   return {
     group,
     page: page || null,
@@ -68,11 +87,12 @@ export function stakerHere(group, list) {
 export function readStakerList(raw) {
   const at = Object.fromEntries(raw.fields.map((f, i) => [f, i]));
   const rows = raw.stakers.map((r) => ({
-    // (the largest staker has no public name: it stands with the large holders)
-    group: r[at.group], name: r[at.name], category: r[at.group] === 'LARGEST_STAKER' ? 'BIG_OLD_LOCK_STAKES' : r[at.category], image: r[at.image], url: r[at.url],
+    // (the stake of the founders stands with the large holders)
+    group: r[at.group], name: r[at.name], category: /^FOUNDERS_/.test(r[at.group]) ? 'BIG_OLD_LOCK_STAKES' : r[at.category], image: r[at.image], url: r[at.url],
     active: r[at.active], validators: r[at.validators], previous: r[at.previous],
     funded: r[at.funded] ?? null, median: r[at.median] ?? null, // with 100 SOL or more, and the middle one of them
   }));
+  pagesOf(rows);
   return { ...raw, rows, byGroup: new Map(rows.map((r) => [r.group, r])) };
 }
 
@@ -85,7 +105,7 @@ export const CATEGORIES = {
   CEX_POOL: 'Exchanges',
   DEX_POOL: 'DeFi protocols',
   MINOR_POOLS: 'Small pools',
-  OWN_STAKES: 'Own stakes of validators',
+  OWN_STAKES: 'Self-stake',
   BIG_OLD_LOCK_STAKES: 'Large holders',
 };
 export const categoryTitle = (key) => CATEGORIES[key] || String(key || 'Other').toLowerCase().replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase());
@@ -132,19 +152,34 @@ export const facts = (items) =>
 
 // ---- the chart -------------------------------------------------------------
 
-const COLORS = {
-  SFDP_STAKE: '#9945FF', SF_INCENTIVE: '#6D5DF6', SF_DISCRETIONARY: '#C58CFF', JITO_POOL: '#14C99B', MARINADE: '#0E9AA7', MAR_SELECT: '#6CCFD6', BLAZESTAKE: '#22B8FF', VAULT_POOL: '#FF6A1F',
-  JPOOL_POOL: '#F7C81E', PHASE_POOL: '#5B8CFF', STKE_POOL: '#FF5C8A', JAG_POOL: '#C98A1B', DYNO_POOL: '#8C5A3C', SHINOBI_POOL: '#D64545', DEFIN_POOL: '#E055C8', FIREDANCER: '#7BC043',
-  DOUBLEZERO: '#4A5FA5', EDGEVANA: '#1F5FBF', SELF_STAKE: '#9A8F3C', BOND_STAKE: '#6B8E9F', OTHER: '#8A94A6',
-  COINBASE: '#0052FF', KRAKEN: '#5741D9', UPBIT: '#2456B8', OKX: '#4B5563', BINANCE_STAKING: '#C99700', BITHUMB: '#F47521', GEMINI: '#00B8D4', ROBINHOOD: '#7FB800', COINSPOT: '#F2A900', JUPITER_PERPS: '#5FA777', LARGEST_STAKER: '#C9A227',
+// (the colours of the app, STAKER_COLORS in stake-dashboard.js: scripts/edge-test.mjs compares the two)
+export const COLORS = {
+  COINBASE: '#0052FF', KRAKEN: '#5741D9', UPBIT: '#2456B8', OKX: '#4B5563', BINANCE_STAKING: '#C99700', BITHUMB: '#F47521', GEMINI: '#00B8D4', ROBINHOOD: '#7FB800', COINSPOT: '#F2A900',
+  JUPITER_PERPS: '#5FA777', FOUNDERS_NINE: '#C9A227', FOUNDERS_THREE: '#E6CB73',
+  SFDP_STAKE: '#9945FF', SF_INCENTIVE: '#6D5DF6', SF_DISCRETIONARY: '#C58CFF', JITO_POOL: '#14C99B', MARINADE: '#0E9AA7', MAR_SELECT: '#6CCFD6', BLAZESTAKE: '#22B8FF',
+  VAULT_POOL: '#FF6A1F', JPOOL_POOL: '#F7C81E', PHASE_POOL: '#5B8CFF', STKE_POOL: '#FF5C8A', JAG_POOL: '#C98A1B', DYNO_POOL: '#8C5A3C', SHINOBI_POOL: '#D64545',
+  DEFIN_POOL: '#E055C8', FIREDANCER: '#7BC043', DOUBLEZERO: '#4A5FA5', EDGEVANA: '#1F5FBF', SELF_STAKE: '#9A8F3C', BOND_STAKE: '#6B8E9F', BINANCE_POOL: '#F0B90B',
+  JUPITER_POOL: '#8BC34A', BIG_CURRENT_LOCKED: '#5D7183', BIG_OLD_ONCE_LOCKED: '#A9B7C2', DFDVSOL_POOL: '#D97757', SANCTUM_POOL: '#FF5A5A', PHANTOM_POOL: '#AB9FF2',
+  BYBIT_POOL: '#F79A3E', HELIUS_POOL: '#FF7A45', MEXC_POOL: '#3355CC', BITGET_POOL: '#3FD0D8', DRIFT_POOL: '#5FA4DB', GATE_SOL: '#3078DB', FORWARD_SOL: '#4D5663',
+  HYLO_SOL: '#6C7A89', AXIOM_SOL: '#224199', BULK_SOL: '#5B6B7A', PRISMA_SOL: '#2C5CCA', RAKURAI_SOL: '#3095DB', RAIKU_SOL: '#7B6FD6', SAVE_SOL: '#DB6730', SFSOL_LST: '#254A94',
+  THETA_SOL: '#926E48', CORVUS_SOL: '#5A5F73', BONK_POOL: '#DBC530', BACKPACK_POOL: '#DB3E3A', CRYPTO_COM_POOL: '#1F3C88', JAPAN_SOL: '#D23B4B', HANABI_POOL: '#2FB79C',
+  LANTERN_POOL: '#D8B630', SHARK_POOL: '#2CB3A8', SOLAYER_POOL: '#1F8C7A', STARKE_POOL: '#26AF9D', STAR_POOL: '#D62F6B', STRONGHOLD_POOL: '#A9C22F', ZIPPY_STAKE: '#2BB2C1',
+  ADRA_POOL: '#2CA7C8', DAO_POOL: '#DBAA30', EVERSOL_STAKE: '#304EDB', LAINE_POOL: '#6D7785', LAYER33_POOL: '#4A4F5A', LIDO_POOL: '#30B1DB', MANGO_SOL: '#DBAE30',
+  MARGINFI_POOL: '#B4C24A', PICO_POOL: '#D9A72C', SOCEAN_POOL: '#DB4775', ID_STAKE: '#C98F2B', MINOR_POOL: '#9AA3AF', ALAMEDA_MAIN: '#7A8794', ALAMEDA_PLUS: '#98A3AD',
+  OTHER: '#8A94A6',
 };
 const FREE = ['#FF8A4C', '#2FA37C', '#EC5F8A', '#8BC34A', '#B07AA1', '#5AA9A1', '#A3714F', '#7C6CF2', '#C2B23A'];
 
+// What lies on the land: snow, blossom, grass and leaves by the month of the epoch.
+const SKIN = ['#f3f8fb', '#a5d477', '#74bb63', '#e3b15f'];
+const seasonAt = (iso) => (iso ? Math.floor(((new Date(iso).getUTCMonth() + 1) % 12) / 3) : -1);
+
 /**
- * Bands of stake over the epochs, the largest at the bottom.
- * layers: [{ key, name, values: number[] }], every list as long as `labels`.
+ * Stake as land, as in the app: a layer for every staker, the largest at the
+ * bottom, the season of every epoch on top, water below.
+ * layers: [{ key, name, values: number[] }], dates: the end of every epoch.
  */
-export function bands(title, layers, first, last) {
+export function bands(title, layers, first, last, dates = []) {
   const W = 1000;
   const H = 230;
   const n = layers[0]?.values.length || 0;
@@ -153,31 +188,48 @@ export function bands(title, layers, first, last) {
   layers.forEach((l) => l.values.forEach((v, i) => { total[i] += v; }));
   const max = Math.max(...total) || 1;
   const X = (i) => Math.round((i / (n - 1)) * W);
-  const Y = (v) => Math.round(H - (v / max) * (H - 6));
+  const Y = (v) => Math.round(H - (v / max) * (H - 14));
   const top = new Float64Array(n);
   let free = 0;
   let paths = '';
   let keys = '';
+  // Points on a straight level line are left out: the page stays small.
+  const run = (ys, order) => {
+    let d = '';
+    order.forEach((i, k) => {
+      const p = order[k - 1];
+      const q = order[k + 1];
+      if (p !== undefined && q !== undefined && ys[p] === ys[i] && ys[q] === ys[i]) return;
+      d += `${d ? 'L' : ''}${X(i)} ${ys[i]}`;
+    });
+    return d;
+  };
+  const up = [...Array(n).keys()];
   for (const l of layers) {
     const lo = Array.from(top, Y);
     l.values.forEach((v, i) => { top[i] += v; });
     const hi = Array.from(top, Y);
     const color = COLORS[l.key] || FREE[free++ % FREE.length];
-    // Points on a straight level line are left out: the page stays small.
-    const run = (ys, order) => {
-      let d = '';
-      order.forEach((i, k) => {
-        const p = order[k - 1];
-        const q = order[k + 1];
-        if (p !== undefined && q !== undefined && ys[p] === ys[i] && ys[q] === ys[i]) return;
-        d += `${d ? 'L' : ''}${X(i)} ${ys[i]}`;
-      });
-      return d;
-    };
-    const up = [...Array(n).keys()];
     paths += `<path fill="${color}" d="M${run(hi, up)}L${run(lo, up.slice().reverse())}Z"/>`;
     if (l.name) keys += `<li><i style="background:${color}"></i>${esc(l.name)}</li>`;
   }
+  // One stroke for the edge, then one per season on it.
+  const crown = Array.from(top, Y);
+  const line = (from, to) => {
+    // (no stake, no land: the line ends at the water and begins anew)
+    const parts = [[]];
+    for (let i = from; i <= to; i += 1) (top[i] > 0 ? parts.at(-1) : parts[parts.push([]) - 1]).push(i);
+    return parts.map((p) => p.filter((i) => top[i] > 0)).filter((p) => p.length > 1).map((p) => `M${run(crown, p)}`).join('');
+  };
+  let skin = '';
+  for (let from = 0; from < n - 1; ) {
+    let to = from;
+    while (to < n - 1 && seasonAt(dates[to]) === seasonAt(dates[from])) to += 1;
+    const d = line(from, to);
+    if (d) skin += `<path class="skin${layers.length > 1 ? ' thin' : ''}" style="stroke:${SKIN[Math.max(0, seasonAt(dates[from]))]}" d="${d}"/>`;
+    from = to;
+  }
+  if (dates.length) paths += `<path class="edge" d="${line(0, n - 1)}"/>${skin}<rect class="sea" y="${H - 5}" width="${W}" height="5"/>`;
   return `<figure class="bands"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="${esc(title)}">${paths}</svg><figcaption><span>${esc(first)}</span><span>${esc(last)}</span></figcaption>${layers.length > 1 ? `<ul class="keys">${keys}</ul>` : ''}</figure>`;
 }
 

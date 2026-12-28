@@ -193,8 +193,17 @@ export const FILES: ApiFile[] = [
     part: 'programs',
     path: `/${NET}/programs/sfdp/versions.json`,
     title: 'Client versions for the Foundation program',
-    what: 'The oldest Agave and Firedancer that the delegation program of the Solana Foundation accepts, from the current epoch as far ahead as it has announced.',
+    what: 'The oldest Agave and Firedancer that the delegation program of the Solana Foundation accepts, on mainnet and on testnet, from the current epoch as far ahead as it has announced.',
     changes: 'a few times per day',
+    maxAge: 300,
+  },
+  {
+    id: 'getTestnetNodes',
+    part: 'programs',
+    path: `/${NET}/programs/sfdp/testnet.json`,
+    title: 'The testnet node of every member of the Foundation program',
+    what: 'Which members of the program are about to lose stake on mainnet because of their testnet node, from which epoch on, and when the stake can come back.',
+    changes: 'every hour',
     maxAge: 300,
   },
   {
@@ -299,6 +308,13 @@ for (const [group, [active]] of Object.entries(last.groups)) {
 ];
 
 export const NOTES = [
+  {
+    title: 'Ask with your assistant',
+    text: [
+      `StakeMap answers assistants directly, over the Model Context Protocol: add ${SITE.url}/mcp as a connector to Claude, ChatGPT or any other client that takes a remote server. It only reads, and no key is needed.`,
+      'Then ask in your own words: who stakes with my validator, why did a pool take its stake back, what would bring me more stake, what changed on Solana this week. Every answer comes with the page it is taken from and with its epoch.',
+    ],
+  },
   {
     title: 'What the numbers mean',
     text: [
@@ -426,7 +442,7 @@ export function openApi(version: string) {
         deactivating: lamports,
         accounts: integer,
         stake_rank: integer,
-        groups: { type: 'object', description: 'Group of the registry -> [active, activating, deactivating] in lamports', additionalProperties: array(integer) },
+        groups: { type: 'object', description: 'Group of the registry -> [active, activating, deactivating, stake accounts], the amounts in lamports. A fifth number, where there is one, is the part of active that holders have taken out of the pool and that has not left yet, a sixth how much of it nobody has told to leave', additionalProperties: array(integer) },
       })),
     }),
     getValidators: object({
@@ -508,6 +524,7 @@ export function openApi(version: string) {
       validators: { type: 'object', description: 'Vote account -> its record', additionalProperties: record },
     }),
     getVersions: object({ program: text, epochs: array(object({ epoch: integer, agave_min: text, firedancer_min: text })) }),
+    getTestnetNodes: object({ epoch: integer, updated: text, validators: { type: 'object', description: 'Vote account -> the record of its testnet node', additionalProperties: { type: 'object' } } }),
     getIndex: object({ name: text, about: text, docs: text, license: text, cite_as: text, units: text, files: array(object({ url: text, about: text, changes: text })) }),
     getManifest: object({ latest_data_url: text, historic_data_urls: array(text), live_data_url: text, status_url: text, aggregated_history_url: text }),
     getStatus: object({ cluster: text, last_success_utc: { type: 'string', format: 'date-time' }, last_attempt_utc: { type: 'string', format: 'date-time' }, consecutive_failures: integer, current_epoch: integer, epoch_completed_percent: number, expected_interval_seconds: integer }),

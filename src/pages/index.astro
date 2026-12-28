@@ -23,6 +23,8 @@ const versionMatch = fs
 if (!versionMatch) {
   throw new Error('DASHBOARD_VERSION not found in public/dashboard-assets/stake-dashboard.js');
 }
+// (the published page takes the light files, see astro.config.mjs)
+const appFile = (type: 'js' | 'css') => `/dashboard-assets/stake-dashboard.${import.meta.env.PROD ? 'min.' : ''}${type}?v=${DASHBOARD_VERSION}`;
 const DASHBOARD_VERSION = versionMatch[1];
 
 // Isometric pool sprites: the dashboard is told which ones this build
@@ -144,7 +146,7 @@ const pageJsonLd: object[] = [
     <link rel="preconnect" href="https://data.stakemap.info" crossorigin />
 
     <!-- Dashboard styles, served from public/dashboard-assets -->
-    <link rel="stylesheet" href={`/dashboard-assets/stake-dashboard.css?v=${DASHBOARD_VERSION}`} />
+    <link rel="stylesheet" href={appFile('css')} />
   </Fragment>
 
   <!-- Runs before the dashboard script: carries an earlier theme choice
@@ -175,7 +177,7 @@ const pageJsonLd: object[] = [
 
   <!-- Dashboard application script. Loaded after the dashboard body so
        getElementById finds its targets. -->
-  <script src={`/dashboard-assets/stake-dashboard.js?v=${DASHBOARD_VERSION}`} is:inline></script>
+  <script src={appFile('js')} is:inline></script>
 </Layout>
 
 <style is:global>

@@ -15,9 +15,10 @@ import { SITE } from '../lib/site';
 </Layout>
 
 <style>
-  /* The open sea of the map fills the page down to the footer (whose top
-     margin it covers); the message stands on a card. */
+  /* The open sea of the map, in the season of today, fills the page down to the
+     footer (whose top margin it covers); the message stands on a card. */
   .nf {
+    --nf-sea: url('/brand/decor/summer/sea.webp');
     flex: 1;
     display: flex;
     flex-direction: column;
@@ -26,19 +27,25 @@ import { SITE } from '../lib/site';
     margin-bottom: -40px;
     padding: 64px 24px;
     text-align: center;
-    background: #1fc3cf url('/brand/decor/map-sea-light.webp') center / cover no-repeat;
+    background: #1fc3cf var(--nf-sea) center / cover no-repeat;
+  }
+  :global(:root[data-cv-season='winter']) .nf {
+    --nf-sea: url('/brand/decor/winter/sea.webp');
+  }
+  :global(:root[data-cv-season='spring']) .nf {
+    --nf-sea: url('/brand/decor/spring/sea.webp');
+  }
+  :global(:root[data-cv-season='autumn']) .nf {
+    --nf-sea: url('/brand/decor/autumn/sea.webp');
   }
   :global(:root[data-theme='dark']) .nf {
-    background-color: #0b4a4f;
-    background-image: url('/brand/decor/map-sea-dark.webp');
+    background-color: #0b3a5a;
+    background-image: linear-gradient(160deg, #3d6391, #2c4f7c 45%, #234069), var(--nf-sea);
+    background-blend-mode: multiply, normal;
   }
   @media (max-width: 640px) {
     .nf {
       padding: 44px 20px;
-      background-image: url('/brand/decor/map-sea-light-960.webp');
-    }
-    :global(:root[data-theme='dark']) .nf {
-      background-image: url('/brand/decor/map-sea-dark-960.webp');
     }
   }
   .nf-card {

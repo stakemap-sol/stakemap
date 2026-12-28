@@ -139,6 +139,8 @@ check(llms.status === 200 && llms.body.startsWith('# '), 'llms.txt', 'answers 20
 const told = [...new Set(llms.body.match(/https:\/\/[^\s)"<>]+/g) || [])].map((u) => u.replace(/[.,;:]+$/, '').replace('VOTE_ACCOUNT', KNOWN).replace('GROUP', 'JITO_POOL').replace('KEY', 'sfdp')).filter((u) => /^https:\/\/(stakemap\.info|data\.stakemap\.info)\//.test(u) && !/\/v1\/$/.test(u));
 for (const url of told) {
   const answer = await fetch(url.replace(HOME, ORIGIN), { method: 'HEAD', headers: { 'User-Agent': 'stakemap-check/1.0' } }).catch(() => ({ status: 0 }));
+  // (the server for assistants takes questions only by POST and says so)
+  if (url.endsWith('/mcp') && answer.status === 405) continue;
   if (answer.status >= 400 || !answer.status) note('FAULT', 'llms.txt', 'every link in it works', `${answer.status} ${url}`);
 }
 
@@ -212,6 +214,76 @@ else {
       await twins(p, path);
       check(new Set(p.hrefs.filter((h) => /\/stakers\/[a-z0-9-]+\/$/.test(h))).size >= 10, path, 'links to the pages of the programs');
       check(typesOf(p.jsonld).includes('ItemList'), path, 'JSON-LD ItemList');
+    }
+  }
+
+  // The sign for a website: a drawing with the mark in it, in both looks.
+  const sign = await get(`${ORIGIN}/badge/jito.svg`);
+  if (sign.status !== 200) note('todo', '/badge/', 'the sign for a website', `status ${sign.status}`);
+  else {
+    for (const path of ['/badge/jito.svg', '/badge/jito-dark.svg', '/badge/Fhks5gukimP6vxKYbRY4V1aw888EgHhpdDSscD9V6bub.svg']) {
+      const r = await get(ORIGIN + path);
+      check(r.status === 200 && /^image\/svg\+xml/.test(r.headers.get('content-type') || '') && r.body.startsWith('<svg ') && r.body.includes('data:image/png;base64,') && !/undefined|NaN/.test(r.body), path, 'a drawing with the mark', `status ${r.status}`);
+    }
+    check((await get(`${ORIGIN}/badge/nobody.svg`)).status === 404, '/badge/nobody.svg', 'an unknown name is not there');
+  }
+  // (these two begin with their data: until then they answer 404)
+  const yields = await get(`${ORIGIN}/yields/`);
+  if (yields.status !== 200) note('todo', '/yields/', 'what stakers earned', `status ${yields.status}`);
+  else {
+    const path = '/yields/';
+    const p = common('list', yields, path);
+    const file = JSON.parse((await get(`${DATA}/yields/latest.json`)).body);
+    if (p) {
+      unique(p.titles[0], path);
+      await twins(p, path);
+      check(p.text.includes(`${file.network['30'].median.toFixed(2)}% a year`), path, 'the median of the data stands in the text', String(file.network['30'].median));
+      check(new Set(p.hrefs.filter((h) => /\/validators\/[1-9A-HJ-NP-Za-km-z]{32,44}\/$/.test(h))).size >= file.ranked_all, path, 'links to every validator of the table');
+      check(typesOf(p.jsonld).includes('ItemList'), path, 'JSON-LD ItemList');
+      check((await get(`${ORIGIN}/dashboard-assets/compare.js`)).status === 200, path, 'the comparison has its script');
+    }
+  }
+  const wallet = await get(`${ORIGIN}/wallet/`);
+  if (wallet.status !== 200) note('todo', '/wallet/', 'where a wallet stakes', `status ${wallet.status}`);
+  else {
+    const path = '/wallet/';
+    const p = common('list', wallet, path);
+    const file = JSON.parse((await get(`${DATA}/wallets/index.json`)).body);
+    if (p) {
+      unique(p.titles[0], path);
+      await twins(p, path);
+      check(p.text.includes(file.now.wallets.toLocaleString('en-US')), path, 'the number of wallets of the data stands in the text', String(file.now.wallets));
+      if (file.now.idle?.accounts) check(p.text.includes(`${file.now.idle.accounts.toLocaleString('en-US')} stake accounts`), path, 'the accounts without a validator stand in the text', String(file.now.idle.accounts));
+      check(!/<form[^>]*\baction=/.test(wallet.body), path, 'the address of a wallet is sent to nobody');
+      check((await get(`${ORIGIN}/dashboard-assets/wallet.js`)).status === 200, path, 'the page has its script');
+    }
+  }
+  const unlocks = await get(`${ORIGIN}/unlocks/`);
+  if (unlocks.status !== 200) note('todo', '/unlocks/', 'when locked stake opens', `status ${unlocks.status}`);
+  else {
+    const path = '/unlocks/';
+    const p = common('list', unlocks, path);
+    if (p) {
+      unique(p.titles[0], path);
+      await twins(p, path);
+      const ics = await get(`${ORIGIN}/unlocks.ics`);
+      check(ics.status === 200 && /^text\/calendar/.test(ics.headers.get('content-type') || '') && ics.body.startsWith('BEGIN:VCALENDAR'), path, 'the calendar to subscribe to', `status ${ics.status}`);
+    }
+  }
+  const all = await get(`${ORIGIN}/epochs/`);
+  if (all.status !== 200) note('todo', '/epochs/', 'the pages of the epochs', `status ${all.status}`);
+  else {
+    const p = common('list', all, '/epochs/');
+    const list = JSON.parse((await get(`${DATA}/digest/index.json`)).body).epochs;
+    if (p) check(new Set(p.hrefs.filter((h) => /\/epochs\/\d+\/$/.test(h))).size === list.length, '/epochs/', 'links to every epoch');
+    for (const e of [list[0], list.at(-1)]) {
+      const path = `/epochs/${e.epoch}/`;
+      const one = common('epoch', await get(`${ORIGIN}${path}`), path);
+      if (!one) continue;
+      unique(one.titles[0], path);
+      await twins(one, path);
+      check(one.text.includes(`Epoch ${e.epoch} of Solana`), path, 'names its epoch');
+      check(one.alternates.some((x) => x.type === 'application/atom+xml'), path, 'names the feed');
     }
   }
 

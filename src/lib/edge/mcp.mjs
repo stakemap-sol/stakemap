@@ -4,7 +4,9 @@
 // The answers are Markdown from the same code as the pages, each with its page and its epoch.
 
 import { DATA, HOME, allPages, fmtSol, readStakerList, stakerOf } from './kit.mjs';
-import { programsList, stakerPage, validatorPage } from './pages.mjs';
+import { isUnlocked, programsList, stakerPage, validatorPage } from './pages.mjs';
+import { REGIONS } from './programs.mjs';
+import { idleFacts } from './wallet.mjs';
 
 export const MODERN = '2026-07-28';
 export const LEGACY = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'];
@@ -136,22 +138,14 @@ async function fetchOne({ id }) {
 async function validator({ validator: query }) {
   const v = await theValidator(query);
   const [shard, stakers, programs, alerts, yields] = await Promise.all([v.shard || data(`validators/${v.vote}.json`), list(), extra(`programs/by-validator/${v.vote}.json`), extra(`alerts/${v.vote}.json`), extra(`yields/by-validator/${v.vote}.json`)]);
-  const text = validatorPage({ shard: must(shard, 'the file of the validator'), list: stakers, duplicate: shard.same_name === true, programs }).md;
+  const text = validatorPage({ shard: must(shard, 'the file of the validator'), list: stakers, duplicate: shard.same_name === true, programs, earned: yields }).md;
   const open = (alerts?.alerts || []).filter((a) => a.open);
   const more = [];
   if (open.length) more.push(`## What moves or is at risk now\n\n${open.slice(0, 10).map((a) => `- ${a.title}. ${a.text}`).join('\n')}`);
-  if (programs?.reach?.length) more.push(`## Stake within reach\n\n${programs.reach.map(reachLine).join('\n')}`);
-  if (yields?.now?.year30 != null) more.push(`## What a staker earned\n\n${earned(yields.now)}`);
   // (the lines about the source stay at the end)
   const end = text.lastIndexOf('\n---\n');
   return more.length && end > 0 ? `${text.slice(0, end)}\n${more.join('\n\n')}\n${text.slice(end)}` : [text, ...more].join('\n\n');
 }
-
-const earned = (now) => [
-  `${pct(now.year30)} a year at the pace of the last 30 epochs, MEV included${now.median30 != null ? `; the validator in the middle ${pct(now.median30)}` : ''}${now.place ? `, place ${now.place} of ${now.ranked}` : ''}.`,
-  now.thousand != null ? `1,000 SOL staked with it in July 2025 are ${sum(now.thousand)} SOL today${now.place_all ? `, place ${now.place_all} of ${now.ranked_all}` : ''}${now.thousand_median ? `; with the validator in the middle ${sum(now.thousand_median)} SOL` : ''}.` : '',
-  'Measured on the chain, not estimated. Past rates are no promise.',
-].filter(Boolean).join(' ');
 
 async function staker({ name, validators = 25 }) {
   const stakers = await list();
@@ -176,8 +170,8 @@ async function staker({ name, validators = 25 }) {
 }
 
 async function delegationPrograms({ program }) {
-  const [stakers, offers] = await Promise.all([list(), extra('programs/offers.json')]);
-  const text = programsList({ list: stakers, offers }).md;
+  const [stakers, offers, reach] = await Promise.all([list(), extra('programs/offers.json'), extra('programs/reach.json')]);
+  const text = programsList({ list: stakers, offers, reach }).md;
   if (!program) return text;
   const sections = text.split(/\n(?=## )/);
   const names = sections.slice(1).map((s) => ({ name: s.split('\n')[0].slice(3).trim(), text: s }));
@@ -197,9 +191,19 @@ async function delegationStatus({ validator: query }) {
   const out = [`# ${nameOf(v)} in the delegation programs`, `Vote account ${v.vote}. What each program itself says or what follows from its published numbers. "Target" is what a program wants to stake, "holds" what it stakes.`];
   const reach = file.reach || [];
   if (reach.length) out.push(`## Stake within reach\n\n${reach.map(reachLine).join('\n')}`);
-  for (const p of Object.values(file.programs)) {
+  const others = [];
+  for (const [key, p] of Object.entries(file.programs)) {
     const e = p.epochs?.at(-1);
     if (!e) continue;
+    if (p.basis === 'rules' && e.state !== 'in') {
+      const soft = (e.checks || []).filter((c) => !c.ok && c.soft);
+      others.push(`- ${p.name}: ${e.issues?.length ? `in the way: ${e.issues.map((i) => i.label).join('; ')}` : e.checks?.length ? `it meets every rule that can be measured${soft.length ? ` (recommended as well: ${soft.map((c) => `${c.label} ${c.rule === 'max' ? 'at most' : 'at least'} ${value(c, c.limit)}`).join(', ')})` : ''}${REGIONS[key] ? `, but this program is only for teams in ${REGIONS[key]}` : p.apply ? `, so it can ask at ${p.apply}. The team decides` : ''}` : e.label}.`);
+      continue;
+    }
+    if (p.basis === 'rules') {
+      out.push(`## ${p.name}, epoch ${e.epoch}: ${e.label}`, `- It holds ${sol(e.actual || 0)}${e.since ? `, in the pool since epoch ${e.since}` : ''}. This program publishes its rules and no target.${(e.checks || []).length ? `\n- Rules:\n${e.checks.map(checkLine).join('\n')}` : ''}`);
+      continue;
+    }
     out.push(`## ${p.name}, epoch ${e.epoch}: ${{ 'In the plan': 'in the pool', 'Not in the plan': 'leaves the pool' }[e.label] || e.label}`);
     const lines = [];
     if (e.rank && e.of) lines.push(`- Place ${e.rank} of ${e.of}${e.rank_in ? ` by ${e.rank_in}` : ''}`);
@@ -211,21 +215,22 @@ async function delegationStatus({ validator: query }) {
     if (e.checks?.length) lines.push('- Rules:', ...e.checks.map(checkLine));
     out.push(lines.join('\n'));
   }
+  if (others.length) out.push(`## Programs that publish their rules only, without stake here\n\n${others.join('\n')}`);
   if (file.testnet?.outlook) out.push(`## Its testnet node\n\n${file.testnet.outlook.label}. The Foundation wants ${file.testnet.needed} good testnet epochs of the last ${file.testnet.of}, it has ${file.testnet.good}.`);
-  out.push(`---\nData: StakeMap, from the interfaces of the programs - ${pageOf(v)}#programs`);
+  out.push(`---\nData: StakeMap, from the interfaces of the programs - ${pageOf(v)}#roadmap`);
   return out.join('\n\n');
 }
 
 const reachLine = (r) => `- ${r.name}, ${sol(r.lamports)} more. ${r.text}`;
 
 async function withinReach({ validator: query, program, limit = 30 }) {
-  const note = 'Every program on its own, by the numbers of its last plan, auction or selection, with everybody else as they are.';
+  const note = 'Every program on its own, by its latest targets, auction or selection, as if nobody else changed anything.';
   if (query) {
     const v = await theValidator(query);
     const mine = (await data(`programs/by-validator/${v.vote}.json`))?.reach || [];
     if (!mine.length && !(await data('programs/reach.json'))) throw new Say('This is not published yet.');
     const text = mine.length ? mine.map(reachLine).join('\n') : 'No change that is in its own hands would bring stake from the programs that are read. "delegation_status" says why.';
-    return `# Stake within reach of ${nameOf(v)}\n\n${text}\n\n${note}\n\n---\nData: StakeMap - ${pageOf(v)}#programs`;
+    return `# Stake within reach of ${nameOf(v)}\n\n${text}\n\n${note}\n\n---\nData: StakeMap - ${pageOf(v)}#roadmap`;
   }
   const file = await data('programs/reach.json');
   if (!file) throw new Say('This is not published yet.');
@@ -258,7 +263,7 @@ async function stakeMoves({ validator: query, staker: name, direction = 'all', l
   const who = [v && nameOf(v), p?.name].filter(Boolean).join(' and ');
   if (!hits.length) return `No move of 1,000 SOL or more${who ? ` for ${who}` : ''} in the ten epochs up to ${file.last_epoch}. ${v ? `Its whole history: ${pageOf(v)}` : ''}`;
   const nameAt = (vote) => file.names?.[vote] || nameOf({ vote });
-  const what = (r) => (r[at.type] === 'passed' ? `passed to ${stakerOf(r[at.other], stakers).name.replace(/^Stake without/, 'stake without')}, still active` : WORDS[r[at.type]] || r[at.type]);
+  const what = (r) => (r[at.type] === 'passed' && isUnlocked(r[at.group], r[at.other]) ? 'its lockup ended, still active' : r[at.type] === 'passed' ? `passed to ${stakerOf(r[at.other], stakers).name.replace(/^Stake without/, 'stake without')}, still active` : WORDS[r[at.type]] || r[at.type]);
   const most = Math.min(Math.max(Number(limit) || 30, 1), 100);
   return [`# Stake that moved${who ? `: ${who}` : ''}, ten epochs up to ${file.last_epoch}`,
     table(['Epoch', 'Validator', 'Vote account', 'Staker', 'What', 'Before, SOL', 'After, SOL', 'Why, where a program tells it'], hits.slice(0, most).map((r) => [r[at.epoch] === r[at.until] ? r[at.until] : `${r[at.epoch]} to ${r[at.until]}`, nameAt(r[at.vote]), r[at.vote], stakerOf(r[at.group], stakers).name, what(r), fmtSol(r[at.before] || 0), fmtSol(r[at.after] || 0), r[at.why] || '-'])),
@@ -269,7 +274,7 @@ async function whatChanged({ period = 'epoch' }) {
   const number = String(period).match(/^\d{3,5}$/)?.[0];
   const told = await data(`digest/${number || (period === 'week' ? 'week' : 'latest')}.json`);
   if (!told) throw new Say(number ? `There is no story of epoch ${number}. They begin with epoch 1116; "epoch" gives the newest one.` : 'The story is not written yet, please ask again in an hour.');
-  return [`# ${told.title}`, ...told.text, `---\nData: StakeMap, a story for every epoch - ${HOME} (feed: ${DATA}/digest/epochs.xml)`].join('\n\n');
+  return [`# ${told.title}`, ...told.text, `---\nData: StakeMap, a story for every epoch - ${HOME}/epochs/${period === 'week' || !told.epoch ? '' : `${told.epoch}/`} (feed: ${DATA}/digest/epochs.xml)`].join('\n\n');
 }
 
 async function yieldsOf({ validators = [], top = 10 }) {
@@ -280,13 +285,15 @@ async function yieldsOf({ validators = [], top = 10 }) {
   const row = (r) => [names.get(r[at.vote]) || r[at.vote], r[at.vote], r[at.year30] == null ? 'not measured' : pct(r[at.year30]), r[at.year90] == null ? '' : pct(r[at.year90]), sum(r[at.thousand]), r[at.place] ?? '', `${r[at.commission]}%`, `${(r[at.mev_commission] ?? 0) / 100}%`, `${r[at.commission_max]}% and ${(r[at.mev_commission_max] ?? 0) / 100}%`];
   const heads = ['Validator', 'Vote account', 'A year, last 30 epochs', 'last 90', '1,000 SOL of July 2025 are now', 'Place', 'Commission', 'MEV commission', 'Highest since July 2025'];
   const n = file.network['30'];
+  const votes = []; // for the link to the comparison
   const out = [`# What stakers really earned, epoch ${file.epoch}`,
-    `Measured on the chain: inflation, MEV and shared fees as they arrive on a stake account, after commission. The validator in the middle ${pct(n.median)} a year at the pace of the last 30 epochs, the best tenth from ${pct(n.best_tenth)} on. 1,000 SOL staked in July 2025 are ${sum(file.thousand_median)} SOL with the validator in the middle of the ${file.ranked_all} that were there all the time.`];
+    `Measured on the chain: inflation, MEV and shared fees as they arrive on a stake account, after commission. The median validator ${pct(n.median)} a year at the pace of the last 30 epochs, the best tenth from ${pct(n.best_tenth)} on. 1,000 SOL staked in July 2025 are ${sum(file.thousand_median)} SOL with the median validator of the ${file.ranked_all} that were there all the time.`];
   if (validators.length) {
     const rows = [];
     for (const query of validators.slice(0, 10)) {
       const v = await theValidator(query);
       const r = file.validators.find((x) => x[at.vote] === v.vote);
+      if (r) votes.push(v.vote);
       rows.push(r ? row(r) : [nameOf(v), v.vote, 'not measured', '', '', '', '', '', '']);
     }
     out.push(table(heads, rows));
@@ -299,16 +306,17 @@ async function yieldsOf({ validators = [], top = 10 }) {
       out.push('## Pool tokens, before a fee for leaving', table(['Token', 'Pool', 'A year, last 30 epochs', '1,000 SOL of July 2025 are now', 'Fee for leaving'], tokens.map((p) => [p.symbol || p.name, stakerOf(p.group, stakers).name, p.year30 == null ? 'no rate' : pct(p.year30), sum(p.thousand), p.sol_withdraw_fee == null ? '' : `${p.sol_withdraw_fee}%`])));
     }
   }
-  out.push(`Past rates are no promise.\n\n---\nData: StakeMap - ${HOME}`);
+  out.push(`Past rates are no promise.\n\n---\nData: StakeMap - ${HOME}/yields/${votes.length ? `?compare=${votes.slice(0, 4).join(',')}` : ''}`);
   return out.join('\n\n');
 }
 
 async function network() {
-  const stakers = await list();
+  const [stakers, wallets] = await Promise.all([list(), extra('wallets/index.json')]);
+  const idle = idleFacts(wallets?.now);
   const rows = stakers.rows.filter((r) => r.active > 0).sort((a, b) => b.active - a.active);
   const other = rows.find((r) => r.group === 'OTHER');
   return [`# Who stakes on Solana, epoch ${stakers.epoch}`,
-    `${sol(stakers.network)} are staked with ${stakers.validators} validators.${other ? ` ${pct(100 * (1 - other.active / stakers.network), 1)} of it has a name on StakeMap: a pool, a program, an exchange or a known holder.` : ''}`,
+    `${sol(stakers.network)} are staked with ${stakers.validators} validators.${other ? ` ${pct(100 * (1 - other.active / stakers.network), 1)} of it has a name on StakeMap: a pool, a program, an exchange or a known holder.` : ''}${idle ? ` ${idle.short} It earns nothing, and none of it is in the table.` : ''}`,
     table(['Staker', 'Active stake, SOL', 'Share', 'Validators', 'Epoch before, SOL'], rows.slice(0, 40).map((r) => [stakerOf(r.group, stakers).name, fmtSol(r.active), pct((100 * r.active) / stakers.network), r.validators, fmtSol(r.previous || 0)])),
     `---\nData: StakeMap, as of ${stakers.ts} - ${HOME}/stakers/`].join('\n\n');
 }
@@ -322,7 +330,102 @@ async function unlocks({ days = 60 }) {
   const all = (x) => x.reduce((a, d) => a + d.lamports, 0);
   return [`# Staked SOL that is still locked`, `${sol(all(file.days.filter((d) => d.date >= today)))} are staked and locked. In the next ${most} days ${sol(all(rows))} open.`,
     rows.length ? table(['Day', 'SOL that opens', 'Accounts'], rows.slice(0, 80).map((d) => [d.date, fmtSol(d.lamports), d.accounts ?? ''])) : 'Nothing opens in these days.',
-    `An open lockup lets the owner take the stake back, it does not mean that it is sold.\n\n---\nData: StakeMap, from every stake account of the network - ${HOME}`].join('\n\n');
+    `An open lockup lets the owner take the stake back, it does not mean that it is sold.\n\n---\nData: StakeMap, from every stake account of the network - ${HOME}/unlocks/`].join('\n\n');
+}
+
+// A wallet is found by the SHA-256 of its address: three characters name the file, sixteen are the key in it (wallets/index.json).
+async function stakesOf(address) {
+  const mark = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(address)))].map((b) => b.toString(16).padStart(2, '0')).join('');
+  const file = await data(`wallets/${mark.slice(0, 3)}.json`);
+  if (!file) throw new Say('This is not published yet.');
+  const key = mark.slice(3, 19);
+  const [lamports, accounts] = file.idle[key] || [0, 0];
+  const rows = file.wallets[key] || [];
+  const votes = rows.length ? (await data(`wallets/${file.votes_file}`))?.votes : []; // the same list for all 4,096 files
+  if (!votes) throw new Say('This is not published yet.');
+  return { epoch: file.epoch, held: new Map(rows.map(([i, active = 0, coming = 0, leaving = 0, locked = 0]) => [votes[i], { active, coming, leaving, locked }])), idle: { lamports, accounts } };
+}
+
+async function wallet({ address }) {
+  const key = String(address).match(KEY)?.[0];
+  if (!key) throw new Say('That is no address of a Solana wallet.');
+  const { epoch, held, idle } = await stakesOf(key);
+  const fine = (lamports) => (lamports / SOL).toLocaleString('en-US', { maximumFractionDigits: 2 });
+  const rest = idle.lamports >= SOL / 10 ? `${fine(idle.lamports)} SOL lie in ${idle.accounts} stake account${idle.accounts > 1 ? 's' : ''} of this wallet without a validator: they earn nothing, and the owner can stake them again or take them out.` : '';
+  if (!held.size) throw new Say(rest ? `Nothing of the wallet ${key} is staked now. ${rest}` : `The wallet ${key} has no native stake. SOL in a liquid staking token is staked by the pool of that token, see "staker".`);
+  const [index, yields] = await Promise.all([people(), extra('yields/latest.json')]);
+  const known = new Map(index.validators.map((v) => [v.vote, v]));
+  const at = Object.fromEntries((yields?.fields || []).map((f, i) => [f, i]));
+  const earned = new Map((yields?.validators || []).map((r) => [r[at.vote], r]));
+  const all = (x) => x.active + x.coming; // what leaves is still active
+  const rows = [...held].sort((a, b) => all(b[1]) - all(a[1]));
+  const warned = (await Promise.all(rows.slice(0, 8).map(async ([vote]) => ((await extra(`alerts/${vote}.json`))?.alerts || []).filter((a) => a.open && a.kind === 'terms').map((a) => `- ${nameOf(known.get(vote) || { vote })}: ${a.title}. ${a.text}`)))).flat();
+  const stopped = rows.filter(([vote]) => known.get(vote) && !known.get(vote).stake_rank).map(([vote]) => `- ${nameOf(known.get(vote))} has no active stake in the network any more, so this stake earns nothing.`);
+  const out = [`# The stake of the wallet ${key}`, `${fine(rows.reduce((sum, [, x]) => sum + all(x), 0))} SOL with ${rows.length} validator${rows.length > 1 ? 's' : ''} at the end of epoch ${epoch}.`,
+    table(['Validator', 'Vote account', 'SOL', 'State', 'A year, last 30 epochs', 'Commission', 'MEV commission'], rows.slice(0, 40).map(([vote, x]) => {
+      const r = earned.get(vote);
+      return [nameOf(known.get(vote) || { vote }), vote, fine(all(x)), [x.active && 'active', x.coming && `${fine(x.coming)} begin with the next epoch`, x.leaving && `${fine(x.leaving)} leave with the next epoch`, x.locked && `${fine(x.locked)} still locked`].filter(Boolean).join(', '),
+        r?.[at.year30] == null ? 'not measured' : pct(r[at.year30]), r ? `${r[at.commission]}%` : '', r ? `${(r[at.mev_commission] ?? 0) / 100}%` : ''];
+    }))];
+  if (rows.length > 40) out.push(`${rows.length - 40} smaller ones are not listed.`);
+  const look = [...stopped, ...(rest ? [`- ${rest}`] : []), ...warned];
+  if (look.length) out.push(`## Worth a look\n\n${look.join('\n')}`);
+  out.push(`${yields ? `The median validator brought ${pct(yields.network['30'].median)} a year at the pace of the last 30 epochs, measured on the chain with MEV. ` : ''}Past rates are no promise. The address is not kept.\n\n---\nData: StakeMap, read from every stake account of the network once per epoch - ${HOME}/wallet/`);
+  return out.join('\n\n');
+}
+
+// The year of a validator, of a pool or of the network: whole epochs, measured on the chain, written once per epoch until the year is over.
+const YEAR = 2026;
+const HONOURS = {
+  best: (x, who) => `place ${x.place} of ${x.of} for its ${who}`, tenth: (x, who) => `among the best ten percent for its ${who}`, zero: () => '0% commission and 0% MEV commission in every epoch',
+  double: () => 'twice the stake or more', magnet: (x) => `${x.joined.length} new pools and programs`, wide: (x) => `funds ${x.validators} validators`, new: () => `new in ${YEAR}`, every: () => 'rewards in every epoch',
+};
+const millions = (x) => `${(x / 1e6).toFixed(1)}M`;
+const honours = (x, who) => (x.signs || []).filter((k) => HONOURS[k]).map((k) => `- ${HONOURS[k](x, who)}`).join('\n');
+
+async function year({ validator: query, pool }) {
+  const all = await data(`year/${YEAR}.json`);
+  if (!all) throw new Say('The year is not published yet.');
+  const stakers = await list();
+  const about = `Epochs ${all.first_epoch} to ${all.last_epoch}, from ${all.from.slice(0, 10)} to ${all.to.slice(0, 10)}${all.whole ? ', the whole year' : ', the year goes on'}.`;
+  const foot = (page) => `Measured on the chain, after commission. Past rates are no promise.\n\n---\nData: StakeMap - ${page}`;
+  const picture = (key) => `A picture of it, free to share: ${DATA}/cards/${YEAR}/${key}.jpg`;
+  const pools = (all.pools || []).map((r) => Object.fromEntries(all.pools_fields.map((f, i) => [f, r[i]])));
+  if (query) {
+    const v = await theValidator(query);
+    const x = await data(`year/${YEAR}/${v.vote}.json`);
+    if (!x) throw new Say(`${nameOf(v)} had no stake in the part of ${YEAR} that is measured so far.`);
+    const names = (groups) => groups.map((g) => stakerOf(g, stakers).name).join(', ');
+    return [`# ${nameOf(v)} in ${YEAR}`, about,
+      [`- Its stakers earned ${sum(x.earned)} SOL, ${sum(x.earned_mev)} of it MEV and shared fees.`,
+        x.thousand != null && `- 1,000 SOL of 1 January are ${sum(x.thousand)} SOL now${x.place ? `, place ${x.place} of ${x.of} validators` : ''}; the median validator made ${sum(x.median_thousand)} of them.`,
+        `- Stake: ${sol(x.stake_first)} when the year opened, ${sol(x.stake)} now, ${sol(x.stake_high[1])} at the most (epoch ${x.stake_high[0]}).`,
+        x.commission_max != null && `- Highest commission of the year: ${x.commission_max}%, on MEV ${(x.mev_commission_max ?? 0) / 100}%.`,
+        x.givers.length > 0 && `- With it now: ${names(x.givers)}.`,
+        x.joined.length > 0 && `- Came in ${YEAR}: ${x.joined.map(([g, e]) => `${stakerOf(g, stakers).name} (epoch ${e})`).join(', ')}.`].filter(Boolean).join('\n'),
+      honours(x, 'stakers') && `## What the year was special for\n\n${honours(x, 'stakers')}`, x.active_now && picture(v.vote), foot(x.active_now ? `${HOME}/${YEAR}/${v.vote}/` : pageOf(v))].filter(Boolean).join('\n\n');
+  }
+  if (pool) {
+    const p = await theStaker(pool, stakers);
+    const x = pools.find((r) => r.group === p.group || p.groups?.includes(r.group));
+    if (!x) throw new Say(`${p.name} has no token whose year is measured. See "staker" for its stake.`);
+    const shown = (x.earned >= 1 || x.thousand) && x.stake >= 1000 * SOL && x.stake >= x.stake_first / 10; // it has a picture and a page
+    return [`# ${p.name} in ${YEAR}`, about,
+      [x.earned != null && `- The holders of ${x.symbol || 'its token'} earned ${sum(x.earned)} SOL.`,
+        x.thousand != null && `- 1,000 SOL of 1 January in ${x.symbol || 'its token'} are ${sum(x.thousand)} SOL now, by the price in the account of the pool${x.place ? `, place ${x.place} of ${all.pools_ranked} pools` : ''}; the median pool made ${sum(all.pools_median_thousand)} of them, the median validator ${sum(all.median_thousand)}.`,
+        `- Stake: ${sol(x.stake_first)} when the year opened, ${sol(x.stake)} now.`,
+        `- It funds ${x.validators} validator${x.validators === 1 ? '' : 's'} with 100 SOL or more, ${x.joined} of them not when the year opened; ${x.ever} at any time in the year.`].filter(Boolean).join('\n'),
+      honours({ ...x, of: all.pools_ranked }, 'holders') && `## What the year was special for\n\n${honours({ ...x, of: all.pools_ranked }, 'holders')}`,
+      shown && picture(x.group), foot(p.slug ? `${HOME}/${shown ? `${YEAR}/pools` : 'stakers'}/${p.slug}/` : `${HOME}/stakers/`)].filter(Boolean).join('\n\n');
+  }
+  const grew = all.stakers.filter((r) => r[0] !== 'OTHER').sort((a, b) => b[2] - b[1] - (a[2] - a[1])).slice(0, 8).filter((r) => r[2] > r[1]);
+  return [`# ${YEAR} in Solana staking`, about,
+    [`- All stake earned about ${millions(all.earned + (all.kept || 0))} SOL: ${millions(all.earned)} reached the stakers, ${millions(all.kept || 0)} stayed with the validators as commission${all.kept_full ? `, ${millions(all.kept_full)} of that with ${all.full_commission} validators that take 100%, mostly large holders and exchanges that stake their own SOL` : ''}.`,
+      `- 1,000 SOL of 1 January are ${sum(all.median_thousand)} SOL with the median validator.`,
+      `- ${all.signs.zero} validators took no commission at all in the year, ${all.signs.new} began in it.`].join('\n'),
+    `## Who staked more than on 1 January\n\n${table(['Staker', 'SOL then', 'SOL now'], grew.map((r) => [stakerOf(r[0], stakers).name, fmtSol(r[1]), fmtSol(r[2])]))}`,
+    pools.length > 0 && `## What the holders of pool tokens earned\n\n${table(['Token', 'Pool', 'SOL earned', '1,000 SOL of 1 January are now', 'Validators funded'], pools.slice(0, 25).map((x) => [x.symbol, stakerOf(x.group, stakers).name, x.earned == null ? 'not measured' : sum(x.earned), sum(x.thousand), x.validators]))}`,
+    picture('network'), foot(`${HOME}/${YEAR}/`)].filter(Boolean).join('\n\n');
 }
 
 const text = (description) => ({ type: 'string', description, maxLength: 200 });
@@ -337,6 +440,8 @@ const TOOLS = [
   ['stake_moves', 'What stake came and left, and why', 'Moves of stake in the last ten epochs, with the reason where the program tells it: who came, left, added or took back. For the whole network, for one validator, for one pool, or both.', { validator: VALIDATOR, staker: text('Name of a pool, program or holder'), direction: { type: 'string', enum: ['all', 'in', 'out'], default: 'all', description: 'Only stake that came, or only stake that left' }, limit: { type: 'integer', minimum: 1, maximum: 100, default: 30, description: 'How many rows' } }, [], stakeMoves],
   ['what_changed', 'The story of an epoch or a week', 'What changed on Solana in plain sentences: which pools and programs added stake or took it back, from how many validators and why, who is new, the largest arrivals, the next unlock.', { period: text('"epoch" for the last one, "week" for the last seven days, or the number of an epoch from 1116 on') }, [], whatChanged],
   ['yields', 'What stakers really earned', 'Measured yields, not estimates: what a staker earned with a validator or with the token of a pool, over 30 and 90 epochs and since July 2025, after commission and with MEV, next to the middle of the network. Name validators to compare them, or leave it empty for the best ones and all pool tokens.', { validators: { type: 'array', maxItems: 10, items: VALIDATOR, description: 'Validators to compare' }, top: { type: 'integer', minimum: 1, maximum: 50, default: 10, description: 'Without names: how many validators' } }, [], yieldsOf],
+  ['wallet', 'Where a wallet stakes', 'Where the native stake of a Solana wallet is, validator by validator: how much, what begins or leaves with the next epoch, what a staker really earned there against the median validator, the commissions, and what is worth a look. The address is looked up by its hash and not kept.', { address: text('Address of the wallet that can take the stake back') }, ['address'], wallet],
+  ['year', 'The year 2026', 'The year 2026 of one validator (what its stakers earned, who came, what the year was special for), of one stake pool (what the holders of its token earned, whom it funded), or of the whole network: where all rewards went, who staked more, every pool token. With the address of a picture to share.', { validator: VALIDATOR, pool: text('Name of a stake pool or its token, for example JitoSOL') }, [], year],
   ['network', 'Who stakes on Solana', 'The whole network at a glance: total stake, number of validators, and the forty largest stakers by name with their share.', {}, [], network],
   ['unlocks', 'When locked stake opens', 'The calendar of SOL that is staked but still locked: how much opens on which day.', { days: { type: 'integer', minimum: 1, maximum: 1100, default: 60, description: 'How many days ahead' } }, [], unlocks],
   ['fetch', 'The full page of a search result', 'The whole text of one result of "search": who stakes with that validator, or where that pool or holder stakes.', { id: text('The "id" of a result of search') }, ['id'], fetchOne],
@@ -351,6 +456,8 @@ const PROMPTS = [
   { name: 'who_stakes_with_me', title: 'Who stakes with my validator', description: 'Who stakes with a validator, what moved and why, what is at risk now', arguments: MINE, say: (a) => `Look at StakeMap: who stakes with the Solana validator ${a.validator}, what came and left in the last epochs and why, and is any of its stake at risk now? Keep it short and give the link.` },
   { name: 'more_stake', title: 'How my validator can get more stake', description: 'Every delegation program: what it gives this validator, what is in the way, what to do next', arguments: MINE, say: (a) => `Look at StakeMap: go through every delegation program and pool with published rules for the Solana validator ${a.validator}. For each one say whether it stakes with it and how much, what is in the way, and what it would take. Put the ones first that would bring the most for the least work, with the numbers and the links.` },
   { name: 'compare_validators', title: 'Compare validators for my stake', description: 'What stakers really earned with some validators, and what stands behind each of them', arguments: [{ name: 'validators', description: 'Names or vote accounts, separated by commas', required: true }], say: (a) => `Look at StakeMap: compare these Solana validators for somebody who wants to stake: ${a.validators}. What stakers really earned with each, the commission now and the highest one since July 2025, how large it is, who else stakes with it, and whether anything is at risk. No advice, just the facts with links.` },
+  { name: 'my_stake', title: 'Where my SOL is staked', description: 'The stake of a wallet, what it earned, what is worth a look', arguments: [{ name: 'wallet', description: 'Address of the wallet', required: true }], say: (a) => `Look at StakeMap: where is the stake of the Solana wallet ${a.wallet}, what did stakers really earn with these validators next to the middle of the network, and is anything worth a look? Facts with links, no advice.` },
+  { name: 'my_year', title: 'The year 2026 of my validator', description: 'What its stakers earned in 2026, who came, a picture to share', arguments: MINE, say: (a) => `Look at StakeMap: how was 2026 for the Solana validator ${a.validator}? What did its stakers earn, who came to it, what was the year special for? Write three sentences that I can post, without exaggeration, and give the link to the picture.` },
   { name: 'week_on_solana', title: 'The week in Solana staking', description: 'What changed among the stakers of Solana in the last seven days', say: () => 'Look at StakeMap: what changed in Solana staking in the last seven days? Who added stake, who took it back and why? Five sentences and the link.' },
 ];
 
