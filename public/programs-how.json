@@ -207,10 +207,10 @@
     },
     "duel": {
       "label": "The seat in the Jito pool or the largest part of The Vault?",
-      "what": "The Jito pool asks for BAM. Elite performance, half of the undirected stake of The Vault, goes only to validators that build their own blocks. So a validator can have one of the two, and the second one gets smaller with everybody who joins it.",
+      "what": "The Jito pool asks for BAM, elite performance for blocks that the validator builds itself. One of the two is possible, and elite performance gets smaller with everybody who joins it.",
       "before": 48,
       "before_words": "before 10 December",
-      "not_counted": "Elite performance also asks for 0% commission and 0% MEV commission and for at least 95% of the average vote credits in each of the last 10 epochs. Not counted here: the half that the Foundation adds to both, what BAM and the block builders pay, and the 25% of the earnings that The Vault takes."
+      "not_counted": "Not counted here: what the Foundation adds to both, what BAM and the block builders pay, and the 25% of the earnings that The Vault takes."
     }
   }
 }

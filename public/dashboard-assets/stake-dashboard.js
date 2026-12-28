@@ -9332,10 +9332,13 @@ document.addEventListener('DOMContentLoaded', function () {
         const key = el.getAttribute('data-block-link');
         return window.location.origin + window.location.pathname + window.location.search + (key ? '#' + key : '');
     }
+    // (older addresses of blocks that are parts of the roadmap)
+    const BLOCK_NOW = { programs: 'roadmap', reach: 'roadmap', calculator: 'roadmap' };
     let cvBlockWanted = /^#[a-z-]{3,24}$/.test(window.location.hash) ? window.location.hash.slice(1) : '';
     function cvOpenBlock(view) {
-        const block = view && cvBlockWanted ? view.querySelector('[data-block="' + cvBlockWanted + '"]') : null;
+        const block = view && cvBlockWanted ? view.querySelector('[data-block="' + cvBlockWanted + '"]') || view.querySelector('[data-block="' + (BLOCK_NOW[cvBlockWanted] || cvBlockWanted) + '"]') : null;
         if (!block || !block.offsetParent) return;
+        cvBlockWanted = block.getAttribute('data-block');
         window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search + '#' + cvBlockWanted);
         cvBlockWanted = '';
         let left = 14;
@@ -10423,7 +10426,7 @@ document.addEventListener('DOMContentLoaded', function () {
             head = '<b>Testnet: ' + t.good + ' of ' + t.of + ' good epochs</b>, the Foundation asks for ' + t.needed;
         }
         const cells = (t.words || []).slice(-t.of).map(([epoch, word]) => '<i class="' + (PG_GOOD.indexOf(word) >= 0 || PG_SOFT.indexOf(word) >= 0 ? 'ok' : 'no') + '" data-cv-tip="' + escapeHtml('Testnet epoch ' + epoch + ': ' + (/^none$/i.test(word) ? 'not counted' : pgWord(word))) + '"></i>').join('');
-        return { ok, calm, level: o ? o.level : '', outlook: o, head,
+        return { ok, calm, level: o ? o.level : '', outlook: o, head, say: text.replace(/<[^>]+>/g, '').replace(/&#39;/g, "'").replace(/&amp;/g, '&'),
             html: '<div class="cv-pg-rule cv-pg-testnet ' + (ok ? 'is-ok' : (calm ? 'is-soon' : 'is-no')) + '">' + (calm && !ok ? '<i class="fas fa-clock" aria-hidden="true"></i>' : pgMark(ok)) + '<div><p>' + text + '</p>' + (cells ? '<span class="cv-pg-ten" role="img" aria-label="' + t.good + ' of ' + t.of + ' testnet epochs were good">' + cells + '</span>' : '') + '</div></div>' };
     }
 
@@ -10435,6 +10438,7 @@ document.addEventListener('DOMContentLoaded', function () {
         metrics: (c, epoch) => ['metrics in every hour of an epoch', c.reported === 0 ? 'It sent none in epoch ' + epoch : 'They were missing for ' + formatNumber(Number(c.value), 0) + ' hours of epoch ' + epoch, 'no metrics'],
         votes: (c, epoch) => [formatNumber(Number(c.limit), 0) + '% voting performance', 'It had ' + formatNumber(Number(c.value), Number(c.value) % 1 ? 1 : 0) + '% in epoch ' + epoch, 'votes below ' + formatNumber(Number(c.limit), 0) + '%']
     };
+    const pgMetricsHint = (r, c) => (c.key === 'metrics' && c.reported === 0 && r.client ? (/fire|franken/i.test(r.client) ? ' Firedancer sends them when its telemetry is on.' : (/agave|jito|rakurai|raiku/i.test(r.client) ? ' Agave sends them when SOLANA_METRICS_CONFIG is set.' : '')) : '');
     const pgComing = (rec, c) => (PG_COMING[c.key] ? PG_COMING[c.key](c, rec.epoch) : [pgLow(String(c.label || c.key)), 'It does not meet this rule by epoch ' + rec.epoch, pgLow(String(c.label || c.key))]);
     // What a bond of each size carries in the auction of Marinade: a stair of bonds.
     function pgStairs(rec) {
@@ -10496,7 +10500,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 out.expect = { delta: -r.now, cond: v.now ? 'while it runs ' + escapeHtml(v.version) : 'if it still runs ' + escapeHtml(v.version) + ' in epoch ' + v.epoch,
                     why: 'Below the minimum the program gives nothing for the epoch, and comes back after the update' };
             } else if (r.live && pgGap(r.now, rec.target || 0)) {
-                out.expect = { delta: (rec.target || 0) - r.now, why: none ? 'The target of epoch ' + rec.epoch + ' is zero' + ((rec.issues || []).length ? ': ' + pgIssues(rec.issues) : '')
+                out.expect = { delta: (rec.target || 0) - r.now, say: none ? 'the target of epoch ' + rec.epoch + ' is zero' + ((rec.issues || []).length ? ': ' + pgIssues(rec.issues) : '') : '', why: none ? 'The target of epoch ' + rec.epoch + ' is zero' + ((rec.issues || []).length ? ': ' + pgIssues(rec.issues) : '')
                     : 'The target of epoch ' + rec.epoch + ' is ' + pgSol(rec.target) + '. The program moves its stake step by step' };
             }
             if (v) {
@@ -10523,8 +10527,7 @@ document.addEventListener('DOMContentLoaded', function () {
             // Rules that begin on a day to come and would not be met today.
             const coming = r.live && Array.isArray(rec.coming) ? rec.coming.filter(c => c && c.from) : [];
             if (coming.length) {
-                out.next += coming.map(c => { const [what, now] = pgComing(rec, c); return '<p class="cv-pg-rule is-no">' + pgMark(false) + '<span><b>From ' + pgFrom(c.from) + '</b> the program asks for ' + escapeHtml(what) + '. ' + escapeHtml(now) + '.' +
-                    (c.key === 'metrics' && c.reported === 0 && r.client ? (/fire|franken/i.test(r.client) ? ' Firedancer sends them when its telemetry is on.' : (/agave|jito|rakurai|raiku/i.test(r.client) ? ' Agave sends them when <code>SOLANA_METRICS_CONFIG</code> is set.' : '')) : '') + '</span></p>'; }).join('');
+                out.next += coming.map(c => { const [what, now] = pgComing(rec, c); return '<p class="cv-pg-rule is-no">' + pgMark(false) + '<span><b>From ' + pgFrom(c.from) + '</b> the program asks for ' + escapeHtml(what) + '. ' + escapeHtml(now) + '.' + pgMetricsHint(r, c).replace('SOLANA_METRICS_CONFIG', '<code>$&</code>') + '</span></p>'; }).join('');
                 if (!none) out.also = [].concat(out.also || [], { ok: false, soon: true, text: '<b>' + escapeHtml(coming.map(c => pgComing(rec, c)[2]).join(', ').replace(/^./, x => x.toUpperCase())) + '</b>, the Foundation counts it from ' + pgFrom(coming[0].from) });
             }
             // What an outage costs: the rule counts the skipped blocks of five epochs.
@@ -10565,7 +10568,8 @@ document.addEventListener('DOMContentLoaded', function () {
             const gap = r.live ? pgGap(r.now, rec.target || 0) : 0;
             if (gap) {
                 const turn = rec.queue && rec.queue.epochs > 0 ? ', half of this within about ' + (rec.queue.epochs === 1 ? 'one epoch' : formatNumber(rec.queue.epochs, 0) + ' epochs') : '';
-                out.expect = { delta: gap, why: 'It won ' + (won ? sol(rec.target) : 'nothing') + held + (won || !(rec.issues || []).length ? '' : ': ' + pgIssues(rec.issues)) + '. The pool moves its stake step by step' + turn };
+                out.expect = { delta: gap, say: 'it won ' + (won ? sol(rec.target) : 'nothing') + held + (won || !(rec.issues || []).length ? '' : ': ' + pgIssues(rec.issues)) + (rec.queue && rec.queue.epochs > 0 ? '. Half of it moves within about ' + (rec.queue.epochs === 1 ? 'one epoch' : formatNumber(rec.queue.epochs, 0) + ' epochs') : ''),
+                    why: 'It won ' + (won ? sol(rec.target) : 'nothing') + held + (won || !(rec.issues || []).length ? '' : ': ' + pgIssues(rec.issues)) + '. The pool moves its stake step by step' + turn };
             }
             return out;
         },
@@ -10595,7 +10599,8 @@ document.addEventListener('DOMContentLoaded', function () {
             }
             const gap = r.live ? pgGap(r.now, plan) : 0;
             if (gap) {
-                out.expect = { delta: gap, why: (rec.label === 'Leaving' ? 'It lost its seat in epoch ' + rec.epoch + (out.why ? ': ' + out.why : '') : (rec.label === 'Joining' ? 'It has a seat since epoch ' + rec.epoch : 'The target of epoch ' + rec.epoch + ' is ' + pgSol(plan))) + '. The pool moves its stake step by step' };
+                out.expect = { delta: gap, say: rec.label === 'Leaving' ? 'it lost its seat in epoch ' + rec.epoch + (out.why ? ': ' + out.why : '') : (rec.label === 'Joining' ? 'it has a seat since epoch ' + rec.epoch : ''),
+                    why: (rec.label === 'Leaving' ? 'It lost its seat in epoch ' + rec.epoch + (out.why ? ': ' + out.why : '') : (rec.label === 'Joining' ? 'It has a seat since epoch ' + rec.epoch : 'The target of epoch ' + rec.epoch + ' is ' + pgSol(plan))) + '. The pool moves its stake step by step' };
                 if (rec.label === 'Leaving') out.why = '';
             }
             return out;
@@ -10668,7 +10673,9 @@ document.addEventListener('DOMContentLoaded', function () {
             const turn = pgPlanTurn(r.prog.epochs);
             const cause = turn && (turn.is - turn.was) * gap > 0 ? turn : null;
             const part = cause && cause.part;
-            out.expect = { delta: gap, why: (cause ? 'In epoch ' + cause.epoch + ' its target went from ' + shortSol(lamportsToSol(cause.was)) + ' to ' + pgSol(cause.is) +
+            out.expect = { delta: gap, say: cause && part ? pgLow(part.label) + (part.is > 0 ? ' went from ' + (part.was > 0 ? shortSol(lamportsToSol(part.was)) : '0') + ' to ' + shortSol(lamportsToSol(part.is)) : ' fell from ' + shortSol(lamportsToSol(part.was)) + ' to 0') + ' in epoch ' + cause.epoch + pgClientWhy(r, part.key)
+                : (gap < 0 ? 'back to the target of epoch ' + rec.epoch : 'on its way to the target of epoch ' + rec.epoch),
+                why: (cause ? 'In epoch ' + cause.epoch + ' its target went from ' + shortSol(lamportsToSol(cause.was)) + ' to ' + pgSol(cause.is) +
                 (part ? ': ' + escapeHtml(pgLow(part.label)) + ' ' + (part.is > 0 ? 'from ' + (part.was > 0 ? shortSol(lamportsToSol(part.was)) : '0') + ' to ' + shortSol(lamportsToSol(part.is)) : 'fell from ' + shortSol(lamportsToSol(part.was)) + ' to 0' + pgClientWhy(r, part.key)) : '')
                 : 'The target of epoch ' + rec.epoch + ' is ' + pgSol(plan)) + '. The pool moves its stake step by step' + when };
         }
@@ -10699,107 +10706,280 @@ document.addEventListener('DOMContentLoaded', function () {
             return out && !card.why && !card.say ? null : { r, card, out, src: cvTlSource(prog.group) };
         }).filter(Boolean).sort((a, b) => Number(a.out) - Number(b.out) || (a.out ? pgShort(a) - pgShort(b) : (b.r.rec.state === 'in') - (a.r.rec.state === 'in') || b.r.now - a.r.now));
     }
+    // ============================================================
+    // THE ROADMAP (v3.28.0): one block of the page of a validator for all
+    // programs. What comes, in the order of time, with what has to be done
+    // before it; then what would bring more; then every program as a tile
+    // that opens its rules, the ways to its stake, a calculator and its past.
+    // ============================================================
+    let cvRm = { vote: '', open: '' };      // the program that is open
+    const RM_SIGNS = { ok: 'fa-check', soon: 'fa-clock', no: 'fa-exclamation', more: 'fa-plus', mute: 'fa-minus' };
+    const RM_ANY = 9e15;                    // no date: at the end of the list
+    const rmAt = at => { const d = cvEpochWhen(at); return d ? d.getTime() : 9e14 + at; };
+    const rmTitle = title => String(title || '').replace(/ (Delegation Program|Stake ?Pool|Performance Pool|Stake)$/i, '').replace(/^Vault$/, 'The Vault');
+    const rmFirst = s => s.charAt(0).toUpperCase() + s.slice(1);
+    // The moments of one program: { at, epoch, day, tone, title, text, sol, now };
+    // cond = the stake that goes when nothing is done, kind = the rule it is about.
+    function rmMoments({ r, card, src }) {
+        const out = [];
+        if (!r.live) return out;
+        const rec = r.rec;
+        const gives = r.now > 1e11 && rec.target > 0;
+        const push = o => out.push({ key: r.key, src, at: 0, epoch: 0, day: '', tone: 'ok', text: '', sol: 0, now: r.now, ...o });
+        let lost = false;
+        if (r.key === 'sfdp') {
+            if (r.offline) push({ tone: 'no', day: 'Now', title: 'It is offline', text: 'The program counts the blocks that are skipped within five epochs.' });
+            const v = r.version ? cvVersionAhead(r.version) : null;
+            if (v && !(v.ok && v.now)) {
+                const rule = v.min ? v.client + ' ' + v.min : 'another client than ' + v.client;
+                const days = v.now ? 0 : (rmAt(v.epoch) - Date.now()) / 864e5;
+                lost = !v.ok && gives;
+                push({ at: v.now ? 1 : rmAt(v.epoch), epoch: v.now ? 0 : v.epoch, day: v.now ? 'Now' : '', tone: v.ok ? 'ok' : (days > 3 ? 'soon' : 'no'),
+                    title: v.ok ? rmFirst(rule) + (v.min ? ' or newer' : '') : (v.min ? 'Update to ' : 'Change to ') + rule,
+                    text: v.ok ? 'The Foundation asks for it from epoch ' + v.epoch + ' on. This validator runs ' + v.version + '.'
+                        : 'It runs ' + v.version + '. ' + (v.now ? 'Below the minimum the program gives nothing, the stake comes back after the update.' : 'From epoch ' + v.epoch + ' on the program gives nothing below the minimum.'),
+                    sol: lost ? -r.now : 0, cond: true, kind: v.ok ? '' : 'version' });
+            }
+            const tn = pgTestnet(r.testnet);
+            if (tn && !tn.ok) {
+                const o = tn.outlook;
+                push({ at: o.before && o.before.ts ? o.before.ts * 1000 : 1, day: o.before && o.before.ts ? pgDay(o.before.ts) : 'Now', tone: tn.calm ? 'soon' : 'no', title: tn.level === 'risk' ? 'Update the testnet node' : 'More good epochs on testnet',
+                    text: tn.say, sol: gives && !tn.calm && !lost ? -r.now : 0, cond: true, kind: 'testnet' });
+                lost = lost || (gives && !tn.calm);
+            }
+            (Array.isArray(rec.coming) ? rec.coming : []).filter(c => c && c.from).forEach(c => {
+                const [what, now] = pgComing(rec, c);
+                push({ at: Date.parse(c.from + 'T12:00:00Z'), day: new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(c.from + 'T12:00:00Z')), tone: 'soon', title: rmFirst(what),
+                    text: 'The Foundation counts it from then on. ' + now + '.' + pgMetricsHint(r, c) });
+            });
+        }
+        if (r.key === 'jito' && rec.ahead) {
+            const a = rec.ahead;
+            const seat = rec.state === 'in';
+            const epoch = a.epoch || (Math.floor(rec.epoch / 10) + 1) * 10;
+            const ok = a.place > 0 && a.place <= a.seats;
+            const short = a.place - a.seats;
+            if (a.place || seat) push({ at: rmAt(epoch + 0.5), epoch, tone: ok ? 'ok' : (seat ? 'no' : 'mute'), title: 'Selection for ' + (a.seats || 250) + ' seats',
+                text: a.place ? 'Place ' + a.place + ' of ' + a.of + ' by the data of epoch ' + rec.epoch + ': ' + (ok ? (seat ? 'it keeps its seat' : 'it gets a seat') : short + (short === 1 ? ' place' : ' places') + ' short of a seat') + '.'
+                    : 'By the data of epoch ' + rec.epoch + ' it does not pass: ' + pgIssues(a.issues && a.issues.length ? a.issues : rec.issues) + '.',
+                sol: card.expect ? card.expect.delta : 0 });
+        } else if (card.expect && !card.expect.cond && !lost) {
+            const d = card.expect.delta;
+            // (a loss of a few percent is no alarm)
+            push({ at: 2, day: 'Next epochs', tone: d < 0 ? (-d > 0.05 * r.now ? 'no' : 'mute') : 'ok', title: rmTitle(src.title), text: rmFirst(card.expect.say || 'on its way to the target of epoch ' + rec.epoch) + '.', sol: d });
+        }
+        return out;
+    }
+    // What a program would give for one change or two: `reach` in the file of
+    // the validator, with everybody else as they are. net = what its stake
+    // brings an epoch less what it costs, where it has a price.
+    function rmReach(m, E) {
+        const slot = cvLoadPrograms(m.vote);
+        const list = (E === Number(latestEpochNumber) && slot && slot.reach ? slot.reach : []).filter(x => x.epoch >= E - PG_LAG);
+        const worth = x => !(typeof x.net === 'number' && x.net <= 0.005);
+        return list.map(x => ({ ...x, worth: worth(x) })).sort((a, b) => Number(b.worth) - Number(a.worth) || b.lamports - a.lamports);
+    }
+    const rmSol = l => cvTlShort(l).replace(/\.0(?=[MK])/, '') + ' SOL';
+    function rmChances(m, E) {
+        const row = cvFindLiveRow(m.vote);
+        const runs = row && row.meta ? row.meta.version : null;
+        const list = rmReach(m, E).map(x => {
+            const s = cvTlSource(x.group);
+            const one = x.needs.length === 1 ? x.needs[0] : null;
+            if (one && one.key === 'version' && runs && one.limit && !cvVersionBelow(runs, String(one.limit)) && one.value && cvVersionBelow(String(one.value), String(one.limit))) return { key: x.program, src: s, at: 2, day: 'Next epochs', tone: 'ok', title: 'Runs ' + runs + ' now', sol: 0, word: 'done',
+                text: 'By the data of epoch ' + x.epoch + ' it ran ' + one.value + ', and ' + rmTitle(s.title).replace(/^Solana Foundation$/, 'the Foundation') + ' asks for ' + one.limit + '. The new version counts from the next epoch of the program on.' };
+            const at = x.text.indexOf(': ');
+            const keeps = Math.min(x.lamports, Math.max(0, x.keeps || 0));
+            return { key: x.program, src: s && s.title ? s : { title: x.name, group: x.group, def: {} }, at: RM_ANY + (x.worth ? 0 : 2), day: 'Any time', tone: x.worth ? 'more' : 'mute', title: at > 0 ? x.text.slice(0, at) : x.text,
+                text: at > 0 ? rmFirst(x.text.slice(at + 2)) + (keeps >= 1e11 ? ' ' + rmSol(keeps) + ' of it lie here today and would stay.' : '') : '', sol: x.lamports, ahead: true, kind: one ? one.key : '' };
+        });
+        // The best way for a staker, when it brings more than his own SOL.
+        const slot = cvProgramsCache.get(m.vote);
+        if (cvOffers && m.isActive && slot && slot.programs) {
+            const w = caWays(caState(m), 1000).filter(y => !y.need && y.pool >= 1 && PG_ORDER.indexOf(y.key) >= 0)[0];
+            if (w) list.push({ key: w.key, src: cvTlSource(w.group), at: RM_ANY + 1, day: 'Any time', tone: 'more', title: 'Stakers who come through ' + rmTitle(cvTlSource(w.group).title), sol: 0, word: 'x' + formatNumber(w.sum / 1000, 1),
+                text: '1,000 SOL of a staker become ' + formatNumber(w.sum, 0) + ': the pool adds ' + formatNumber(w.pool, 0) + (w.found >= 1 ? ', the Foundation ' + formatNumber(w.found, 0) : '') + '.' });
+        }
+        return list;
+    }
+    function rmRowHtml(i) {
+        const day = i.day || cvTlDay(i.at);
+        const to = i.cond && i.sol < 0 ? '<span class="cv-tl-then">at stake</span>' : i.sol && !i.ahead ? '<span class="cv-tl-then">' + cvTlShort(i.now) + '<i class="fas fa-arrow-right" aria-hidden="true"></i>' + cvTlShort(Math.max(0, i.now + i.sol)) + '</span>' : '<span class="cv-tl-then"></span>';
+        const word = i.sol ? (i.sol > 0 ? '+' : '-') + rmSol(Math.abs(i.sol)).replace(' SOL', '<small> SOL</small>') : (i.word || { ok: 'ready', soon: 'to do', no: 'to do', mute: '' }[i.tone] || '');
+        return '<button type="button" class="cv-tl-row cv-rm-row is-' + i.tone + '" data-pg-go="' + escapeHtml(i.key) + '">' +
+            '<span class="cv-tl-dot"><i class="fas ' + RM_SIGNS[i.tone] + '" aria-hidden="true"></i></span>' +
+            '<span class="cv-tl-date">' + escapeHtml(day) + (i.epoch ? '<small>epoch ' + i.epoch + '</small>' : '') + '</span>' +
+            '<span class="cv-tl-logo">' + cvSourceLogoMini(i.src, 96) + '</span>' +
+            '<span class="cv-tl-what"><b>' + escapeHtml(i.title) + '</b><small>' + escapeHtml(i.text) + '</small></span>' +
+            '<span class="cv-tl-sum' + (i.sol ? (i.sol < 0 ? ' is-minus' : (i.ahead ? (i.tone === 'mute' ? '' : ' is-more') : ' is-plus')) : ' is-word') + '">' + word + '</span>' + to + '<i class="fas fa-chevron-right cv-rm-go" aria-hidden="true"></i></button>';
+    }
+    // One bar for a program: what its target is made of, then what is on its
+    // way (green) or what leaves (red). In the shades of the colour of the pool.
+    function pgBarHtml(group, now, rec) {
+        const parts = ((rec && rec.parts) || []).filter(p => p.lamports > 0);
+        const goal = rec ? Math.max(rec.target || 0, parts.reduce((a, p) => a + p.lamports, 0)) : now;
+        const whole = Math.max(now, goal);
+        if (!(whole >= 1e10)) return '';
+        const gap = rec ? pgGap(now, goal) : 0;
+        const seg = (cls, l, c) => '<i' + (cls ? ' class="' + cls + '"' : '') + ' style="flex-grow:' + Math.max(1, Math.round(l / whole * 1000)) + (c ? ';--c:' + c : '') + '"></i>';
+        const shade = n => 'color-mix(in srgb, ' + landColor(group) + ' ' + [100, 68, 44, 28][Math.min(3, n)] + '%, var(--card-bg))';
+        return '<span class="cv-rm-bar" aria-hidden="true">' + (goal > 0 ? (parts.length > 1 ? parts.map((p, n) => seg('', p.lamports, shade(n))).join('') : seg('', goal, landColor(group))) : '') +
+            (gap < 0 ? seg('out', now - goal) : '') + (gap > 0 ? '<i class="in" style="width:' + (gap / whole * 100).toFixed(2) + '%"></i>' : '') + '</span>';
+    }
+    function rmTileHtml({ r, card, out, src }) {
+        const open = cvRm.open === r.key;
+        const goal = card.expect && !card.expect.cond ? Math.max(0, r.now + card.expect.delta) : null;
+        const tone = card.pill[0] === 'good' ? 'ok' : (card.pill[0] === 'bad' ? 'no' : 'mute');
+        return '<button type="button" class="cv-rm-tile is-' + tone + (open ? ' is-open' : '') + '" data-rm="' + r.key + '" aria-expanded="' + open + '">' + cvSourceLogoMini(src, 96) +
+            '<span class="t"><b>' + escapeHtml(rmTitle(src.title)) + '</b><small>' + escapeHtml(pgLabel(card.pill[1])) + '</small></span>' +
+            '<span class="n"><b>' + (r.now >= 1e8 ? cvTlShort(r.now) : '0') + '</b>' + (goal === null ? '' : '<small class="' + (goal < r.now ? 'cv-vd-neg' : 'cv-vd-pos') + '"><i class="fas fa-arrow-right" aria-hidden="true"></i>' + cvTlShort(goal) + '</small>') + '</span>' +
+            (out ? '' : pgBarHtml(r.prog.group, r.now, r.rec)) + '</button>';
+    }
+    // Everything about one program: how it stands on the left, how to get its stake on the right.
+    function rmPanelHtml({ r, card, src }, m, E) {
+        const checks = r.rec.checks || [];
+        const why = card.expect ? pgExpectHtml(card.expect) : (card.why ? '<p class="cv-pg-why">' + escapeHtml(rmFirst(card.why)) + '</p>' : (card.say && !card.next ? '<p>' + card.say + '</p>' : ''));
+        const page = '<a class="cv-pg-to" data-cv-nav href="' + escapeHtml(poolHref(r.prog.group, E, m.vote)) + '">' + escapeHtml(src.title) + ', its validators and its timeline</a>';
+        // (the calculator stands on the side that has less to say)
+        const calc = r.live ? rmCalcHtml(r.key, m) : '';
+        const left = checks.length < 5;
+        return '<section class="cv-rm-panel" data-pg="' + r.key + '" aria-label="' + escapeHtml(src.title) + '"><div class="cv-rm-side">' + why +
+            (card.next ? '<div class="cv-pg-next">' + card.next + '</div>' : '') + (card.places || '') + (card.move ? '<p class="cv-pg-move">' + card.move + '</p>' : '') +
+            (checks.length ? '<div class="cv-pg-checks"><h5>The rules<span>' + pgDots(checks) + pgMet(checks) + '</span></h5>' + pgCheckList(checks) + '</div>' : '') + pgStrip(r.prog.timeline) + (left ? calc : '') + '</div>' +
+            '<div class="cv-rm-side">' + pgHowHtml(r, true) + (left ? '' : calc) + page + '</div></section>';
+    }
+    // ---------- the calculators inside a program ----------
+    // What a new staker brings through this program, and for The Vault the
+    // choice between its largest part and the seat in the pool of Jito.
+    const RM_WAYS = { sfdp: 'native', jpool: 'jpool', vault: 'vault', blaze: 'blaze' };
+    const RM_THROUGH = { native: 'from a wallet', jpool: 'through JPool', vault: 'through The Vault', blaze: 'through BlazeStake' };
+    function rmWayHtml(key, m) {
+        const x = Math.max(1, Math.min(1e6, Number(cvCa.sol) || 1));
+        const st = caState(m);
+        const w = caWays(st, x).find(y => y.key === key);
+        if (!w) return '';
+        const bit = (cls, n) => (n >= 0.5 ? '<i class="' + cls + '" style="flex-grow:' + Math.max(1, Math.round(n / w.sum * 1000)) + '"></i>' : '');
+        const said = [['p0', w.own, 'of the staker'], ['p1', w.pool, 'the pool adds'], ['p3', w.found, 'the Foundation adds']].filter((r, i) => !i || r[1] >= 0.5);
+        return '<div class="n"><b>' + formatNumber(w.sum, 0) + ' SOL</b><span>x' + formatNumber(w.sum / x, w.sum / x < 10 ? 1 : 0) + '</span></div><div class="bar" aria-hidden="true">' + bit('p0', w.own) + bit('p1', w.pool) + bit('p3', w.found) + '</div>' +
+            '<p class="parts">' + said.map(r => '<span><i class="' + r[0] + '" aria-hidden="true"></i><b>' + caSol(r[1]) + '</b> ' + r[2] + '</span>').join('') + '</p>' +
+            (w.need ? '<p>It asks for ' + escapeHtml(w.need) + '.</p>' : '') +
+            (w.note ? '<p>' + escapeHtml(w.note) + (w.step ? ' <button type="button" class="cv-vd-linkbtn" data-ca-set="' + w.step + '">Try ' + caSol(w.step) + '</button>' : '') + '</p>' : '') +
+            (st.sfdp ? '' : '<p>The Foundation adds nothing here: the validator gets no stake from its program now.</p>');
+    }
+    function rmCalcHtml(key, m) {
+        const way = RM_WAYS[key];
+        if (!way || !cvOffers || !cvHow.ways || !m.isActive) return '';
+        const result = rmWayHtml(way, m);
+        if (!result) return '';
+        const T = cvHow.ways[way] || {};
+        const link = isValidHttpUrl(T.link) ? ' <a href="' + escapeHtml(T.link) + '" target="_blank" rel="noopener noreferrer">More about it<i class="fas fa-arrow-up-right-from-square" aria-hidden="true"></i></a>' : '';
+        return '<div class="cv-ca cv-rm-calc" data-way="' + way + '"><h5>A staker brings <label><input type="number" id="cv-ca-sol" min="1" max="1000000" step="1" inputmode="numeric" value="' + cvCa.sol + '" aria-label="SOL of the staker"> SOL</label> ' + RM_THROUGH[way] + '</h5>' +
+            '<div class="cv-rm-out">' + result + '</div><small>' + escapeHtml(String(T.how || '').replace('{name}', m.displayName)) + (T.cost ? ' ' + escapeHtml(T.cost) : '') + link + '</small></div>' +
+            (key === 'vault' ? '<div class="cv-ca" id="cv-ca-duel">' + caDuelHtml(caState(m)) + '</div>' : '');
+    }
+    function cvRmInit() {
+        const block = document.getElementById('cv-vd-roadmap');
+        if (!block) return;
+        const out = () => { const calc = block.querySelector('.cv-rm-calc'); if (calc && cvVd) calc.querySelector('.cv-rm-out').innerHTML = rmWayHtml(calc.getAttribute('data-way'), cvVd); };
+        block.addEventListener('input', (e) => {
+            if (e.target.id === 'cv-ca-sol') { if (Number(e.target.value) >= 1) { cvCa.sol = Math.min(1e6, Math.round(Number(e.target.value))); out(); } }
+            else if (e.target.id === 'cv-ca-crowd' && cvVd) {
+                cvCa.crowd = Number(e.target.value);
+                // (the slider in the hand stays, everything around it is drawn again)
+                const box = document.getElementById('cv-ca-duel');
+                const fresh = document.createElement('div');
+                fresh.innerHTML = caDuelHtml(caState(cvVd));
+                e.target.style.setProperty('--at', fresh.querySelector('#cv-ca-crowd').style.getPropertyValue('--at'));
+                box.querySelector('output').textContent = fresh.querySelector('output').textContent;
+                box.querySelectorAll('.cv-ca-side,.say').forEach((el, i) => { el.innerHTML = fresh.querySelectorAll('.cv-ca-side,.say')[i].innerHTML; });
+            }
+        });
+        block.addEventListener('click', (e) => {
+            const set = e.target.closest('[data-ca-set]');
+            if (set) { cvCa.sol = Math.max(1, Math.min(1e6, Math.round(Number(set.getAttribute('data-ca-set'))) || 1)); const field = document.getElementById('cv-ca-sol'); if (field) field.value = cvCa.sol; out(); return; }
+            const tile = e.target.closest('[data-rm]');
+            if (tile) { const key = tile.getAttribute('data-rm'); rmOpen(cvRm.open === key ? '' : key, false); }
+        });
+    }
+    // Opens a program under its tile; from a line of the list or of the head of the page it is brought into sight.
+    function rmOpen(key, go) {
+        cvRm.open = key;
+        const grid = document.getElementById('cv-rm-tiles');
+        const rows = grid && grid.__rows;
+        if (!rows || !cvVd) return;
+        grid.innerHTML = rmTilesHtml(rows, cvVd, cvVd.selectedEpoch);
+        rmLive(grid);
+        const tile = grid.querySelector('[data-rm="' + key + '"]');
+        if (!go) { const back = tile || grid.querySelector('[data-rm]'); if (back && key) back.focus({ preventScroll: true }); return; }
+        const to = tile || document.getElementById('cv-vd-roadmap');
+        to.scrollIntoView({ block: 'start', behavior: calmMotion() ? 'auto' : 'smooth' });
+    }
+    const rmLive = box => box.querySelectorAll('[data-how-live]').forEach(pgHowLive);
+    const rmTilesHtml = (rows, m, E) => rows.map(x => rmTileHtml(x) + (cvRm.open === x.r.key ? rmPanelHtml(x, m, E) : '')).join('');
     function cvVdRenderPrograms(m, E) {
-        const block = document.getElementById('cv-vd-programs');
+        const block = document.getElementById('cv-vd-roadmap');
         const line = document.getElementById('cv-vd-ahead');
         if (!block || !line) return;
-        const all = cvProgramRows(m, E);
-        cvVdRenderCalc(m, E);
+        if (cvRm.vote !== m.vote) cvRm = { vote: m.vote, open: '' };
+        const rows = cvProgramRows(m, E);
         cvVdRenderYield(m, E);
-        const within = cvVdRenderReach(m, E);
-        const rows = all.filter(x => !x.out);
-        const outs = all.filter(x => x.out);
-        block.style.display = all.length ? '' : 'none';
-        const open = Array.from(block.querySelectorAll('details[open]')).map(d => [d.closest('[data-pg]').getAttribute('data-pg'), d.className]);
-        // Everything together: the stake of now and what the targets make of it.
+        const live = E === Number(latestEpochNumber);
+        // (what a staker brings: the offers of the pools come in a file of their own)
+        if (live && m.isActive && rows.length && cvOffersUrl && !cvOffers) Promise.all([cvLoadOffers(), cvLoadHow()]).then(([o]) => { if (o && cvVd && cvVd.vote === m.vote && cvVd.selectedEpoch !== null) cvVdRenderPrograms(cvVd, cvVd.selectedEpoch); });
+        const moments = rows.flatMap(rmMoments);
+        const chances = rmChances(m, E);
+        block.style.display = rows.length || chances.length ? '' : 'none';
+        document.getElementById('cv-vd-roadmap-title').textContent = live ? 'Roadmap' : 'Programs';
+        document.getElementById('cv-vd-roadmap-lead').textContent = live ? 'what comes for its stake, and what would bring more' : 'in epoch ' + E;
+        // Everything together: the stake of now, and what the targets make of it.
         const entry = m.epochs.find(e => e.epoch === E);
         const total = entry ? entry.active : 0;
-        const sure = rows.filter(x => x.card.expect && !x.card.expect.cond);
-        const sum = sure.reduce((a, x) => a + x.card.expect.delta, 0);
-        const together = sure.length && total > 0 ? '<div class="cv-pg-total ' + (sum < 0 ? 'is-down' : 'is-up') + '"><span class="then"><small>Now</small><b>' + pgSol(total) + '</b></span><i class="fas fa-arrow-right" aria-hidden="true"></i>' +
-            '<span class="then"><small>Expected</small><b>' + pgSol(Math.max(0, total + sum)) + '</b></span><span class="diff">' + (sum < 0 ? '-' : '+') + pgSol(Math.abs(sum)) + '</span>' +
-            '<span class="of">' + sure.map(x => '<span class="' + (x.card.expect.delta < 0 ? 'cv-vd-neg' : 'cv-vd-pos') + '">' + cvSourceLogoMini(x.src, 96) + (x.card.expect.delta < 0 ? '-' : '+') + shortSol(lamportsToSol(Math.abs(x.card.expect.delta))) + '</span>').join('') + '</span></div>' : '';
-        const cards = !rows.length ? '' : together + '<div class="cv-pg-grid">' + rows.map(({ r, card, src }) =>
-            '<article class="cv-pg-card" data-pg="' + r.key + '"><header>' + cvSourceLogoMini(src, 96) + '<a class="cv-pg-name" data-cv-nav href="' + escapeHtml(poolHref(r.prog.group, E, m.vote)) + '">' + escapeHtml(src.title) + '</a>' +
-            '<span class="cv-pg-pill is-' + card.pill[0] + '">' + escapeHtml(pgLabel(card.pill[1])) + '</span></header>' +
-            '<div class="cv-pg-sum"><b>' + (r.now >= 1e8 ? pgSol(r.now) : 'No stake') + '</b>' + (card.plan ? '<span>' + escapeHtml(card.plan) + '</span>' : '') + '</div>' +
-            (card.why ? '<p class="cv-pg-why">' + escapeHtml(card.why.charAt(0).toUpperCase() + card.why.slice(1)) + '</p>' : '') + (card.expect ? pgExpectHtml(card.expect) : '') +
-            (card.parts || '') + (card.next ? '<div class="cv-pg-next">' + card.next + '</div>' : '') + (card.places || '') + (card.move ? '<p class="cv-pg-move">' + card.move + '</p>' : '') +
-            pgChecks(r.rec.checks) + pgHowHtml(r) + pgStrip(r.prog.timeline) + '</article>').join('') + '</div>';
-        // Those that give nothing: one line each, the rules and the past inside.
-        const lines = !outs.length ? '' : '<div class="cv-pg-outs"><h4>' + (rows.length ? 'No stake from these, and why' : 'No stake from any of these, and why') + '</h4>' + outs.map(({ r, card, src }) => {
-            const checks = r.rec.checks || [];
-            const missing = checks.filter(c => !c.ok).length;
-            const why = card.why ? escapeHtml(card.why.charAt(0).toUpperCase() + card.why.slice(1)) : card.say;
-            return '<details class="cv-pg-out" data-pg="' + r.key + '"><summary>' + cvSourceLogoMini(src, 96) + '<b>' + escapeHtml(src.title) + '</b><span>' + why + '</span>' +
-                (checks.length ? '<em class="' + (missing === 1 ? 'is-near' : '') + '">' + pgDots(checks) + '<span>' + pgMet(checks).replace(' rules met', '<span> rules met</span>') + '</span></em>' : '<em></em>') + '<i class="fas fa-chevron-down" aria-hidden="true"></i></summary><div class="cv-pg-out-body">' +
-                (card.next ? '<div class="cv-pg-next">' + card.next + '</div>' : '') + (card.places || '') + (checks.length ? '<div class="cv-pg-checks">' + pgCheckList(checks) + '</div>' : '') + pgHowHtml(r, true) + pgStrip(r.prog.timeline) +
-                '<a class="cv-pg-to" data-cv-nav href="' + escapeHtml(poolHref(r.prog.group, E, m.vote)) + '">' + escapeHtml(src.title) + ', its validators and its timeline</a></div></details>';
-        }).join('') + '</div>';
-        document.getElementById('cv-vd-programs-body').innerHTML = cards + lines;
-        open.forEach(([k, cls]) => { const card = block.querySelector('[data-pg="' + k + '"]'); const d = card && (card.matches('details') ? card : Array.from(card.querySelectorAll('details')).find(x => x.className === cls)); if (d) d.open = true; });
-        if (!block.hasAttribute('data-how')) {
-            block.setAttribute('data-how', '1');
-            block.addEventListener('toggle', (e) => { if (e.target.open) [e.target].concat(Array.from(e.target.querySelectorAll('[data-how-live]'))).forEach(b => { if (b.hasAttribute('data-how-live')) pgHowLive(b); }); }, true);
+        const sure = rows.filter(x => live && x.card.expect && !x.card.expect.cond);
+        const comes = sure.reduce((a, x) => a + Math.max(0, x.card.expect.delta), 0);
+        const goes = Math.min(total, sure.reduce((a, x) => a + Math.max(0, -x.card.expect.delta), 0));
+        const reach = rmReach(m, E).filter(x => x.worth).reduce((a, x) => a + x.lamports - Math.min(x.lamports, Math.max(0, x.keeps || 0)), 0);
+        const flex = l => ' style="flex-grow:' + Math.max(2, Math.round(l / Math.max(1, total + comes + reach) * 1000)) + '"';
+        const net = comes - goes;
+        const head = live && total > 0 && (sure.length || reach > 1e11) ? '<div class="cv-rm-sum"><span><small>Now</small><b>' + pgSol(total) + '</b></span>' +
+            (sure.length ? '<i class="fas fa-arrow-right" aria-hidden="true"></i><span><small>Expected</small><b>' + pgSol(Math.max(0, total + net)) + '</b></span><em class="' + (net < 0 ? 'is-down' : 'is-up') + '">' + (net < 0 ? '-' : '+') + pgSol(Math.abs(net)) + '</em>' : '') +
+            (reach > 1e11 ? '<span class="more"><small>Within reach</small><b>+' + rmSol(reach) + '</b></span>' : '') +
+            '<div class="cv-rm-line" aria-hidden="true"><i class="now"' + flex(total - goes) + '></i>' + (goes > 0 ? '<i class="out"' + flex(goes) + '></i>' : '') + (comes > 0 ? '<i class="in"' + flex(comes) + '></i>' : '') + (reach > 1e11 ? '<i class="more"' + flex(reach) + '></i>' : '') + '</div></div>' : '';
+        // (a warning and the way back are one line)
+        const twice = new Set();
+        moments.forEach(i => {
+            const c = i.kind && !i.sol ? chances.find(x => x.ahead && x.key === i.key && x.kind === i.kind) : null;
+            if (c) { twice.add(c); i.sol = c.sol; i.ahead = true; }
+        });
+        const list = moments.concat(chances.filter(c => !twice.has(c))).sort((a, b) => a.at - b.at || (a.at >= RM_ANY ? b.sol - a.sol : a.sol - b.sol));
+        document.getElementById('cv-vd-roadmap-body').innerHTML = head + (list.length ? '<div class="cv-tl-list cv-rm-list">' + list.map(rmRowHtml).join('') + '</div>' : '') +
+            (rows.length ? (live && list.length ? '<h4 class="cv-rm-h">Its programs</h4>' : '') + '<div class="cv-rm-tiles" id="cv-rm-tiles"' + (rows.length % 4 && rows.length % 3 !== 1 ? ' style="--wide:300px"' : '') + '></div>' : '');
+        const grid = document.getElementById('cv-rm-tiles');
+        if (grid) {
+            grid.__rows = rows;
+            if (cvRm.open && !rows.some(x => x.r.key === cvRm.open)) cvRm.open = '';
+            grid.innerHTML = rmTilesHtml(rows, m, E);
+            rmLive(grid);
         }
-        // (a loss of a twentieth of all its stake is told in the head of the page as well)
+        // The lines in the head of the page: what needs attention, what is
+        // within reach, what is in order. A loss of a twentieth of all its
+        // stake is told there as well.
         const losses = sure.filter(x => -x.card.expect.delta > 0.05 * total && !(x.card.ahead && !x.card.ahead.ok)).map(x => ({ r: x.r, src: x.src,
             card: { ahead: { ok: false, text: '<b>-' + pgSol(-x.card.expect.delta) + '</b> expected from ' + escapeHtml(x.src.title) } } }));
-        const also = rows.concat(outs).flatMap(x => [].concat(x.card.also || []).map(a => ({ r: x.r, src: x.src, card: { ahead: a } })));
+        const also = rows.flatMap(x => [].concat(x.card.also || []).map(a => ({ r: x.r, src: x.src, card: { ahead: a } })));
         const rank = a => (a.ok ? 2 : (a.soon ? 1 : 0));
-        const ahead = rows.filter(x => x.card.ahead).concat(also, losses).sort((a, b) => rank(a.card.ahead) - rank(b.card.ahead));
-        line.style.display = ahead.length || within ? '' : 'none';
+        const ahead = rows.filter(x => !x.out && x.card.ahead).concat(also, losses).sort((a, b) => rank(a.card.ahead) - rank(b.card.ahead));
         const said = ahead.map(({ r, card, src }) => '<button type="button" class="cv-ahead ' + (card.ahead.ok ? 'is-ok' : (card.ahead.soon ? 'is-soon' : 'is-no')) + '" data-pg-go="' + r.key + '">' + cvSourceLogoMini(src, 96) +
             '<span>' + card.ahead.text + '</span>' + (card.ahead.soon ? '<i class="fas fa-clock" aria-hidden="true"></i>' : pgMark(card.ahead.ok)) + '<span class="cv-sr-only">' + (card.ahead.ok ? 'in order' : (card.ahead.soon ? 'to be done in time' : 'needs attention')) + '</span></button>');
-        // (what needs attention first, then what is within reach, then what is in order)
-        const calm = ahead.findIndex(x => x.card.ahead.ok || x.card.ahead.soon);
-        if (within) said.splice(calm < 0 ? said.length : calm, 0, within);
+        const near = rmReach(m, E).filter(x => x.worth);
+        if (reach >= 1e12) {
+            const one = near.length === 1 && near[0].needs.length === 1 ? near[0].text.split(/ \(now | ?: /)[0] : '';
+            const calm = ahead.findIndex(x => x.card.ahead.ok || x.card.ahead.soon);
+            said.splice(calm < 0 ? said.length : calm, 0, '<button type="button" class="cv-ahead is-reach" data-pg-go="' + (near.length === 1 ? escapeHtml(near[0].program) : '') + '">' + cvSourceLogoMini(cvTlSource(near[0].group), 96) + '<span><b>+' + rmSol(reach) + ' within reach</b>' +
+                (one ? ': ' + escapeHtml(pgLow(one)) : (near.length > 1 ? ' from ' + near.length + ' programs' : '')) + '</span><i class="fas fa-arrow-up-right-dots" aria-hidden="true"></i></button>');
+        }
+        line.style.display = said.length ? '' : 'none';
         line.innerHTML = said.join('');
-        if (all.length) cvOpenBlock(document.getElementById('validator-detail-view'));
-    }
-
-    // ---------- stake within reach (v3.25.0) ----------
-    // What a program would give this validator for one change or two: `reach` in
-    // its file, worked out by the rules of each program with everybody else as
-    // they are. The sentences come with the data. Returns the line for the head
-    // of the page.
-    function cvVdRenderReach(m, E) {
-        const block = document.getElementById('cv-vd-reach');
-        if (!block) return '';
-        const slot = cvLoadPrograms(m.vote);
-        const live = E === Number(latestEpochNumber);
-        const list = (live && slot && slot.reach ? slot.reach : []).filter(x => x.epoch >= E - PG_LAG).sort((a, b) => b.lamports - a.lamports);
-        block.style.display = list.length ? '' : 'none';
-        if (!list.length) return '';
-        const entry = m.epochs.find(e => e.epoch === E);
-        const now = entry ? entry.active : 0;
-        const sum = list.reduce((a, x) => a + x.lamports, 0);
-        // (keeps: the part that lies here today and leaves when nothing changes; only the rest is new)
-        const stays = list.map(x => Math.min(x.lamports, Math.max(0, x.keeps || 0)));
-        const kept = stays.reduce((a, l) => a + l, 0);
-        const sol = l => pgSol(l).replace(/\.0(?=[MK])/, '');
-        const paint = (x, i) => STAKER_COLORS[x.group] || cvPaletteColor(i);
-        const who = x => { const s = cvTlSource(x.group); return s && s.title ? s : { title: x.name, group: x.group }; };
-        const free = list.filter(x => !x.needs.length);
-        const row = (x, i) => {
-            const at = x.text.indexOf(': ');
-            const what = at > 0 ? x.text.slice(0, at) : x.text;
-            const then = at > 0 ? x.text.slice(at + 2) : '';
-            return '<li style="--c:' + paint(x, i) + '"><span class="cv-re-who">' + cvSourceLogoMini(who(x), 96) + '<small>' + escapeHtml(who(x).title) + '</small></span><b class="cv-re-sol">+' + sol(x.lamports) + '</b><p><b>' + escapeHtml(what) + '.</b> ' +
-                escapeHtml(then.charAt(0).toUpperCase() + then.slice(1)) + (stays[i] >= 1e11 ? ' ' + sol(stays[i]) + ' of it lie here today and would stay.' : '') + '</p>' + (PG_ORDER.indexOf(x.program) >= 0 ? '<button type="button" class="cv-re-go" data-pg-go="' + escapeHtml(x.program) + '">Its rules<i class="fas fa-arrow-down" aria-hidden="true"></i></button>' : '') + '</li>';
-        };
-        // Blocks of one's own and BAM do not go together: said to those it concerns.
-        const vault = slot.programs && slot.programs.vault && slot.programs.vault.epochs ? slot.programs.vault.epochs[slot.programs.vault.epochs.length - 1] : null;
-        const duel = list.some(x => x.needs.some(n => n.key === 'bam')) && vault && (vault.parts || []).some(p => p.key === 'performance' && p.lamports > 0);
-        document.getElementById('cv-vd-reach-body').innerHTML =
-            '<div class="cv-re-sum"><span><small>Now</small><b>' + pgSol(now) + '</b></span><span class="to"><small>' + (list.length > 1 ? 'With all of it' : 'With it') + '</small><b>' + pgSol(now + sum - kept) + '</b></span>' +
-            '<div class="cv-re-bar" aria-hidden="true"><i class="now" style="flex-grow:' + Math.max(1, Math.round((now - kept) / 1e12)) + '"></i>' + list.map((x, i) => '<i style="--c:' + paint(x, i) + ';flex-grow:' + Math.max(1, Math.round(x.lamports / 1e12)) + '"></i>').join('') + '</div></div>' +
-            '<ol class="cv-re-list">' + list.map(row).join('') + '</ol>' +
-            '<p class="cv-re-note">' + (duel ? 'Elite performance of The Vault goes only to validators that build their own blocks, so it would go with BAM. ' : '') + 'Worked out by the rules of every program from its last plan, auction or selection, with everybody else as they are. The next one decides anew.</p>';
-        if (sum < 1e12) return '';
-        const one = list.length === 1 && list[0].needs.length === 1 ? list[0].text.split(/ \(now | ?: /)[0] : '';
-        return '<button type="button" class="cv-ahead is-reach" data-re-go="1">' + cvSourceLogoMini(who(list[0]), 96) + '<span><b>+' + sol(sum) + ' within reach</b>' + (one ? ': ' + escapeHtml(pgLow(one)) : (list.length > 1 ? ' from ' + list.length + ' programs' : '') + (free.length ? ', a part of it by itself' : '')) +
-            '</span><i class="fas fa-arrow-up-right-dots" aria-hidden="true"></i></button>';
+        if (rows.length) cvOpenBlock(document.getElementById('validator-detail-view'));
     }
 
     // ---------- the page of a program: what comes next for everybody in it ----------
@@ -11330,7 +11510,6 @@ document.addEventListener('DOMContentLoaded', function () {
     let cvOffersUrl = null;                 // the manifest names the file; without it there is no calculator
     let cvOffers = null;                    // program -> { epoch, asks, slots, offers }
     let cvOffersPromise = null;
-    const CA_STEPS = [10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000, 50000, 100000];
     const CA_CROWD_MAX = 60;
     let cvCa = { sol: 1000, crowd: 0 };     // SOL of the staker; validators that share the elite part of The Vault
     function cvLoadOffers() {
@@ -11426,20 +11605,6 @@ document.addEventListener('DOMContentLoaded', function () {
         // (what works today comes first, what asks for one more step after it)
         return ways.sort((a, b) => Number(!!a.need) - Number(!!b.need) || b.sum - a.sum || (a.key === 'native' ? 1 : -1));
     }
-    function caWayHtml(w, top, x, name) {
-        const T = (cvHow.ways || {})[w.key] || {};
-        const src = w.group ? cvTlSource(w.group) : null;
-        const logo = src ? cvSourceLogoMini(src, 96) : '<span class="cv-flow-logo is-initials cv-ca-wallet"><i class="fas fa-wallet" aria-hidden="true"></i></span>';
-        const bit = (cls, n) => (n >= 0.5 ? '<i class="' + cls + '" style="width:' + (n / top * 100).toFixed(2) + '%"></i>' : '');
-        const said = [['p0', caSol(w.own), 'of the staker'], ['p1', caSol(w.pool), 'the pool adds'], ['p3', caSol(w.found), 'the Foundation adds']].filter((r, i) => !i || [0, w.pool, w.found][i] >= 0.5);
-        const link = isValidHttpUrl(T.link) ? ' <a href="' + escapeHtml(T.link) + '" target="_blank" rel="noopener noreferrer">More about it<i class="fas fa-arrow-up-right-from-square" aria-hidden="true"></i></a>' : '';
-        return '<li class="cv-ca-way' + (w.need ? ' has-need' : '') + '">' + logo + '<div class="t"><b>' + escapeHtml(T.label || (src ? src.title : 'Native stake')) + '</b>' + (w.need ? '<em>asks for ' + escapeHtml(w.need) + '</em>' : '') + '</div>' +
-            '<div class="n"><b>' + formatNumber(w.sum, 0) + ' SOL</b><span>x' + formatNumber(w.sum / x, w.sum / x < 10 ? 1 : 0) + '</span></div>' +
-            '<div class="bar" aria-hidden="true">' + bit('p0', w.own) + bit('p1', w.pool) + bit('p3', w.found) + '</div>' +
-            '<p class="parts">' + said.map(r => '<span><i class="' + r[0] + '" aria-hidden="true"></i><b>' + r[1] + '</b> ' + r[2] + '</span>').join('') + '</p>' +
-            (w.note ? '<p>' + escapeHtml(w.note) + (w.step ? ' <button type="button" class="cv-vd-linkbtn" data-ca-set="' + w.step + '">Try ' + caSol(w.step) + '</button>' : '') + '</p>' : '') +
-            '<details><summary>How it works<i class="fas fa-chevron-down" aria-hidden="true"></i></summary><p>' + escapeHtml(String(T.how || '').replace('{name}', name)) + (T.cost ? ' ' + escapeHtml(T.cost) : '') + link + '</p></details></li>';
-    }
     // The seat in the Jito pool asks for BAM, the largest part of The Vault for
     // blocks of one's own: one validator can have only one of the two.
     function caDuelHtml(st) {
@@ -11462,87 +11627,17 @@ document.addEventListener('DOMContentLoaded', function () {
         const at = v => ((Math.min(CA_CROWD_MAX, Math.max(min, v)) - min) / (CA_CROWD_MAX - min) * 100).toFixed(2);
         const mark = (v, words, cls) => (v >= min && v <= CA_CROWD_MAX ? '<span class="' + cls + '" style="left:' + at(v) + '%"><b>' + v + '</b> ' + words + '</span>' : '');
         const better = elite > seat;
-        return '<section class="cv-ca-duel"><h4>' + escapeHtml(T.label) + '</h4><p>' + escapeHtml(T.what) + '</p>' +
-            '<div class="cv-ca-slide"><label for="cv-ca-crowd">Validators that share elite performance</label><output>' + n + '</output><input type="range" id="cv-ca-crowd" min="' + min + '" max="' + CA_CROWD_MAX + '" step="1" value="' + n + '" style="--at:' + at(n) + '%">' +
-            '<div class="cv-ca-marks" aria-hidden="true">' + mark(even, 'both are equal', 'even') + (T.before && T.before !== even ? mark(T.before, T.before_words || '', 'before') : '') + '</div></div>' +
+        return '<section class="cv-ca-duel"><h5>' + escapeHtml(T.label) + '</h5><p>' + escapeHtml(T.what) + '</p>' +
             row('JITO_POOL', 'A seat in the Jito pool', seat, 'p1', a && !a.ok ? 'by the numbers of today it would not have one' : (share.next && share.next.epoch ? 'from epoch ' + share.next.epoch : 'today')) +
             row('VAULT_POOL', 'Elite performance of The Vault', elite, 'p0', formatNumber(total, 0) + ' SOL for ' + n + ' validators') +
+            '<div class="cv-ca-slide"><label for="cv-ca-crowd">Validators that share elite performance</label><output>' + n + '</output><input type="range" id="cv-ca-crowd" min="' + min + '" max="' + CA_CROWD_MAX + '" step="1" value="' + n + '" style="--at:' + at(n) + '%">' +
+            '<div class="cv-ca-marks" aria-hidden="true">' + mark(even, 'both are equal', 'even') + '</div></div>' +
             '<p class="say"><b>' + (better ? 'With ' + n + ' validators elite performance brings ' + caSol(elite - seat) + ' more than the seat.' : 'With ' + n + ' validators the seat brings ' + caSol(seat - elite) + ' more.') + '</b> ' +
             formatNumber(now, 0) + (now === 1 ? ' validator shares' : ' validators share') + ' it in epoch ' + (cvOffers.vault.epoch || '') + '. From ' + (even + 1) + ' validators on the seat is worth more.</p><small>' + escapeHtml(T.not_counted || '') + '</small></section>';
     }
-    function cvVdRenderCalc(m, E) {
-        const block = document.getElementById('cv-vd-calc');
-        if (!block) return;
-        const slot = cvProgramsCache.get(m.vote);
-        const live = E === Number(latestEpochNumber) && m.isActive;
-        const ready = live && cvOffers && slot && slot.state !== 'loading' && cvHow.ways;
-        block.style.display = ready ? '' : 'none';
-        if (!ready) {
-            if (live && cvOffersUrl && !cvOffers) Promise.all([cvLoadOffers(), cvLoadHow()]).then(([o]) => { if (o && cvVd && cvVd.vote === m.vote && cvVd.selectedEpoch !== null) cvVdRenderCalc(cvVd, cvVd.selectedEpoch); });
-            return;
-        }
-        const st = caState(m);
-        const name = m.displayName;
-        const step = CA_STEPS.reduce((best, v, i) => (Math.abs(Math.log(v / cvCa.sol)) < Math.abs(Math.log(CA_STEPS[best] / cvCa.sol)) ? i : best), 0);
-        document.getElementById('cv-vd-calc-body').innerHTML = '<div class="cv-ca"><section><div class="cv-ca-ask"><h4>A staker brings <label><input type="number" id="cv-ca-sol" min="1" max="1000000" step="1" inputmode="numeric" value="' + cvCa.sol + '" aria-label="SOL of the staker"> SOL</label> to ' + escapeHtml(name) + '. Which way brings it the most?</h4>' +
-            '<input type="range" id="cv-ca-range" min="0" max="' + (CA_STEPS.length - 1) + '" step="1" value="' + step + '" style="--at:' + (step / (CA_STEPS.length - 1) * 100).toFixed(2) + '%" aria-label="SOL of the staker, in steps"><div class="cv-ca-ticks" aria-hidden="true">' +
-            CA_STEPS.map((v, i) => (i % 3 ? '' : '<span style="left:' + (i / (CA_STEPS.length - 1) * 100).toFixed(2) + '%">' + (v >= 1000 ? v / 1000 + 'K' : v) + '</span>')).join('') + '</div></div><div id="cv-ca-ways"></div></section><div id="cv-ca-duel"></div></div>';
-        block.__calc = { st, name };
-        cvCaRender(block);
-        document.getElementById('cv-ca-duel').innerHTML = caDuelHtml(st);
-        cvOpenBlock(document.getElementById('validator-detail-view'));
-    }
-    function cvCaRender(block) {
-        const { st, name } = block.__calc;
-        const x = Math.max(1, Math.min(1e6, Number(cvCa.sol) || 1));
-        const ways = caWays(st, x);
-        const top = Math.max.apply(null, ways.map(w => w.sum));
-        const open = Array.from(block.querySelectorAll('.cv-ca-way details')).map((d, i) => (d.open ? i : -1)).filter(i => i >= 0);
-        const over = st.sfdp && st.sfdp.others < 3e5 && st.sfdp.others + ways[0].own + ways[0].pool > 3e5;
-        const list = rows => '<ol class="cv-ca-ways">' + rows.map(w => caWayHtml(w, top, x, name)).join('') + '</ol>';
-        const today = ways.filter(w => !w.need);
-        const later = ways.filter(w => w.need);
-        document.getElementById('cv-ca-ways').innerHTML = (later.length ? '<h5>Works today</h5>' : '') + list(today) + (later.length ? '<h5>With one more step of the validator</h5>' + list(later) : '') +
-            '<small class="cv-ca-foot">By the numbers of epoch ' + ((cvOffers.jpool || cvOffers.sfdp || {}).epoch || '') + '. ' + (st.sfdp ? '' : 'The Foundation adds nothing here: the validator gets no stake from its program now. ') +
-            (over ? 'A membership in the program of the Foundation ends when the stake from others passes 300,000 SOL. ' : '') + 'Pools move their stake step by step, over several epochs.</small>';
-        open.forEach(i => { const d = block.querySelectorAll('.cv-ca-way details')[i]; if (d) d.open = true; });
-    }
-    function cvCalcInit() {
-        const block = document.getElementById('cv-vd-calc');
-        if (!block) return;
-        const set = (sol, from) => {
-            cvCa.sol = Math.max(1, Math.min(1e6, Math.round(Number(sol)) || 1));
-            const step = CA_STEPS.reduce((best, v, i) => (Math.abs(Math.log(v / cvCa.sol)) < Math.abs(Math.log(CA_STEPS[best] / cvCa.sol)) ? i : best), 0);
-            const field = document.getElementById('cv-ca-sol');
-            const range = document.getElementById('cv-ca-range');
-            if (field && from !== 'field') field.value = cvCa.sol;
-            if (range) { if (from !== 'range') range.value = step; range.style.setProperty('--at', (range.value / (CA_STEPS.length - 1) * 100).toFixed(2) + '%'); }
-            cvCaRender(block);
-        };
-        block.addEventListener('input', (e) => {
-            if (!block.__calc) return;
-            if (e.target.id === 'cv-ca-range') set(CA_STEPS[Number(e.target.value)], 'range');
-            else if (e.target.id === 'cv-ca-sol') { if (Number(e.target.value) >= 1) set(e.target.value, 'field'); }
-            else if (e.target.id === 'cv-ca-crowd') {
-                cvCa.crowd = Number(e.target.value);
-                // (the slider in the hand stays, everything around it is drawn again)
-                const box = document.getElementById('cv-ca-duel');
-                const fresh = document.createElement('div');
-                fresh.innerHTML = caDuelHtml(block.__calc.st);
-                e.target.style.setProperty('--at', fresh.querySelector('#cv-ca-crowd').style.getPropertyValue('--at'));
-                box.querySelector('output').textContent = fresh.querySelector('output').textContent;
-                box.querySelectorAll('.cv-ca-side,.say').forEach((el, i) => { el.innerHTML = fresh.querySelectorAll('.cv-ca-side,.say')[i].innerHTML; });
-            }
-        });
-        block.addEventListener('click', (e) => {
-            const b = e.target.closest('[data-ca-set]');
-            if (b && block.__calc) set(b.getAttribute('data-ca-set'));
-        });
-    }
-
     function cvPoolAheadInit() {
         cvPoolSharesInit();
-        cvCalcInit();
+        cvRmInit();
         const block = document.getElementById('pool-ahead');
         const page = document.getElementById('pool-detail-view');
         if (!block || !page) return;
@@ -11647,18 +11742,8 @@ document.addEventListener('DOMContentLoaded', function () {
                 });
                 return;
             }
-            if (t.closest('[data-re-go]')) { const b = document.getElementById('cv-vd-reach'); if (b) b.scrollIntoView({ block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); return; }
             const pgGo = t.closest('[data-pg-go]');
-            if (pgGo) {
-                const card = document.querySelector('#cv-vd-programs [data-pg="' + pgGo.getAttribute('data-pg-go') + '"]');
-                if (card && card.matches('details')) card.open = true;
-                document.querySelectorAll('.cv-pg-card.is-lit').forEach(x => x.classList.remove('is-lit'));
-                if (card) {
-                    card.classList.add('is-lit');
-                    card.scrollIntoView({ block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
-                }
-                return;
-            }
+            if (pgGo) { rmOpen(pgGo.getAttribute('data-pg-go'), true); return; }
             if (t.closest('[data-tl-go]')) {
                 const block = view.querySelector('[data-block="timeline"]');
                 if (block) block.scrollIntoView({ block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
