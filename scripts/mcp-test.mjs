@@ -206,6 +206,35 @@ test('a wallet: where it stakes, what leaves, what lies idle', async () => {
   assert.match(await say('wallet', { address: NODE }), /not published yet/);
 });
 
+test('the year: a validator, a pool, the network', async () => {
+  const head = { year: 2026, first_epoch: 904, last_epoch: 1125, from: '2026-01-01T03:59:00+00:00', to: '2026-12-27T04:21:00+00:00', whole: false };
+  files = { ...MUST, 'year/2026.json': { ...head, earned: 17155150, kept: 6092302, kept_full: 5457587, full_commission: 114, median_thousand: 1054.33, signs: { zero: 119, new: 177 },
+    stakers: [['OTHER', 1e17, 2e17, 9, 9], ['JITO_POOL', 9e15, 9.7e15, 331, 300], ['KRAKEN', 7e15, 6e15, 2, 2]], pools_ranked: 44, pools_median_thousand: 1053.75,
+    pools_fields: ['group', 'name', 'symbol', 'earned', 'thousand', 'place', 'stake_first', 'stake', 'validators_first', 'validators', 'joined', 'ever', 'began', 'signs'],
+    pools: [['JITO_POOL', 'Jito Stake Pool', 'JitoSOL', 560394.97, 1052.77, 25, 14.2e15, 9.7e15, 331, 300, 122, 539, false, ['wide']]] },
+  [`year/2026/${VOTE}.json`]: { ...head, vote: VOTE, name: 'CryptoVik', active_now: true, earned: 8482.1, earned_mev: 120.5, thousand: 1056.61, place: 69, of: 489, median_thousand: 1054.33, stake_first: 1.2e14, stake: 1.5e14, stake_high: [1100, 1.9e14],
+    commission_max: 0, mev_commission_max: 0, givers: ['JITO_POOL'], joined: [['JITO_POOL', 1090]], signs: ['zero', 'every'] } };
+  const mine = await say('year', { validator: 'CryptoVik' });
+  assert.match(mine, /Its stakers earned 8,482\.10 SOL/);
+  assert.match(mine, /1,056\.61 SOL now, place 69 of 489 validators; the median validator made 1,054\.33/);
+  assert.match(mine, /Came in 2026: Jito[^\n]*\(epoch 1090\)/);
+  assert.match(mine, /- 0% commission and 0% MEV commission in every epoch\n- rewards in every epoch/);
+  assert.match(mine, new RegExp(`cards/2026/${VOTE}\\.jpg`));
+  const pool = await say('year', { pool: 'JitoSOL' });
+  assert.match(pool, /The holders of JitoSOL earned 560,394\.97 SOL/);
+  assert.match(pool, /place 25 of 44 pools; the median pool made 1,053\.75/);
+  assert.match(pool, /It funds 300 validators with 100 SOL or more, 122 of them not when the year opened; 539 at any time/);
+  assert.match(pool, /cards\/2026\/JITO_POOL\.jpg/);
+  const all = await say('year', {});
+  assert.match(all, /All stake earned about 23\.2M SOL: 17\.2M reached the stakers, 6\.1M stayed with the validators/);
+  assert.match(all, /114 validators that take 100%/);
+  assert.match(all, /\| JitoSOL \| Jito[^|]* \| 560,394\.97 \| 1,052\.77 \| 300 \|/);
+  assert.doesNotMatch(all, /Kraken/i); // who staked less is not listed
+  assert.match(await say('year', { validator: OTHER }), /had no stake in the part of 2026/);
+  files = MUST;
+  assert.match(await say('year', {}), /not published yet/);
+});
+
 test('names stay data', async () => {
   files = { ...MUST, ...MORE };
   for (const text of [await say('stake_moves', {}), await say('yields', {}), await say('validator', { validator: 'zz | \n # x' })]) {
