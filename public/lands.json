@@ -135,6 +135,96 @@
    "title": "The post office of the sun",
    "text": "The sun of Helius lights the post office, a mirror on the other shore catches its flash, and a sealed letter already lies at the edge of the land. Every letter is a transaction here, and the land joins two parts of the work of Helius, staking with hSOL and delivering transactions over staked connections.",
    "link": "https://www.helius.dev/blog/what-is-hsol"
+  },
+  "definity": {
+   "title": "Far shores",
+   "text": "An antenna on one shore, a tower beside a mountain hut on the other, and between them a cable glows under the water. The team of Definity looks for validators far from the crowded centres and keeps the Geographic Decentralisation Index, which ranks stake pools by how widely their stake is spread over countries, cities and networks.",
+   "link": "https://gdindex.app/"
+  },
+  "node-identity": {
+   "title": "The signal that comes back",
+   "text": "From the red mast a line of light runs along the edge to the antenna on the other side, and the antenna looks back at the same station. SOL staked from the identity key of a validator returns to this very validator in the same way.",
+   "link": "https://solana.org/delegation-criteria"
+  },
+  "marinade-bonds": {
+   "title": "The bakery with a full larder",
+   "text": "Fresh bread waits beside the oven, and the larder holds enough for a day on which nothing is baked. The bond of a validator at Marinade is such a reserve: out of it stakers get back the rewards they lost, when the validator was offline for long or raised its commission.",
+   "link": "https://docs.marinade.finance/marinade-protocol/protocol-overview/protected-staking-rewards/"
+  },
+  "backpack": {
+   "title": "The camp after the storm",
+   "text": "The fire burns again in front of the red tent. The team of Backpack lost most of its operating funds when FTX fell, and went on building its wallet. The anchor in the mountains is a greeting to Anchor, the framework for Solana programs that its founder Armani Ferrante had made before.",
+   "link": "https://learn.backpack.exchange/blog/a-brief-history-of-backpack"
+  },
+  "crypto-com": {
+   "title": "The lion from Lydia",
+   "text": "Nuggets shine in the stream, coins cool on the table, and a stone lion watches over both. Crypto.com has a lion in its sign, and tells of the coins of ancient Lydia beside it: they were struck from electrum, a natural alloy of gold and silver, and showed a roaring lion.",
+   "link": "https://help.crypto.com/en/articles/1355617-about-the-crypto-com-logo"
+  },
+  "japan": {
+   "title": "Two streams, one garden",
+   "text": "Two bamboo pipes fill one pond, and koi circle near the bridge. The Tokyo-listed company Allied Architects and Dawn Labs, specialists for Solana, brought japanSOL to life together, so that companies in Japan can hold and stake SOL.",
+   "link": "https://japansol.com/"
+  },
+  "raiku": {
+   "title": "Landing by schedule",
+   "text": "A yellow plane waits at the hangar while the tower clears the runway for the next one. Raiku sells room in the blocks of Solana in the same two ways: one transaction reserves its time in advance, another asks for a place right now.",
+   "link": "https://raiku.com/stake"
+  },
+  "bonksol": {
+   "title": "Christmas for the pack",
+   "text": "Paw prints lead from a bone to the parcels under the tree: somebody has checked already that there is enough for everyone. BONK came to the community of Solana as a gift at Christmas 2022, and in memory of it the parcels lie here in summer too.",
+   "link": "https://www.bonkcoin.com/about"
+  },
+  "largest-staker": {
+   "title": "The window in the mist",
+   "text": "There is no name on the gate. The leaves turn, snow falls, and in the same window the light is always on. The largest known stake on Solana has not moved since our record begins in July 2025, and nobody has said in public whose it is.",
+   "link": "https://stakemap.info/stakers/largest-staker/"
+  },
+  "coinbase": {
+   "title": "The first spring",
+   "text": "A new coin hangs above the spring for a moment. In Bitcoin the first transaction of every block, the one that brings new coins, is called the coinbase, and the exchange took its name from there. The open vault across the garden stands for its mission: more economic freedom in the world.",
+   "link": "https://www.coinbase.com/about"
+  },
+  "kraken": {
+   "title": "The guard of the bay",
+   "text": "Two violet arms lie around the rocks beside the tower and the lighthouse, and a sailing ship passes between them without fear. When Jesse Powell named his exchange after the sea monster of the legends, he thought of its strength and its cleverness. In this bay it guards the ships.",
+   "link": "https://blog.kraken.com/news/kraken-is-born"
+  },
+  "upbit": {
+   "title": "The second forest",
+   "text": "A small blue shoot made of pixels has come up beside the steps, and two grown trees stand next to it. In the campaign Second Forest of Dunamu, the company behind Upbit, two real trees were planted in burnt woods of Korea for every tree in the virtual forest.",
+   "link": "https://www.asiae.co.kr/en/article/2022052511235572087"
+  },
+  "okx": {
+   "title": "The city of crossings",
+   "text": "A crane is still adding cubes to the quarter, and two roads cross in front of it. When OKEx became OKX, the letter X was to stand for what nobody had explored yet, in finance and in virtual worlds.",
+   "link": "https://www.okx.com/learn/okex-rebrands-to-okx"
+  },
+  "jupiter-perps": {
+   "title": "The arena of tides",
+   "text": "The cat from the observatory of Jupiter watches the water under the stands: through different gates it all comes from one lake. On the markets for SOL, ETH and BTC of Jupiter Perps one pool, JLP, takes the other side of every trade, and a part of its SOL is staked.",
+   "link": "https://docs.jup.ag/user-docs/earn/jlp"
+  },
+  "robinhood": {
+   "title": "A ladder for everyone",
+   "text": "An arrow has found the target in Sherwood Forest, and the ladder of the tree house was left hanging, so that everybody can climb up. Robinhood says of itself that it is there to make finance open to all.",
+   "link": "https://robinhood.com/newsroom/welcome-to-the-new-wall-street/"
+  },
+  "bithumb": {
+   "title": "The courtyard of lanterns",
+   "text": "One lantern is ready, a letter lies beside it, and in the workshop somebody is building the next. Volunteers of Bithumb Nanum, the charity of the exchange, went out 65 times in two years and helped about 40,000 people.",
+   "link": "https://thevaluenews.co.kr/news/195499"
+  },
+  "coinspot": {
+   "title": "Lift-off from red earth",
+   "text": "A kangaroo under a eucalyptus watches the launch pad, and a few moon stones lie in the red ground already. CoinSpot comes from Australia, and the rocket in its sign tells where the expedition goes.",
+   "link": "https://www.coinspot.com.au/"
+  },
+  "gemini": {
+   "title": "Castor and Pollux",
+   "text": "Two stars light up on two towers that look the same, named like the brightest stars of the constellation. The twins Cameron and Tyler Winklevoss chose Gemini for the two worlds of money that meet on their exchange, the old one and the new one, and found out later that NASA had a Project Gemini on its way to the Moon.",
+   "link": "https://www.gemini.com/blog/welcome-to-gemini"
   }
  }
 }

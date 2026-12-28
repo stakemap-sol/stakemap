@@ -1157,12 +1157,15 @@ document.addEventListener('DOMContentLoaded', function () {
     // The programs of one owner stand on the same land.
     const POOL_TILES = {
         SFDP_STAKE: 'solana-foundation', SF_INCENTIVE: 'solana-foundation', SF_DISCRETIONARY: 'solana-foundation', SOLANA_FOUNDATION: 'solana-foundation',
-        MARINADE: 'marinade', MAR_SELECT: 'marinade', BOND_STAKE: 'marinade', MARINADE_DAO: 'marinade',
+        MARINADE: 'marinade', MAR_SELECT: 'marinade', BOND_STAKE: 'marinade-bonds', MARINADE_DAO: 'marinade',
         JITO_POOL: 'jito', BINANCE_POOL: 'binance', BINANCE_STAKING: 'binance', BINANCE: 'binance', JUPITER_POOL: 'jupiter', DFDVSOL_POOL: 'defi-development-corp', DYNO_POOL: 'dynosol',
         SANCTUM_POOL: 'sanctum', PHANTOM_POOL: 'phantom', VAULT_POOL: 'vault', JPOOL_POOL: 'jpool', SHINOBI_POOL: 'shinobi', PHASE_POOL: 'phase',
         BLAZESTAKE: 'blazestake', JAG_POOL: 'jagpool', OTHER: 'other-stakes', BIG_CURRENT_LOCKED: 'locked-stakes', BIG_OLD_ONCE_LOCKED: 'locked-stakes',
         DRIFT_POOL: 'drift', BYBIT_POOL: 'bybit', FIREDANCER: 'firedancer', GATE_SOL: 'gate', FORWARD_SOL: 'forward-industries', MEXC_POOL: 'mexc',
-        SELF_STAKE: 'self-stake', STKE_POOL: 'sol-strategies', BITGET_POOL: 'bitget', HELIUS_POOL: 'helius'
+        SELF_STAKE: 'self-stake', STKE_POOL: 'sol-strategies', BITGET_POOL: 'bitget', HELIUS_POOL: 'helius',
+        COINBASE: 'coinbase', KRAKEN: 'kraken', UPBIT: 'upbit', OKX: 'okx', ROBINHOOD: 'robinhood', BITHUMB: 'bithumb', COINSPOT: 'coinspot', GEMINI: 'gemini',
+        JUPITER_PERPS: 'jupiter-perps', LARGEST_STAKER: 'largest-staker', BACKPACK_POOL: 'backpack', CRYPTO_COM_POOL: 'crypto-com', JAPAN_SOL: 'japan',
+        DEFIN_POOL: 'definity', RAIKU_SOL: 'raiku', BONK_POOL: 'bonksol', ID_STAKE: 'node-identity'
     };
     const POOL_TILE_MIN = 4e5;      // SOL
     const plotTileUrl = (group, season, width) => '/brand/tiles/pools/' + POOL_TILES[group] + '/' + season + '-' + width + '.webp';
