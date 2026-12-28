@@ -45,6 +45,7 @@
 			</div>
 			
 			<div id="summary-container" class="sp-block sp-summary-block"></div>
+			<a id="cv-main-story" class="cv-main-story" href="/?tab=timeline" hidden></a>
 			
 			<div id="info-notes-container"></div>
 			
@@ -81,6 +82,7 @@
 				</div>
 				
 				<div id="tab-content-timeline" class="sp-tab-content">
+					<div class="sp-block cv-di" id="cv-net-story" hidden></div>
 					<div class="sp-block cv-vd-block cv-net-timeline">
 						<div class="cv-vd-section-head">
 							<h3><i class="fas fa-timeline"></i> <span>Timeline <small class="cv-vd-of">all stake that has a name</small></span><button type="button" class="cv-copy-btn cv-block-link" data-block-link="" data-cv-copy="" data-cv-copied="Link copied" data-cv-tip="Copy the link to the timeline" aria-label="Copy the link to the timeline"><i class="fas fa-link cv-link-icon" aria-hidden="true"></i><i class="fas fa-check cv-copied-icon" aria-hidden="true"></i></button></h3>
@@ -280,6 +282,14 @@
 			</div>
 
 			
+			<!-- What the holder of the token of this pool earned, measured -->
+			<div class="sp-block cv-vd-block" id="pool-yield" data-block="yield" style="display:none;">
+				<div class="cv-vd-section-head">
+					<h3><i class="fas fa-seedling"></i> <span id="pool-yield-title"></span><button type="button" class="cv-copy-btn cv-block-link" data-block-link="yield" data-cv-copy="" data-cv-copied="Link copied" data-cv-tip="Copy the link to this block" aria-label="Copy the link to this block"><i class="fas fa-link cv-link-icon" aria-hidden="true"></i><i class="fas fa-check cv-copied-icon" aria-hidden="true"></i></button></h3>
+				</div>
+				<div id="pool-yield-body"></div>
+			</div>
+
 			<!-- What the stake is for: the shares of a pool by reason, one can be looked at alone -->
 			<div class="sp-block cv-vd-block" id="pool-why" data-block="shares" style="display:none;">
 				<div class="cv-vd-section-head">
@@ -421,6 +431,14 @@
 				</div>
 				<div class="cv-sortbar cv-vd-sortbar" id="cv-vd-sortbar"></div>
 				<div id="cv-vd-sources-body"></div>
+			</div>
+
+			<!-- What a staker earned here, measured, beside the middle of the network -->
+			<div class="sp-block cv-vd-block" id="cv-vd-yield" data-block="yield" style="display:none;">
+				<div class="cv-vd-section-head">
+					<h3><i class="fas fa-seedling"></i> <span>What a staker earned</span><button type="button" class="cv-copy-btn cv-block-link" data-block-link="yield" data-cv-copy="" data-cv-copied="Link copied" data-cv-tip="Copy the link to this block" aria-label="Copy the link to this block"><i class="fas fa-link cv-link-icon" aria-hidden="true"></i><i class="fas fa-check cv-copied-icon" aria-hidden="true"></i></button></h3>
+				</div>
+				<div id="cv-vd-yield-body"></div>
 			</div>
 
 			<div class="sp-block cv-vd-block" id="cv-vd-programs" data-block="programs" style="display:none;">

@@ -5,7 +5,7 @@ document.addEventListener('DOMContentLoaded', function () {
     // Dashboard release version, shown in the info line. The wrapper page
     // (src/pages/index.astro) parses this exact
     // line at build time for the JSON-LD softwareVersion: keep the format.
-    const DASHBOARD_VERSION = '3.20.0';
+    const DASHBOARD_VERSION = '3.21.0';
     const FALLBACK_JSON_URL = 'https://raw.githubusercontent.com/stakemap-sol/Solana-Stake-Pools-Research/main/stakepool-data/mainnet-beta/820/mainnet-beta-4.json';
     const MANIFEST_URL = 'https://raw.githubusercontent.com/stakemap-sol/Solana-Stake-Pools-Research/main/stakepool-data/mainnet-beta/manifest.json';
     // Phase 3: R2 live data endpoints. The manifest may carry live_data_url and
@@ -5273,7 +5273,8 @@ document.addEventListener('DOMContentLoaded', function () {
             cvSetProgramsUrl(manifest);
             cvSetCardsUrl(manifest);
             cvSetAlertsUrl(manifest);
-            const logos = loadOwnLogos(manifest);
+            cvSetYieldsUrl(manifest);
+            const logos = Promise.all([loadOwnLogos(manifest), cvLoadHeadline(manifest)]);
 
             // Phase 3: start the staleness monitor as soon as the manifest is
             // known (it may carry a custom status_url).
@@ -9328,6 +9329,7 @@ document.addEventListener('DOMContentLoaded', function () {
     function cvNetTimeline() {
         const body = document.getElementById('cv-net-moves');
         if (!body || !cvEventsUrl) return;
+        cvStory();
         cvNetDraw();
         if (!body.innerHTML) body.innerHTML = '<div class="chart-no-data">Loading the latest moves...</div>';
         cvLoadMoves('latest').then(data => {
@@ -9337,6 +9339,68 @@ document.addEventListener('DOMContentLoaded', function () {
                 (data.moves.some(mv => mv.why) ? ' Reasons come from the records of the programs that publish them.' : '') + '</p>';
         });
     }
+    // ---------- the story of an epoch (v3.21.0) ----------
+    // digest_url of the manifest: what happened in every epoch and in the last
+    // seven days, as a title and sentences. The newest title stands under the
+    // stake of the whole network, the story over the list of the Timeline.
+    let cvDigestUrl = null;
+    const cvStories = {};                   // latest, week -> what is in the file
+    let cvStoryPick = 'latest';
+    let cvStoryAll = false;
+    // "Epoch 1125: the Foundation takes ..." -> ["Epoch 1125", "The Foundation takes ..."]
+    const cvStoryTitle = t => { const i = String(t || '').indexOf(': '); return i < 0 ? ['', String(t || '')] : [t.slice(0, i), t.charAt(i + 2).toUpperCase() + t.slice(i + 3)]; };
+    function cvLoadHeadline(manifest) {
+        cvDigestUrl = manifest && typeof manifest.digest_url === 'string' && manifest.digest_url ? dataApiUrl(manifest.digest_url).replace(/\/?$/, '/') : null;
+        const line = document.getElementById('cv-main-story');
+        if (!cvDigestUrl || !line) return Promise.resolve();
+        return fetchJsonWithCache(cvDigestUrl + 'index.json', 'stories', 5000).then(d => {
+            const newest = d && Array.isArray(d.epochs) ? d.epochs[0] : null;
+            if (!newest || !newest.title) return;
+            const [when, what] = cvStoryTitle(newest.title);
+            line.innerHTML = '<i class="fas fa-bolt" aria-hidden="true"></i><span><b>' + escapeHtml(when) + '</b> ' + escapeHtml(what) + '</span><em>What changed<i class="fas fa-arrow-right" aria-hidden="true"></i></em>';
+            line.hidden = false;
+        }).catch(() => { /* the page goes without it */ });
+    }
+    function cvStory() {
+        const box = document.getElementById('cv-net-story');
+        if (!box || !cvDigestUrl) return;
+        const draw = () => {
+            const d = cvStories[cvStoryPick];
+            if (!d) return;
+            const [when, what] = cvStoryTitle(d.title);
+            const text = (Array.isArray(d.text) ? d.text : []).filter(Boolean);
+            const button = (key, label) => '<button type="button" data-story="' + key + '" class="' + (key === cvStoryPick ? 'active' : '') + '" aria-pressed="' + (key === cvStoryPick) + '">' + label + '</button>';
+            box.innerHTML = '<div class="cv-di-top"><span><i class="fas fa-bolt" aria-hidden="true"></i>' + escapeHtml(when) + (d.ended && cvStoryPick === 'latest' ? ' <small>ended ' + escapeHtml(cvEpochDate(d.ended)) + '</small>' : '') + '</span>' +
+                (cvStories.week && cvStories.latest ? '<div class="cv-vd-toggle cv-vd-toggle-sm" role="group" aria-label="The epoch or the week">' + button('latest', 'Epoch') + button('week', 'Week') + '</div>' : '') + '</div>' +
+                '<h3>' + escapeHtml(what) + '</h3><ul>' + text.slice(0, cvStoryAll ? text.length : 3).map(t => '<li>' + escapeHtml(t) + '</li>').join('') + '</ul>' +
+                '<div class="cv-di-foot">' + (text.length > 3 && !cvStoryAll ? '<button type="button" class="cv-al-more" data-story-all="1">The whole story<i class="fas fa-chevron-down" aria-hidden="true"></i></button>' : '') +
+                '<a href="' + escapeHtml(cvDigestUrl + 'epochs.xml') + '" target="_blank" rel="noopener"><i class="fas fa-rss" aria-hidden="true"></i>Every epoch as a feed</a></div>';
+            box.hidden = false;
+        };
+        if (cvStories.latest || cvStories.week) { draw(); return; }
+        Promise.all(['latest', 'week'].map(k => cvFetchJsonState(cvDigestUrl + k + '.json').then(r => { if (r.state === 'ok' && r.data && r.data.title) cvStories[k] = r.data; }).catch(() => null))).then(() => {
+            if (!cvStories.latest && cvStories.week) cvStoryPick = 'week';
+            draw();
+        });
+    }
+    document.addEventListener('click', (e) => {
+        const t = e.target;
+        if (!t || !t.closest) return;
+        const line = t.closest('#cv-main-story');
+        if (line && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
+            e.preventDefault();
+            const tab = document.querySelector('.sp-tab-link[data-tab="timeline"]');
+            if (!tab) return;
+            tab.click();
+            document.querySelector('.sp-tabs-nav').scrollIntoView({ block: 'start', behavior: 'auto' });
+            return;
+        }
+        const pick = t.closest('#cv-net-story [data-story], #cv-net-story [data-story-all]');
+        if (!pick) return;
+        if (pick.hasAttribute('data-story')) cvStoryPick = pick.getAttribute('data-story'); else cvStoryAll = true;
+        cvStory();
+    });
+
     function cvMovesInit() {
         const go = el => { if (el) el.scrollIntoView({ block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); };
         const pool = document.getElementById('pool-detail-view');
@@ -9593,6 +9657,245 @@ document.addEventListener('DOMContentLoaded', function () {
         if (e.target && e.target.closest && e.target.closest('#cv-vd-alerts')) cvAlertsOpen();
     });
     window.addEventListener('popstate', () => { const box = document.getElementById('cv-alerts'); if (box && box.open) box.close(); });
+
+    // ---------- what a staker earned (v3.21.0) ----------
+    // yields_url of the manifest: the measured rewards of every validator and
+    // of the token of every pool, new after every epoch. latest.json holds all
+    // validators in one table, by-validator/<vote>.json every epoch of one,
+    // network.json the middle of the network, pools.json the tokens.
+    let cvYieldsUrl = null;
+    const cvYieldFiles = new Map();         // file -> a promise of what is in it, null when it did not come
+    const YI_SPAN = 30;                     // epochs behind a rate
+    const YI_YEAR = 365.25 * 86400;
+    const YI_STEADY = 1065;                 // (since Alpenglow the reward of an epoch is shared by the stake of now)
+    function cvSetYieldsUrl(manifest) {
+        cvYieldsUrl = manifest && typeof manifest.yields_url === 'string' && manifest.yields_url ? dataApiUrl(manifest.yields_url).replace(/\/?$/, '/') : null;
+    }
+    function yiFile(name) {
+        if (!cvYieldsUrl) return Promise.resolve(null);
+        if (!cvYieldFiles.has(name)) {
+            cvYieldFiles.set(name, cvFetchJsonState(cvYieldsUrl + name).then(r => (r.state === 'ok' && r.data ? r.data : null))
+                .catch(() => { cvYieldFiles.delete(name); return null; }));
+        }
+        return cvYieldFiles.get(name);
+    }
+    const yiPct = (v, d) => formatNumber(v, d === undefined ? 2 : d) + '%';
+    const yiSol = v => formatNumber(v, 2);
+    const yiBps = v => formatNumber(v / 100, v % 100 ? 2 : 0) + '%';
+    // A rate that staking cannot explain (a gift to a pool, a wrong first price) is no rate.
+    const yiReal = (rate, middle) => typeof rate === 'number' && rate >= 0 && rate <= middle * 2.2;
+    // Percent a year over the epochs up to i: inflation grows on itself, MEV and shared fees lie beside the stake.
+    function yiRate(y, seconds, i) {
+        let grow = 1;
+        let side = 0;
+        let time = 0;
+        let seen = 0;
+        for (let k = Math.max(0, i - YI_SPAN + 1); k <= i; k++) {
+            if (typeof y.inflation[k] !== 'number' || !seconds[k]) continue;
+            const steady = y.first_epoch + k >= YI_STEADY && y.stake[k - 1] > 0 && y.stake[k] > 0 ? y.stake[k] / y.stake[k - 1] : 1;
+            grow *= 1 + y.inflation[k] * steady / 1e9;
+            side += ((y.mev[k] || 0) + (y.fees[k] || 0)) * steady / 1e9;
+            time += seconds[k];
+            seen++;
+        }
+        if (seen < 10) return null;
+        const per = YI_YEAR / time;
+        return (Math.pow(grow, per) - 1 + side * per) * 100;
+    }
+    // The commission in force in an epoch, from the list of its changes.
+    const yiThen = (list, epoch) => (list || []).reduce((a, x) => (x[0] <= epoch ? x[1] : a), null);
+    const yiTile = (icon, big, unit, what, note, place) => '<div class="cv-yi-tile"><i class="fas ' + icon + '" aria-hidden="true"></i><div><b>' + big + (unit ? ' <small>' + unit + '</small>' : '') + '</b><span>' + what + '</span>' +
+        (note ? '<p>' + note + '</p>' : '') + (place ? '<div class="cv-yi-place" style="--at:' + (100 - (place[0] - 1) / Math.max(1, place[1] - 1) * 100).toFixed(1) + '%"><i></i></div><p>Place <b>' + formatNumber(place[0], 0) + '</b> of ' + formatNumber(place[1], 0) + '</p>' : '') + '</div></div>';
+    const yiSince = epoch => { const t = yiTime(epoch); return t ? new Intl.DateTimeFormat('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(t) : 'epoch ' + epoch; };
+    // (the end of an epoch, as everywhere on the site)
+    const yiTime = epoch => { const i = appHistory ? appHistory.index.get(epoch) : undefined; const t = i === undefined ? null : new Date(appHistory.h.ts[i]); return t && !isNaN(t) ? t : null; };
+
+    function cvVdRenderYield(m, E) {
+        const block = document.getElementById('cv-vd-yield');
+        if (!block) return;
+        const live = E === Number(latestEpochNumber) && m.isActive && !!cvYieldsUrl;
+        if (!live) { block.style.display = 'none'; return; }
+        if (block.dataset.vote === m.vote && block.style.display !== 'none') return;
+        if (block.dataset.vote !== m.vote) block.style.display = 'none';
+        Promise.all([yiFile('network.json'), yiFile('by-validator/' + encodeURIComponent(m.vote) + '.json')]).then(([net, y]) => {
+            if (!cvVd || cvVd.vote !== m.vote || cvVd.selectedEpoch !== Number(latestEpochNumber)) return;
+            const v = y && y.now;                       // (null = no stake any more)
+            if (!v || !net || !Array.isArray(y.inflation)) return;
+            const mid = { median: v['median' + YI_SPAN] };
+            const tiles = [];
+            if (yiReal(v['year' + YI_SPAN], mid.median)) {
+                tiles.push(yiTile('fa-seedling', yiPct(v['year' + YI_SPAN]), 'a year', 'at the pace of the last ' + YI_SPAN + ' epochs' + (v['mev' + YI_SPAN] >= 0.005 ? ', ' + yiPct(v['mev' + YI_SPAN]) + ' of it MEV' : ''),
+                    'The median validator: ' + yiPct(mid.median), v.place ? [v.place, v.ranked] : null));
+            }
+            const since = yiSince(y.first_epoch);
+            if (v.thousand) {
+                tiles.push(yiTile('fa-coins', yiSol(v.thousand), 'SOL', 'today, from 1,000 SOL staked here in ' + since,
+                    'With the median validator: ' + yiSol(v.thousand_median) + ' SOL', v.place_all ? [v.place_all, v.ranked_all] : null));
+            }
+            const now = [v.commission, v.mev_commission];
+            const top = [v.commission_max, v.mev_commission_max];
+            const first = Math.min((y.commission[0] || [v.epoch])[0], (y.mev_commission[0] || [v.epoch])[0]);
+            const same = top[0] === now[0] && (top[1] === now[1] || top[1] === null) && !v.raises && (y.commission || []).length < 2 && (y.mev_commission || []).length < 2;
+            const count = v.epoch - first + 1;
+            if (typeof now[0] === 'number') {
+                tiles.push(yiTile('fa-hand-holding-dollar', formatNumber(now[0], 0) + '%' + (typeof now[1] === 'number' ? '<i class="cv-yi-and">and</i>' + yiBps(now[1]) : ''), '', typeof now[1] === 'number' ? 'commission and MEV commission' : 'commission',
+                    same ? 'The same in each of the ' + formatNumber(count, 0) + ' epochs since ' + yiSince(first)
+                        : 'The highest since ' + yiSince(first) + ': ' + formatNumber(top[0], 0) + '%' + (typeof top[1] === 'number' ? ' and ' + yiBps(top[1]) : '') + (v.raises ? ', raised ' + (v.raises === 1 ? 'once' : formatNumber(v.raises, 0) + ' times') : '')));
+            }
+            if (!tiles.length) return;
+            block.dataset.vote = m.vote;
+            block.style.display = '';
+            document.getElementById('cv-vd-yield-body').innerHTML = '<div class="cv-yi-tiles">' + tiles.join('') + '</div><div class="cv-yi-chart"></div>' +
+                '<p class="cv-yi-note">Measured on the chain by epoch ' + v.epoch + ': rewards and MEV as they arrive in the stake accounts, after every commission. Past rates are no promise.</p>';
+            yiChart(block.querySelector('.cv-yi-chart'), y, net, m.displayName);
+            cvOpenBlock(document.getElementById('validator-detail-view'));
+        });
+    }
+
+    // The rate over time: this validator, the middle of the network, and the band up to where the best tenth begins.
+    function yiChart(box, y, net, name) {
+        const F = net.fields;
+        const col = k => net.epochs.map(r => r[F.indexOf(k)]);
+        const epochs = col('epoch');
+        const at = i => y.first_epoch - epochs[0] + i;
+        const seconds = y.inflation.map((_, i) => col('seconds')[at(i)]);
+        const flat = k => ({ first_epoch: 0, inflation: col(k), mev: [], fees: [], stake: [] });
+        const [middle, best] = [flat('median'), flat('best_tenth')].map(z => epochs.map((_, i) => yiRate(z, col('seconds'), i)));
+        const pts = y.inflation.map((g, i) => ({ epoch: y.first_epoch + i, v: typeof g === 'number' ? yiRate(y, seconds, i) : null, m: middle[at(i)], b: best[at(i)] })).filter(p => typeof p.m === 'number');
+        if (pts.filter(p => p.v !== null).length < 12) { box.hidden = true; return; }
+        box.hidden = false;
+        box.__yi = [y, net, name];
+        const W = box.clientWidth;
+        if (!box.__yiRo && 'ResizeObserver' in window) {
+            box.__yiRo = new ResizeObserver(() => { if (box.clientWidth && box.clientWidth !== box.__yiW) yiChart(box, ...box.__yi); });
+            box.__yiRo.observe(box);
+        }
+        if (!W) return;
+        box.__yiW = W;
+        const H = W < 520 ? 132 : 158;
+        const vals = pts.flatMap(p => [p.v, p.m, p.b]).filter(x => typeof x === 'number');
+        const lo = Math.min(...vals);
+        const hi = Math.max(...vals);
+        const pad = 14;
+        const X = i => i / Math.max(1, pts.length - 1) * W;
+        const Y = v => H - pad - (v - lo) / (hi - lo || 1) * (H - 2 * pad);
+        const line = k => { let on = false; return pts.map((p, i) => { if (p[k] === null || p[k] === undefined) { on = false; return ''; } const s = (on ? 'L' : 'M') + X(i).toFixed(1) + ' ' + Y(p[k]).toFixed(1); on = true; return s; }).join(''); };
+        const band = 'M' + pts.map((p, i) => X(i).toFixed(1) + ' ' + Y(p.b).toFixed(1)).join('L') + 'L' + pts.map((p, i) => X(pts.length - 1 - i).toFixed(1) + ' ' + Y(pts[pts.length - 1 - i].m).toFixed(1)).join('L') + 'Z';
+        const months = [];
+        let free = -99;
+        pts.forEach((p, i) => {
+            const t = yiTime(p.epoch);
+            const before = i ? yiTime(pts[i - 1].epoch) : null;
+            if (!t || !before || t.getUTCMonth() === before.getUTCMonth() || t.getUTCMonth() % 3 !== 2 || X(i) < free || X(i) > W - 34) return;
+            months.push('<span style="left:' + (X(i) / W * 100).toFixed(2) + '%">' + CV_MONTHS[t.getUTCMonth()] + (W > 520 && (!months.length || t.getUTCMonth() === 2) ? ' ' + t.getUTCFullYear() : '') + '</span>');
+            free = X(i) + 64;
+        });
+        const last = pts[pts.length - 1];
+        box.innerHTML = '<div class="cv-yi-keys"><span class="is-v"><i></i>' + escapeHtml(name) + '</span><span class="is-m"><i></i>the median validator</span><span class="is-b"><i></i>up to where the best tenth begins</span></div>' +
+            '<div class="cv-yi-plot" tabindex="0" role="img" aria-label="The rate a year, epoch ' + pts[0].epoch + ' to ' + last.epoch + ': ' + escapeHtml(name) + ' ' + (last.v === null ? 'none' : yiPct(last.v, 1)) + ', the median validator ' + yiPct(last.m, 1) + '">' +
+            '<svg viewBox="0 0 ' + W + ' ' + H + '" width="' + W + '" height="' + H + '" aria-hidden="true"><path class="b" d="' + band + '"/><path class="m" d="' + line('m') + '"/><path class="v" d="' + line('v') + '"/><line class="x" x1="-9" x2="-9" y1="0" y2="' + H + '"/><circle class="o" cx="-9" cy="-9" r="4.5"/></svg>' +
+            '<em style="top:2px">' + yiPct(hi, 1) + '</em><em style="bottom:2px">' + yiPct(lo, 1) + '</em><div class="pool-tooltip cv-yi-tip"></div></div><div class="cv-yi-axis">' + months.join('') + '</div>';
+        const plot = box.querySelector('.cv-yi-plot');
+        const tip = box.querySelector('.cv-yi-tip');
+        const show = i => {
+            const p = pts[i];
+            const t = yiTime(p.epoch);
+            const c = [yiThen(y.commission, p.epoch), yiThen(y.mev_commission, p.epoch)];
+            const rowHtml = (k, label, v) => '<div class="cv-yi-row"><i class="' + k + '"></i><span>' + label + '</span><b>' + v + '</b></div>';
+            tip.innerHTML = '<div class="pool-tooltip-title">Epoch ' + p.epoch + (t ? ' <small>' + escapeHtml(cvEpochDate(t.toISOString())) + '</small>' : '') + '</div>' +
+                rowHtml('v', escapeHtml(name), p.v === null ? 'no stake' : yiPct(p.v, 1)) + rowHtml('m', 'The median validator', yiPct(p.m, 1)) + rowHtml('b', 'Best tenth from', yiPct(p.b, 1)) +
+                (c[0] === null ? '' : rowHtml('', 'Commission', formatNumber(c[0], 0) + '%' + (typeof c[1] === 'number' ? ', MEV ' + yiBps(c[1]) : ''))) + '<small>a year, by the ' + YI_SPAN + ' epochs before</small>';
+            const x = X(i);
+            plot.querySelector('.x').setAttribute('x1', x);
+            plot.querySelector('.x').setAttribute('x2', x);
+            const o = plot.querySelector('.o');
+            o.setAttribute('cx', p.v === null ? -9 : x);
+            o.setAttribute('cy', p.v === null ? -9 : Y(p.v));
+            tip.classList.add('visible');
+            plot.classList.add('is-on');
+            tip.style.left = Math.max(4, Math.min(W - tip.offsetWidth - 4, x > W / 2 ? x - tip.offsetWidth - 14 : x + 14)) + 'px';
+            plot.__i = i;
+        };
+        const hide = () => { tip.classList.remove('visible'); plot.classList.remove('is-on'); };
+        const near = e => { const r = plot.getBoundingClientRect(); return Math.max(0, Math.min(pts.length - 1, Math.round((e.clientX - r.left) / r.width * (pts.length - 1)))); };
+        plot.addEventListener('pointermove', e => show(near(e)));
+        plot.addEventListener('pointerdown', e => show(near(e)));
+        plot.addEventListener('pointerleave', hide);
+        plot.addEventListener('blur', hide);
+        plot.addEventListener('keydown', e => {
+            const step = { ArrowLeft: -1, ArrowRight: 1, Home: -9999, End: 9999 }[e.key];
+            if (!step) return;
+            e.preventDefault();
+            show(Math.max(0, Math.min(pts.length - 1, (plot.__i === undefined ? pts.length - 1 : plot.__i) + step)));
+        });
+    }
+
+    // (a token without a sign on the chain goes by the name of its pool)
+    const yiToken = p => cleanText(p.symbol || '').trim() || cleanText(p.name || '').trim() || cleanText((cvDefOf(p.group) || {}).long_name || p.group);
+    // The token of a pool: what its holder earned, and where it stands among the others.
+    function cvPoolYield(group, E) {
+        const block = document.getElementById('pool-yield');
+        if (!block) return;
+        const members = cvMembers(group);
+        const live = E === Number(latestEpochNumber) && !!cvYieldsUrl;
+        if (!live) { block.style.display = 'none'; return; }
+        if (block.dataset.group === group && block.style.display !== 'none') return;
+        if (block.dataset.group !== group) block.style.display = 'none';
+        yiFile('pools.json').then(d => (!d || d.median30 ? [d, d && { network: { [YI_SPAN]: { median: d.median30 } }, thousand_median: d.thousand_median }] : yiFile('latest.json').then(all => [d, all]))).then(([d, all]) => {
+            if (currentPoolGroup !== group || !d || !Array.isArray(d.pools) || !all) return;
+            const p = d.pools.find(x => members.includes(x.group));
+            const mid = ((all.network || {})[YI_SPAN] || {}).median;
+            if (!p || !mid || !(p.price > 0)) return;
+            const good = d.pools.filter(x => yiReal(x['year' + YI_SPAN], mid) && x.sol >= (d.ranked_from || 0));
+            const long = d.pools.filter(x => x.thousand && x.sol >= (d.ranked_from || 0));
+            const place = (list, key) => { const s = list.slice().sort((a, b) => b[key] - a[key]); const i = s.findIndex(x => x.group === p.group); return i < 0 ? null : [i + 1, s.length]; };
+            const token = yiToken(p);
+            const since = yiSince(d.first_epoch);
+            const tiles = [];
+            if (yiReal(p['year' + YI_SPAN], mid)) tiles.push(yiTile('fa-seedling', yiPct(p['year' + YI_SPAN]), 'a year', 'at the pace of the last ' + YI_SPAN + ' epochs', 'The median validator: ' + yiPct(mid), place(good, 'year' + YI_SPAN)));
+            if (p.thousand) tiles.push(yiTile('fa-coins', yiSol(p.thousand), 'SOL', 'today, from 1,000 SOL that went into ' + escapeHtml(token) + ' in ' + since, 'With the median validator: ' + yiSol(all.thousand_median) + ' SOL', place(long, 'thousand')));
+            const out = [p.stake_withdraw_fee, p.sol_withdraw_fee].filter(x => typeof x === 'number');
+            tiles.push(yiTile('fa-scale-balanced', formatNumber(p.price, 4), 'SOL', 'is one ' + escapeHtml(token) + ' in epoch ' + p.epoch,
+                (typeof p.fee === 'number' ? 'The pool keeps ' + yiPct(p.fee, p.fee % 1 ? 2 : 0) + ' of the rewards. ' : '') + (out.length ? (Math.max(...out) > 0 ? 'Leaving it costs ' + yiPct(Math.min(...out), 1) + (Math.max(...out) > Math.min(...out) + 0.049 ? ' to ' + yiPct(Math.max(...out), 1) : '') : 'Leaving it costs nothing') + '.' : '')));
+            block.dataset.group = group;
+            block.style.display = '';
+            document.getElementById('pool-yield-title').textContent = 'What a holder of ' + token + ' earned';
+            document.getElementById('pool-yield-body').innerHTML = '<div class="cv-yi-tiles">' + tiles.join('') + '</div>' + (p.thousand && long.length > 5 ? '<div class="cv-yi-row-head"><b>1,000 SOL of ' + since + ' in every token</b><small>before a fee for leaving</small></div><div class="cv-yi-swarm"></div>' : '') +
+                '<p class="cv-yi-note">Measured by the price of the token in the account of the pool, epoch ' + d.first_epoch + ' to ' + p.epoch + '. Past rates are no promise.</p>';
+            const box = block.querySelector('.cv-yi-swarm');
+            if (box) yiSwarm(box, long, p.group, all.thousand_median);
+            cvOpenBlock(document.getElementById('pool-detail-view'));
+        });
+    }
+    // Every token as its sign on one line of SOL; signs that would lie on each other stand in rows.
+    function yiSwarm(box, list, mine, middle) {
+        const W = box.clientWidth;
+        if (!box.__yiRo && 'ResizeObserver' in window) {
+            box.__yiRo = new ResizeObserver(() => { if (box.clientWidth && box.clientWidth !== box.__yiW) yiSwarm(box, list, mine, middle); });
+            box.__yiRo.observe(box);
+        }
+        if (!W) return;
+        box.__yiW = W;
+        const R = W < 520 ? 26 : 32;
+        const s = list.slice().sort((a, b) => a.thousand - b.thousand);
+        const lo = Math.min(middle, s[0].thousand);
+        const hi = Math.max(middle, s[s.length - 1].thousand);
+        const X = v => R / 2 + 4 + (v - lo) / (hi - lo || 1) * (W - R - 8);
+        const rows = [];
+        const spots = s.map(p => {
+            const x = X(p.thousand);
+            let r = rows.findIndex(end => x - end >= R + 3);
+            if (r < 0) { r = rows.length; rows.push(0); }
+            rows[r] = x;
+            return { p, x, r };
+        });
+        const H = rows.length * (R + 4) + 6;
+        box.innerHTML = '<div class="cv-yi-line" style="height:' + H + 'px"><span class="mid" style="left:' + X(middle).toFixed(1) + 'px"></span>' + spots.map(({ p, x, r }) => {
+            const def = cvDefOf(p.group);
+            return '<a class="cv-yi-dot' + (p.group === mine ? ' is-on' : '') + '" data-cv-nav href="' + escapeHtml(poolHref(p.group)) + '" style="left:' + (x - R / 2).toFixed(1) + 'px;bottom:' + (r * (R + 4) + 3) + 'px;width:' + R + 'px;height:' + R + 'px" aria-label="' +
+                escapeHtml(yiToken(p) + ', ' + yiSol(p.thousand) + ' SOL') + '" data-cv-tip="' + escapeHtml(yiToken(p) + '\n' + yiSol(p.thousand) + ' SOL from 1,000 SOL') + '">' + cvSourceLogoMini({ name: p.group, def: def || { image: '' } }) + '</a>';
+        }).join('') + '</div><div class="cv-yi-ends"><span>' + yiSol(lo) + '</span><span class="mid" style="left:' + X(middle).toFixed(1) + 'px">' + (W < 520 ? 'median' : 'the median validator') + '</span><span>' + yiSol(hi) + ' SOL</span></div>';
+    }
 
     function cvSetProgramsUrl(manifest) {
         const named = manifest && typeof manifest.programs_url === 'string' ? manifest.programs_url : '';
@@ -10021,6 +10324,7 @@ document.addEventListener('DOMContentLoaded', function () {
         if (!block || !line) return;
         const all = cvProgramRows(m, E);
         cvVdRenderCalc(m, E);
+        cvVdRenderYield(m, E);
         const rows = all.filter(x => !x.out);
         const outs = all.filter(x => x.out);
         block.style.display = all.length ? '' : 'none';
@@ -11503,6 +11807,7 @@ document.addEventListener('DOMContentLoaded', function () {
             
             cvPoolAhead(poolGroup, Number(currentEpochNumber));
             cvPoolShares(poolGroup, Number(currentEpochNumber));
+            cvPoolYield(poolGroup, Number(currentEpochNumber));
             plotTileSync(poolGroup, Number(currentEpochNumber));
             console.log('Requested epoch:', currentEpochNumber);
             console.log('Latest epoch number:', latestEpochNumber);

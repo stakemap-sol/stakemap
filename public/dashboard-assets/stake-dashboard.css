@@ -13783,3 +13783,414 @@ body.dark-theme-body #stake-pool-dashboard .cv-al-line button {
         font-size: clamp(16px, calc((100vw - 160px) / (var(--len, 10) * .73)), 28px) !important;
     }
 }
+
+/* ==========================================================================
+   WHAT A STAKER EARNED (v3.21.0)
+   ========================================================================== */
+#stake-pool-dashboard .cv-yi-tiles {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
+    gap: 12px;
+}
+#stake-pool-dashboard .cv-yi-tile {
+    display: grid;
+    grid-template-columns: 34px minmax(0, 1fr);
+    gap: 12px;
+    padding: 15px 16px 14px;
+    border: 1px solid var(--border-color);
+    border-radius: 12px;
+}
+#stake-pool-dashboard .cv-yi-tile > i {
+    display: grid;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--header-color) 11%, transparent);
+    color: var(--header-color);
+    font-size: 15px;
+}
+#stake-pool-dashboard .cv-yi-tile > div > b {
+    display: block;
+    font-size: 24px;
+    font-weight: 700;
+    line-height: 1.2;
+}
+#stake-pool-dashboard .cv-yi-tile > div > b small {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--secondary-text-color);
+}
+#stake-pool-dashboard .cv-yi-and {
+    margin: 0 7px;
+    color: var(--secondary-text-color);
+    font-size: 14px;
+    font-style: normal;
+    font-weight: 500;
+}
+#stake-pool-dashboard .cv-yi-tile span {
+    display: block;
+    margin-top: 2px;
+    font-size: 13.5px;
+    line-height: 1.4;
+}
+#stake-pool-dashboard .cv-yi-tile p {
+    margin: 7px 0 0;
+    color: var(--secondary-text-color);
+    font-size: 13px;
+    line-height: 1.4;
+}
+#stake-pool-dashboard .cv-yi-tile p b {
+    color: var(--text-color);
+}
+#stake-pool-dashboard .cv-yi-place {
+    position: relative;
+    height: 6px;
+    margin-top: 11px;
+    border-radius: 3px;
+    background: linear-gradient(90deg, color-mix(in srgb, var(--header-color) 12%, transparent), color-mix(in srgb, var(--header-color) 48%, transparent));
+}
+#stake-pool-dashboard .cv-yi-place i {
+    position: absolute;
+    top: 50%;
+    left: clamp(6px, var(--at), calc(100% - 6px));
+    width: 12px;
+    height: 12px;
+    border: 2px solid var(--card-bg);
+    border-radius: 50%;
+    background: var(--header-color);
+    transform: translate(-50%, -50%);
+}
+#stake-pool-dashboard .cv-yi-place + p {
+    margin-top: 6px;
+}
+#stake-pool-dashboard .cv-yi-note {
+    margin: 14px 0 0;
+    color: var(--secondary-text-color);
+    font-size: 13px;
+    line-height: 1.5;
+}
+#stake-pool-dashboard .cv-yi-chart {
+    margin-top: 20px;
+}
+#stake-pool-dashboard .cv-yi-chart[hidden] {
+    display: none;
+}
+#stake-pool-dashboard .cv-yi-keys {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 18px;
+    margin-bottom: 8px;
+    font-size: 13px;
+}
+#stake-pool-dashboard .cv-yi-keys span {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+}
+#stake-pool-dashboard .cv-yi-keys i {
+    width: 16px;
+    height: 3px;
+    border-radius: 2px;
+    background: var(--header-color);
+}
+#stake-pool-dashboard .cv-yi-keys .is-m i {
+    background: var(--secondary-text-color);
+}
+#stake-pool-dashboard .cv-yi-keys .is-b i {
+    height: 10px;
+    background: color-mix(in srgb, var(--secondary-text-color) 24%, transparent);
+}
+#stake-pool-dashboard .cv-yi-plot {
+    position: relative;
+    border-radius: 12px;
+    background: var(--chart-bg-color);
+    outline-offset: 2px;
+    touch-action: pan-y;
+}
+#stake-pool-dashboard .cv-yi-plot svg {
+    display: block;
+    overflow: visible;
+}
+#stake-pool-dashboard .cv-yi-plot path {
+    fill: none;
+    stroke-linejoin: round;
+}
+#stake-pool-dashboard .cv-yi-plot .b {
+    fill: color-mix(in srgb, var(--secondary-text-color) 15%, transparent);
+}
+#stake-pool-dashboard .cv-yi-plot .m {
+    stroke: var(--secondary-text-color);
+    stroke-width: 1.6;
+}
+#stake-pool-dashboard .cv-yi-plot .v {
+    stroke: var(--header-color);
+    stroke-width: 2.4;
+}
+#stake-pool-dashboard .cv-yi-plot .x {
+    stroke: var(--secondary-text-color);
+    stroke-dasharray: 3 3;
+    opacity: .7;
+}
+#stake-pool-dashboard .cv-yi-plot .o {
+    fill: var(--header-color);
+    stroke: var(--card-bg);
+    stroke-width: 2;
+}
+#stake-pool-dashboard .cv-yi-plot:not(.is-on) .x,
+#stake-pool-dashboard .cv-yi-plot:not(.is-on) .o {
+    visibility: hidden;
+}
+#stake-pool-dashboard .cv-yi-plot em {
+    position: absolute;
+    left: 8px;
+    color: var(--secondary-text-color);
+    font-size: 11px;
+    font-style: normal;
+    pointer-events: none;
+}
+#stake-pool-dashboard .cv-yi-tip {
+    position: absolute;
+    top: 8px;
+    left: 0;
+    z-index: 6;
+    min-width: 190px;
+}
+#stake-pool-dashboard .cv-yi-tip small {
+    font-weight: 400;
+    opacity: .8;
+}
+#stake-pool-dashboard .cv-yi-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 3px 0;
+    font-size: 13px;
+}
+#stake-pool-dashboard .cv-yi-row span {
+    overflow: hidden;
+    max-width: 170px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+#stake-pool-dashboard .cv-yi-row b {
+    margin-left: auto;
+    padding-left: 12px;
+    white-space: nowrap;
+}
+#stake-pool-dashboard .cv-yi-row i {
+    flex: none;
+    width: 9px;
+    height: 9px;
+    border-radius: 3px;
+}
+#stake-pool-dashboard .cv-yi-row .v {
+    background: var(--header-color);
+}
+#stake-pool-dashboard .cv-yi-row .m {
+    background: var(--secondary-text-color);
+}
+#stake-pool-dashboard .cv-yi-row .b {
+    background: color-mix(in srgb, var(--secondary-text-color) 40%, transparent);
+}
+#stake-pool-dashboard .cv-yi-axis {
+    position: relative;
+    height: 20px;
+    margin-top: 5px;
+    color: var(--secondary-text-color);
+    font-size: 12px;
+}
+#stake-pool-dashboard .cv-yi-axis span {
+    position: absolute;
+    white-space: nowrap;
+}
+#stake-pool-dashboard .cv-yi-row-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 2px 10px;
+    margin: 20px 0 8px;
+    font-size: 14px;
+}
+#stake-pool-dashboard .cv-yi-row-head small {
+    color: var(--secondary-text-color);
+    font-size: 12.5px;
+}
+#stake-pool-dashboard .cv-yi-line {
+    position: relative;
+    border-radius: 12px;
+    background: var(--chart-bg-color);
+}
+#stake-pool-dashboard .cv-yi-line .mid {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    border-left: 2px dashed color-mix(in srgb, var(--secondary-text-color) 55%, transparent);
+}
+#stake-pool-dashboard .cv-yi-dot {
+    position: absolute;
+    display: block;
+    border-radius: 50%;
+    opacity: .72;
+    transition: opacity .15s, transform .15s;
+}
+#stake-pool-dashboard .cv-yi-dot .cv-flow-logo {
+    width: 100%;
+    height: 100%;
+}
+#stake-pool-dashboard .cv-yi-dot:hover,
+#stake-pool-dashboard .cv-yi-dot:focus-visible {
+    z-index: 3;
+    opacity: 1;
+    transform: scale(1.12);
+}
+#stake-pool-dashboard .cv-yi-dot.is-on {
+    z-index: 2;
+    opacity: 1;
+    box-shadow: 0 0 0 3px var(--header-color);
+}
+#stake-pool-dashboard .cv-yi-ends {
+    position: relative;
+    display: flex;
+    justify-content: space-between;
+    margin-top: 5px;
+    color: var(--secondary-text-color);
+    font-size: 12px;
+}
+#stake-pool-dashboard .cv-yi-ends .mid {
+    position: absolute;
+    transform: translateX(-50%);
+    white-space: nowrap;
+}
+
+/* ==========================================================================
+   THE STORY OF AN EPOCH (v3.21.0)
+   ========================================================================== */
+#stake-pool-dashboard .cv-main-story {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 18px;
+    border: 1px solid var(--border-color);
+    border-radius: 12px;
+    background: var(--card-bg);
+    color: var(--text-color);
+    font-size: 14.5px;
+    line-height: 1.4;
+    text-decoration: none;
+}
+#stake-pool-dashboard .cv-main-story[hidden],
+#stake-pool-dashboard .cv-di[hidden],
+#stake-pool-dashboard:has(#tab-content-timeline.active) .cv-main-story {
+    display: none;
+}
+#stake-pool-dashboard .cv-main-story > i,
+#stake-pool-dashboard .cv-di-top > span i {
+    color: #e0a23c;
+}
+#stake-pool-dashboard .cv-main-story b {
+    margin-right: 6px;
+    font-weight: 700;
+}
+#stake-pool-dashboard .cv-main-story em {
+    flex: none;
+    margin-left: auto;
+    color: var(--header-color);
+    font-style: normal;
+    font-weight: 600;
+    white-space: nowrap;
+}
+#stake-pool-dashboard .cv-main-story em i {
+    margin-left: 7px;
+    font-size: 12px;
+}
+#stake-pool-dashboard .cv-main-story:hover {
+    border-color: var(--header-color);
+}
+#stake-pool-dashboard .cv-di {
+    margin-bottom: 20px;
+}
+#stake-pool-dashboard .cv-di-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    font-size: 14px;
+    font-weight: 600;
+}
+#stake-pool-dashboard .cv-di-top > span {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 3px 8px;
+}
+#stake-pool-dashboard .cv-di-top .cv-vd-toggle {
+    flex: none;
+}
+#stake-pool-dashboard .cv-di-top small {
+    color: var(--secondary-text-color);
+    font-size: 13px;
+    font-weight: 400;
+}
+#stake-pool-dashboard .cv-di h3 {
+    margin: 10px 0 12px;
+    font-size: 21px;
+    font-weight: 700;
+    line-height: 1.3;
+}
+#stake-pool-dashboard .cv-di ul {
+    display: grid;
+    gap: 7px;
+    margin: 0;
+    padding: 0 0 0 18px;
+}
+#stake-pool-dashboard .cv-di li {
+    font-size: 14.5px;
+    line-height: 1.5;
+}
+#stake-pool-dashboard .cv-di li::marker {
+    color: var(--header-color);
+}
+#stake-pool-dashboard .cv-di-foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px 18px;
+    margin-top: 10px;
+}
+#stake-pool-dashboard .cv-di-foot .cv-al-more {
+    margin-top: 0;
+}
+#stake-pool-dashboard .cv-di-foot a {
+    margin-left: auto;
+    color: var(--secondary-text-color);
+    font-size: 13px;
+    text-decoration: none;
+}
+#stake-pool-dashboard .cv-di-foot a:hover {
+    color: var(--header-color);
+}
+#stake-pool-dashboard .cv-di-foot a i {
+    margin-right: 6px;
+}
+@media (max-width: 600px) {
+    #stake-pool-dashboard .cv-main-story {
+        gap: 10px;
+        padding: 11px 14px;
+        font-size: 13.5px;
+    }
+    #stake-pool-dashboard .cv-main-story b {
+        display: block;
+    }
+    #stake-pool-dashboard .cv-main-story em {
+        font-size: 0;
+    }
+    #stake-pool-dashboard .cv-main-story em i {
+        margin: 0;
+        font-size: 14px;
+    }
+    #stake-pool-dashboard .cv-di h3 {
+        font-size: 18px;
+    }
+}
