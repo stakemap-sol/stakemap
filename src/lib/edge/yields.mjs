@@ -132,12 +132,12 @@ export function yieldsPage({ latest, pools, index, list }, { structured, crumbsH
   const big = [...old].sort((a, b) => b.sol - a.sol).slice(0, 3);
   const said = big.map((t, i) => `${i === big.length - 1 && i ? 'and ' : ''}${two(t.thousand)} in ${t.token}`).join(', ').replace(/, and/, ' and');
   const lead = [
-    `At the pace of the last 30 epochs the median Solana validator pays its stakers ${pct(net.median)} a year, with rewards and MEV counted after every commission, and the best tenth starts at ${pct(net.best_tenth)}. Measured on the chain by epoch ${epoch}, for ${rows.length} validators${tokens.length ? ` and ${tokens.length} pool tokens` : ''}.`,
+    `Staking SOL pays about ${pct(net.median)} a year now. That is the median validator at the pace of the last 30 epochs, with rewards and MEV counted after every commission, and the best tenth starts at ${pct(net.best_tenth)}. Measured on the chain by epoch ${epoch}, for ${rows.length} validators${tokens.length ? ` and ${tokens.length} pool tokens` : ''}.`,
     `1,000 SOL staked in ${SINCE} are ${two(latest.thousand_median)} SOL today with the median validator.${said ? ` In the three largest pool tokens they became ${said}, before a fee for leaving.` : ''} ${NO_PROMISE}`,
   ];
   const title = `Solana staking APY, measured on the chain${BRAND}`;
   const h1 = 'What SOL stakers really earned';
-  const description = `The median Solana validator pays ${pct(net.median)} a year. What 1,000 SOL of ${SINCE} are today with ${long.length} validators${old.length ? ` and ${old.length} pool tokens` : ''}, measured by epoch ${epoch}.`;
+  const description = `Solana staking pays ${pct(net.median)} a year with the median validator, measured on the chain by epoch ${epoch}. What 1,000 SOL of ${SINCE} are today with ${long.length} validators.`;
   const files = [['this page as JSON', `${HOME}/yields.json`, 'application/json'], ['this page as Markdown', `${HOME}/yields.md`, 'text/markdown'], ['every validator (JSON)', `${DATA}/yields/latest.json`, 'application/json'], ['every pool token (JSON)', `${DATA}/yields/pools.json`, 'application/json']];
   const crumbs = [{ name: 'Yields', path }];
   const kind = (r) => (r.commission_max === 0 ? 0 : r.commission_max <= 5 ? 1 : 2);

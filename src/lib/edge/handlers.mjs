@@ -221,17 +221,43 @@ export const sitemapStakers = (ctx) => answer(ctx, async () => {
  * they get the page of that validator or staker, with its title and picture.
  */
 const READS_LINKS = /twitterbot|telegrambot|discordbot|slackbot|linkedinbot|whatsapp|facebookexternalhit|facebot|cardyb|embedly|iframely|redditbot|mastodon|skypeuripreview|viber|pinterest/i;
-async function linkPreview(ctx) {
-  if (!READS_LINKS.test(ctx.request.headers.get('User-Agent') || '')) return null;
-  const url = new URL(ctx.request.url);
+function ownPath(url) {
   const vote = url.searchParams.get('validator');
   const group = url.searchParams.get('pool');
   const page = group && (allPages().find((p) => p.group === group) || pageOfSlug(group.toLowerCase().replace(/_/g, '-').replace(/-dao$/, '')));
-  const path = vote && KEY.test(vote) ? `/validators/${vote}/` : page ? `/stakers/${page.slug}/` : '';
+  return vote && KEY.test(vote) ? `/validators/${vote}/` : page ? `/stakers/${page.slug}/` : '';
+}
+const ownPage = (ctx, url, path) => (path.startsWith('/validators/') ? validators : stakers)({ request: new Request(url.origin + path), env: ctx.env, waitUntil: (p) => ctx.waitUntil(p) });
+async function linkPreview(ctx) {
+  if (!READS_LINKS.test(ctx.request.headers.get('User-Agent') || '')) return null;
+  const url = new URL(ctx.request.url);
+  const path = ownPath(url);
   if (!path) return null;
-  const inner = { request: new Request(url.origin + path), env: ctx.env, waitUntil: (p) => ctx.waitUntil(p) };
-  const r = await (vote ? validators : stakers)(inner);
+  const r = await ownPage(ctx, url, path);
   return r.status === 200 || r.status === 301 ? r : null;
+}
+/**
+ * Everybody else gets the app, and the app then carries the title, the
+ * description, the main address and the picture of that page, so a search
+ * engine counts every shared address for the page it belongs to. When the page
+ * takes longer than a moment, or does not exist, the head stays as it is.
+ */
+const HEAD_WAIT = 900;
+const HEAD_TAGS = [/<title>[\s\S]*?<\/title>/, /<link rel="canonical"[^>]*>/, /<meta name="description"[^>]*>/,
+  ...['og:title', 'og:description', 'og:url', 'og:image', 'og:image:alt'].map((k) => new RegExp(`<meta property="${k}"[^>]*>`)), ...['twitter:title', 'twitter:description', 'twitter:image'].map((k) => new RegExp(`<meta name="${k}"[^>]*>`))];
+async function withOwnHead(ctx, html) {
+  const url = new URL(ctx.request.url);
+  let path = ownPath(url);
+  if (!path) return html;
+  const late = new Promise((done) => { setTimeout(done, HEAD_WAIT, null); });
+  let r = await Promise.race([ownPage(ctx, url, path), late]);
+  if (r?.status === 301) { // the identity of a validator: its page stands under the vote account
+    path = new URL(r.headers.get('Location'), url.origin).pathname;
+    r = await Promise.race([ownPage(ctx, url, path), late]);
+  }
+  if (r?.status !== 200) return html;
+  const page = await r.text();
+  return HEAD_TAGS.reduce((out, tag) => { const own = page.match(tag)?.[0]; return own ? out.replace(tag, () => own) : out; }, html);
 }
 
 /**
@@ -248,7 +274,9 @@ export async function home(ctx) {
     const copy = asset.clone();
     const [raw, stories, yields] = await Promise.all([data('stakers/index.json'), extra('digest/index.json'), extra('yields/network.json')]);
     const news = newestStories(stories);
-    const html = (await copy.text()).replace(/<\/main>/, () => `${homeFacts({ list: readStakerList(must(raw, 'list')), news: news.html, yields: Boolean(yields) })}</main>`).replace(/<\/head>/, () => `${news.head}</head>`);
+    const list = readStakerList(must(raw, 'list'));
+    const app = await copy.text();
+    const html = (await withOwnHead(ctx, app).catch(() => app)).replace(/<\/main>/, () => `${homeFacts({ list, news: news.html, yields: Boolean(yields) })}</main>`).replace(/<\/head>/, () => `${news.head}</head>`);
     const headers = new Headers(asset.headers);
     headers.delete('content-length');
     headers.delete('etag');
