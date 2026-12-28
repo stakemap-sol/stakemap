@@ -222,11 +222,12 @@ async function withinReach({ validator: query, program, limit = 30 }) {
   if (query) {
     const v = await theValidator(query);
     const mine = (await data(`programs/by-validator/${v.vote}.json`))?.reach || [];
+    if (!mine.length && !(await data('programs/reach.json'))) throw new Say('This is not published yet.');
     const text = mine.length ? mine.map(reachLine).join('\n') : 'No change that is in its own hands would bring stake from the programs that are read. "delegation_status" says why.';
     return `# Stake within reach of ${nameOf(v)}\n\n${text}\n\n${note}\n\n---\nData: StakeMap - ${pageOf(v)}#programs`;
   }
   const file = await data('programs/reach.json');
-  if (!file) throw new Say('This list is not published yet.');
+  if (!file) throw new Say('This is not published yet.');
   const at = Object.fromEntries(file.fields.map((f, i) => [f, i]));
   const keys = Object.entries(file.programs);
   const one = program ? keys.find(([key, p]) => simple(p.name).includes(simple(program)) || key === simple(program)) : null;

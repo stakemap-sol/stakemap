@@ -138,6 +138,7 @@ test('every answer has its source, with all files and with the most needed ones'
   for (const have of [{ ...MUST, ...MORE }, MUST]) {
     files = have;
     for (const [name, args] of ALL) {
+      if (have === MUST && name === 'stake_within_reach') continue; // says that it is not published yet, see below
       const r = await ask(name, args);
       const text = r.content[0].text;
       assert.equal(r.isError, false, `${name} ${JSON.stringify(args)}: ${text}`);
@@ -168,6 +169,9 @@ test('what the answers say', async () => {
   assert.match(moves, /filled up to the equal share/);
   assert.match(await say('unlocks', {}), /7,000 SOL are staked and locked\. In the next 60 days 7,000 SOL open\./);
   assert.match(await say('delegation_status', { validator: OTHER }), /No delegation program says anything/);
+  assert.match(await say('stake_within_reach', { validator: OTHER }), /No change that is in its own hands/);
+  files = MUST;
+  for (const args of [{ validator: OTHER }, {}]) assert.match(await say('stake_within_reach', args), /not published yet/);
 });
 
 test('search and fetch in the shape that research modes read', async () => {
