@@ -5,7 +5,7 @@ document.addEventListener('DOMContentLoaded', function () {
     // Dashboard release version, shown in the info line. The wrapper page
     // (src/pages/index.astro) parses this exact
     // line at build time for the JSON-LD softwareVersion: keep the format.
-    const DASHBOARD_VERSION = '3.33.0';
+    const DASHBOARD_VERSION = '3.33.1';
     const FALLBACK_JSON_URL = 'https://raw.githubusercontent.com/stakemap-sol/Solana-Stake-Pools-Research/main/stakepool-data/mainnet-beta/820/mainnet-beta-4.json';
     const MANIFEST_URL = 'https://raw.githubusercontent.com/stakemap-sol/Solana-Stake-Pools-Research/main/stakepool-data/mainnet-beta/manifest.json';
     // Phase 3: R2 live data endpoints. The manifest may carry live_data_url and
@@ -4316,6 +4316,10 @@ document.addEventListener('DOMContentLoaded', function () {
     }
     // The whole map: islands = [{ cat, sum, lands: [{ g, w, x, y }], rings }], w and h = its size.
     // one: a single island for a narrow screen, this many px wide.
+    // What stands on the sign of an island, and half of its width in units of the map, which is w wide
+    // (the letters keep 11 px where the map gets small, so a sign grows against it there).
+    const mapSignWords = cat => (cat === 'IDLE' ? 'Without a validator' : (cat === 'OTHER' ? 'Stake without a known owner' : categoryName(cat)));
+    const mapSignHalf = (isle, w) => ((mapSignWords(isle.cat) + cardSol(lamportsToSol(isle.sum)).text).length * 0.56 + (isle.ships ? 4.4 : 2.8)) * 0.0063 * w + 4;
     // Ships at anchor (v3.33.0): SOL in stake accounts that no validator has. One ship stands for five million SOL.
     const FLEET_SOL = 5e6;
     const mapShips = idle => (idle ? Math.max(1, Math.min(14, Math.round(lamportsToSol(idle.lamports) / FLEET_SOL))) : 0);
@@ -4361,11 +4365,11 @@ document.addEventListener('DOMContentLoaded', function () {
             const rx = Math.max(...ships.map(s => Math.abs(s[0]))) + 42, ry = Math.max(...ships.map(s => Math.abs(s[1]))) + 36;
             const sign = [0, -ry - 6];
             const cells = [];
-            for (let y = Math.floor((sign[1] - 40) / MAP_CELL); y <= (ry + 20) / MAP_CELL; y++) for (let x = -Math.ceil(Math.max(rx + 20, 130) / MAP_CELL); x <= Math.max(rx + 20, 130) / MAP_CELL; x++) {
+            for (let y = Math.floor((sign[1] - 40) / MAP_CELL); y <= (ry + 20) / MAP_CELL; y++) for (let x = -Math.ceil(Math.max(rx + 20, 160) / MAP_CELL); x <= Math.max(rx + 20, 160) / MAP_CELL; x++) {
                 const X = (x + 0.5) * MAP_CELL, Y = (y + 0.5) * MAP_CELL;
-                if (Math.pow(X / (rx + 16), 2) + Math.pow(Y / (ry + 14), 2) < 1 || (Math.abs(X) < 128 && Y > sign[1] - 36 && Y < sign[1])) cells.push([x, y]);
+                if (Math.pow(X / (rx + 16), 2) + Math.pow(Y / (ry + 14), 2) < 1 || (Math.abs(X) < 154 && Y > sign[1] - 36 && Y < sign[1])) cells.push([x, y]);
             }
-            isles.push({ cat: 'IDLE', lands: [], ships, rx, ry, sign, cells });
+            isles.push({ cat: 'IDLE', lands: [], ships, rx, ry, sign, cells, sum: fleet * FLEET_SOL * 1e9 });
         }
         // The islands, the largest first, each one as near to the middle as it can. The ships come last, so no island moves for them.
         const taken = new Set();
@@ -4389,7 +4393,8 @@ document.addEventListener('DOMContentLoaded', function () {
         isles.forEach(i => {
             i.dx -= x0; i.dy -= y0;
             i.lands.forEach(t => { t.x += i.dx; t.y += i.dy; });
-            i.sign = [Math.max(110, Math.min(w - 110, i.sign[0] + i.dx)), one ? -99 : i.sign[1] + i.dy];
+            const half = mapSignHalf(i, w);
+            i.sign = [Math.max(half, Math.min(w - half, i.sign[0] + i.dx)), one ? -99 : i.sign[1] + i.dy];
             if (i.ships) { i.rings = []; i.groves = []; i.cells = null; return; }
             i.grid.x0 += i.dx; i.grid.y0 += i.dy;
             i.rings = [21, 10, 0, -8].map(d => mapRings(i.grid, MAP_COAST + d));
@@ -4607,7 +4612,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 if (d[Math.floor(y / MAP_CELL) * nx + Math.floor(x / MAP_CELL)] * MAP_CELL < size * (one ? 0.3 : (about.kind === 'cloud' || about.kind === 'gulls' ? 0.64 : 0.46))) continue;     // (what drifts needs more room)
                 if (x < (one ? plan.w * 0.52 : 250) && y > plan.h - (one ? plan.w * 0.24 : 84)) continue;           // (the choice of the season stands there)
                 // (a sign is wider than its island where the map is small)
-                if (!one && plan.isles.some(i => Math.abs(x - i.sign[0]) < (i.cat === 'OTHER' ? 186 : 148) + size * 0.4 && y > i.sign[1] - 42 - size * 0.4 && y < i.sign[1] + size * 0.4)) continue;
+                if (!one && plan.isles.some(i => Math.abs(x - i.sign[0]) < (i.cat === 'OTHER' ? 186 : (i.ships ? 172 : 148)) + size * 0.4 && y > i.sign[1] - 42 - size * 0.4 && y < i.sign[1] + size * 0.4)) continue;
                 const room = Math.min(300, ...put.map(o => Math.hypot(x - o.x, (y - o.y) * 1.25) - (o.size + size) / 2));
                 if (room > 12 && (!best || room > best.room)) best = { x, y, room };
             }
@@ -4708,7 +4713,6 @@ document.addEventListener('DOMContentLoaded', function () {
     const mapIsleArt = (cat, season) => 'url(' + MAP_ART + 'isles/' + (MAP_ISLES[cat] || 'reserve') + '/' + season + '.webp)';
     // The ships as one button: width and height of the roadstead in units of the map, w = its width on the page.
     const mapShipsHtml = (ships, rx, ry) => ships.map(([x, y], i) => '<i style="left:' + ((x + rx) / (2 * rx) * 100).toFixed(2) + '%;top:' + ((y + ry) / (2 * ry) * 100).toFixed(2) + '%;--t:' + (-1.7 * ((i * 5) % 7)).toFixed(1) + 's"></i>').join('');
-    const mapIdleName = 'Without a validator';
     function mapIslesHtml(groups, season, p) {
         const eggs = mapEggs(p.epoch, season);
         const idle = cvIdleOf(p.epoch), ships = idle ? mapFleet(mapShips(idle)) : [];
@@ -4717,7 +4721,7 @@ document.addEventListener('DOMContentLoaded', function () {
         const spots = [[2, 1.3], [rows - 1, rows3 - 1.7]].map(([a, b]) => [(a / rows * 100).toFixed(1), (b / rows3 * 100).toFixed(1)]);
         return '<div class="cv-map-box"><div class="cv-isles' + (n % 2 ? '' : ' is-even') + '" data-season="' + season + '">' + groups.map(G => '<button type="button" class="cv-isle" data-map-isle="' + escapeHtml(G.cat) + '"><span class="pic" style="background-image:' + mapIsleArt(G.cat, season) + '" aria-hidden="true"></span><b>' + escapeHtml(mapCatName(G.cat)) + '</b><small>' +
             cardSol(lamportsToSol(G.sum)).text + ' SOL</small></button>').join('') +
-            (idle ? '<button type="button" class="cv-isle is-idle" data-egg="anchor"><span class="pic" aria-hidden="true"><span class="cv-ships">' + mapShipsHtml(ships, 105, 73) + '</span></span><b>' + mapIdleName + '</b><small>' + cardSol(lamportsToSol(idle.lamports)).text + ' SOL</small></button>' : '') +
+            (idle ? '<button type="button" class="cv-isle is-idle" data-egg="anchor"><span class="pic" aria-hidden="true"><span class="cv-ships">' + mapShipsHtml(ships, 105, 73) + '</span></span><b>' + mapSignWords('IDLE') + '</b><small>' + cardSol(lamportsToSol(idle.lamports)).text + ' SOL</small></button>' : '') +
             '<div class="cv-map-life">' + spots.map(([y, y3], i) => mapEggHtml(eggs[i], '--y2:' + y + '%;--y3:' + y3 + '%;--w:44px', i / 2)).join('') + '</div></div>' + mapSeasonsHtml(season) + '</div>' +
             '<p class="cv-map-note">Islands are categories. Tap one to see every land on it. What swims between them can be tapped as well.</p>';
     }
@@ -4752,9 +4756,9 @@ document.addEventListener('DOMContentLoaded', function () {
         // (the names lie over all lands; the sign of the island says it for the stake without a known owner)
         const label = t => ((!only && t.w < 58) || t.name === 'OTHER' ? '' : '<span class="cv-map-name" data-at="' + [t.x, t.y, t.w].join(' ') + '" style="left:' + x(t.x) + ';top:' + y(t.y + 0.2595 * t.w) + '"><b>' + escapeHtml(mapName(by.get(t.name))) + '</b><small>' + cardSol(lamportsToSol(by.get(t.name).total_active_lamports)).text + '</small></span>');
         const sign = isle => '<button type="button" class="cv-map-sign' + (isle.cat === 'OTHER' ? ' is-other' : '') + '" data-map-cat="' + escapeHtml(isle.cat) + '" data-at="' + isle.sign.join(' ') + '" style="left:' + x(isle.sign[0]) + ';top:' + y(isle.sign[1]) + '">' +
-            escapeHtml(isle.cat === 'OTHER' ? 'Stake without a known owner' : categoryName(isle.cat)) + ' <b>' + cardSol(lamportsToSol(isle.sum)).text + '</b></button>';
-        const fleet = isle => '<button type="button" class="cv-map-fleet" data-egg="anchor" aria-label="' + mapIdleName + ', ' + cardSol(lamportsToSol(idle.lamports)).text + ' SOL" style="left:' + x(isle.dx) + ';top:' + y(isle.dy) + ';--w:' + (2 * isle.rx / plan.w * 100).toFixed(3) + 'cqw;aspect-ratio:' + isle.rx + ' / ' + isle.ry + '"><span class="cv-ships" style="--s:' + (46 / isle.rx / 2 * 100).toFixed(2) + '%">' + mapShipsHtml(isle.ships, isle.rx, isle.ry) + '</span></button>' +
-            '<button type="button" class="cv-map-sign is-idle" data-egg="anchor" tabindex="-1" data-at="' + isle.sign.join(' ') + '" style="left:' + x(isle.sign[0]) + ';top:' + y(isle.sign[1]) + '"><i class="fas fa-anchor" aria-hidden="true"></i>' + mapIdleName + ' <b>' + cardSol(lamportsToSol(idle.lamports)).text + '</b></button>';
+            escapeHtml(mapSignWords(isle.cat)) + ' <b>' + cardSol(lamportsToSol(isle.sum)).text + '</b></button>';
+        const fleet = isle => '<button type="button" class="cv-map-fleet" data-egg="anchor" aria-label="' + mapSignWords('IDLE') + ', ' + cardSol(lamportsToSol(idle.lamports)).text + ' SOL" style="left:' + x(isle.dx) + ';top:' + y(isle.dy) + ';--w:' + (2 * isle.rx / plan.w * 100).toFixed(3) + 'cqw;aspect-ratio:' + isle.rx + ' / ' + isle.ry + '"><span class="cv-ships" style="--s:' + (46 / isle.rx / 2 * 100).toFixed(2) + '%">' + mapShipsHtml(isle.ships, isle.rx, isle.ry) + '</span></button>' +
+            '<button type="button" class="cv-map-sign is-idle" data-egg="anchor" tabindex="-1" data-at="' + isle.sign.join(' ') + '" style="left:' + x(isle.sign[0]) + ';top:' + y(isle.sign[1]) + '"><i class="fas fa-anchor" aria-hidden="true"></i>' + mapSignWords('IDLE') + ' <b>' + cardSol(lamportsToSol(idle.lamports)).text + '</b></button>';
         const html = plan.isles.map(isle => isle.ships ? fleet(isle) : isle.lands.slice().sort((a, b) => a.y - b.y).map(land).join('') + isle.lands.map(label).join('') + (only ? '' : sign(isle))).join('');
         const n = only ? only.list.length : 0;
         return '<div class="cv-map-box' + (only ? ' is-one' : '') + '">' + (only ? '<div class="cv-isle-head"><button type="button" class="back" data-map-isle="" aria-label="Back to all islands"><i class="fas fa-arrow-left" aria-hidden="true"></i></button><span><b>' + escapeHtml(mapCatName(only.cat)) + '</b><small>' + cardSol(lamportsToSol(only.sum)).text + ' SOL' + (n > 1 ? ', ' + n + ' lands' : '') + '</small></span><span class="pic" style="background-image:' + mapIsleArt(only.cat, season) + '" aria-hidden="true"></span></div>' : '') +
