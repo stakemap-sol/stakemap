@@ -19,6 +19,9 @@ function about(epoch, date, files) {
   return `<section class="about"><h2>Where the numbers come from</h2><p>Straight from the Solana chain, read through RPC in every epoch and matched to a public registry of pools and programs. The reasons come from the rules and the records of the programs themselves. This page was written when the epoch was over and does not change any more.</p><p>Free to use under <a href="${LICENSE}" rel="license">CC BY 4.0</a>. Please name the source: <cite>Data: StakeMap by CryptoVik, epoch ${epoch} (${fmtDate(date)})</cite>. The same facts: ${files.map(([label, href]) => link(href.replace(HOME, ''), label)).join(', ')}. ${link('/api/', 'All data and its description')}.</p></section>`;
 }
 
+// (a search result shows about 165 characters: the longest ending that fits)
+const fit = (text, ...ends) => { const end = ends.find((x) => text.length + x.length + 1 <= 165); return `${text}${end || ''}.`; };
+
 /** One epoch: story - digest/<n>.json, index - digest/index.json. */
 export function epochPage({ story, index, list }, { structured, crumbsHtml, sourceMd }) {
   const { epoch, ended: date, network } = story;
@@ -29,7 +32,7 @@ export function epochPage({ story, index, list }, { structured, crumbsHtml, sour
   const crumbs = [{ name: 'Epochs', path: '/epochs/' }, { name: `Epoch ${epoch}`, path }];
   const title = `Solana epoch ${epoch}: what changed in stake${BRAND}`;
   const head = rest(story.title);
-  const description = `Epoch ${epoch} of Solana, ended ${day(date)}: ${head}. ${fmtShort(network.active)} SOL staked with ${network.validators} validators, every large move with its reason.`;
+  const description = fit(`Epoch ${epoch} of Solana, ended ${day(date)}: ${head}. ${fmtShort(network.active)} SOL staked with ${network.validators} validators`, ', every large move with its reason', ', every move with its reason', ', and why');
   const [first, ...more] = story.text;
   const who = (m) => cleanName(m.validator) || key(m.vote);
   const staker = (g) => stakerHere(g.group, list);
@@ -61,7 +64,8 @@ export function epochsList({ index, week = null }, { structured, crumbsHtml, sou
   const path = '/epochs/';
   const h1 = 'Solana stake, epoch by epoch';
   const title = `${h1}${BRAND}`;
-  const description = `Who staked more on Solana, who took stake back and why, a page for every epoch. The newest is epoch ${top.epoch}, ended ${day(top.ended)}: ${rest(top.title)}.`;
+  const newest = `epoch ${top.epoch}, ended ${day(top.ended)}: ${rest(top.title)}`;
+  const description = [`Who staked more on Solana, who took stake back and why, a page for every epoch. The newest is ${newest}.`, `Who staked more on Solana and who took stake back, a page for every epoch. Newest: ${newest}.`].find((x) => x.length <= 165) || 'Who staked more on Solana, who took stake back and why, a page for every epoch.';
   const files = [['this page as Markdown', `${HOME}/epochs.md`, 'text/markdown'], ['the feed of all epochs (Atom)', FEED, 'application/atom+xml'], ['the list as JSON', `${DATA}/digest/index.json`, 'application/json']];
   const crumbs = [{ name: 'Epochs', path }];
   const lead = 'An epoch of Solana lasts about a day. When one is over, StakeMap writes down who staked more, who took stake back and why: the pools, the delegation programs, the exchanges and the large holders, validator by validator.';
