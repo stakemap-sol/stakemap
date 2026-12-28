@@ -319,6 +319,47 @@ async function unlocks({ days = 60 }) {
     `An open lockup lets the owner take the stake back, it does not mean that it is sold.\n\n---\nData: StakeMap, from every stake account of the network - ${HOME}/unlocks/`].join('\n\n');
 }
 
+// A wallet is found by the SHA-256 of its address: three characters name the file, sixteen are the key in it (wallets/index.json).
+async function stakesOf(address) {
+  const mark = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(address)))].map((b) => b.toString(16).padStart(2, '0')).join('');
+  const file = await data(`wallets/${mark.slice(0, 3)}.json`);
+  if (!file) throw new Say('This is not published yet.');
+  const key = mark.slice(3, 19);
+  const [lamports, accounts] = file.idle[key] || [0, 0];
+  const rows = file.wallets[key] || [];
+  const votes = rows.length ? (await data(`wallets/${file.votes_file}`))?.votes : []; // the same list for all 4,096 files
+  if (!votes) throw new Say('This is not published yet.');
+  return { epoch: file.epoch, held: new Map(rows.map(([i, active = 0, coming = 0, leaving = 0, locked = 0]) => [votes[i], { active, coming, leaving, locked }])), idle: { lamports, accounts } };
+}
+
+async function wallet({ address }) {
+  const key = String(address).match(KEY)?.[0];
+  if (!key) throw new Say('That is no address of a Solana wallet.');
+  const { epoch, held, idle } = await stakesOf(key);
+  const fine = (lamports) => (lamports / SOL).toLocaleString('en-US', { maximumFractionDigits: 2 });
+  const rest = idle.lamports >= SOL / 10 ? `${fine(idle.lamports)} SOL lie in ${idle.accounts} stake account${idle.accounts > 1 ? 's' : ''} of this wallet without a validator: they earn nothing, and the owner can stake them again or take them out.` : '';
+  if (!held.size) throw new Say(rest ? `Nothing of the wallet ${key} is staked now. ${rest}` : `The wallet ${key} has no native stake. SOL in a liquid staking token is staked by the pool of that token, see "staker".`);
+  const [index, yields] = await Promise.all([people(), extra('yields/latest.json')]);
+  const known = new Map(index.validators.map((v) => [v.vote, v]));
+  const at = Object.fromEntries((yields?.fields || []).map((f, i) => [f, i]));
+  const earned = new Map((yields?.validators || []).map((r) => [r[at.vote], r]));
+  const all = (x) => x.active + x.coming; // what leaves is still active
+  const rows = [...held].sort((a, b) => all(b[1]) - all(a[1]));
+  const warned = (await Promise.all(rows.slice(0, 8).map(async ([vote]) => ((await extra(`alerts/${vote}.json`))?.alerts || []).filter((a) => a.open && a.kind === 'terms').map((a) => `- ${nameOf(known.get(vote) || { vote })}: ${a.title}. ${a.text}`)))).flat();
+  const stopped = rows.filter(([vote]) => known.get(vote) && !known.get(vote).stake_rank).map(([vote]) => `- ${nameOf(known.get(vote))} has no active stake in the network any more, so this stake earns nothing.`);
+  const out = [`# The stake of the wallet ${key}`, `${fine(rows.reduce((sum, [, x]) => sum + all(x), 0))} SOL with ${rows.length} validator${rows.length > 1 ? 's' : ''} at the end of epoch ${epoch}.`,
+    table(['Validator', 'Vote account', 'SOL', 'State', 'A year, last 30 epochs', 'Commission', 'MEV commission'], rows.slice(0, 40).map(([vote, x]) => {
+      const r = earned.get(vote);
+      return [nameOf(known.get(vote) || { vote }), vote, fine(all(x)), [x.active && 'active', x.coming && `${fine(x.coming)} begin with the next epoch`, x.leaving && `${fine(x.leaving)} leave with the next epoch`, x.locked && `${fine(x.locked)} still locked`].filter(Boolean).join(', '),
+        r?.[at.year30] == null ? 'not measured' : pct(r[at.year30]), r ? `${r[at.commission]}%` : '', r ? `${(r[at.mev_commission] ?? 0) / 100}%` : ''];
+    }))];
+  if (rows.length > 40) out.push(`${rows.length - 40} smaller ones are not listed.`);
+  const look = [...stopped, ...(rest ? [`- ${rest}`] : []), ...warned];
+  if (look.length) out.push(`## Worth a look\n\n${look.join('\n')}`);
+  out.push(`${yields ? `The median validator brought ${pct(yields.network['30'].median)} a year at the pace of the last 30 epochs, measured on the chain with MEV. ` : ''}Past rates are no promise. The address is not kept.\n\n---\nData: StakeMap, read from every stake account of the network once per epoch - ${HOME}`);
+  return out.join('\n\n');
+}
+
 const text = (description) => ({ type: 'string', description, maxLength: 200 });
 const VALIDATOR = text('Name of the validator, its vote account or its identity key');
 const TOOLS = [
@@ -331,6 +372,7 @@ const TOOLS = [
   ['stake_moves', 'What stake came and left, and why', 'Moves of stake in the last ten epochs, with the reason where the program tells it: who came, left, added or took back. For the whole network, for one validator, for one pool, or both.', { validator: VALIDATOR, staker: text('Name of a pool, program or holder'), direction: { type: 'string', enum: ['all', 'in', 'out'], default: 'all', description: 'Only stake that came, or only stake that left' }, limit: { type: 'integer', minimum: 1, maximum: 100, default: 30, description: 'How many rows' } }, [], stakeMoves],
   ['what_changed', 'The story of an epoch or a week', 'What changed on Solana in plain sentences: which pools and programs added stake or took it back, from how many validators and why, who is new, the largest arrivals, the next unlock.', { period: text('"epoch" for the last one, "week" for the last seven days, or the number of an epoch from 1116 on') }, [], whatChanged],
   ['yields', 'What stakers really earned', 'Measured yields, not estimates: what a staker earned with a validator or with the token of a pool, over 30 and 90 epochs and since July 2025, after commission and with MEV, next to the middle of the network. Name validators to compare them, or leave it empty for the best ones and all pool tokens.', { validators: { type: 'array', maxItems: 10, items: VALIDATOR, description: 'Validators to compare' }, top: { type: 'integer', minimum: 1, maximum: 50, default: 10, description: 'Without names: how many validators' } }, [], yieldsOf],
+  ['wallet', 'Where a wallet stakes', 'Where the native stake of a Solana wallet is, validator by validator: how much, what begins or leaves with the next epoch, what a staker really earned there against the median validator, the commissions, and what is worth a look. The address is looked up by its hash and not kept.', { address: text('Address of the wallet that can take the stake back') }, ['address'], wallet],
   ['network', 'Who stakes on Solana', 'The whole network at a glance: total stake, number of validators, and the forty largest stakers by name with their share.', {}, [], network],
   ['unlocks', 'When locked stake opens', 'The calendar of SOL that is staked but still locked: how much opens on which day.', { days: { type: 'integer', minimum: 1, maximum: 1100, default: 60, description: 'How many days ahead' } }, [], unlocks],
   ['fetch', 'The full page of a search result', 'The whole text of one result of "search": who stakes with that validator, or where that pool or holder stakes.', { id: text('The "id" of a result of search') }, ['id'], fetchOne],
@@ -345,6 +387,7 @@ const PROMPTS = [
   { name: 'who_stakes_with_me', title: 'Who stakes with my validator', description: 'Who stakes with a validator, what moved and why, what is at risk now', arguments: MINE, say: (a) => `Look at StakeMap: who stakes with the Solana validator ${a.validator}, what came and left in the last epochs and why, and is any of its stake at risk now? Keep it short and give the link.` },
   { name: 'more_stake', title: 'How my validator can get more stake', description: 'Every delegation program: what it gives this validator, what is in the way, what to do next', arguments: MINE, say: (a) => `Look at StakeMap: go through every delegation program and pool with published rules for the Solana validator ${a.validator}. For each one say whether it stakes with it and how much, what is in the way, and what it would take. Put the ones first that would bring the most for the least work, with the numbers and the links.` },
   { name: 'compare_validators', title: 'Compare validators for my stake', description: 'What stakers really earned with some validators, and what stands behind each of them', arguments: [{ name: 'validators', description: 'Names or vote accounts, separated by commas', required: true }], say: (a) => `Look at StakeMap: compare these Solana validators for somebody who wants to stake: ${a.validators}. What stakers really earned with each, the commission now and the highest one since July 2025, how large it is, who else stakes with it, and whether anything is at risk. No advice, just the facts with links.` },
+  { name: 'my_stake', title: 'Where my SOL is staked', description: 'The stake of a wallet, what it earned, what is worth a look', arguments: [{ name: 'wallet', description: 'Address of the wallet', required: true }], say: (a) => `Look at StakeMap: where is the stake of the Solana wallet ${a.wallet}, what did stakers really earn with these validators next to the middle of the network, and is anything worth a look? Facts with links, no advice.` },
   { name: 'week_on_solana', title: 'The week in Solana staking', description: 'What changed among the stakers of Solana in the last seven days', say: () => 'Look at StakeMap: what changed in Solana staking in the last seven days? Who added stake, who took it back and why? Five sentences and the link.' },
 ];
 
