@@ -131,7 +131,7 @@
     };
     const mine = known(all, OWN);
     const maker = mine && !held.some((x) => x.vote === OWN) && address !== OWN && mine.thousand_sol_since_july_2025
-      ? '<div class="wal-maker">' + face({ vote: OWN, v: mine }) + '<p>StakeMap is made by <a href="/validators/' + OWN + '/">CryptoVik</a>, a validator with ' + mine.commission_percent + '% commission and ' + Number(mine.mev_commission_percent || 0) + '% on MEV: ' + rate(mine.year_percent_30_epochs) + ' a year at the same pace. Staking with it keeps this map free.</p><a class="go" href="https://cryptovik.info/#stake" target="_blank" rel="noopener">Stake with CryptoVik</a></div>' : '';
+      ? '<div class="wal-maker">' + face({ vote: OWN, v: mine }) + '<p>StakeMap is made by <a href="/validators/' + OWN + '/">CryptoVik</a>, a validator with ' + mine.commission_percent + '% commission and ' + Number(mine.mev_commission_percent || 0) + '% on MEV. Its stakers earned ' + rate(mine.year_percent_30_epochs) + ' a year at the same pace. Staking with it keeps this map free.</p><a class="go" href="https://cryptovik.info/#stake" target="_blank" rel="noopener">Stake with CryptoVik</a></div>' : '';
     out.innerHTML = '<section class="wal-card"><div class="wal-head"><div><small>Wallet ' + esc(short(address)) + ', epoch ' + file.epoch + '</small><h2>' + (held.length ? amount(total) + ' SOL with ' + many(held.length, 'validator', 'validators') : 'Nothing is staked now') + '</h2></div>' +
       '<button type="button" class="yr-b" data-copy>Copy the link</button></div>' + bar +
       (states.length || year !== null ? '<dl class="wal-facts">' + (year !== null ? '<div><dt>What it earns</dt><dd>' + rate(year) + '<small>a year, at the pace of the last 30 epochs</small></dd></div>' +

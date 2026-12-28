@@ -5,7 +5,7 @@ document.addEventListener('DOMContentLoaded', function () {
     // Dashboard release version, shown in the info line. The wrapper page
     // (src/pages/index.astro) parses this exact
     // line at build time for the JSON-LD softwareVersion: keep the format.
-    const DASHBOARD_VERSION = '3.37.0';
+    const DASHBOARD_VERSION = '3.37.1';
     const FALLBACK_JSON_URL = 'https://raw.githubusercontent.com/stakemap-sol/Solana-Stake-Pools-Research/main/stakepool-data/mainnet-beta/820/mainnet-beta-4.json';
     const MANIFEST_URL = 'https://raw.githubusercontent.com/stakemap-sol/Solana-Stake-Pools-Research/main/stakepool-data/mainnet-beta/manifest.json';
     // Phase 3: R2 live data endpoints. The manifest may carry live_data_url and
@@ -3356,19 +3356,19 @@ document.addEventListener('DOMContentLoaded', function () {
     const OUT_SIGN = '<i class="cv-out-sign" aria-hidden="true"></i>';
     const isOut = lamports => (lamports || 0) >= MIN_ACTIVE_STAKE;
     const outTag = (lamports, tip) => (isOut(lamports) ? '<span class="cv-out"' + (tip ? ' data-cv-tip="' + escapeHtml(tip) + '"' : '') + '>' + OUT_SIGN + formatCompact(lamportsToSol(lamports)) + '<em> taken out</em></span>' : '');
-    // What comes of it: gone with the epoch, or nobody has told it to leave.
+    // What comes of it: gone with the epoch, or still staked where it is.
     function outWords(out, stay, past) {
         const go = Math.max(0, out - (stay || 0));
         const sol = v => formatNumber(lamportsToSol(v), lamportsToSol(v) < 10 ? 1 : 0) + ' SOL';
         if (!isOut(stay)) return past ? 'left with that epoch' : 'leaves with this epoch';
-        if (!isOut(go)) return past ? 'had no order to leave yet' : 'has no order to leave yet';
-        return past ? sol(go) + ' left with that epoch, ' + sol(stay) + ' had no order to leave yet' : sol(go) + ' leave with this epoch, ' + sol(stay) + ' have no order to leave yet';
+        if (!isOut(go)) return past ? 'was still staked then' : 'is still staked';
+        return past ? sol(go) + ' left with that epoch, ' + sol(stay) + ' were still staked then' : sol(go) + ' leave with this epoch, ' + sol(stay) + ' are still staked';
     }
     // (a token has holders; where there is none, the owners took their stake back: the same rows for which the moves say so)
     const outNoToken = name => /^(MARINADE|MAR_SELECT|BOND_STAKE|LIDO_POOL)$/.test(name) || isNoPool(name) || (cvOwners.has(name) && cvMembers(name).every(outNoToken));
     const outBy = name => (outNoToken(name) ? 'taken back by its owners' : 'taken out by holders');
     const outHead = name => outBy(name).replace(/^./, c => c.toUpperCase());
-    const outWhy = name => (outNoToken(name) ? 'The keys of this stake are with its owners again. It counts here until it is gone.' : 'Whoever gives the token of a pool back can take stake instead of SOL. It counts with the pool until it is gone.');
+    const outWhy = name => (outNoToken(name) ? 'The keys of this stake are with its owners again. It counts here until it has left.' : 'Whoever returns the token of a pool can take stake instead of SOL. It counts with the pool until it has left.');
     const outTipRow = (name, out, stay, past) => (isOut(out) ? cvTipRow(OUT_SIGN, outHead(name), formatNumber(lamportsToSol(out), 2) + ' SOL') + '<div class="cv-tip-note">' + outWords(out, stay, past).replace(/^./, c => c.toUpperCase()) + '</div>' : '');
     function getResolvedGroups(validator, snapshotDefs) {
         const aggs = validator && validator.aggregations;
@@ -4351,6 +4351,7 @@ document.addEventListener('DOMContentLoaded', function () {
     const MAP_NARROW = 880;         // below this width one island is open at a time
     const MAP_CELL = 10;            // the raster on which islands look for their places
     const MAP_TALL = 640;           // units from side to side of the map of a narrow screen
+    const MAP_WIDE = 1600;         // (about what a wide map measures, for the width of its signs)
     let mapNow = null;              // { plan, season, narrow, p, things } of the map on the page
     let mapIsle = new URLSearchParams(window.location.search).get('isle') || null;     // a narrow screen: the category whose island is open
     const mapPlans = new Map();
@@ -4420,7 +4421,7 @@ document.addEventListener('DOMContentLoaded', function () {
     const mapSignWords = (cat, tall) => (cat === 'IDLE' ? (tall ? 'No validator' : 'Without a validator') : (cat === 'OTHER' ? (tall ? 'No known owner' : 'Stake without a known owner')
         : (tall ? categoryName(cat).replace(/ (programs|pools|protocols)$| stake pools$/, '') : categoryName(cat))));
     const mapSignPx = tall => Math.max(11, Math.min(15, tall * 0.019));      // (as in the css)
-    const mapSignHalf = (isle, w, tall) => ((mapSignWords(isle.cat, tall) + cardSol(lamportsToSol(isle.sum)).text).length * 0.56 + (isle.ships ? 4.4 : 2.8)) * (tall ? 0.518 * mapSignPx(tall) * w / tall : 0.0063 * w) + 4;
+    const mapSignHalf = (isle, w, tall) => ((mapSignWords(isle.cat, tall) + cardSol(lamportsToSol(isle.sum)).text).length * 0.56 + (isle.ships ? 4.4 : 2.8)) * (tall ? 0.518 * mapSignPx(tall) * w / tall : 0.0055 * w) + 4;
     const mapSignHigh = (w, tall) => (mapSignPx(tall) * 1.96 + 1.5) * w / tall + 3;
     // Ships at anchor (v3.33.0): SOL in stake accounts that no validator has. One ship stands for five million SOL.
     const FLEET_SOL = 5e6;
@@ -4457,9 +4458,12 @@ document.addEventListener('DOMContentLoaded', function () {
             const cells = [];
             const room = MAP_COAST + (one ? 22 : (tall ? 20 : 44));
             const sum = G.list.reduce((a, g) => a + g.total_active_lamports, 0);
-            const half = tall ? mapSignHalf({ cat: G.cat, sum }, MAP_TALL, tall) : (G.cat === 'OTHER' ? 166 : 116);
-            const high = tall ? mapSignHigh(MAP_TALL, tall) : 34;
-            for (let y = Math.floor(box[1] / MAP_CELL); y <= box[3] / MAP_CELL; y++) for (let x = Math.floor(box[0] / MAP_CELL); x <= box[2] / MAP_CELL; x++) {
+            // (a wide map is about 1600 units wide: the sign takes its real width there, so no two of them meet)
+            const half = tall ? mapSignHalf({ cat: G.cat, sum }, MAP_TALL, tall) : mapSignHalf({ cat: G.cat, sum }, MAP_WIDE);
+            const high = tall ? mapSignHigh(MAP_TALL, tall) : 36;
+            // (a sign can be wider than its island and the water around it)
+            const from = one ? box[0] : Math.min(box[0], sign[0] - half), to = one ? box[2] : Math.max(box[2], sign[0] + half);
+            for (let y = Math.floor(box[1] / MAP_CELL); y <= box[3] / MAP_CELL; y++) for (let x = Math.floor(from / MAP_CELL); x <= to / MAP_CELL; x++) {
                 const X = (x + 0.5) * MAP_CELL, Y = (y + 0.5) * MAP_CELL;
                 if (field(X, Y) < room || (!one && Math.abs(X - sign[0]) < half && Y > sign[1] - high && Y < sign[1])) cells.push([x, y]);
             }
@@ -4470,7 +4474,7 @@ document.addEventListener('DOMContentLoaded', function () {
             const ships = mapFleet(fleet);
             const rx = Math.max(...ships.map(s => Math.abs(s[0]))) + 42, ry = Math.max(...ships.map(s => Math.abs(s[1]))) + 36;
             const sign = [0, -ry - 6];
-            const half = tall ? mapSignHalf({ cat: 'IDLE', sum: fleet * FLEET_SOL * 1e9, ships }, MAP_TALL, tall) : 154;
+            const half = mapSignHalf({ cat: 'IDLE', sum: fleet * FLEET_SOL * 1e9, ships }, tall ? MAP_TALL : MAP_WIDE, tall);
             const high = tall ? mapSignHigh(MAP_TALL, tall) : 36;
             const cells = [];
             for (let y = Math.floor((sign[1] - high - 2) / MAP_CELL); y <= (ry + 20) / MAP_CELL; y++) for (let x = -Math.ceil(Math.max(rx + 20, half + 6) / MAP_CELL); x <= Math.max(rx + 20, half + 6) / MAP_CELL; x++) {
@@ -4621,7 +4625,8 @@ document.addEventListener('DOMContentLoaded', function () {
         const texture = (img, size) => { const t = c.createPattern(img, 'repeat'); if (t.setTransform) t.setTransform(new DOMMatrix().scale(size / img.width)); return t; };
         c.fillStyle = seaArt ? texture(seaArt, 430) : sea;
         c.fillRect(0, 0, plan.w, plan.h);
-        const deep = c.createRadialGradient(plan.w * 0.46, plan.h * 0.42, plan.h * 0.2, plan.w * 0.5, plan.h * 0.5, plan.w * 0.72);
+        // (one circle has to lie inside the other, on a tall map too, or the light ends at an edge)
+        const deep = c.createRadialGradient(plan.w * 0.46, plan.h * 0.42, Math.min(plan.w, plan.h) * 0.2, plan.w * 0.5, plan.h * 0.5, Math.max(plan.w, plan.h) * 0.72);
         deep.addColorStop(0, 'rgba(120,230,240,.16)');
         deep.addColorStop(1, 'rgba(4,40,74,.30)');
         c.fillStyle = deep;
@@ -10163,7 +10168,7 @@ document.addEventListener('DOMContentLoaded', function () {
         if (outs && !opts.bars) paths += '<defs><pattern id="' + box.id + '-out" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)"><rect class="cv-out-a" width="5" height="5"/><rect class="cv-out-b" width="2.4" height="5"/></pattern></defs><path class="cv-ly-out" d="' + outs + '" fill="url(#' + box.id + '-out)"/>';
         // (what a pool counts and the chain does not show is hatched, as in its bar)
         const hatch = opts.hatch ? '<i class="cv-ly-hatch" aria-hidden="true" style="clip-path:polygon(0 100%,' + Array.from({ length: Math.ceil(crown.length / every) + 1 }, (_, j) => Math.min(last, j * every)).map(x => (Math.min(W, x) / W * 100).toFixed(2) + '% ' + ((foot - crown[x]) / H * 100).toFixed(2) + '%').join(',') + ',100% 100%)"></i>' : '';
-        const told = outs && opts.outNote ? '<p class="cv-out-line" data-cv-tip="Whoever gives the token of a pool back can take stake instead of SOL. It counts with the pool until it is gone.">' + OUT_SIGN + 'Taken out of its pool, gone with the next epoch</p>' : '';
+        const told = outs && opts.outNote ? '<p class="cv-out-line" data-cv-tip="Whoever returns the token of a pool can take stake instead of SOL. It counts with the pool until it has left.">' + OUT_SIGN + 'Taken out of its pool, gone with the next epoch</p>' : '';
         box.innerHTML = (opts.words ? '' : cvLayersLegendHtml(list, E !== null && E >= e0 && E < e0 + n ? E - e0 : n - 1, lone, m)) + told + '<div class="cv-ly-plot' + (fresh ? ' is-new' : '') + (opts.bars ? ' is-bars' : '') + (plain ? ' is-plain' : '') + '" style="height:' + H + 'px">' + (opts.bars || plain ? '' : '<canvas class="cv-land" aria-hidden="true"></canvas>') +
             '<svg viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" aria-hidden="true">' + paths + mark +
             '<line class="tracker-line-svg" x1="-999" x2="-999" y1="0" y2="' + H + '"></line></svg>' + hatch + (opts.bars ? '' : tags + numbers) + pin + '<div class="pool-tooltip cv-flow-tip cv-ly-tip" aria-hidden="true"></div></div>' +

@@ -17696,3 +17696,10 @@ body.dark-theme-body .pool-tooltip-parts > small {
     max-width: 104ch;
     margin: 0;
 }
+
+/* The narrowest phones: the head of the roadmap keeps its link inside the card. */
+@media (max-width: 359px) {
+    #stake-pool-dashboard #cv-vd-roadmap .cv-vd-section-head h3 { gap: 6px; }
+    #stake-pool-dashboard #cv-vd-roadmap .cv-vd-section-head h3 > i { display: none; }
+    #stake-pool-dashboard #cv-vd-roadmap-lead .cv-when { padding-inline: 8px; font-size: 12px; }
+}
