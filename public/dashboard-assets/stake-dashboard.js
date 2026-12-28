@@ -6354,9 +6354,9 @@ document.addEventListener('DOMContentLoaded', function () {
         container.innerHTML = '<div class="chart-tooltip"></div>' +
             '<svg viewBox="0 0 ' + width + ' ' + H + '" preserveAspectRatio="none" style="height:' + H + 'px;overflow:visible;' +
             (opts.onPick ? 'cursor:pointer;' : '') + '">' + defs + grid + body + marks + '</svg>' +
-            '<div class="chart-range-labels cv-chart-stats">' + stats + '</div>';
+            (opts.stats === false ? '' : '<div class="chart-range-labels cv-chart-stats">' + stats + '</div>');
         container.classList.remove('is-hill');
-        if (opts.hill && !cvPlain) landMini(container, points.map(p => ({ x: xOf(p.epoch), y: yUp(p), epoch: p.epoch, none: isZero(p) })), width, H, opts.hill);
+        if (opts.hill && !cvPlain) landMini(container, points.map(p => ({ x: xOf(p.epoch), y: yUp(p), epoch: p.epoch, none: isZero(p) })), width, H, opts.hill, opts.layers);
         const svg = container.querySelector('svg');
         const tooltip = container.querySelector('.chart-tooltip');
         const line = svg.querySelector('.tracker-line-svg');
@@ -6846,6 +6846,7 @@ document.addEventListener('DOMContentLoaded', function () {
         [].concat(...src.shown.map(g => [g].concat(g.parts || []))).forEach(g => {
             g.delta = prev ? g.active - cvHeldIn(prev, g.name) : null;
             g.share = entry.active > 0 ? (g.active / entry.active) * 100 : 0;
+            g.plan = g.parts ? null : cvPlanOf(m, g.name, E, g.active);
         });
         const past = m.historyState === 'ok' ? cvPastPools(m, entry, src.shown) : [];
         past.forEach(p => {
@@ -6961,7 +6962,8 @@ document.addEventListener('DOMContentLoaded', function () {
             (g.activating > 0 ? cvTipRow(cvTipIco('activating'), 'Activating', '+' + exact(g.activating), 'is-up') : '') +
             (g.deactivating > 0 ? cvTipRow(cvTipIco('deactivating'), 'Deactivating', '-' + exact(g.deactivating), 'is-down') : '') +
             (g.count ? cvTipRow(cvTipIco('stake-accounts'), 'Stake accounts', formatNumber(g.count)) : '') + tipChange(g.delta) +
-            (g.parts || []).map(x => cvTipRow(cvSourceLogoMini(x), cvPartLabel(x.name), exact(x.active))).join('');
+            (g.parts || []).map(x => cvTipRow(cvSourceLogoMini(x), cvPartLabel(x.name), exact(x.active))).join('') +
+            (g.plan ? '<div class="cv-tip-plan">By its target of epoch ' + g.plan.epoch + '</div>' + g.plan.parts.map(x => cvTipRow('<i class="cv-tip-dot' + (x.way ? ' is-' + x.way : '') + '" style="--c:' + x.color + '"></i>', escapeHtml(rmFirst(x.label)), (x.way ? (x.way === 'in' ? '+' : '-') : '') + exact(x.lamports), x.way ? (x.way === 'in' ? 'is-up' : 'is-down') : '')).join('') : '');
         if (cvSourcesView === 'bubbles') {
             // Bubbles: every staker of the epoch as a bubble sized by its
             // stake, packed around the largest one. A bubble takes the colour
@@ -7011,7 +7013,8 @@ document.addEventListener('DOMContentLoaded', function () {
                 const down = (g.deactivating || 0) >= MIN_ACTIVE_STAKE;
                 // (an owner: the programs as arcs of the rim)
                 let turn = 0;
-                const rim = g.parts ? ';--ring:conic-gradient(' + g.parts.map(x => { const a = turn; turn += x.active / (g.active || 1) * 100; return cvPartPaint(x.name).slice(4) + ' ' + a.toFixed(2) + '% ' + turn.toFixed(2) + '%'; }).join(',') + ')' : '';
+                const arcs = g.parts ? g.parts.map(x => [cvPartPaint(x.name).slice(4), x.active / (g.active || 1)]) : (g.plan && g.plan.parts.length > 1 ? g.plan.parts.filter(x => x.way !== 'in').map(x => [x.color, x.lamports / Math.max(1, g.plan.gap < 0 ? g.plan.goal - g.plan.gap : g.plan.goal)]) : null);
+                const rim = arcs ? ';--ring:conic-gradient(' + arcs.map(x => { const a = turn; turn += x[1] * 100; return x[0] + ' ' + a.toFixed(2) + '% ' + turn.toFixed(2) + '%'; }).join(',') + ')' : '';
                 return '<button type="button" class="cv-bub' + (STATE[ring.cls] || '') + (rim ? ' has-rim' : '') + '" data-cv-pin="1" data-t="' + t.toFixed(4) + '" style="--i:' + i + rim +
                     (STATE[ring.cls] ? ';--mv:' + strength(g).toFixed(3) : '') +
                     (ring.share === null ? '' : ';--act:' + ring.share + '%') + '"' + tip + ' aria-label="' + escapeHtml(g.title) + '">' +
@@ -7118,20 +7121,22 @@ document.addEventListener('DOMContentLoaded', function () {
                 const d = g.delta === null ? null : cvSignedSol(g.delta);
                 const state = stateOf(g);
                 const inside = typeof part === 'string';
-                const open = g.parts && ownersOpen.has(g.name);
+                const open = (g.parts || g.plan) && ownersOpen.has(g.name);
                 const cat = (inside ? '' : '<span class="cv-vd-src-cat">' + escapeHtml(categoryOf(g)) + '</span>') +
-                    (g.parts ? '<button type="button" class="cv-ow-fold" data-owner-fold="' + escapeHtml(g.name) + '" aria-expanded="' + (open ? 'true' : 'false') + '">' + g.parts.length + ' ' + cvPartWord(g.name) + '<i class="fas fa-chevron-' + (open ? 'up' : 'down') + '" aria-hidden="true"></i></button>' : '');
+                    (g.parts || g.plan ? '<button type="button" class="cv-ow-fold" data-owner-fold="' + escapeHtml(g.name) + '" aria-expanded="' + (open ? 'true' : 'false') + '">' + (g.parts ? g.parts.length + ' ' + cvPartWord(g.name) : g.plan.parts.length + ' parts') + '<i class="fas fa-chevron-' + (open ? 'up' : 'down') + '" aria-hidden="true"></i></button>' : '');
                 return '<div class="cv-st-row' + (state ? ' is-' + state : '') + (inside ? ' is-part" style="' + cvPartPaint(g.name) : '') + '"' + rowTip(tipHead(g) + tipDetails(g) + tipLink(g)) + '>' +
                     '<span class="cv-st-c cv-st-source"><a class="cv-st-logo" data-cv-nav href="' + href(g) + '" tabindex="-1" aria-hidden="true">' +
                     cvSourceLogoMini(g, 96) + '</a><span class="cv-vd-src-text"><a class="cv-vd-src-name" data-cv-nav href="' +
                     href(g) + '" data-cv-tip="' + goTip(g) + '">' + cvLinkLabelHtml(inside ? cvPartLabel(g.name) : g.title) + '</a>' +
-                    (state || g.parts ? '<span class="cv-vd-src-sub">' + cat + stateTag(g) + '</span>' : cat) + '</span></span>' +
+                    (state || g.parts || g.plan ? '<span class="cv-vd-src-sub">' + cat + stateTag(g) + '</span>' : cat) + '</span></span>' +
                     stakeCell(g.active) + shareCell(g.share, pct(g), g.parts, cvPoolColor(m, g.name)) +
                     (hasCounts ? '<span class="cv-st-c cv-st-x" data-label="Stake accounts">' + (g.count !== null ? formatNumber(g.count) : NO_DATA) + '</span>' : '') +
                     flowCell('Activating', g.activating, true) + flowCell('Deactivating', g.deactivating, false) + changeCell(d) +
                     '<span class="cv-st-c cv-st-trend" data-label="Stake over time">' + cvMiniSpark(seriesFull(g.name), E) + '</span>' + corner(g) + '</div>' +
-                    (open ? g.parts.map(x => rowHtml(x, 'part')).join('') : '');
+                    (open && g.parts ? g.parts.map(x => rowHtml(x, 'part')).join('') : '') + (open && g.plan ? planRowHtml(g) : '');
             };
+            // (what the stake of one staker is made of: one line with a bar, not rows of their own)
+            const planRowHtml = g => '<div class="cv-st-row is-plan"><div class="cv-plan">' + planPartsHtml(g.plan) + '</div></div>';
             const pastRowHtml = p => {
                 const d = p.delta === null ? null : cvSignedSol(p.delta);
                 return '<div class="cv-st-row is-past"' + rowTip(tipHead(p) + '<div class="cv-flow-more">' +
@@ -7227,10 +7232,11 @@ document.addEventListener('DOMContentLoaded', function () {
                 : '<span class="cv-src-initials">' + escapeHtml(getInitials(g.title)) + '</span>') + '</div>'
             : '<div class="card-header-logo cv-plot" data-season="' + seasonOf(E) + '">' + plotTileHtml(g.name, E, 256) + '<img src="' + escapeHtml(resolveLogoUrlSync(g.def.image,
                 document.body.classList.contains('dark-theme-body'), 256)) + '" data-logo-default="' + escapeHtml(g.def.image) + '" data-logo-iso="256" alt=""></div>');
-        const chartHtml = name => {
+        // (split: the parts of the stake stand under the chart in place of its smallest and largest value)
+        const chartHtml = (name, split, layers) => {
             if (m.historyState !== 'ok') return '';
             const id = 'cv-src-chart-' + (++cvChartSeq);
-            charts.push({ id, points: series(name), group: name });
+            charts.push({ id, points: series(name), group: name, split: !!split, layers: layers || null });
             return '<div class="interactive-chart-container" id="' + id + '"></div>';
         };
         // Head cells: the stake of this staker here and its share of the validator.
@@ -7267,7 +7273,7 @@ document.addEventListener('DOMContentLoaded', function () {
         };
         const cardHtml = (whole) => { const x = ownerPicked(whole); const g = x || whole; return '<div class="sp-block sp-group-card cv-src-card' + (stateOf(g) ? ' is-' + stateOf(g) : '') + '"' + (whole.parts ? ' data-owner="' + escapeHtml(whole.name) + '"' : '') + '><div class="card-header"><a class="cv-src-link" data-cv-nav href="' + href(g) +
             '" data-cv-tip="' + goTip(g) + '">' + logoHtml(g) + '<span class="pool-name">' + cvLinkLabelHtml(g.title) + '</span></a>' + stateTag(g) + corner(g) + '</div>' +
-            '<div class="card-body"><div class="card-main-content">' + heads(g) + chartHtml(g.name) + (whole.parts ? ownerPartsHtml(whole.parts.map(y => ({ name: y.name, total_active_lamports: y.active })), E, '', x ? x.name : '') : '') + microCellsHtml(cells(g)) + '</div></div></div>'; };
+            '<div class="card-body"><div class="card-main-content">' + heads(g) + chartHtml(g.name, whole.parts || g.plan, whole.parts ? hillLayers((x ? [x] : whole.parts).map(y => y.name), series) : null) + (whole.parts ? ownerPartsHtml(whole.parts.map(y => ({ name: y.name, total_active_lamports: y.active })), E, '', x ? x.name : '') : '') + (g.plan && !whole.parts ? planPartsHtml(g.plan, true) : '') + microCellsHtml(cells(g)) + '</div></div></div>'; };
         const pastCardHtml = p => '<div class="sp-block sp-group-card cv-src-card is-past"><div class="card-header"><div class="cv-src-link">' +
             logoHtml(p) + '<span class="pool-name">' + escapeHtml(p.title) + '</span></div></div>' +
             '<div class="card-body"><div class="card-main-content"><div class="cv-vd-past-line">' + pastStatus(p) + '</div>' + heads(p) +
@@ -7291,7 +7297,7 @@ document.addEventListener('DOMContentLoaded', function () {
         body.innerHTML = filterHtml + html + smallHtml + countsNote;
         plotsReady(body);
         charts.forEach(c => cvRenderEpochChart(document.getElementById(c.id), c.points,
-            { height: 76, grid: CV_GRID_LINES, zeroBreak: true, highlightEpoch: E, onPick: cvVdSelectEpoch, hill: c.group }));
+            { height: c.split ? 70 : 76, grid: CV_GRID_LINES, zeroBreak: true, highlightEpoch: E, onPick: cvVdSelectEpoch, hill: c.group, layers: c.layers, stats: !c.split }));
     }
 
     // ---------- shared pieces of the page ----------
@@ -10683,6 +10689,34 @@ document.addEventListener('DOMContentLoaded', function () {
     }
     // How many rules keep a validator out.
     const pgShort = x => (x.r.rec.checks || []).filter(c => !c.ok).length || (x.r.rec.issues || []).length || 9;
+    // What the stake of a staker is made of, by the record of its program in
+    // that epoch: the parts of the target, then what is on its way or leaves.
+    const pgShade = (group, n) => 'color-mix(in srgb, ' + landColor(group) + ' ' + [100, 66, 42, 26][Math.min(3, n)] + '%, var(--card-bg))';
+    function cvPlanOf(m, group, E, now) {
+        const slot = cvProgramsCache.get(m.vote);
+        const key = slot && slot.programs ? PG_ORDER.find(k => slot.programs[k] && slot.programs[k].group === group) : null;
+        if (!key) return null;
+        const list = slot.programs[key].epochs || [];
+        const last = list[list.length - 1];
+        const rec = E === Number(latestEpochNumber) ? (last && last.epoch >= E - PG_LAG ? last : null) : list.find(x => x.epoch === E);
+        if (!rec) return null;
+        const parts = (rec.parts || []).filter(p => p.lamports >= 1e9 && p.key !== 'leaving').map((p, n) => ({ label: p.label, lamports: p.lamports, color: pgShade(group, n) }));
+        const goal = Math.max(rec.target || 0, parts.reduce((a, p) => a + p.lamports, 0));
+        const gap = pgGap(now, goal);
+        if (!parts.length || (parts.length < 2 && !gap)) return null;
+        if (gap) parts.push({ label: gap > 0 ? 'on its way' : 'leaves', lamports: Math.abs(gap), way: gap > 0 ? 'in' : 'out', color: gap > 0 ? '#2fae5b' : '#dc3545' });
+        return { parts, goal, gap, epoch: rec.epoch };
+    }
+    // One bar: the parts of a target in the shades of its pool, what is still on its way lies hatched over their end, what leaves stands behind them.
+    function planBarHtml(plan, cls) {
+        const whole = Math.max(1, plan.gap < 0 ? plan.goal - plan.gap : plan.goal);
+        return '<span class="' + (cls || 'cv-rm-bar') + '" aria-hidden="true">' + plan.parts.map(x => (x.way === 'in' ? '<i class="in" style="width:' + (x.lamports / whole * 100).toFixed(2) + '%"></i>'
+            : '<i' + (x.way ? ' class="out"' : '') + ' style="flex-grow:' + Math.max(1, Math.round(x.lamports / whole * 1000)) + ';--c:' + x.color + '"></i>')).join('') + '</span>';
+    }
+    // (in a card the names are short: they stand in one line)
+    const PLAN_SHORT = { 'Direct stake matching': 'Matching', 'Direct stake leaders': 'Leaders', 'Directed stake': 'Directed', 'Elite performance': 'Elite', 'Direct stake': 'Direct', 'Community Good': 'Community', 'Verified Validators': 'Verified', 'Chosen by holders': 'Chosen', 'Gauge votes and the equal part': 'Gauges', 'Won in the auction': 'Auction', 'Directed stake and snapshot providers': 'Directed' };
+    const planPartsHtml = (plan, short) => '<div class="cv-ow is-plan">' + planBarHtml(plan, 'cv-ow-bar cv-rm-bar') + '<div class="cv-ow-keys">' + plan.parts.map(x => '<span' + (x.way ? ' class="is-' + x.way + '"' : '') + ' style="--c:' + x.color + '"><small><i aria-hidden="true"></i>' + escapeHtml(short ? PLAN_SHORT[x.label] || x.label : x.label) + '</small><b>' +
+        (x.way ? (x.way === 'in' ? '+' : '-') : '') + cvTlShort(x.lamports) + '</b></span>').join('') + '</div></div>';
     // The programs that say something about a validator in an epoch.
     function cvProgramRows(m, E) {
         const slot = cvLoadPrograms(m.vote);
@@ -10813,27 +10847,21 @@ document.addEventListener('DOMContentLoaded', function () {
             '<span class="cv-tl-what"><b>' + escapeHtml(i.title) + '</b><small>' + escapeHtml(i.text) + '</small></span>' +
             '<span class="cv-tl-sum' + (i.sol ? (i.sol < 0 ? ' is-minus' : (i.ahead ? (i.tone === 'mute' ? '' : ' is-more') : ' is-plus')) : ' is-word') + '">' + word + '</span>' + to + '<i class="fas fa-chevron-right cv-rm-go" aria-hidden="true"></i></button>';
     }
-    // One bar for a program: what its target is made of, then what is on its
-    // way (green) or what leaves (red). In the shades of the colour of the pool.
-    function pgBarHtml(group, now, rec) {
-        const parts = ((rec && rec.parts) || []).filter(p => p.lamports > 0);
-        const goal = rec ? Math.max(rec.target || 0, parts.reduce((a, p) => a + p.lamports, 0)) : now;
-        const whole = Math.max(now, goal);
-        if (!(whole >= 1e10)) return '';
-        const gap = rec ? pgGap(now, goal) : 0;
-        const seg = (cls, l, c) => '<i' + (cls ? ' class="' + cls + '"' : '') + ' style="flex-grow:' + Math.max(1, Math.round(l / whole * 1000)) + (c ? ';--c:' + c : '') + '"></i>';
-        const shade = n => 'color-mix(in srgb, ' + landColor(group) + ' ' + [100, 68, 44, 28][Math.min(3, n)] + '%, var(--card-bg))';
-        return '<span class="cv-rm-bar" aria-hidden="true">' + (goal > 0 ? (parts.length > 1 ? parts.map((p, n) => seg('', p.lamports, shade(n))).join('') : seg('', goal, landColor(group))) : '') +
-            (gap < 0 ? seg('out', now - goal) : '') + (gap > 0 ? '<i class="in" style="width:' + (gap / whole * 100).toFixed(2) + '%"></i>' : '') + '</span>';
+    // The bar of a tile: a program without parts, or with one, is one piece.
+    function rmBarHtml(m, E, r) {
+        const plan = cvPlanOf(m, r.prog.group, E, r.now);
+        if (plan) return planBarHtml(plan);
+        const goal = Math.max(r.now, r.rec.target || 0);
+        return goal >= 1e10 ? planBarHtml({ goal, gap: 0, parts: [{ lamports: goal, color: landColor(r.prog.group) }] }) : '';
     }
-    function rmTileHtml({ r, card, out, src }) {
+    function rmTileHtml({ r, card, out, src }, m, E) {
         const open = cvRm.open === r.key;
         const goal = card.expect && !card.expect.cond ? Math.max(0, r.now + card.expect.delta) : null;
         const tone = card.pill[0] === 'good' ? 'ok' : (card.pill[0] === 'bad' ? 'no' : 'mute');
         return '<button type="button" class="cv-rm-tile is-' + tone + (open ? ' is-open' : '') + '" data-rm="' + r.key + '" aria-expanded="' + open + '">' + cvSourceLogoMini(src, 96) +
             '<span class="t"><b>' + escapeHtml(rmTitle(src.title)) + '</b><small>' + escapeHtml(pgLabel(card.pill[1])) + '</small></span>' +
             '<span class="n"><b>' + (r.now >= 1e8 ? cvTlShort(r.now) : '0') + '</b>' + (goal === null ? '' : '<small class="' + (goal < r.now ? 'cv-vd-neg' : 'cv-vd-pos') + '"><i class="fas fa-arrow-right" aria-hidden="true"></i>' + cvTlShort(goal) + '</small>') + '</span>' +
-            (out ? '' : pgBarHtml(r.prog.group, r.now, r.rec)) + '</button>';
+            (out ? '' : rmBarHtml(m, E, r)) + '</button>';
     }
     // Everything about one program: how it stands on the left, how to get its stake on the right.
     function rmPanelHtml({ r, card, src }, m, E) {
@@ -10915,7 +10943,7 @@ document.addEventListener('DOMContentLoaded', function () {
         to.scrollIntoView({ block: 'start', behavior: calmMotion() ? 'auto' : 'smooth' });
     }
     const rmLive = box => box.querySelectorAll('[data-how-live]').forEach(pgHowLive);
-    const rmTilesHtml = (rows, m, E) => rows.map(x => rmTileHtml(x) + (cvRm.open === x.r.key ? rmPanelHtml(x, m, E) : '')).join('');
+    const rmTilesHtml = (rows, m, E) => rows.map(x => rmTileHtml(x, m, E) + (cvRm.open === x.r.key ? rmPanelHtml(x, m, E) : '')).join('');
     function cvVdRenderPrograms(m, E) {
         const block = document.getElementById('cv-vd-roadmap');
         const line = document.getElementById('cv-vd-ahead');
