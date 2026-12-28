@@ -1955,8 +1955,27 @@ import Layout from '../layouts/Layout.astro';
     color: var(--color-text-muted);
   }
   .sm-page .wal-maker {
-    padding-top: 14px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px 14px;
+    padding-top: 16px;
     border-top: 1px solid var(--color-border);
+  }
+  .sm-page .wal-maker p {
+    flex: 1 1 300px;
+    margin: 0;
+  }
+  .sm-page .wal-maker .go {
+    align-self: center;
+  }
+  @media (max-width: 640px) {
+    .sm-page .wal-maker p {
+      flex: 1 1 200px;
+    }
+    .sm-page .wal-maker .go {
+      flex: 1 1 100%;
+    }
   }
   .sm-page .wal-q h2 {
     font-size: 19px;

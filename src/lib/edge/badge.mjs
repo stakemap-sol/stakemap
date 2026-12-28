@@ -72,7 +72,7 @@ export function validatorBadge(shard, list) {
   // (a sign that stands on somebody's site is always a sign, never a broken picture)
   if (!now || !(now.active >= HELD)) return { name, line: NONE, values: [...(shard.epochs || []).map((e) => e.active || 0), 0] };
   const from = new Map();
-  Object.entries(now.groups || {}).filter(([g, x]) => x[0] >= FUNDED && !NO_POOL.has(g)).forEach(([g]) => { const o = OWNER[g] || g; if (!from.has(o)) from.set(o, stakerOf(o, list)); });
+  Object.entries(now.groups || {}).filter(([g, x]) => x[0] >= FUNDED && !NO_POOL.has(g) && !/^(LOCKED|ONCE)_/.test(g)).forEach(([g]) => { const o = OWNER[g] || g; if (!from.has(o)) from.set(o, stakerOf(o, list)); });
   const [first] = from.values();
   const sol = `${fmtShort(now.active)} SOL`;
   const values = (shard.epochs || []).map((e) => e.active || 0);

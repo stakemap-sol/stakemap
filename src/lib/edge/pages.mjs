@@ -61,8 +61,9 @@ export const common = { structured, crumbsHtml, sourceBlock, sourceMd };
 // ---- moves -------------------------------------------------------------------
 
 const VERBS = { came: 'came with', back: 'came back with', left: 'left with', more: 'added', less: 'took back' };
-/** Stake whose lockup has ended counts with the once locked ones from then on: nobody has moved it. */
-export const isUnlocked = (a, b) => [a, b].sort().join() === 'BIG_CURRENT_LOCKED,BIG_OLD_ONCE_LOCKED';
+/** Stake whose lockup has ended counts with the once locked ones from then on, a part of it with the part of the same name: nobody has moved it. */
+const lockSide = (g) => (/^(BIG_CURRENT_LOCKED|LOCKED_\w+)$/.test(g) ? 1 : /^(BIG_OLD_ONCE_LOCKED|ONCE_\w+)$/.test(g) ? 2 : 0);
+export const isUnlocked = (a, b) => lockSide(a) + lockSide(b) === 3;
 /** "Jito Stake Pool added 7,532 SOL" */
 export function moveText(m, list) {
   const who = stakerHere(m.name, list).name;

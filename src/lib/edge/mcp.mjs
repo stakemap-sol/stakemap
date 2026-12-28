@@ -5,6 +5,7 @@
 
 import { DATA, HOME, allPages, fmtSol, readStakerList, stakerOf } from './kit.mjs';
 import { isUnlocked, programsList, stakerPage, validatorPage } from './pages.mjs';
+import { REGIONS } from './programs.mjs';
 import { idleFacts } from './wallet.mjs';
 
 export const MODERN = '2026-07-28';
@@ -191,12 +192,12 @@ async function delegationStatus({ validator: query }) {
   const reach = file.reach || [];
   if (reach.length) out.push(`## Stake within reach\n\n${reach.map(reachLine).join('\n')}`);
   const others = [];
-  for (const p of Object.values(file.programs)) {
+  for (const [key, p] of Object.entries(file.programs)) {
     const e = p.epochs?.at(-1);
     if (!e) continue;
     if (p.basis === 'rules' && e.state !== 'in') {
       const soft = (e.checks || []).filter((c) => !c.ok && c.soft);
-      others.push(`- ${p.name}: ${e.issues?.length ? `in the way: ${e.issues.map((i) => i.label).join('; ')}` : e.checks?.length ? `it meets every rule that can be measured${soft.length ? ` (recommended as well: ${soft.map((c) => `${c.label} ${c.rule === 'max' ? 'at most' : 'at least'} ${value(c, c.limit)}`).join(', ')})` : ''}${p.apply ? `, so it can ask at ${p.apply}. The team decides` : ''}` : e.label}.`);
+      others.push(`- ${p.name}: ${e.issues?.length ? `in the way: ${e.issues.map((i) => i.label).join('; ')}` : e.checks?.length ? `it meets every rule that can be measured${soft.length ? ` (recommended as well: ${soft.map((c) => `${c.label} ${c.rule === 'max' ? 'at most' : 'at least'} ${value(c, c.limit)}`).join(', ')})` : ''}${REGIONS[key] ? `, but this program is only for teams in ${REGIONS[key]}` : p.apply ? `, so it can ask at ${p.apply}. The team decides` : ''}` : e.label}.`);
       continue;
     }
     if (p.basis === 'rules') {

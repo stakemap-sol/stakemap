@@ -146,12 +146,15 @@ export function moveReason(file, move) {
 const BY_RULES = { select: 'Marinade Select', phase: 'Phase', stke: 'SOL Strategies', dyno: 'DynoSOL', firedancer: 'the Firedancer program', definity: 'Definity', star: 'StarPool', layer33: 'Layer33' };
 const holds = (p, rec, name) => (rec.state === 'in' && (rec.actual || 0) >= 1e9
   ? `${name[0].toUpperCase()}${name.slice(1)} stakes ${fmtSol(rec.actual)} SOL with it${rec.since ? `, ${rec.since > START_EPOCH ? `since epoch ${rec.since}` : 'since before July 2025'}` : ''}${rec.label === 'Leaving' ? ', and this stake is on its way out' : ''}.` : '');
+/** A program for teams of some regions only. No file knows where a team lives, so it is never "can ask". */
+export const REGIONS = { definity: 'Asia-Pacific, the Middle East, Africa or South America' };
+
 /**
  * Where a validator may ask for stake: it meets every rule that can be measured,
  * the recommended ones too. The team decides, so this is never "within reach".
  */
 export function mayAsk(file, list, epoch) {
-  const open = Object.keys(BY_RULES).map((key) => ({ key, p: file?.programs?.[key] })).filter(({ p }) => {
+  const open = Object.keys(BY_RULES).filter((key) => !REGIONS[key]).map((key) => ({ key, p: file?.programs?.[key] })).filter(({ p }) => {
     const rec = p?.epochs?.at?.(-1);
     return rec && /^https:/.test(p.apply || '') && rec.epoch >= epoch - LAG && rec.state !== 'in' && !rec.issues?.length && rec.checks?.length && rec.checks.every((c) => c.ok);
   }).map(({ key, p }) => ({ program: key, name: stakerHere(p.group, list).name, apply: p.apply }));
