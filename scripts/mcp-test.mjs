@@ -5,6 +5,7 @@
 // 3. Names stay data, wrong questions get an answer in words.
 
 import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
 import test from 'node:test';
 import { usePages } from '../src/lib/edge/kit.mjs';
 import { LEGACY, MODERN, mcp, tools } from '../src/lib/edge/mcp.mjs';
@@ -185,6 +186,24 @@ test('search and fetch in the shape that research modes read', async () => {
     const page = (await ask('fetch', { id })).structuredContent;
     assert.ok(page.id === id && page.title && page.text.length > 200 && page.url.startsWith('https://stakemap.info/'));
   }
+});
+
+test('a wallet: where it stakes, what leaves, what lies idle', async () => {
+  const mark = crypto.createHash('sha256').update(NODE).digest('hex');
+  const put = (rows, idle) => { files = { ...MUST, ...MORE, 'wallets/votes-1125.json': { epoch: 1125, votes: [OTHER, VOTE] }, [`wallets/${mark.slice(0, 3)}.json`]: { epoch: 1125, votes_file: 'votes-1125.json', wallets: rows ? { [mark.slice(3, 19)]: rows } : {}, idle: idle ? { [mark.slice(3, 19)]: idle } : {} } }; };
+  put([[1, 100e9, 50e9], [0, 30e9, 0, 30e9, 12e9]], [75e9, 2]);
+  const text = await say('wallet', { address: `the wallet ${NODE} please` });
+  assert.match(text, /180 SOL with 2 validators at the end of epoch 1125\./);
+  assert.match(text, /\| CryptoVik \| Fhks\w+ \| 150 \| active, 50 begin with the next epoch \| 5\.28% \| 0% \| 0% \|/);
+  assert.match(text, /\| 30 \| active, 30 leave with the next epoch, 12 still locked \| 4\.90% \| 5% \| 10% \|/);
+  assert.match(text, /- 75 SOL lie in 2 stake accounts of this wallet without a validator/);
+  put(null, [70e9, 1]);
+  assert.match(await say('wallet', { address: NODE }), /^Nothing of the wallet \w+ is staked now\. 70 SOL lie in 1 stake account of/);
+  put(null, null);
+  assert.match(await say('wallet', { address: NODE }), /has no native stake/);
+  assert.match(await say('wallet', { address: 'mine' }), /no address of a Solana wallet/);
+  files = MUST;
+  assert.match(await say('wallet', { address: NODE }), /not published yet/);
 });
 
 test('names stay data', async () => {
