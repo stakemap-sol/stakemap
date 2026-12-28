@@ -5,7 +5,7 @@ document.addEventListener('DOMContentLoaded', function () {
     // Dashboard release version, shown in the info line. The wrapper page
     // (src/pages/index.astro) parses this exact
     // line at build time for the JSON-LD softwareVersion: keep the format.
-    const DASHBOARD_VERSION = '3.34.0';
+    const DASHBOARD_VERSION = '3.35.0';
     const FALLBACK_JSON_URL = 'https://raw.githubusercontent.com/stakemap-sol/Solana-Stake-Pools-Research/main/stakepool-data/mainnet-beta/820/mainnet-beta-4.json';
     const MANIFEST_URL = 'https://raw.githubusercontent.com/stakemap-sol/Solana-Stake-Pools-Research/main/stakepool-data/mainnet-beta/manifest.json';
     // Phase 3: R2 live data endpoints. The manifest may carry live_data_url and
@@ -7566,7 +7566,7 @@ document.addEventListener('DOMContentLoaded', function () {
     const PART_SIGNS = {
         sfdp: { matching: 'clone', residual: 'equals' }, vault: { directed: 'hand-pointer', leaders: 'trophy', performance: 'gauge-high', gauges: 'check-to-slot' },
         jpool: { community_good: 'seedling', performance: 'gauge-high', matching: 'clone', direct: 'hand-pointer' }, jag: { performance: 'gauge-high', goods: 'seedling', partners: 'handshake', directed: 'hand-pointer' },
-        blaze: { verified: 'certificate', custom: 'hand-pointer', rest: 'check-to-slot' }, jito: { share: 'equals', directed: 'hand-pointer', leaving: 'right-from-bracket' }, marinade: { auction: 'gavel' }
+        blaze: { verified: 'certificate', custom: 'hand-pointer', rest: 'check-to-slot' }, jito: { share: 'equals', directed: 'hand-pointer', leaving: 'right-from-bracket' }, marinade: { auction: 'gavel' }, shinobi: { seat: 'chair' }
     };
     const cvPartSign = (program, key) => (PART_SIGNS[program] || {})[key] || 'chart-pie';
     function cvMark(group, { sign = '', paint = '', cls = '' } = {}) {
@@ -11259,16 +11259,10 @@ document.addEventListener('DOMContentLoaded', function () {
     }
     // (an offer of 0.0155 SOL and a bond of 7 SOL, each with the digits it needs)
     const pgNum = v => String(Number(Number(v).toFixed(Math.abs(v) < 0.1 ? 4 : (Math.abs(v) < 10 ? 3 : 2))));
-    function pgCheckList(list) {
-        const num = (v, unit) => (v === null || v === undefined ? 'not set' : unit === 'yes' ? (Number(v) ? 'yes' : 'no') : unit === 'SOL' && Math.abs(Number(v)) < 1000 ? pgNum(v) + ' SOL' : unit === 'SOL' ? shortSol(Number(v)).replace(/\.0+(?=[MK]|$)/, '') + ' SOL'
+    const pgCheckNum = (v, unit) => (v === null || v === undefined ? 'not set' : unit === 'yes' ? (Number(v) ? 'yes' : 'no') : unit === 'SOL' && Math.abs(Number(v)) < 1000 ? pgNum(v) + ' SOL' : unit === 'SOL' ? shortSol(Number(v)).replace(/\.0+(?=[MK]|$)/, '') + ' SOL'
             : unit === 'version' ? escapeHtml(String(v)) : formatNumber(Number(v), Number(v) % 1 ? 2 : 0) + (unit === '%' ? '%' : ''));
-        return '<ul>' + list.slice().sort((a, b) => Number(a.ok) - Number(b.ok) || Number(pgNear(b)) - Number(pgNear(a))).map(c => '<li class="' + (c.ok ? (pgNear(c) ? 'near' : 'ok') : (c.soft ? 'near' : 'no')) + '">' + pgMark(c.ok) + '<span>' + escapeHtml(c.label) +
-                (c.ok && pgNear(c) ? '<em>close to the limit</em>' : '') + '</span><b>' + num(c.value, c.unit) +
-                '</b><small>' + (c.unit === 'yes' ? 'asked for' : (c.soft ? 'better ' : '') + (c.rule === 'min' ? 'min ' : 'max ') + num(c.limit, c.unit)) + '</small></li>').join('') + '</ul>';
-    }
     const pgDots = list => '<span class="cv-pg-dots" aria-hidden="true">' + list.map(c => '<i class="' + (c.ok ? 'ok' : 'no') + '"></i>').join('') + '</span>';
     const pgMet = list => list.filter(c => c.ok).length + ' of ' + list.length + ' rules met';
-    const pgChecks = list => (!list || !list.length ? '' : '<details class="cv-pg-checks"><summary>' + pgDots(list) + pgMet(list) + '<i class="fas fa-chevron-down" aria-hidden="true"></i></summary>' + pgCheckList(list) + '</details>');
     // A rule that moves by itself (the stake of others, a hosting company, a
     // data center, skipped blocks) and has less than a tenth of room left.
     const PG_MOVING = ['third_party_stake', 'company', 'data_center', 'skip_rate', 'other_stake'];
@@ -11533,50 +11527,6 @@ document.addEventListener('DOMContentLoaded', function () {
         const builder = pgBuilder(r, key);
         return builder ? '. ' + escapeHtml(cvHow[r.key].parts[key].not_clients_since) + ', and this one runs ' + escapeHtml(builder) : '';
     }
-    // How to get it: every kind of stake of a program, what it is for and what
-    // a validator does, with what this one has of it.
-    function pgHowHtml(r, all) {
-        const how = cvHow[r.key];
-        if (!how || !how.parts) return '';
-        const have = new Map((r.rec.parts || []).map(p => [p.key, p.lamports]));
-        const link = (url, words) => (isValidHttpUrl(url) ? '<a href="' + escapeHtml(url) + '" target="_blank" rel="noopener noreferrer">' + words + '<i class="fas fa-arrow-up-right-from-square" aria-hidden="true"></i></a>' : '');
-        const rows = Object.keys(how.parts).map(key => {
-            const h = how.parts[key];
-            const got = have.get(key) || 0;
-            const notes = [];
-            // Matching stake: how much more the stake of others would bring.
-            if (r.live && h.ratio && h.cap) {
-                const room = h.cap * 1e9 - got;
-                if (got > 0 && room > 1e12) notes.push('<p class="is-note"><b>' + pgSol(room / h.ratio) + '</b> more from others would bring <b>' + pgSol(room) + '</b> more.</p>');
-                else if (got > 0) notes.push('<p class="is-note">This validator has the whole amount.</p>');
-            }
-            const builder = r.live ? pgBuilder(r, key) : '';
-            if (builder) {
-                const jito = r.programs && r.programs.jito && r.programs.jito.epochs ? r.programs.jito.epochs[r.programs.jito.epochs.length - 1] : null;
-                notes.push('<p class="is-note is-no">This validator runs ' + escapeHtml(builder) + ', which builds the blocks for it.' + (builder === 'BAM' && jito && jito.state === 'in' && jito.target > 0
-                    ? ' The Jito pool asks for BAM: without it the seat there would go, ' + pgSol(jito.target) + ' today.' : '') + '</p>');
-            }
-            return '<li><div><b>' + escapeHtml(h.label) + '</b>' + (have.size ? '<span class="' + (got > 0 ? '' : 'is-none') + '">' + (got > 0 ? pgSol(got) : 'none') + '</span>' : '') + '</div>' +
-                '<p>' + escapeHtml(h.what) + (h.how ? ' ' + escapeHtml(h.how) : '') + '</p>' + notes.join('') + (how.live ? '<p class="is-now" data-how-now="' + escapeHtml(key) + '"></p>' : '') + link(h.link, 'More about it') + '</li>';
-        }).join('');
-        const read = /^\d{4}-\d\d-\d\d$/.test(how.checked || '') ? '<small>read on ' + new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(how.checked + 'T00:00:00Z')) + '</small>' : '';
-        const body = (how.first ? '<p>' + escapeHtml(how.first) + '</p>' : '') + '<ul>' + rows + '</ul><div class="cv-pg-how-foot">' + link(how.link, 'The rules in their words') + read + '</div>';
-        return all ? '<div class="cv-pg-how is-open"' + (how.live ? ' data-how-live="' + r.key + '"' : '') + '><h5>How to get it</h5>' + body + '</div>'
-            : '<details class="cv-pg-how"' + (how.live ? ' data-how-live="' + r.key + '"' : '') + '><summary><i class="fas fa-seedling" aria-hidden="true"></i>How to get more<i class="fas fa-chevron-down" aria-hidden="true"></i></summary>' + body + '</details>';
-    }
-    // How many share each part now (the file of the whole pool, read when somebody opens the lines).
-    function pgHowLive(box) {
-        const key = box.getAttribute('data-how-live');
-        if (!key || box.getAttribute('data-how-done')) return;
-        box.setAttribute('data-how-done', '1');
-        cvLoadProgram(key).then(d => ((d && d.parts_total) || []).forEach(p => {
-            const el = box.querySelector('[data-how-now="' + p.key + '"]');
-            if (!el || !p.validators) return;
-            const sizes = Object.keys(d.validators).map(v => paShare(d.validators[v], p.key)).filter(x => x > 0);
-            const same = sizes.length > 1 && Math.max.apply(null, sizes) - Math.min.apply(null, sizes) < 1e9;
-            el.innerHTML = 'Now <b>' + pgSol(p.lamports) + '</b> on ' + formatNumber(p.validators, 0) + (p.validators === 1 ? ' validator' : ' validators') + (same ? ', ' + pgSol(sizes[0]) + ' each' : '') + '.';
-        })).catch(() => {});
-    }
     // A pool that publishes a target for every validator, in parts. A part of
     // the kind "chain" is what lies there above the target.
     function pgPlanCard(r, tone, when) {
@@ -11675,12 +11625,11 @@ document.addEventListener('DOMContentLoaded', function () {
     const rmTypical = key => { const o = ((cvOffers || {})[key] || {}).offers || []; const x = PG_RULES.indexOf(key) >= 0 ? o[0] : key === 'jito' ? o.find(y => y.key === 'share') : key === 'sfdp' ? o.find(y => y.key === 'residual') : null; return (x && (x.each || x.middle)) || 0; };
     // ============================================================
     // THE ROADMAP (v3.28.0): one block of the page of a validator for all
-    // programs. What comes, in the order of time, with what has to be done
-    // before it; then what would bring more; then every program as a tile
-    // that opens its rules, the ways to its stake, a calculator and its past.
+    // programs. What comes and what would bring more as one way of terraces;
+    // then every program as a tile that opens its past, the parts of its stake
+    // with the ways to them, its rules and a calculator.
     // ============================================================
-    let cvRm = { vote: '', open: '', more: false };     // the program that is open, and whether the ones without stake here are unfolded
-    const RM_SIGNS = { ok: 'fa-check', soon: 'fa-clock', no: 'fa-exclamation', more: 'fa-plus', mute: 'fa-minus' };
+    let cvRm = { vote: '', open: '', more: false, part: '', step: null, path: null };     // the program that is open, whether the ones without stake here are unfolded, the part of it and the step of the way that are told
     const RM_ANY = 4e15;                    // no date: at the end of the list
     const rmAt = at => { const d = cvEpochWhen(at); return d ? d.getTime() : 9e14 + at; };
     const rmTitle = title => String(title || '').replace(/ (Delegation (Program|Pool)|Stake ?Pool|Performance Pool|Staked SOL|Stake|Pool)$/i, '').replace(/^Vault$/, 'The Vault');
@@ -11750,6 +11699,9 @@ document.addEventListener('DOMContentLoaded', function () {
     // (the last sentence of `text`, what the stake brings the validator itself and what it costs, in fewer words)
     const rmShort = s => s.replace(/ To the validator itself this stake is worth about ([\d.,]+) SOL an epoch.*$/, (all, n) => (Number(n) >= 0.01 ? ' For the validator that is about ' + n + ' SOL an epoch.' : ''))
         .replace(/, for ([\d.,]+) SOL an epoch\.( The Foundation would add [\d,]+ SOL to match it\.)? It would bring the validator about ([\d.,]+) SOL an epoch.*$/, (all, cost, more, brings) => '.' + (more || '') + ' It costs ' + cost + ' SOL an epoch and brings the validator about ' + (Math.abs(brings - cost) < 0.005 ? 'as much' : brings) + '.');
+    // (what is asked for, in the few words that fit under a step)
+    const RM_NEEDS = { bond: n => 'a bond of ' + pgNum(n.limit) + ' SOL', bid: () => 'a bid', bam: n => 'BAM in ' + n.limit + ' of 10 epochs', mev_commission: n => 'MEV commission ' + n.limit + '%', commission: n => 'commission ' + n.limit + '%', directed: n => formatNumber(n.limit, 0) + ' SOL directed to it', version: n => 'client ' + n.limit };
+    const rmNeeds = list => (list.length ? rmFirst(list.map(n => (RM_NEEDS[n.key] && n.limit !== undefined && n.limit !== null ? RM_NEEDS[n.key](n) : pgLow(String(n.label || n.key).split(',')[0]))).join(', ')) : 'Nothing to change');
     function rmChances(m, E) {
         const row = cvFindLiveRow(m.vote);
         const runs = row && row.meta ? row.meta.version : null;
@@ -11761,13 +11713,13 @@ document.addEventListener('DOMContentLoaded', function () {
             const at = x.text.indexOf(': ');
             const keeps = Math.min(x.lamports, Math.max(0, x.keeps || 0));
             return { key: x.program, src: s && s.title ? s : { title: x.name, group: x.group, def: {} }, at: RM_ANY + (x.worth ? 0 : 2), day: 'Any time', tone: x.worth ? 'more' : 'mute', title: at > 0 ? x.text.slice(0, at) : x.text,
-                text: at > 0 ? rmShort(rmFirst(x.text.slice(at + 2))) + (keeps >= 1e11 ? ' ' + rmSol(keeps) + ' of it lie here today and would stay.' : '') : '', sol: x.lamports, ahead: true, kind: one ? one.key : '' };
+                text: at > 0 ? rmShort(rmFirst(x.text.slice(at + 2))) + (keeps >= 1e11 ? ' ' + rmSol(keeps) + ' of it lie here today and would stay.' : '') : '', sol: x.lamports, keeps, ahead: true, kind: one ? one.key : '', short: rmNeeds(x.needs) };
         });
         // The best way for a staker, when it brings more than his own SOL.
         const slot = cvProgramsCache.get(m.vote);
         if (cvOffers && m.isActive && slot && slot.programs) {
             const w = caWays(caState(m), 1000).filter(y => !y.need && y.pool >= 1 && PG_ORDER.indexOf(y.key) >= 0)[0];
-            if (w) list.push({ key: w.key, src: cvTlSource(w.group), at: RM_ANY + 1, day: 'Any time', tone: 'more', title: 'Stakers who come through ' + rmTitle(cvTlSource(w.group).title), sol: 0, word: 'x' + formatNumber(w.sum / 1000, 1),
+            if (w) list.push({ key: w.key, src: cvTlSource(w.group), at: RM_ANY + 1, day: 'Any time', tone: 'more', title: 'Stakers who come through ' + rmTitle(cvTlSource(w.group).title), short: 'Stakers through ' + rmTitle(cvTlSource(w.group).title), sol: 0, word: 'x' + formatNumber(w.sum / 1000, 1),
                 text: '1,000 SOL of a staker become ' + formatNumber(w.sum, 0) + ': the pool adds ' + formatNumber(w.pool, 0) + (w.found >= 1 ? ', the Foundation ' + formatNumber(w.found, 0) : '') + '.' });
         }
         return list;
@@ -11780,17 +11732,110 @@ document.addEventListener('DOMContentLoaded', function () {
         return [{ key: asks.length === 1 ? asks[0].r.key : 'more', src: asks[0].src, at: RM_ANY + 1.5, day: 'Any time', tone: 'more', sol: 0, word: 'can ask', title: 'Ask at ' + (asks.length === 1 ? names[0] : asks.length + ' more programs'),
             text: (asks.length === 1 ? 'It meets every rule there' : names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1] + ': it meets every rule') + ' that can be measured, the team decides.' }];
     }
-    function rmRowHtml(i) {
-        const day = i.day || cvTlDay(i.at);
-        const to = i.cond && i.sol < 0 ? '<span class="cv-tl-then">at stake</span>' : i.sol && !i.ahead ? '<span class="cv-tl-then">' + cvTlShort(i.now) + '<i class="fas fa-arrow-right" aria-hidden="true"></i>' + cvTlShort(Math.max(0, i.now + i.sol)) + '</span>' : '<span class="cv-tl-then"></span>';
-        const word = i.sol ? (i.sol > 0 ? '+' : '-') + rmSol(Math.abs(i.sol)).replace(' SOL', '<small> SOL</small>') : (i.word || { ok: 'ready', soon: 'to do', no: 'to do', mute: '' }[i.tone] || '');
-        return '<button type="button" class="cv-tl-row cv-rm-row is-' + i.tone + '" data-pg-go="' + escapeHtml(i.key) + '">' +
-            '<span class="cv-tl-dot"><i class="fas ' + RM_SIGNS[i.tone] + '" aria-hidden="true"></i></span>' +
-            '<span class="cv-tl-date">' + escapeHtml(day) + (i.epoch ? '<small>epoch ' + i.epoch + '</small>' : '') + '</span>' +
-            '<span class="cv-tl-logo">' + cvSourceLogoMini(i.src, 96) + '</span>' +
-            '<span class="cv-tl-what"><b>' + escapeHtml(i.title) + '</b><small>' + escapeHtml(i.text) + '</small></span>' +
-            '<span class="cv-tl-sum' + (i.sol ? (i.sol < 0 ? ' is-minus' : (i.ahead ? (i.tone === 'mute' ? '' : ' is-more') : ' is-plus')) : ' is-word') + '">' + word + '</span>' + to + '<i class="fas fa-chevron-right cv-rm-go" aria-hidden="true"></i></button>';
+    // ---------- the way ahead (v3.35.0) ----------
+    // The stake of now is land. Every step that is known stands on a terrace of its
+    // own: what the programs make of it by their rules and dates, what goes when
+    // nothing is done in time, and what this validator can add. The words of one
+    // step at a time stand under it.
+    function rmPathSteps(list, total) {
+        const adds = i => i.ahead && i.sol > 0 && i.tone !== 'mute';
+        const sure = i => !i.ahead && !i.cond && i.sol !== 0;
+        const dated = list.filter(i => !adds(i) && i.at < RM_ANY), more = list.filter(adds), other = list.filter(i => !adds(i) && i.at >= RM_ANY);
+        let land = total;
+        const steps = [{ flag: 'now', label: 'Now', to: total, land: total }];
+        dated.forEach(i => {
+            const from = land;
+            if (sure(i)) land = Math.max(0, land + i.sol);
+            steps.push({ i, kind: sure(i) ? (i.sol < 0 ? 'down' : 'up') : i.sol < 0 ? 'risk' : i.tone === 'ok' ? 'ok' : i.tone === 'mute' ? 'mute' : 'task', from, to: land, land });
+        });
+        if (dated.some(sure)) steps.push({ flag: 'expected', label: 'Expected', to: land, land });
+        let top = land;
+        more.forEach(i => { const from = top; top += i.sol - Math.min(i.sol, i.keeps || 0); steps.push({ i, kind: 'add', from, to: top, land }); });
+        other.forEach(i => steps.push({ i, kind: i.tone === 'mute' ? 'mute' : 'more', from: top, to: top, land }));
+        if (more.length) steps.push({ flag: 'possible', label: 'Within reach', to: top, land });
+        return steps;
     }
+    const rmPathAmount = s => (s.i.sol ? (s.i.sol > 0 ? '+' : '-') + rmSol(Math.abs(s.i.sol)).replace(' SOL', '') : s.i.word || '');
+    const RM_PATH_SIGNS = { ok: 'fa-check', task: 'fa-clock', risk: 'fa-exclamation', mute: 'fa-minus' };
+    function rmPathDraw() {
+        const box = document.getElementById('cv-rm-path');
+        const P = cvRm.path;
+        if (!box || !P || !box.clientWidth) return;
+        const W = box.clientWidth;
+        const { steps } = P;
+        box.__cvW = W;
+        const least = s => (s.flag ? (W < 600 ? 88 : 112) : (W < 600 ? 92 : 108));
+        const grow = Math.min(90, Math.max(0, W - steps.reduce((a, s) => a + least(s), 0)) / steps.length);
+        let x = 0;
+        steps.forEach(s => { s.w = least(s) + grow; s.x = x; x += s.w; });
+        const full = Math.max(W, Math.round(x));
+        const H = 208, TOP = 86, BASE = 30;
+        const levels = steps.flatMap(s => [s.to, s.land].concat(s.kind === 'risk' ? Math.max(0, s.to + s.i.sol) : []));
+        const hi = Math.max(...levels), lo = Math.min(...levels);
+        // (a small change stays a small step)
+        const span = Math.max(hi - lo, hi * 0.16, 1);
+        const Y = v => H - BASE - (v - lo) / span * (H - TOP - BASE) - (hi - lo < span ? (1 - (hi - lo) / span) * 24 : 0);
+        const r = n => n.toFixed(1);
+        const walk = (from, of, end) => {
+            let y = Y(of(from[0])), d = r(from[0].x) + ',' + r(y);
+            from.slice(1).forEach(s => { const to = Y(of(s)); if (Math.abs(to - y) > 0.4) { d += 'L' + r(s.x - 8) + ',' + r(y) + 'C' + r(s.x) + ',' + r(y) + ' ' + r(s.x) + ',' + r(to) + ' ' + r(s.x + 8) + ',' + r(to); y = to; } });
+            return d + 'L' + r(end) + ',' + r(y);
+        };
+        const land = walk(steps, s => s.land, full);
+        const first = steps.findIndex(s => s.kind === 'add');
+        const reach = first < 0 ? '' : walk(steps.slice(first), s => s.to, full);
+        const piece = (s, a, b, cls) => { const y = Y(Math.max(a, b)), h = Y(Math.min(a, b)) - y; return h < 1 ? '' : '<rect class="' + cls + '" x="' + r(s.x + 8) + '" y="' + r(y) + '" width="' + r(s.w - 8) + '" height="' + r(h) + '" rx="3"/>'; };
+        const svg = '<svg width="' + full + '" height="' + H + '" aria-hidden="true"><defs><pattern id="cv-path-aim" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="3" height="7"/></pattern>' +
+            '<pattern id="cv-path-gone" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)"><rect width="3.500" height="7"/></pattern></defs>' +
+            (reach ? '<path class="reach" d="M' + r(steps[first].x) + ',' + r(Y(steps[first].land)) + 'L' + reach + 'V' + r(Y(steps[steps.length - 1].land)) + 'z"/><path class="reach-top" d="M' + reach + '"/>' : '') +
+            '<path class="land" d="M0,' + H + 'L' + land + 'V' + H + 'z"/><path class="skin" d="M' + land + '"/>' +
+            steps.map(s => (s.kind === 'down' ? piece(s, s.from, s.to, 'gone') : s.kind === 'up' ? piece(s, s.from, s.to, 'came') : s.kind === 'risk' ? piece(s, s.land, Math.max(0, s.land + s.i.sol), 'gone') : s.kind === 'add' ? piece(s, s.from, s.to, 'plus') : '')).join('') + '</svg>';
+        const at = s => 'left:' + r(s.x) + 'px;width:' + r(s.w) + 'px;--g:' + r(H - Y(Math.max(s.to, s.land, s.kind === 'down' ? s.from : 0))) + 'px';
+        const scroll = box.firstElementChild ? box.firstElementChild.scrollLeft : 0;
+        box.innerHTML = '<div class="cv-path-track"><div class="cv-path-in" style="width:' + full + 'px;--h:' + H + 'px" data-season="' + P.season + '">' + svg + steps.map((s, n) => {
+            if (s.flag) return '<span class="cv-path-flag is-' + s.flag + '" style="' + at(s) + '"><i class="fas fa-flag" aria-hidden="true"></i><span><small>' + s.label + '</small><b>' + rmSol(s.to).replace(' SOL', '') + '</b></span></span>';
+            const amount = rmPathAmount(s), sign = RM_PATH_SIGNS[s.kind];
+            return '<button type="button" class="cv-path-step is-' + s.kind + '" data-path="' + n + '" aria-pressed="' + (cvRm.step === n) + '" style="' + at(s) + '"><span class="n">' + (sign ? '<i class="fas ' + sign + '" aria-hidden="true"></i>' : '') + amount + '</span>' + cvSourceLogoMini(s.i.src, 96) +
+                '<span class="cap"><small>' + escapeHtml(s.i.day || cvTlDay(s.i.at)) + '</small><b>' + escapeHtml(s.i.short || s.i.title) + '</b></span></button>';
+        }).join('') + '</div></div>';
+        const track = box.firstElementChild;
+        track.scrollLeft = scroll;
+        track.classList.toggle('is-long', full > W + 1);
+        rmPathShow();
+    }
+    // (the chosen step comes into sight inside of its track, the page stays where it is)
+    function rmPathShow() {
+        const track = document.querySelector('#cv-rm-path .cv-path-track');
+        const s = cvRm.path && cvRm.path.steps[cvRm.step];
+        if (!track || !s || track.scrollWidth <= track.clientWidth + 1) return;
+        if (s.x < track.scrollLeft + 20 || s.x + s.w > track.scrollLeft + track.clientWidth - 20) track.scrollLeft = Math.max(0, s.x - (track.clientWidth - s.w) / 2);
+    }
+    function rmPathSay() {
+        const box = document.getElementById('cv-rm-say');
+        const P = cvRm.path;
+        const s = P && P.steps[cvRm.step];
+        if (!box) return;
+        if (!s || !s.i) { box.innerHTML = ''; return; }
+        const i = s.i;
+        const tour = P.steps.map((x, n) => (x.i ? n : -1)).filter(n => n >= 0);
+        const at = tour.indexOf(cvRm.step);
+        const day = i.day || cvTlDay(i.at);
+        const to = i.cond && i.sol < 0 ? 'at stake' : i.sol && !i.ahead ? cvTlShort(i.now) + ' <i class="fas fa-arrow-right" aria-hidden="true"></i> ' + cvTlShort(Math.max(0, i.now + i.sol)) : '';
+        const amount = rmPathAmount(s);
+        box.innerHTML = '<div class="cv-path-say is-' + s.kind + '">' + cvSourceLogoMini(i.src, 96) + '<div class="t"><h4>' + escapeHtml(i.title) + '</h4><small>' + escapeHtml(day) + (i.epoch ? ', epoch ' + i.epoch : '') + '</small><p>' + escapeHtml(i.text) + '</p></div>' +
+            '<div class="n">' + (amount ? '<b>' + amount + (i.sol ? '<small> SOL</small>' : '') + '</b>' : '') + (to ? '<span>' + to + '</span>' : '') +
+            '<button type="button" data-pg-go="' + escapeHtml(i.key) + '">' + (i.key === 'more' ? 'See them' : escapeHtml(rmTitle(i.src.title))) + '<i class="fas fa-chevron-down" aria-hidden="true"></i></button></div>' +
+            (tour.length > 1 ? '<div class="go" role="group" aria-label="The steps one by one"><button type="button" data-path-go="-1"' + (at ? '' : ' disabled') + ' aria-label="The step before"><i class="fas fa-chevron-left" aria-hidden="true"></i></button><span>' + (at + 1) + ' of ' + tour.length + '</span><button type="button" data-path-go="1"' + (at < tour.length - 1 ? '' : ' disabled') + ' aria-label="The next step"><i class="fas fa-chevron-right" aria-hidden="true"></i></button></div>' : '') + '</div>';
+    }
+    function rmPathPick(n) {
+        if (!cvRm.path || !cvRm.path.steps[n] || !cvRm.path.steps[n].i) return;
+        cvRm.step = n;
+        document.querySelectorAll('#cv-rm-path [data-path]').forEach(b => b.setAttribute('aria-pressed', String(Number(b.getAttribute('data-path')) === n)));
+        rmPathSay();
+        rmPathShow();
+    }
+    // What is told first: what may be lost, then what is to be done, then what can be added.
+    const rmPathFirst = steps => ['risk', 'task', 'down', 'add', 'more', 'up', 'mute', 'ok'].map(k => steps.findIndex(s => s.kind === k)).find(n => n >= 0);
     // The bar of a tile: a program without parts, or with one, is one piece.
     function rmBarHtml(m, E, r) {
         const plan = cvPlanOf(m, r.prog.group, E, r.now);
@@ -11806,39 +11851,93 @@ document.addEventListener('DOMContentLoaded', function () {
         return '<button type="button" class="cv-rm-tile is-' + tone + (out ? ' is-out' : '') + (open ? ' is-open' : '') + '" data-rm="' + r.key + '" aria-expanded="' + open + '">' + cvSourceLogoMini(src, 96) +
             '<span class="t"><b>' + escapeHtml(rmTitle(src.title)) + '</b><small>' + escapeHtml(pgLabel(card.pill[1])) + '</small></span>' +
             '<span class="n">' + (out ? (gives >= 1e9 ? '<b>~' + cvTlShort(gives) + '</b><small>typical</small>' : '') : '<b>' + (r.now >= 1e8 ? cvTlShort(r.now) : '0') + '</b>') + (goal === null || out ? '' : '<small class="' + (goal < r.now ? 'cv-vd-neg' : 'cv-vd-pos') + '"><i class="fas fa-arrow-right" aria-hidden="true"></i>' + cvTlShort(goal) + '</small>') + '</span>' +
-            (out ? '' : rmBarHtml(m, E, r)) + '</button>';
+            '<i class="fas fa-chevron-down" aria-hidden="true"></i>' + (out ? '' : rmBarHtml(m, E, r)) + '</button>';
     }
-    // Everything about one program: how it stands on the left, how to get its stake on the right.
+    // ---------- a program that is open (v3.35.0) ----------
+    // Its past as one line over the whole width, then the parts of its stake side by
+    // side (what lies here, beside the average of all) with the words of the chosen
+    // one under them, then the rules with their limits.
+    const rmPartsOf = r => Object.keys((cvHow[r.key] || {}).parts || {}).filter(key => key !== 'leaving' || (r.rec.parts || []).some(p => p.key === key && p.lamports > 0));
+    const rmPartHas = (r, key) => ((r.rec.parts || []).find(p => p.key === key) || {}).lamports || 0;
+    // (first the part that this validator could still get)
+    const rmPartNow = r => { const keys = rmPartsOf(r); return keys.includes(cvRm.part) ? cvRm.part : keys.find(k => !rmPartHas(r, k) && cvHow[r.key].parts[k].how) || keys.slice().sort((a, b) => rmPartHas(r, b) - rmPartHas(r, a))[0]; };
+    function rmPartCards(r) {
+        const how = cvHow[r.key];
+        const keys = rmPartsOf(r);
+        if (!keys.length) return '';
+        const group = r.prog.group;
+        const order = Object.keys(RK_NAMES[group] || how.parts);
+        const told = (r.rec.parts || []).length || r.now >= 1e10;
+        const now = rmPartNow(r);
+        const cards = keys.map(key => {
+            const got = rmPartHas(r, key);
+            return '<button type="button" class="cv-part' + (got > 0 ? ' is-have' : '') + '" data-part="' + escapeHtml(key) + '" aria-pressed="' + (key === now) + '">' + cvMark(group, { sign: cvPartSign(r.key, key), cls: 'p' + (Math.max(0, order.indexOf(key)) % 4) }) + '<span class="t"><b>' + escapeHtml(how.parts[key].label) + '</b>' +
+                (told ? '<em>' + (got > 0 ? pgSol(got) : 'none here now') + '</em>' : '') + '</span><span class="all" data-part-all="' + r.key + '|' + escapeHtml(key) + '|' + got + '"></span></button>';
+        }).join('');
+        return '<section class="cv-parts"><h5>' + (keys.length > 1 ? 'What its stake is for' : 'How to get it') + '</h5>' + (how.first ? '<p class="first"><i class="fas fa-key" aria-hidden="true"></i><span>' + escapeHtml(how.first) + '</span></p>' : '') +
+            '<div class="cv-part-row" role="group" aria-label="The parts of its stake">' + cards + '</div><div class="cv-part-say" id="cv-part-say" aria-live="polite">' + rmPartSay(r, now) + '</div></section>';
+    }
+    // What the chosen part is for, how to get it, and what is to know about this validator.
+    function rmPartSay(r, key) {
+        const h = cvHow[r.key].parts[key];
+        const got = rmPartHas(r, key);
+        const line = (icon, words, cls) => '<p' + (cls ? ' class="' + cls + '"' : '') + '><i class="fas ' + icon + '" aria-hidden="true"></i><span>' + words + '</span></p>';
+        const notes = [];
+        // Matching stake: how much more the stake of others would bring.
+        if (r.live && h.ratio && h.cap) {
+            const room = h.cap * 1e9 - got;
+            if (got > 0 && room > 1e12) notes.push(line('fa-arrow-up-right-dots', '<b>' + pgSol(room / h.ratio) + '</b> more from others would bring <b>' + pgSol(room) + '</b> more.', 'is-note'));
+            else if (got > 0) notes.push(line('fa-check', 'This validator has the whole amount.', 'is-note'));
+        }
+        const builder = r.live ? pgBuilder(r, key) : '';
+        if (builder) {
+            const jito = r.programs && r.programs.jito && r.programs.jito.epochs ? r.programs.jito.epochs[r.programs.jito.epochs.length - 1] : null;
+            notes.push(line('fa-exclamation', 'This validator runs ' + escapeHtml(builder) + ', which builds the blocks for it.' + (builder === 'BAM' && jito && jito.state === 'in' && jito.target > 0
+                ? ' The Jito pool asks for BAM: without it the seat there would go, ' + pgSol(jito.target) + ' today.' : ''), 'is-note is-no'));
+        }
+        return line('fa-layer-group', escapeHtml(h.what)) + (h.how ? line('fa-seedling', escapeHtml(h.how) + (isValidHttpUrl(h.link) ? ' <a href="' + escapeHtml(h.link) + '" target="_blank" rel="noopener noreferrer">More about it<i class="fas fa-arrow-up-right-from-square" aria-hidden="true"></i></a>' : '')) : '') + notes.join('');
+    }
+    // How a part lies with everybody: the average of its validators in the last epoch of the file.
+    function rmPartAll(el) {
+        const [key, part, got] = (el.getAttribute('data-part-all') || '').split('|');
+        if (!Object.values(PW_FILES).includes(key) || el.innerHTML) return;
+        cvPartsFile(key).then(d => {
+            const p = d && d.parts.find(x => x.key === part);
+            const j = d ? d.epochs.length - 1 : -1;
+            if (!p || !(p.lamports[j] > 0) || !(p.validators[j] > 0)) return;
+            const mean = p.lamports[j] / p.validators[j];
+            const top = Math.max(Number(got), mean) * 1.12;
+            el.innerHTML = '<span class="bar" aria-hidden="true"><i style="width:' + (Number(got) / top * 100).toFixed(1) + '%"></i><u style="left:' + (mean / top * 100).toFixed(1) + '%"></u></span><small>' + formatNumber(p.validators[j], 0) + (p.validators[j] === 1 ? ' validator, ' : ' validators, ') + pgSol(mean) + (p.validators[j] === 1 ? '' : ' on average') + '</small>';
+        });
+    }
+    // The rules with what is measured: a line shows how near the limit is.
+    function rmChecksHtml(checks, words) {
+        if (!checks.length) return '';
+        const must = checks.filter(c => !c.soft);
+        return '<section class="cv-rules"><h5>' + words + '<span>' + pgDots(must) + pgMet(must) + '</span></h5><ul>' + checks.slice().sort((a, b) => Number(a.ok) - Number(b.ok) || Number(pgNear(b)) - Number(pgNear(a))).map(c => {
+            const near = c.ok ? pgNear(c) : c.soft;
+            const part = c.unit !== 'yes' && c.unit !== 'version' && Number(c.limit) > 0 && c.value !== null && c.value !== undefined ? Math.max(0, Math.min(1, Number(c.value) / Number(c.limit))) : null;
+            return '<li class="' + (near ? 'near' : c.ok ? 'ok' : 'no') + '">' + pgMark(c.ok) + '<span>' + escapeHtml(c.label) + (c.ok && near ? '<em>close to the limit</em>' : '') + '</span><b>' + pgCheckNum(c.value, c.unit) + '</b><small>' +
+                (c.unit === 'yes' ? 'asked for' : (c.soft ? 'better ' : '') + (c.rule === 'min' ? 'min ' : 'max ') + pgCheckNum(c.limit, c.unit)) + '</small>' + (part === null ? '' : '<u aria-hidden="true"><i style="width:' + (part * 100).toFixed(0) + '%"></i></u>') + '</li>';
+        }).join('') + '</ul></section>';
+    }
     function rmPanelHtml(x, m, E) {
         const { r, card, src } = x;
-        if (r.prog.basis === 'rules') return rmRulesHtml(x, m, E);
-        const checks = r.rec.checks || [];
-        const why = card.expect ? pgExpectHtml(card.expect) : (card.why ? '<p class="cv-pg-why">' + escapeHtml(rmFirst(card.why)) + '</p>' : (card.say && !card.next ? '<p>' + card.say + '</p>' : ''));
-        const page = '<a class="cv-pg-to" data-cv-nav href="' + escapeHtml(poolHref(r.prog.group, E, m.vote)) + '">' + escapeHtml(src.title) + ', its validators and its timeline</a>';
-        // (the calculator stands on the side that has less to say)
-        const calc = r.live ? rmCalcHtml(r.key, m) : '';
-        const left = checks.length < 5;
-        return '<section class="cv-rm-panel" data-pg="' + r.key + '" aria-label="' + escapeHtml(src.title) + '"><div class="cv-rm-side">' + why +
-            (card.next ? '<div class="cv-pg-next">' + card.next + '</div>' : '') + (card.places || '') + (card.move ? '<p class="cv-pg-move">' + card.move + '</p>' : '') +
-            (checks.length ? '<div class="cv-pg-checks"><h5>The rules<span>' + pgDots(checks) + pgMet(checks) + '</span></h5>' + pgCheckList(checks) + '</div>' : '') + rmWorthHtml(r, m) + pgStrip(r.prog.timeline) + (left ? calc : '') + '</div>' +
-            '<div class="cv-rm-side">' + pgHowHtml(r, true) + (left ? '' : calc) + page + '</div></section>';
-    }
-    // The same for a program that publishes its rules only: what can be measured on the left, what its team decides on the right.
-    function rmRulesHtml({ r, card, src }, m, E) {
-        const o = pgOffer(r.key);
-        const checks = r.rec.checks || [];
-        const must = checks.filter(c => !c.soft);
+        const rules = r.prog.basis === 'rules';
+        const o = rules ? pgOffer(r.key) : null;
         const others = o && o.could_ask > 1 ? formatNumber(o.could_ask - 1, 0) + ' others outside of it' : '';
-        const how = o && o.how ? o.how : '';
-        const link = url => (isValidHttpUrl(url) ? '<a href="' + escapeHtml(url) + '" target="_blank" rel="noopener noreferrer">' + (r.rec.state !== 'in' && r.prog.apply === url ? 'Where to ask' : 'The rules in their words') + '<i class="fas fa-arrow-up-right-from-square" aria-hidden="true"></i></a>' : '');
-        return '<section class="cv-rm-panel" data-pg="' + r.key + '" aria-label="' + escapeHtml(src.title) + '"><div class="cv-rm-side">' + (card.expect ? pgExpectHtml(card.expect) : '') +
-            (card.next ? '<div class="cv-pg-next">' + card.next + '</div>' : '') +
-            (card.ask ? '<p class="cv-pg-why is-ask">It meets every rule here that can be measured, so it can ask for stake' + (others ? ', like ' + others : '') + '. The team decides.</p>' : card.why ? '<p class="cv-pg-why">' + escapeHtml(rmFirst(card.why)) + '</p>' : '') +
-            (checks.length ? '<div class="cv-pg-checks"><h5>Rules that can be measured<span>' + pgDots(must) + pgMet(must) + '</span></h5>' + pgCheckList(checks) + '</div>' : '') + rmWorthHtml(r, m) + pgStrip(r.prog.timeline) + '</div>' +
-            '<div class="cv-rm-side"><div class="cv-pg-how is-open"><h5>How it chooses</h5>' + (how ? '<p>' + escapeHtml(how) + '</p>' : '') +
-            (o && Array.isArray(o.asks_too) && o.asks_too.length && r.prog.apply ? '<h5>What else it asks for</h5><ul class="cv-rm-asks">' + o.asks_too.map(x => '<li>' + escapeHtml(x) + '</li>').join('') + '</ul>' : '') +
-            '<div class="cv-pg-how-foot">' + (r.prog.apply ? link(r.prog.apply) : '') + (r.prog.source !== r.prog.apply ? link(r.prog.source) : '') + '</div></div>' +
-            '<a class="cv-pg-to" data-cv-nav href="' + escapeHtml(poolHref(r.prog.group, E, m.vote)) + '">' + escapeHtml(src.title) + ', its validators and its timeline</a></div></section>';
+        const why = card.expect ? '' : rules && card.ask ? '<p class="cv-pg-why is-ask">It meets every rule here that can be measured, so it can ask for stake' + (others ? ', like ' + others : '') + '. The team decides.</p>'
+            : card.why ? '<p class="cv-pg-why">' + escapeHtml(rmFirst(card.why)) + '</p>' : (card.say && !card.next && !rules ? '<p>' + card.say + '</p>' : '');
+        const facts = [card.expect ? pgExpectHtml(card.expect) : '', why, card.next ? '<div class="cv-pg-next">' + card.next + '</div>' : '', rules ? '' : card.places || '', !rules && card.move ? '<p class="cv-pg-move">' + card.move + '</p>' : '', rmWorthHtml(r, m)].filter(Boolean);
+        const how = cvHow[r.key] || {};
+        const link = (url, words) => (isValidHttpUrl(url) ? '<a href="' + escapeHtml(url) + '" target="_blank" rel="noopener noreferrer">' + words + '<i class="fas fa-arrow-up-right-from-square" aria-hidden="true"></i></a>' : '');
+        const read = /^\d{4}-\d\d-\d\d$/.test(how.checked || '') && !rules ? '<small>read on ' + new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(how.checked + 'T00:00:00Z')) + '</small>' : '';
+        const links = rules ? (r.prog.apply ? link(r.prog.apply, r.rec.state !== 'in' ? 'Where to ask' : 'The rules in their words') : '') + (r.prog.source !== r.prog.apply ? link(r.prog.source, 'The rules in their words') : '') : link(how.link, 'The rules in their words') + read;
+        const calc = !rules && r.live ? rmCalcHtml(r.key, m) : '';
+        return '<section class="cv-rm-panel" data-pg="' + r.key + '" aria-label="' + escapeHtml(src.title) + '">' + pgStrip(r.prog.timeline) + (facts.length ? '<div class="cv-rm-facts">' + facts.map(f => '<div>' + f + '</div>').join('') + '</div>' : '') +
+            (rules ? (o && o.how ? '<section class="cv-parts"><h5>How it chooses</h5><p>' + escapeHtml(o.how) + '</p>' + (Array.isArray(o.asks_too) && o.asks_too.length && r.prog.apply ? '<ul class="cv-rm-asks" aria-label="What else it asks for">' + o.asks_too.map(a => '<li>' + escapeHtml(a) + '</li>').join('') + '</ul>' : '') + '</section>' : '') : rmPartCards(r)) +
+            rmChecksHtml(r.rec.checks || [], rules ? 'Rules that can be measured' : 'The rules') + (calc ? '<div class="cv-rm-side">' + calc + '</div>' : '') +
+            '<footer><a class="cv-pg-to" data-cv-nav href="' + escapeHtml(poolHref(r.prog.group, E, m.vote)) + '">' + escapeHtml(src.title) + ', its validators and its timeline</a>' + links + '</footer></section>';
     }
     // What the stake of a program is worth to the validator itself: its blocks and its commissions, by the averages of the network.
     function rmWorthHtml(r, m) {
@@ -11879,8 +11978,10 @@ document.addEventListener('DOMContentLoaded', function () {
         const link = isValidHttpUrl(T.link) ? ' <a href="' + escapeHtml(T.link) + '" target="_blank" rel="noopener noreferrer">More about it<i class="fas fa-arrow-up-right-from-square" aria-hidden="true"></i></a>' : '';
         return '<div class="cv-ca cv-rm-calc" data-way="' + way + '"><h5>A staker brings <label><input type="number" id="cv-ca-sol" min="1" max="1000000" step="1" inputmode="numeric" value="' + cvCa.sol + '" aria-label="SOL of the staker"> SOL</label> ' + RM_THROUGH[way] + '</h5>' +
             '<div class="cv-rm-out">' + result + '</div><small>' + escapeHtml(String(T.how || '').replace('{name}', m.displayName)) + (T.cost ? ' ' + escapeHtml(T.cost) : '') + link + '</small></div>' +
-            (key === 'vault' ? '<div class="cv-ca" id="cv-ca-duel">' + caDuelHtml(caState(m)) + '</div>' : '');
+            (key === 'vault' ? rmDuelHtml(caDuelHtml(caState(m))) : '');
     }
+    // (the choice of The Vault: one line until somebody asks)
+    const rmDuelHtml = html => { const T = (cvHow.ways || {}).duel; return html && T ? '<details class="cv-rm-duel"><summary>' + cvSourceLogoMini(cvTlSource('JITO_POOL'), 96) + cvSourceLogoMini(cvTlSource('VAULT_POOL'), 96) + '<b>' + escapeHtml(T.label) + '</b><i class="fas fa-chevron-down" aria-hidden="true"></i></summary><div class="cv-ca" id="cv-ca-duel">' + html + '</div></details>' : ''; };
     function cvRmInit() {
         const block = document.getElementById('cv-vd-roadmap');
         if (!block) return;
@@ -11901,6 +12002,26 @@ document.addEventListener('DOMContentLoaded', function () {
         block.addEventListener('click', (e) => {
             const set = e.target.closest('[data-ca-set]');
             if (set) { cvCa.sol = Math.max(1, Math.min(1e6, Math.round(Number(set.getAttribute('data-ca-set'))) || 1)); const field = document.getElementById('cv-ca-sol'); if (field) field.value = cvCa.sol; out(); return; }
+            const part = e.target.closest('[data-part]');
+            if (part) {
+                const row = (document.getElementById('cv-rm-tiles').__rows || []).find(x => x.r.key === cvRm.open);
+                cvRm.part = part.getAttribute('data-part');
+                part.parentNode.querySelectorAll('[data-part]').forEach(b => b.setAttribute('aria-pressed', String(b === part)));
+                if (row) document.getElementById('cv-part-say').innerHTML = rmPartSay(row.r, cvRm.part);
+                return;
+            }
+            const step = e.target.closest('[data-path]');
+            if (step) { rmPathPick(Number(step.getAttribute('data-path'))); return; }
+            const go = e.target.closest('[data-path-go]');
+            if (go) {
+                const way = Number(go.getAttribute('data-path-go'));
+                let n = cvRm.step + way;
+                while (cvRm.path.steps[n] && !cvRm.path.steps[n].i) n += way;
+                rmPathPick(n);
+                const again = block.querySelector('[data-path-go="' + way + '"]:not(:disabled)') || block.querySelector('[data-path-go]:not(:disabled)');
+                if (again) again.focus({ preventScroll: true });
+                return;
+            }
             if (e.target.closest('[data-rm-more]')) { const was = e.target.closest('[data-rm-more]').getAttribute('aria-expanded') === 'true'; cvRm.more = !was; rmOpen(was ? '' : cvRm.open, false); const line = block.querySelector('[data-rm-more]'); if (line) line.focus({ preventScroll: true }); return; }
             const tile = e.target.closest('[data-rm]');
             if (tile) { const key = tile.getAttribute('data-rm'); rmOpen(cvRm.open === key ? '' : key, false); }
@@ -11908,6 +12029,7 @@ document.addEventListener('DOMContentLoaded', function () {
     }
     // Opens a program under its tile; from a line of the list or of the head of the page it is brought into sight.
     function rmOpen(key, go) {
+        if (key !== cvRm.open) cvRm.part = '';
         if (key === 'more') { cvRm.more = true; cvRm.open = ''; } else cvRm.open = key;
         const grid = document.getElementById('cv-rm-tiles');
         const rows = grid && grid.__rows;
@@ -11919,7 +12041,7 @@ document.addEventListener('DOMContentLoaded', function () {
         const to = tile || document.getElementById('cv-vd-roadmap');
         cvGo(to);
     }
-    const rmLive = box => box.querySelectorAll('[data-how-live]').forEach(pgHowLive);
+    const rmLive = box => box.querySelectorAll('[data-part-all]').forEach(rmPartAll);
     function rmTilesHtml(rows, m, E) {
         const grid = list => '<div class="cv-rm-tiles"' + (list.length % 4 && list.length % 3 !== 1 ? ' style="--wide:300px"' : '') + '>' + list.map(x => rmTileHtml(x, m, E) + (cvRm.open === x.r.key ? rmPanelHtml(x, m, E) : '')).join('') + '</div>';
         const own = rows.filter(x => !x.out), more = rows.filter(x => x.out);
@@ -11932,7 +12054,7 @@ document.addEventListener('DOMContentLoaded', function () {
         const block = document.getElementById('cv-vd-roadmap');
         const line = document.getElementById('cv-vd-ahead');
         if (!block || !line) return;
-        if (cvRm.vote !== m.vote) cvRm = { vote: m.vote, open: '', more: false };
+        if (cvRm.vote !== m.vote) cvRm = { vote: m.vote, open: '', more: false, part: '', step: null, path: null };
         const rows = cvProgramRows(m, E);
         cvVdRenderYield(m, E);
         const live = E === Number(latestEpochNumber);
@@ -11942,29 +12064,34 @@ document.addEventListener('DOMContentLoaded', function () {
         const chances = rmChances(m, E).concat(live && m.isActive ? rmAsks(rows) : []);
         block.style.display = rows.length || chances.length ? '' : 'none';
         document.getElementById('cv-vd-roadmap-title').textContent = live ? 'Roadmap' : 'Programs';
-        document.getElementById('cv-vd-roadmap-lead').innerHTML = '<span class="cv-when' + (live ? '' : ' is-past') + '">' + (live ? 'now, epoch ' : 'in epoch ') + E + '</span>' + (live ? 'what comes for its stake, and what would bring more' : '');
-        // Everything together: the stake of now, and what the targets make of it.
+        document.getElementById('cv-vd-roadmap-lead').innerHTML = '<span class="cv-when' + (live ? '' : ' is-past') + '">' + (live ? 'now, epoch ' : 'in epoch ') + E + '</span><span class="words">' + (live ? 'what comes for its stake, and what would bring more' : '') + '</span>';
         const entry = m.epochs.find(e => e.epoch === E);
         const total = entry ? entry.active : 0;
         const sure = rows.filter(x => live && x.card.expect && !x.card.expect.cond);
-        const comes = sure.reduce((a, x) => a + Math.max(0, x.card.expect.delta), 0);
-        const goes = Math.min(total, sure.reduce((a, x) => a + Math.max(0, -x.card.expect.delta), 0));
         const reach = rmReach(m, E).filter(x => x.worth).reduce((a, x) => a + x.lamports - Math.min(x.lamports, Math.max(0, x.keeps || 0)), 0);
-        const flex = l => ' style="flex-grow:' + Math.max(2, Math.round(l / Math.max(1, total + comes + reach) * 1000)) + '"';
-        const net = comes - goes;
-        const head = live && total > 0 && (sure.length || reach > 1e11) ? '<div class="cv-rm-sum"><span><small>Now</small><b>' + pgSol(total) + '</b></span>' +
-            (sure.length ? '<i class="fas fa-arrow-right" aria-hidden="true"></i><span><small>Expected</small><b>' + pgSol(Math.max(0, total + net)) + '</b></span><em class="' + (net < 0 ? 'is-down' : 'is-up') + '">' + (net < 0 ? '-' : '+') + pgSol(Math.abs(net)) + '</em>' : '') +
-            (reach > 1e11 ? '<span class="more"><small>Within reach</small><b>+' + rmSol(reach) + '</b></span>' : '') +
-            '<div class="cv-rm-line" aria-hidden="true"><i class="now"' + flex(total - goes) + '></i>' + (goes > 0 ? '<i class="out"' + flex(goes) + '></i>' : '') + (comes > 0 ? '<i class="in"' + flex(comes) + '></i>' : '') + (reach > 1e11 ? '<i class="more"' + flex(reach) + '></i>' : '') + '</div></div>' : '';
         // (a warning and the way back are one line)
         const twice = new Set();
         moments.forEach(i => {
             const c = i.kind && !i.sol ? chances.find(x => x.ahead && x.key === i.key && x.kind === i.kind) : null;
-            if (c) { twice.add(c); i.sol = c.sol; i.ahead = true; }
+            if (c) { twice.add(c); i.sol = c.sol; i.keeps = c.keeps; i.ahead = true; }
         });
         const list = moments.concat(chances.filter(c => !twice.has(c))).sort((a, b) => a.at - b.at || (a.at >= RM_ANY ? b.sol - a.sol : a.sol - b.sol));
-        document.getElementById('cv-vd-roadmap-body').innerHTML = head + (list.length ? '<div class="cv-tl-list cv-rm-list">' + list.map(rmRowHtml).join('') + '</div>' : '') +
-            (rows.length ? (live && list.length && rows.some(x => !x.out) ? '<h4 class="cv-rm-h">Its programs</h4>' : '') + '<div id="cv-rm-tiles"></div>' : '');
+        // (the same step stays told when the file of the programs comes once more)
+        const told = cvRm.path && cvRm.step !== null ? cvRm.path.steps[cvRm.step] : null;
+        cvRm.path = live && total > 0 && list.length ? { steps: rmPathSteps(list, total), season: seasonOf(E) } : null;
+        cvRm.step = !cvRm.path ? null : told ? cvRm.path.steps.findIndex(s => s.i && s.i.title === told.i.title && s.i.key === told.i.key) : -1;
+        if (cvRm.step === -1) cvRm.step = rmPathFirst(cvRm.path.steps);
+        const body = document.getElementById('cv-vd-roadmap-body');
+        body.innerHTML = (cvRm.path ? '<div class="cv-path" id="cv-rm-path"></div><div id="cv-rm-say" aria-live="polite"></div>' : '') +
+            (rows.length ? (cvRm.path && rows.some(x => !x.out) ? '<h4 class="cv-rm-h">Its programs</h4>' : '') + '<div id="cv-rm-tiles"></div>' : '');
+        if (cvRm.path) {
+            rmPathSay();
+            rmPathDraw();
+            if (!body.__cvRo && 'ResizeObserver' in window) {
+                body.__cvRo = new ResizeObserver(() => { const box = document.getElementById('cv-rm-path'); if (box && box.clientWidth && box.clientWidth !== box.__cvW) rmPathDraw(); });
+                body.__cvRo.observe(body);
+            }
+        }
         const grid = document.getElementById('cv-rm-tiles');
         if (grid) {
             grid.__rows = rows;
