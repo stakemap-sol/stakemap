@@ -1476,6 +1476,32 @@ import Layout from '../layouts/Layout.astro';
     line-height: 1.45;
     color: var(--color-text-muted);
   }
+  .sm-page .yr-shots {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+    margin: 0 0 18px;
+    padding: 0;
+    list-style: none;
+  }
+  .sm-page .yr-shots a,
+  .sm-page .yr-shots img {
+    display: block;
+    width: 100%;
+    height: auto;
+    border-radius: 12px;
+  }
+  .sm-page .yr-shots img {
+    aspect-ratio: 1200 / 630;
+    background: #fdf6e8;
+    box-shadow: 0 0 0 1px var(--color-border);
+    transition: transform 0.18s ease-out;
+  }
+  @media (hover: hover) and (prefers-reduced-motion: no-preference) {
+    .sm-page .yr-shots a:hover img {
+      transform: translateY(-3px);
+    }
+  }
   .sm-page .yr-came {
     display: flex;
     flex-wrap: wrap;
@@ -1565,6 +1591,14 @@ import Layout from '../layouts/Layout.astro';
     }
     .sm-page .yr-find {
       padding: 14px;
+    }
+    .sm-page .yr-shots {
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    .sm-page .yr-shots a,
+    .sm-page .yr-shots img {
+      border-radius: 8px;
     }
     .sm-page .yr-sort button {
       padding: 7px 9px;

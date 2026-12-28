@@ -1936,7 +1936,7 @@ document.addEventListener('DOMContentLoaded', function () {
         if (!group && safeStorage.getItem(YEAR_LINE.key) === String(YEAR_LINE.year)) return null;
         const n = await cvYearFile('-short');
         if (!n) return null;
-        if (!group) return { href: root, html: year + ' on Solana: stakers earned <strong>' + formatNumber(n.earned / 1e6, 1) + 'M SOL</strong>', go: '<span class="cv-year-long">What did your validator bring?</span><span class="cv-year-brief">Find your validator</span>', close: true };
+        if (!group) return { href: root, html: year + ' on Solana: ' + (n.kept > 0 ? 'stake' : 'stakers') + ' earned <strong>' + formatNumber((n.earned + (n.kept || 0)) / 1e6, 1) + 'M SOL</strong>', go: '<span class="cv-year-long">What did your validator bring?</span><span class="cv-year-brief">Find your validator</span>', close: true };
         const at = Object.fromEntries((n.pools_fields || []).map((f, i) => [f, i]));
         const p = (n.pools || []).find(r => r[at.group] === group);
         const def = p && latestPoolDefinitions.find(d => d.group === group);
