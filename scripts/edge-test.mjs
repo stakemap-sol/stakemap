@@ -172,6 +172,7 @@ test('one set of colours, and a land with its seasons', () => {
 const { common } = await import('../src/lib/edge/pages.mjs');
 const { epochLength, epochPage, epochsList, newestStories } = await import('../src/lib/edge/epochs.mjs');
 const { tokenYield, validatorYield, yieldsPage } = await import('../src/lib/edge/yields.mjs');
+const { walletPage } = await import('../src/lib/edge/wallet.mjs');
 const now = { epoch: 1125, commission: 0, mev_commission: 0, year30: 5.282, median30: 5.083, thousand: 1089.74, thousand_median: 1085.97, place: 109, ranked: 547, place_all: 11, ranked_all: 412, commission_max: 0, mev_commission_max: 0, raises: 0 };
 const earned = (change = {}) => ({ vote: VOTE, commission: [[820, 0]], mev_commission: [[820, 0]], now: { ...now, ...change } });
 const POOLS = { epoch: 1126, ranked: 36, ranked_all: 27, ranked_from: 10000, pools: [
@@ -462,4 +463,23 @@ test('the year of a pool and of the network', () => {
   assert.match(all.body, /Solana Foundation<\/a><\/span><\/td><td class="num aside">11\.00M/, 'the programs of the Foundation together');
   assert.doesNotMatch(all.body.slice(all.body.indexOf('Who added')), /data-yr|A&lt;b&gt;/, 'nobody without a stake of 1 January');
   assert.equal(all.json.validators.length, 5);
+});
+
+test('the page of a wallet: the address never comes to the server', async () => {
+  const wallets = { ts, now: { epoch: 1127, wallets: 448751, lamports: 4.169e17, sizes: [[1, 288626, 4.168e17], [1000, 9414, 4.016e17]], idle: { lamports: 4.156e16, accounts: 241991, wallets: 136824 } } };
+  for (const yields of [null, { network: { 30: { median: 5.086 } } }]) {
+    const p = walletPage({ wallets, yields }, common);
+    assert.doesNotMatch(p.body + p.md + JSON.stringify(p.json), /undefined|NaN|\[object/);
+    assert.match(p.body, /448,751/);
+    assert.equal(/5\.09%/.test(p.body), Boolean(yields));
+    assert.doesNotMatch(p.body, /<form[^>]*\baction=/); // (without the script nothing is sent)
+    assert.doesNotMatch(p.body, /<input[^>]*\bname=/);
+    assert.match(p.body, /41\.6M SOL/);
+  }
+  const { wallet } = await import('../src/lib/edge/handlers.mjs');
+  const key = '9vL28oEG95zcqAe2DRdA5nmv6jLiRbh8jj9Qbd9gxrH';
+  const r = await wallet({ request: new Request(`https://stakemap.info/wallet/${key}`), env: {}, waitUntil() {} });
+  assert.equal(r.status, 302);
+  assert.equal(r.headers.get('location'), `/wallet/#${key}`);
+  assert.equal(r.headers.get('cache-control'), 'no-store');
 });

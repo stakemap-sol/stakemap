@@ -5,7 +5,7 @@ document.addEventListener('DOMContentLoaded', function () {
     // Dashboard release version, shown in the info line. The wrapper page
     // (src/pages/index.astro) parses this exact
     // line at build time for the JSON-LD softwareVersion: keep the format.
-    const DASHBOARD_VERSION = '3.31.0';
+    const DASHBOARD_VERSION = '3.32.0';
     const FALLBACK_JSON_URL = 'https://raw.githubusercontent.com/stakemap-sol/Solana-Stake-Pools-Research/main/stakepool-data/mainnet-beta/820/mainnet-beta-4.json';
     const MANIFEST_URL = 'https://raw.githubusercontent.com/stakemap-sol/Solana-Stake-Pools-Research/main/stakepool-data/mainnet-beta/manifest.json';
     // Phase 3: R2 live data endpoints. The manifest may carry live_data_url and
@@ -5222,6 +5222,10 @@ document.addEventListener('DOMContentLoaded', function () {
                     p.vote ? (past ? 'now' : '1 validator') : 'Solscan <i class="fas fa-external-link-alt" aria-hidden="true"></i>', p.active > 0 ? '' : 'is-gone');
             }).join('');
         }
+        // (every address can be a wallet: its stake stands on a page of its own, and the address goes there behind the # sign)
+        const wallet = cvWalletsUrl && WALLET_KEY.test(input.value.trim()) ? '<div class="cv-find-group">Wallet</div><a class="cv-find-item" role="option" aria-selected="false" id="cv-find-' + (n++) + '" tabindex="-1" href="/wallet/#' + escapeHtml(input.value.trim()) +
+            '"><span class="cv-flow-logo is-initials"><i class="fas fa-wallet" aria-hidden="true"></i></span><span class="cv-find-text"><b>Where this wallet stakes</b><small>Its validators, what they earned for it, what lies idle</small></span><span class="cv-find-num"><i class="fas fa-arrow-right" aria-hidden="true"></i></span></a>' : '';
+        if (wallet) html += wallet;
         if (!html) {
             html = '<div class="cv-find-none">' + (complete || again === true ? 'No pool or validator with this name, token or key' : 'Looking further...') + '</div>';
         }
@@ -5276,7 +5280,7 @@ document.addEventListener('DOMContentLoaded', function () {
         let timer = null;
         // (the narrow field of a phone holds a shorter hint)
         const narrow = window.matchMedia('(max-width: 560px)');
-        const hint = () => { input.placeholder = narrow.matches ? 'Pool or validator' : 'Find a pool or a validator'; };
+        const hint = () => { input.placeholder = narrow.matches ? 'Pool, validator, wallet' : 'Find a pool, a validator or a wallet'; };
         hint();
         if (narrow.addEventListener) narrow.addEventListener('change', hint);
         input.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(findRender, 60); });
@@ -10732,6 +10736,23 @@ document.addEventListener('DOMContentLoaded', function () {
     const YI_STEADY = 1065;                 // (since Alpenglow the reward of an epoch is shared by the stake of now)
     function cvSetYieldsUrl(manifest) {
         cvYieldsUrl = manifest && typeof manifest.yields_url === 'string' && manifest.yields_url ? dataApiUrl(manifest.yields_url).replace(/\/?$/, '/') : null;
+        cvWalletsUrl = manifest && typeof manifest.wallets_url === 'string' && manifest.wallets_url ? dataApiUrl(manifest.wallets_url).replace(/\/?$/, '/') : null;
+    }
+    // ---------- wallets (v3.32.0) ----------
+    // Who stakes is looked up on a page of its own, /wallet/: the address goes
+    // behind the # sign and stays in the browser. Here stands how many wallets
+    // stake with a validator (wallets/validators.json, new once per epoch).
+    let cvWalletsUrl = null;
+    let cvWalletRows = null;                // a promise of vote -> [wallets, from 1 SOL on]
+    const WALLET_KEY = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
+    function cvWalletsOf(vote) {
+        if (!cvWalletsUrl) return Promise.resolve(null);
+        if (!cvWalletRows) cvWalletRows = cvFetchJsonState(cvWalletsUrl + 'validators.json').then(r => {
+            if (r.state !== 'ok' || !r.data || !Array.isArray(r.data.fields)) throw new Error('no wallets');
+            const at = Object.fromEntries(r.data.fields.map((f, i) => [f, i]));
+            return new Map(r.data.validators.map(x => [x[at.vote], [x[at.wallets], x[at.wallets_from_1_sol]]]));
+        }).catch(() => { cvWalletRows = null; return null; });
+        return cvWalletRows.then(rows => (rows && rows.get(vote)) || null);
     }
     function yiFile(name) {
         if (!cvYieldsUrl) return Promise.resolve(null);
@@ -10808,7 +10829,12 @@ document.addEventListener('DOMContentLoaded', function () {
             block.dataset.vote = m.vote;
             block.style.display = '';
             document.getElementById('cv-vd-yield-body').innerHTML = '<div class="cv-yi-tiles">' + tiles.join('') + '</div><div class="cv-yi-chart"></div>' +
-                '<p class="cv-yi-note">Measured on the chain by epoch ' + v.epoch + ': rewards and MEV as they arrive in the stake accounts, after every commission. Past rates are no promise. <a href="/yields/?compare=' + encodeURIComponent(m.vote) + '">Compare it with others</a></p>';
+                '<p class="cv-yi-note">Measured on the chain by epoch ' + v.epoch + ': rewards and MEV as they arrive in the stake accounts, after every commission. Past rates are no promise. <a href="/yields/?compare=' + encodeURIComponent(m.vote) + '">Compare it with others</a></p>' + (cvWalletsUrl ? '<p class="cv-yi-wallets"><i class="fas fa-wallet" aria-hidden="true"></i><span></span> <a href="/wallet/">Look up where a wallet stakes and what it earned</a></p>' : '');
+            // (a number from a hundred wallets on: a young validator is not measured by a crowd)
+            cvWalletsOf(m.vote).then(x => {
+                const el = block.querySelector('.cv-yi-wallets span');
+                if (x && x[0] >= 100 && el && block.dataset.vote === m.vote) el.innerHTML = '<b>' + formatNumber(x[0], 0) + ' wallets</b> stake with ' + escapeHtml(m.displayName) + (x[1] ? ', ' + formatNumber(x[1], 0) + ' of them with 1 SOL or more' : '') + '.';
+            });
             yiChart(block.querySelector('.cv-yi-chart'), y, net, m.displayName);
             cvOpenBlock(document.getElementById('validator-detail-view'));
         });

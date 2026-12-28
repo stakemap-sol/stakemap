@@ -9,6 +9,7 @@ import { common, homeFacts, programsList, stakerPage, stakersList, validatorPage
 import { epochPage, epochsList, newestStories } from './epochs.mjs';
 import { badgeSvg, stakerBadge, validatorBadge } from './badge.mjs';
 import { unlocksCalendar, unlocksPage } from './unlocks.mjs';
+import { walletPage } from './wallet.mjs';
 import { yieldsPage } from './yields.mjs';
 import { intoShell } from './shell.mjs';
 import { YEAR, networkYear, pathOf, poolYear, readYear, validatorYear } from './year.mjs';
@@ -164,6 +165,18 @@ export const epochs = (ctx) => answer(ctx, async (url) => {
   return give(ctx, url, epochPage({ story, index, list: readStakerList(must(list, 'list')) }, common), form);
 });
 
+/** /wallet/, the same as .json and .md: where a wallet stakes. The address stays in the browser, an address in the path goes behind the # sign. */
+export const wallet = (ctx) => answer(ctx, async (url) => {
+  if (url.pathname === '/wallet') return moved(`/wallet/${url.search}`);
+  const key = url.pathname.match(/^\/wallet\/([1-9A-HJ-NP-Za-km-z]{32,44})\/?$/);
+  if (key) return new Response(null, { status: 302, headers: { Location: `/wallet/#${key[1]}`, 'Cache-Control': 'no-store' } });
+  const form = url.pathname.match(/^\/wallet(?:\/|\.(json|md))$/);
+  if (!form) throw new NotFound();
+  const [wallets, yields] = await Promise.all([data('wallets/index.json'), extra('yields/latest.json')]);
+  if (!wallets?.now) throw new NotFound(); // (the page begins with its data)
+  return give(ctx, url, walletPage({ wallets, yields }, common), form[1] || 'html');
+});
+
 /** /unlocks/, the same as .json and .md, and as a calendar to subscribe to: when locked stake opens. */
 export const unlocks = (ctx) => answer(ctx, async (url) => {
   if (url.pathname === '/unlocks') return moved(`/unlocks/${url.search}`);
@@ -208,9 +221,9 @@ export const sitemapValidators = (ctx) => answer(ctx, async () => {
   return send(xml([{ path: '/validators/', date }, ...withStake(must(index, 'index')).map((v) => ({ path: `/validators/${v.vote}/`, date })), ...(await yearPaths())]), 'application/xml');
 });
 export const sitemapStakers = (ctx) => answer(ctx, async () => {
-  const [raw, yields, stories, locked] = await Promise.all([data('stakers/index.json'), extra('yields/network.json'), extra('digest/index.json'), extra('unlocks.json')]);
+  const [raw, yields, stories, locked, wallets] = await Promise.all([data('stakers/index.json'), extra('yields/network.json'), extra('digest/index.json'), extra('unlocks.json'), extra('wallets/index.json')]);
   const list = readStakerList(must(raw, 'list'));
-  const own = [...(locked?.days ? [{ path: '/unlocks/', date: locked.read_at }] : []), ...(yields ? [{ path: '/yields/', date: list.ts }] : []), ...(stories?.epochs?.length ? [{ path: '/epochs/', date: stories.epochs[0].ended }, ...stories.epochs.map((e) => ({ path: `/epochs/${e.epoch}/`, date: e.ended }))] : [])];
+  const own = [...(wallets?.now ? [{ path: '/wallet/', date: wallets.ts }] : []), ...(locked?.days ? [{ path: '/unlocks/', date: locked.read_at }] : []), ...(yields ? [{ path: '/yields/', date: list.ts }] : []), ...(stories?.epochs?.length ? [{ path: '/epochs/', date: stories.epochs[0].ended }, ...stories.epochs.map((e) => ({ path: `/epochs/${e.epoch}/`, date: e.ended }))] : [])];
   const alive = (p) => (p.groups || [p.group]).some((g) => (list.byGroup.get(g)?.active || 0) >= HELD);
   return send(xml([{ path: '/stakers/', date: list.ts }, { path: '/delegation-programs/', date: list.ts }, ...own, ...allPages().filter(alive).map((p) => ({ path: `/stakers/${p.slug}/`, date: list.ts }))]), 'application/xml');
 });

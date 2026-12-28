@@ -367,7 +367,7 @@ async function wallet({ address }) {
   if (rows.length > 40) out.push(`${rows.length - 40} smaller ones are not listed.`);
   const look = [...stopped, ...(rest ? [`- ${rest}`] : []), ...warned];
   if (look.length) out.push(`## Worth a look\n\n${look.join('\n')}`);
-  out.push(`${yields ? `The median validator brought ${pct(yields.network['30'].median)} a year at the pace of the last 30 epochs, measured on the chain with MEV. ` : ''}Past rates are no promise. The address is not kept.\n\n---\nData: StakeMap, read from every stake account of the network once per epoch - ${HOME}`);
+  out.push(`${yields ? `The median validator brought ${pct(yields.network['30'].median)} a year at the pace of the last 30 epochs, measured on the chain with MEV. ` : ''}Past rates are no promise. The address is not kept.\n\n---\nData: StakeMap, read from every stake account of the network once per epoch - ${HOME}/wallet/`);
   return out.join('\n\n');
 }
 

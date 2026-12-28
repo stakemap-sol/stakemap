@@ -16107,3 +16107,21 @@ a.cv-sub-owner[hidden] {
 .doc-card .cv-out-sign {
     margin: 0 5px 0 1px;
 }
+/* ---- WALLETS (v3.32.0): how many stake here, and the way to one's own ---- */
+#stake-pool-dashboard .cv-yi-wallets {
+    margin: 12px 0 0;
+    padding: 12px 16px;
+    border-radius: 12px;
+    background: var(--cv-tile, rgba(12, 124, 115, .07));
+    color: var(--text-color);
+    font-size: 14.5px;
+    line-height: 1.5;
+}
+#stake-pool-dashboard .cv-yi-wallets > i {
+    margin-right: 10px;
+    color: var(--header-color);
+}
+#stake-pool-dashboard .cv-yi-wallets a {
+    color: var(--header-color);
+    font-weight: 600;
+}
