@@ -225,6 +225,62 @@
    "title": "Castor and Pollux",
    "text": "Two stars light up on two towers that look the same, named like the brightest stars of the constellation. The twins Cameron and Tyler Winklevoss chose Gemini for the two worlds of money that meet on their exchange, the old one and the new one, and found out later that NASA had a Project Gemini on its way to the Moon.",
    "link": "https://www.gemini.com/blog/welcome-to-gemini"
+  },
+  "hylo": {
+   "title": "One light over the bay",
+   "text": "A single lighthouse stands over this bay, and every boat in it steers by the same light. All the stake behind hyloSOL is with one validator too, the one of Hylo itself.",
+   "link": "https://docs.hylo.so/liquid-staking-tokens/hylosol"
+  },
+  "marginfi": {
+   "title": "The mill on the aqueduct",
+   "text": "The water turns the wheel and then flows on through the aqueduct to wherever it is needed next. The staking token of MarginFi works in the same way: the stake behind it earns its rewards while the token is put to use somewhere else.",
+   "link": "https://support.marginfi.com/en/articles/2740929"
+  },
+  "solayer": {
+   "title": "Three gardens on one base",
+   "text": "Three gardens grow one above another, and a single base carries them all. That is the idea of restaking, for which Solayer is known: one stake supports more than one service at the same time.",
+   "link": "https://solayer.org/resources/blog/ssol-is-now-unfrozen-and-tradable"
+  },
+  "save": {
+   "title": "The seed bank",
+   "text": "Behind the round door lies the grain that is kept, and under the tree stand the sacks that are ready for sowing. saveSOL is both at once: it earns staking rewards and can serve as a deposit in Save.",
+   "link": "https://save.finance/saveSOL"
+  },
+  "prisma": {
+   "title": "The bazaar of gems",
+   "text": "A glass prism catches the light at the edge of a market where gems change hands all day long. Both the name and the trade belong to Prisma, a trading platform with a staked SOL of its own."
+  },
+  "meadow": {
+   "title": "The willow over the brook",
+   "text": "The brook comes from somewhere behind the willow, and nobody on this land has asked yet where it goes. Smaller pools share this land."
+  },
+  "pond": {
+   "title": "The bridge over the pond",
+   "text": "In summer the bridge is the only way across the pond, in winter the ice does the same work for nothing. Smaller pools share this land."
+  },
+  "grove": {
+   "title": "The path through the grove",
+   "text": "The path is so narrow that pools can walk here only one after another, and none of them seems to mind. Smaller pools share this land."
+  },
+  "rocks": {
+   "title": "Two streams, one pool",
+   "text": "Two streams fall from the rocks into one pool, and below nobody can tell their water apart. Stake in a pool mixes in the same way. Smaller pools share this land."
+  },
+  "dunes": {
+   "title": "Reeds and dunes",
+   "text": "The wind moves the sand a little in every epoch, while the reeds hold the water where it is. Smaller pools share this land."
+  },
+  "field": {
+   "title": "The wheat field",
+   "text": "Sown in spring, cut in autumn, asleep under the snow in winter. Rewards on Solana have a shorter season: they come with every epoch, about every two days. Smaller pools share this land."
+  },
+  "orchard": {
+   "title": "Rows of apple trees",
+   "text": "The trees stand in two even rows, white in spring and red with apples in autumn, and there is room for a visitor between them. Smaller pools share this land."
+  },
+  "hills": {
+   "title": "Terraces of water",
+   "text": "The water rests on every step of the hill before it goes on to the next one, and by autumn all the steps are gold. Smaller pools share this land."
   }
  }
 }

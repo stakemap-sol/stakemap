@@ -10895,6 +10895,275 @@ body.dark-theme-body #stake-pool-dashboard .cv-map-seasons button.active {
     color: var(--secondary-text-color);
 }
 
+/* What floats and flies on the map (v3.30.0). Boats and clouds are for the eye,
+   an easter egg is a button. Everything moves a little and only while nobody
+   asked for less motion. */
+#stake-pool-dashboard .cv-map-life {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+}
+#stake-pool-dashboard .cv-map-thing,
+#stake-pool-dashboard .cv-map-egg {
+    position: absolute;
+    width: var(--w);
+    aspect-ratio: 1;
+    margin: calc(var(--w) / -2) 0 0 calc(var(--w) / -2);
+    animation: cv-map-bob 5.5s ease-in-out var(--t, 0s) infinite alternate;
+}
+#stake-pool-dashboard .cv-map-thing {
+    background: var(--sheet) calc(var(--x) * 100% / 3) calc(var(--y) * 100% / 3) / 400% 400% no-repeat;
+}
+#stake-pool-dashboard .cv-map-thing.is-cloud {
+    opacity: 0.92;
+    animation: cv-map-drift 46s ease-in-out var(--t, 0s) infinite alternate;
+}
+#stake-pool-dashboard .cv-map-thing.is-gulls {
+    animation: cv-map-drift 17s ease-in-out var(--t, 0s) infinite alternate;
+}
+#stake-pool-dashboard .cv-map-egg {
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: var(--day) center / contain no-repeat;
+    cursor: pointer;
+    pointer-events: auto;
+    transition: scale 0.18s ease;
+    -webkit-tap-highlight-color: transparent;
+}
+/* (a finger gets a little more room than the picture has) */
+#stake-pool-dashboard .cv-map-egg::after {
+    content: "";
+    position: absolute;
+    inset: -7px;
+    border-radius: 50%;
+}
+#stake-pool-dashboard .cv-map-egg.flies {
+    animation: cv-map-fly 6.5s ease-in-out var(--t, 0s) infinite alternate;
+}
+#stake-pool-dashboard .cv-map-egg.is-picked {
+    scale: 1.14;
+}
+@media (hover: hover) {
+    #stake-pool-dashboard .cv-map-egg:hover {
+        scale: 1.14;
+    }
+}
+#stake-pool-dashboard .cv-map-egg:focus-visible {
+    outline: 3px solid #ffd166;
+    outline-offset: 2px;
+}
+body.dark-theme-body #stake-pool-dashboard .cv-map-egg {
+    background-image: var(--night);
+}
+body.dark-theme-body #stake-pool-dashboard .cv-map-thing {
+    filter: brightness(0.62) saturate(0.85);
+}
+body.dark-theme-body #stake-pool-dashboard .cv-map-thing.is-cloud {
+    opacity: 0.4;
+}
+@keyframes cv-map-bob {
+    from { translate: 0 -3%; rotate: -2.2deg; }
+    to { translate: 0 3%; rotate: 2.2deg; }
+}
+@keyframes cv-map-fly {
+    from { translate: -5% -6%; }
+    to { translate: 5% 6%; }
+}
+@keyframes cv-map-drift {
+    from { translate: -16% 0; }
+    to { translate: 16% -4%; }
+}
+@media (prefers-reduced-motion: reduce) {
+    #stake-pool-dashboard .cv-map-thing,
+    #stake-pool-dashboard .cv-map-egg {
+        animation: none !important;
+    }
+}
+.cv-egg-tip {
+    max-width: 260px;
+    font-size: 13.5px;
+    line-height: 1.45;
+}
+.cv-egg-tip b {
+    display: block;
+    font-size: 14.5px;
+    font-weight: 700;
+}
+.cv-egg-tip p {
+    margin: 4px 0 0;
+}
+.cv-egg-tip small {
+    display: block;
+    margin-top: 8px;
+    font-size: 11.5px;
+    opacity: 0.72;
+}
+.cv-egg-tip button.cv-tip-go {
+    padding: 0;
+    border: 0;
+    background: none;
+    font: inherit;
+    cursor: pointer;
+}
+/* A narrow screen: the painted islands of the categories, one of them opens. */
+#stake-pool-dashboard .cv-isles {
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding: 12px 6px 14px;
+    border: 1px solid var(--border-color);
+    border-radius: 18px;
+    background: #2f80a8 0 0 / 340px 340px;
+}
+#stake-pool-dashboard .cv-isles[data-season="winter"] { --sea: url("/brand/map/sea-winter.webp"); }
+#stake-pool-dashboard .cv-isles[data-season="spring"] { --sea: url("/brand/map/sea-spring.webp"); }
+#stake-pool-dashboard .cv-isles[data-season="summer"] { --sea: url("/brand/map/sea-summer.webp"); }
+#stake-pool-dashboard .cv-isles[data-season="autumn"] { --sea: url("/brand/map/sea-autumn.webp"); }
+#stake-pool-dashboard .cv-isles {
+    background-image: var(--sea);
+}
+/* (moonlight, as on the painted map: the water keeps its waves and turns blue) */
+body.dark-theme-body #stake-pool-dashboard .cv-isles {
+    background-color: #4f78bb;
+    background-image: linear-gradient(rgba(6, 18, 50, 0.3), rgba(6, 18, 50, 0.3)), var(--sea);
+    background-blend-mode: normal, multiply;
+}
+#stake-pool-dashboard .cv-isle {
+    display: grid;
+    justify-items: center;
+    align-content: start;
+    min-width: 0;
+    padding: 0 2px 9px;
+    border: 0;
+    border-radius: 14px;
+    background: none;
+    color: #fff;
+    font-family: inherit;
+    text-align: center;
+    text-shadow: 0 1px 3px rgba(4, 34, 48, 0.85), 0 0 8px rgba(4, 34, 48, 0.45);
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+}
+#stake-pool-dashboard .cv-isle .pic {
+    width: min(100%, 152px);
+    aspect-ratio: 450 / 312;
+    margin-bottom: -11px;
+    background: center / contain no-repeat;
+    transition: translate 0.2s ease;
+}
+#stake-pool-dashboard .cv-isle b {
+    position: relative;
+    font-size: 14px;
+    font-weight: 700;
+    line-height: 1.2;
+}
+#stake-pool-dashboard .cv-isle small {
+    position: relative;
+    font-size: 12.5px;
+    font-weight: 600;
+    line-height: 1.35;
+    color: #e4f8f5;
+    font-variant-numeric: tabular-nums;
+}
+#stake-pool-dashboard .cv-isle:active .pic {
+    translate: 0 -3px;
+}
+@media (hover: hover) {
+    #stake-pool-dashboard .cv-isle:hover .pic {
+        translate: 0 -4px;
+    }
+}
+#stake-pool-dashboard .cv-isle:focus-visible {
+    outline: 3px solid #ffd166;
+    outline-offset: -2px;
+}
+body.dark-theme-body #stake-pool-dashboard .cv-isle .pic {
+    filter: brightness(0.76) saturate(0.92);
+}
+#stake-pool-dashboard .cv-isles .cv-map-egg {
+    top: var(--y2);
+    left: 50%;
+}
+/* (the choice of the season stands in the corner at the left, next to the last island) */
+#stake-pool-dashboard .cv-isle:nth-child(odd):nth-last-child(2) {
+    grid-column: 2;
+}
+@media (min-width: 560px) {
+    #stake-pool-dashboard .cv-isle:nth-child(odd):nth-last-child(2) {
+        grid-column: auto;
+    }
+    #stake-pool-dashboard .cv-isles {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        padding: 18px 12px 62px;
+    }
+    #stake-pool-dashboard .cv-isle .pic {
+        width: min(100%, 210px);
+    }
+    #stake-pool-dashboard .cv-isles .cv-map-egg {
+        top: var(--y3);
+        left: 33.3%;
+    }
+    #stake-pool-dashboard .cv-isles .cv-map-egg + .cv-map-egg {
+        left: 66.7%;
+    }
+}
+#stake-pool-dashboard .cv-isle-head {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 12px;
+    min-height: 62px;
+    padding: 6px 12px 6px 8px;
+    border: 1px solid var(--border-color);
+    border-bottom: 0;
+    border-radius: 18px 18px 0 0;
+    background: var(--card-bg);
+}
+#stake-pool-dashboard .cv-isle-head .back {
+    width: 44px;
+    height: 44px;
+    border: 1px solid var(--border-color);
+    border-radius: 50%;
+    background: none;
+    color: var(--header-color);
+    font-size: 16px;
+    cursor: pointer;
+}
+#stake-pool-dashboard .cv-isle-head .back:focus-visible {
+    outline: 2px solid var(--header-color);
+    outline-offset: 2px;
+}
+#stake-pool-dashboard .cv-isle-head b {
+    display: block;
+    font-size: 17px;
+    font-weight: 700;
+    line-height: 1.25;
+}
+#stake-pool-dashboard .cv-isle-head small {
+    display: block;
+    font-size: 13px;
+    color: var(--secondary-text-color);
+    font-variant-numeric: tabular-nums;
+}
+#stake-pool-dashboard .cv-isle-head .pic {
+    width: 78px;
+    aspect-ratio: 450 / 312;
+    background: center / contain no-repeat;
+}
+#stake-pool-dashboard .cv-map-box.is-one .cv-map-scroll {
+    border-radius: 0 0 18px 18px;
+}
+#stake-pool-dashboard .cv-map-link {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--header-color);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+}
+
 /* ============================================================
    PROGRAMS WITHOUT STAKE (v3.9.0): one line each, what is missing
    ============================================================ */
