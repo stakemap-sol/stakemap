@@ -14580,10 +14580,12 @@ body.dark-theme-body #stake-pool-dashboard .cv-year-text b {
 }
 
 /* ---- cards of one height: the chart, and one line with two rows under it (v3.28.0) ---- */
+/* (the height is there before the chart is drawn, so a card does not grow under the eyes) */
 #stake-pool-dashboard .sp-pool-card .interactive-chart-container {
     display: flex !important;
     flex-direction: column;
-    min-height: 0;
+    box-sizing: border-box;
+    min-height: 142px;
     padding: 12px 0 8px;
 }
 #stake-pool-dashboard .sp-pool-card .interactive-chart-container > svg {
@@ -14614,6 +14616,7 @@ body.dark-theme-body #stake-pool-dashboard .cv-year-text b {
 }
 /* An owner: the chart stands on its parts. */
 #stake-pool-dashboard .sp-pool-card .interactive-chart-container:has(+ .cv-ow) {
+    min-height: 88px;
     padding-bottom: 0;
     border-radius: 12px 12px 0 0;
 }
