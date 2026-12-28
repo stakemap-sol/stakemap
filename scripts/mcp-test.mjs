@@ -154,6 +154,7 @@ test('what the answers say', async () => {
   const v = await say('validator', { validator: 'CryptoVik' });
   assert.match(v, /## What moves or is at risk now\n\n- A warning\. Look at it\.\n/);
   assert.doesNotMatch(v, /An old one/);
+  assert.match(v, /## Stake within reach\n\n- Marinade, 30,000 SOL more\./);
   assert.match(v, /1,000 SOL staked with it in July 2025 are 1,089\.70 SOL today, place 11 of 412/);
   const s = await say('delegation_status', { validator: 'CryptoVik' });
   assert.match(s, /## Marinade, epoch 1126: Bond too small/);
