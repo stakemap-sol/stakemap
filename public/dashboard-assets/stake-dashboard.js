@@ -12145,7 +12145,7 @@ document.addEventListener('DOMContentLoaded', function () {
         if (fetched.latestData.entities) cvSetOwners(fetched.latestData.entities);
         cvProofs = fetched.latestData.proofs || {};
         // (a program that has the bare name of its owner in the registry says which one it is)
-        latestPoolDefinitions.forEach(d => { const o = cvOwners.get(cvFolds(d.group)); if (o && cleanText(d.long_name) === o.name) d.long_name = o.name + ' ' + cvPartLabel(d.group).replace(/^[A-Z](?=[a-z]+ [a-z])/, c => c.toLowerCase()); });
+        latestPoolDefinitions.forEach(d => { const o = cvOwners.get(cvFolds(d.group)); if (o && cleanText(d.long_name) === o.name) d.long_name = o.name + (/\)$/.test(o.name) ? ', ' : ' ') + cvPartLabel(d.group).replace(/^[A-Z](?=[a-z]+ [a-z])/, c => c.toLowerCase()); });
         
         // Bug 8: "OTHER" is an aggregate of uncategorized stakes, not a real pool
         // from stakepools_list.csv. Add a synthetic definition so it can be opened
