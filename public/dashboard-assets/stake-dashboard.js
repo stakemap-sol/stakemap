@@ -10232,9 +10232,9 @@ document.addEventListener('DOMContentLoaded', function () {
             const won = rec.target > 0;
             const held = ' in the auction of epoch ' + rec.epoch;
             const sol = lamports => pgSol(lamports).replace(/\.0(?=[MK])/, '');
-            // (what the blocks of this validator bring with such a stake, next to what it costs)
+            // (what blocks bring on average with such a stake, next to what it costs: nobody publishes it for one validator)
             const block = Number(r.prog.block) || 0;
-            const brings = lamports => (block > 0 ? ' Its blocks would bring about ' + pgNum(lamportsToSol(lamports) / 1000 * block) + ' SOL with this stake.' : '');
+            const brings = lamports => (block > 0 ? ' With this stake the blocks of a validator bring about ' + pgNum(lamportsToSol(lamports) / 1000 * block) + ' SOL an epoch on average.' : '');
             const out = { pill: [won ? 'good' : 'mute', rec.label], plan: won ? 'won ' + sol(rec.target).replace(' SOL', '') : '', next: '', ahead: null };
             const place = rec.place ? 'Place ' + rec.place + ' of ' + rec.of + ' by its offer to stakers' : '';
             const w = !won && rec.needs && rec.needs.stake > 0 ? rec.needs : null;
@@ -10396,7 +10396,7 @@ document.addEventListener('DOMContentLoaded', function () {
         const all = cvProgramRows(m, E);
         cvVdRenderCalc(m, E);
         cvVdRenderYield(m, E);
-        const within = cvVdRenderReach(m, E, all);
+        const within = cvVdRenderReach(m, E);
         const rows = all.filter(x => !x.out);
         const outs = all.filter(x => x.out);
         block.style.display = all.length ? '' : 'none';
@@ -10453,7 +10453,7 @@ document.addEventListener('DOMContentLoaded', function () {
     // its file, worked out by the rules of each program with everybody else as
     // they are. The sentences come with the data. Returns the line for the head
     // of the page.
-    function cvVdRenderReach(m, E, all) {
+    function cvVdRenderReach(m, E) {
         const block = document.getElementById('cv-vd-reach');
         if (!block) return '';
         const slot = cvLoadPrograms(m.vote);
@@ -10464,8 +10464,8 @@ document.addEventListener('DOMContentLoaded', function () {
         const entry = m.epochs.find(e => e.epoch === E);
         const now = entry ? entry.active : 0;
         const sum = list.reduce((a, x) => a + x.lamports, 0);
-        // (stake that a program is about to take back is part of what it would give: it stays)
-        const stays = list.map(x => { const p = all.find(q => q.r.key === x.program); return p ? Math.min(x.lamports, Math.max(0, p.r.now - (p.r.rec.target || 0))) : 0; });
+        // (keeps: the part that lies here today and leaves when nothing changes; only the rest is new)
+        const stays = list.map(x => Math.min(x.lamports, Math.max(0, x.keeps || 0)));
         const kept = stays.reduce((a, l) => a + l, 0);
         const sol = l => pgSol(l).replace(/\.0(?=[MK])/, '');
         const paint = (x, i) => STAKER_COLORS[x.group] || cvPaletteColor(i);
