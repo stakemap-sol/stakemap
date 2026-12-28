@@ -2,7 +2,7 @@
 // programs/by-validator/<vote>.json of the data API, written once per epoch.
 // What a program means to give is called its target, stake on the chain is called stake.
 
-import { HOME, fmtSol, stakerHere } from './kit.mjs';
+import { HOME, START_EPOCH, fmtSol, stakerHere } from './kit.mjs';
 
 const LAG = 3; // a record this many epochs old still speaks for today
 const ISSUES = {
@@ -141,7 +141,26 @@ export function moveReason(file, move) {
   return (list.find((w) => w[1] === move.until && w[2] === move.type) || list.find((w) => w[1] === move.until))?.[3] || '';
 }
 
-const SHORT = { sfdp: 'SFDP', jito: 'the Jito pool', marinade: 'the auction of Marinade', vault: 'The Vault', jpool: 'JPool', jag: 'JagPool', blaze: 'BlazeStake', shinobi: 'Shinobi' };
+// Eight more publish what they look for and not what they decided (basis = "rules"):
+// the chain says who is in, and their measured rules say who may ask.
+const BY_RULES = { select: 'Marinade Select', phase: 'Phase', stke: 'SOL Strategies', dyno: 'DynoSOL', firedancer: 'the Firedancer program', definity: 'Definity', star: 'StarPool', layer33: 'Layer33' };
+const holds = (p, rec, name) => (rec.state === 'in' && (rec.actual || 0) >= 1e9
+  ? `${name[0].toUpperCase()}${name.slice(1)} stakes ${fmtSol(rec.actual)} SOL with it${rec.since ? `, ${rec.since > START_EPOCH ? `since epoch ${rec.since}` : 'since before July 2025'}` : ''}${rec.label === 'Leaving' ? ', and this stake is on its way out' : ''}.` : '');
+/**
+ * Where a validator may ask for stake: it meets every rule that can be measured,
+ * the recommended ones too. The team decides, so this is never "within reach".
+ */
+export function mayAsk(file, list, epoch) {
+  const open = Object.keys(BY_RULES).map((key) => ({ key, p: file?.programs?.[key] })).filter(({ p }) => {
+    const rec = p?.epochs?.at?.(-1);
+    return rec && /^https:/.test(p.apply || '') && rec.epoch >= epoch - LAG && rec.state !== 'in' && !rec.issues?.length && rec.checks?.length && rec.checks.every((c) => c.ok);
+  }).map(({ key, p }) => ({ program: key, name: stakerHere(p.group, list).name, apply: p.apply }));
+  if (!open.length) return null;
+  const say = (names) => `It can ask for stake at ${and(names)}: it meets every rule there that can be measured, and the team${open.length > 1 ? 's decide' : ' decides'} about the rest.`;
+  return { list: open, text: say(open.map((x) => x.name)), say };
+}
+
+const SHORT = { ...BY_RULES, sfdp: 'SFDP', jito: 'the Jito pool', marinade: 'the auction of Marinade', vault: 'The Vault', jpool: 'JPool', jag: 'JagPool', blaze: 'BlazeStake', shinobi: 'Shinobi' };
 
 /** "Is CryptoVik in SFDP, the Jito pool and The Vault": the heading says what the sentences answer. */
 export const programHeading = (name, facts) => `Is ${name} in ${and(facts.map((f) => f.short))}`;
@@ -150,18 +169,19 @@ export const programHeading = (name, facts) => `Is ${name} in ${and(facts.map((f
 export function programFacts(file, list, epoch, client) {
   const programs = file?.programs;
   if (!programs || typeof programs !== 'object') return [];
-  return Object.keys(SAY).map((key) => {
+  return [...Object.keys(SAY), ...Object.keys(BY_RULES)].map((key) => {
     const p = programs[key];
     const rec = p?.epochs?.at?.(-1);
     if (!rec || rec.epoch < epoch - LAG) return null;
     const s = stakerHere(p.group, list);
-    const text = SAY[key](p, rec, s.name, client);
+    const rules = p.basis === 'rules';
+    const text = rules ? holds(p, rec, `${s.page?.the ? 'the ' : ''}${s.name}`) : SAY[key]?.(p, rec, s.name, client);
     if (!text) return null;
     const a = rec.ahead;
     return {
       group: p.group, name: s.name, short: SHORT[key], href: s.href, logo: s.logo, text,
       json: {
-        name: s.name, group: p.group, url: s.href ? HOME + s.href : null, epoch: rec.epoch, in: rec.state === 'in', verdict: rec.label, target_sol: rec.target > 0 ? sol(rec.target) : 0,
+        name: s.name, group: p.group, url: s.href ? HOME + s.href : null, epoch: rec.epoch, in: rec.state === 'in', verdict: rec.label, target_sol: rules ? null : rec.target > 0 ? sol(rec.target) : 0, ...(rules ? { holds_sol: sol(rec.actual || 0), since_epoch: rec.since ?? null } : {}),
         target_parts: Object.fromEntries(parts(rec).map((x) => [x.key, sol(x.lamports)])), place: rec.rank || rec.place || null, places: rec.of || null,
         next_selection: a ? { place: a.place || null, places: a.of || null, seats: a.seats || null } : null,
         score: typeof rec.score === 'number' ? rec.score : null, rules_met: (rec.checks || []).filter((c) => c.ok).length, rules: (rec.checks || []).length, issues: (rec.issues || []).map((i) => i.key),

@@ -62,7 +62,7 @@ const NONE = 'No active stake now';
 // One owner counts once. Own stake, large holders and the wallets of exchanges are no
 // pools. The picture for links counts by the same two lists.
 const OWNER = { SF_INCENTIVE: 'SFDP_STAKE', SF_DISCRETIONARY: 'SFDP_STAKE', MAR_SELECT: 'MARINADE', BINANCE_STAKING: 'BINANCE_POOL' };
-const NO_POOL = new Set(['OTHER', 'SELF_STAKE', 'ID_STAKE', 'BOND_STAKE', 'MINOR_POOL', 'BIG_CURRENT_LOCKED', 'BIG_OLD_ONCE_LOCKED', 'ALAMEDA_OLD_STAKES', 'COINBASE', 'KRAKEN', 'UPBIT', 'OKX', 'BINANCE_STAKING', 'ROBINHOOD', 'BITHUMB', 'COINSPOT', 'GEMINI', 'JUPITER_PERPS', 'LARGEST_STAKER']);
+const NO_POOL = new Set(['OTHER', 'SELF_STAKE', 'ID_STAKE', 'BOND_STAKE', 'MINOR_POOL', 'BIG_CURRENT_LOCKED', 'BIG_OLD_ONCE_LOCKED', 'ALAMEDA_OLD_STAKES', 'COINBASE', 'KRAKEN', 'UPBIT', 'OKX', 'BINANCE_STAKING', 'ROBINHOOD', 'BITHUMB', 'COINSPOT', 'GEMINI', 'JUPITER_PERPS', 'FOUNDERS_NINE', 'FOUNDERS_THREE']);
 
 /** The words and the land of a validator: `shard` is validators/<vote>.json, `list` stakers/index.json. */
 export function validatorBadge(shard, list) {

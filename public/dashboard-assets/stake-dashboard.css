@@ -10769,6 +10769,13 @@ body.dark-theme-body #stake-pool-dashboard .cv-map-scroll .cv-map > .cv-map-plot
     width: 46%;
     height: auto;
 }
+/* (a thin light edge and a soft shade: a dark sign stands off its land, a white one off the snow) */
+#stake-pool-dashboard .cv-map-scroll .cv-map > .cv-map-plot > img:not(.cv-plot-tile) {
+    filter: drop-shadow(0 0 1px rgba(255, 255, 255, 0.95)) drop-shadow(0 1px 1.5px rgba(6, 38, 48, 0.55));
+}
+body.dark-theme-body #stake-pool-dashboard .cv-map-scroll .cv-map > .cv-map-plot > img:not(.cv-plot-tile) {
+    filter: drop-shadow(0 0 1px rgba(214, 240, 255, 0.6)) drop-shadow(0 1px 2px rgba(0, 10, 20, 0.7));
+}
 #stake-pool-dashboard .cv-map-name {
     position: absolute;
     z-index: 3000;
@@ -15272,5 +15279,168 @@ body.dark-theme-body .cv-sub-nav button:focus-visible {
 @media (hover: hover) {
     body.dark-theme-body .cv-sub-nav button:hover {
         color: #2dd4bf;
+    }
+}
+
+/* The programs without stake here: one line, and under it smaller tiles. */
+#stake-pool-dashboard .cv-rm-more {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    min-height: 48px;
+    margin-top: 8px;
+    padding: 7px 14px 7px 12px;
+    border: 1px dashed var(--border-color);
+    border-radius: 12px;
+    background: none;
+    color: var(--text-color);
+    font: inherit;
+    font-size: 14px;
+    text-align: left;
+    cursor: pointer;
+}
+#stake-pool-dashboard .cv-rm-more .logos {
+    display: flex;
+    min-width: 0;
+    padding-left: 6px;
+    overflow: hidden;
+}
+#stake-pool-dashboard .cv-rm-more .logos > * {
+    flex: none;
+    width: 26px;
+    height: 26px;
+    margin-left: -6px;
+}
+#stake-pool-dashboard .cv-rm-more b {
+    font-weight: 600;
+    white-space: nowrap;
+}
+#stake-pool-dashboard .cv-rm-more em {
+    color: var(--header-color);
+    font-style: normal;
+    font-weight: 600;
+    white-space: nowrap;
+}
+#stake-pool-dashboard .cv-rm-more > .fas {
+    margin-left: auto;
+    font-size: 11px;
+    color: var(--secondary-text-color);
+}
+@media (hover: hover) {
+    #stake-pool-dashboard .cv-rm-more:hover {
+        border-color: var(--header-color);
+    }
+}
+#stake-pool-dashboard .cv-rm-more:focus-visible {
+    outline: 2px solid var(--header-color);
+    outline-offset: 2px;
+}
+#stake-pool-dashboard .cv-rm-tile.is-out {
+    min-height: 60px;
+    padding: 8px 12px;
+}
+#stake-pool-dashboard .cv-rm-tile.is-ask { --pg: var(--header-color); }
+#stake-pool-dashboard .cv-rm-tile.is-out .n small {
+    font-weight: 500;
+    color: var(--secondary-text-color);
+}
+#stake-pool-dashboard .cv-rm-worth {
+    display: flex;
+    align-items: flex-start;
+    gap: 9px;
+    margin: 0;
+    padding: 9px 12px;
+    border-radius: 10px;
+    background: var(--chart-bg-color);
+    font-size: 13.5px;
+    line-height: 1.45;
+}
+#stake-pool-dashboard .cv-rm-worth > .fas {
+    margin-top: 3px;
+    color: #c9a227;
+}
+#stake-pool-dashboard .cv-rm-worth small {
+    display: block;
+    font-size: 12px;
+    color: var(--secondary-text-color);
+}
+#stake-pool-dashboard .cv-pg-how .cv-rm-asks {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    margin: 0 0 12px;
+    padding: 0;
+    list-style: none;
+}
+#stake-pool-dashboard .cv-rm-asks li {
+    position: relative;
+    padding: 0 0 0 16px;
+    border: 0;
+    font-size: 13.5px;
+    line-height: 1.45;
+}
+#stake-pool-dashboard .cv-rm-asks li::before {
+    content: "";
+    position: absolute;
+    left: 3px;
+    top: .6em;
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: var(--header-color);
+}
+@media (max-width: 480px) {
+    #stake-pool-dashboard .cv-rm-more {
+        flex-wrap: wrap;
+        row-gap: 4px;
+    }
+    #stake-pool-dashboard .cv-rm-more .logos {
+        flex-basis: calc(100% - 24px);
+    }
+}
+#stake-pool-dashboard .cv-rm-side .cv-pg-why.is-ask {
+    color: var(--text-color);
+}
+#stake-pool-dashboard .cv-rm-side .cv-pg-how p + h5 {
+    margin-top: 12px;
+}
+/* (a narrow phone: the limit of a rule stands under its value, and the stair of bonds gets smaller numbers) */
+@media (max-width: 480px) {
+    #stake-pool-dashboard .cv-rm-side .cv-pg-checks li {
+        grid-template-columns: 14px minmax(0, 1fr) auto;
+        column-gap: 8px;
+        row-gap: 0;
+    }
+    #stake-pool-dashboard .cv-rm-side .cv-pg-checks li > span {
+        grid-row: 1 / span 2;
+        grid-column: 2;
+        align-self: center;
+        overflow-wrap: anywhere;
+    }
+    #stake-pool-dashboard .cv-rm-side .cv-pg-checks li > b,
+    #stake-pool-dashboard .cv-rm-side .cv-pg-checks li > small {
+        grid-column: 3;
+        text-align: right;
+    }
+}
+@media (max-width: 400px) {
+    #stake-pool-dashboard .cv-pg-stairs > div {
+        gap: 4px;
+    }
+    #stake-pool-dashboard .cv-pg-stairs span b,
+    #stake-pool-dashboard .cv-pg-stairs span em {
+        font-size: 11px;
+        letter-spacing: -.02em;
+    }
+    #stake-pool-dashboard .cv-pg-stairs span em {
+        line-height: 1.15;
+        text-align: center;
+        white-space: normal;
+    }
+}
+@media (max-width: 340px) {
+    #stake-pool-dashboard .cv-pg-stairs span b {
+        font-size: 9.5px;
     }
 }

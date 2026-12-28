@@ -189,9 +189,19 @@ async function delegationStatus({ validator: query }) {
   const out = [`# ${nameOf(v)} in the delegation programs`, `Vote account ${v.vote}. What each program itself says or what follows from its published numbers. "Target" is what a program wants to stake, "holds" what it stakes.`];
   const reach = file.reach || [];
   if (reach.length) out.push(`## Stake within reach\n\n${reach.map(reachLine).join('\n')}`);
+  const others = [];
   for (const p of Object.values(file.programs)) {
     const e = p.epochs?.at(-1);
     if (!e) continue;
+    if (p.basis === 'rules' && e.state !== 'in') {
+      const soft = (e.checks || []).filter((c) => !c.ok && c.soft);
+      others.push(`- ${p.name}: ${e.issues?.length ? `in the way: ${e.issues.map((i) => i.label).join('; ')}` : e.checks?.length ? `it meets every rule that can be measured${soft.length ? ` (recommended as well: ${soft.map((c) => `${c.label} ${c.rule === 'max' ? 'at most' : 'at least'} ${value(c, c.limit)}`).join(', ')})` : ''}${p.apply ? `, so it can ask at ${p.apply}. The team decides` : ''}` : e.label}.`);
+      continue;
+    }
+    if (p.basis === 'rules') {
+      out.push(`## ${p.name}, epoch ${e.epoch}: ${e.label}`, `- It holds ${sol(e.actual || 0)}${e.since ? `, in the pool since epoch ${e.since}` : ''}. This program publishes its rules and no target.${(e.checks || []).length ? `\n- Rules:\n${e.checks.map(checkLine).join('\n')}` : ''}`);
+      continue;
+    }
     out.push(`## ${p.name}, epoch ${e.epoch}: ${{ 'In the plan': 'in the pool', 'Not in the plan': 'leaves the pool' }[e.label] || e.label}`);
     const lines = [];
     if (e.rank && e.of) lines.push(`- Place ${e.rank} of ${e.of}${e.rank_in ? ` by ${e.rank_in}` : ''}`);
@@ -203,6 +213,7 @@ async function delegationStatus({ validator: query }) {
     if (e.checks?.length) lines.push('- Rules:', ...e.checks.map(checkLine));
     out.push(lines.join('\n'));
   }
+  if (others.length) out.push(`## Programs that publish their rules only, without stake here\n\n${others.join('\n')}`);
   if (file.testnet?.outlook) out.push(`## Its testnet node\n\n${file.testnet.outlook.label}. The Foundation wants ${file.testnet.needed} good testnet epochs of the last ${file.testnet.of}, it has ${file.testnet.good}.`);
   out.push(`---\nData: StakeMap, from the interfaces of the programs - ${pageOf(v)}#roadmap`);
   return out.join('\n\n');

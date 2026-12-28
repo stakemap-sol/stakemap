@@ -176,10 +176,10 @@
    "text": "Paw prints lead from a bone to the parcels under the tree: somebody has checked already that there is enough for everyone. BONK came to the community of Solana as a gift at Christmas 2022, and in memory of it the parcels lie here in summer too.",
    "link": "https://www.bonkcoin.com/about"
   },
-  "largest-staker": {
-   "title": "The window in the mist",
-   "text": "There is no name on the gate. The leaves turn, snow falls, and in the same window the light is always on. The largest known stake on Solana has not moved since our record begins in July 2025, and nobody has said in public whose it is.",
-   "link": "https://stakemap.info/stakers/largest-staker/"
+  "solana-founders": {
+   "title": "The garden of the first day",
+   "text": "This garden is as old as Solana itself. The code that launched the network in March 2020 laid out fifteen plots for its founders, and twelve of them can still be found at the addresses it computed. The code gives no names of people, so there is none on the gate, only a window in the mist where the light is always on.",
+   "link": "https://github.com/solana-labs/solana/blob/v1.0.6/genesis/src/genesis_accounts.rs"
   },
   "coinbase": {
    "title": "The first spring",

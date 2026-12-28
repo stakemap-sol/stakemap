@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import test from 'node:test';
 import { COLORS, bands, pageOfSlug, readStakerList, stakerOf, usePages } from '../src/lib/edge/kit.mjs';
-import { withCard } from '../src/lib/edge/handlers.mjs';
+import { home, withCard } from '../src/lib/edge/handlers.mjs';
 import { homeFacts, programsList, stakerPage, stakersList, validatorPage, validatorsList } from '../src/lib/edge/pages.mjs';
 import { intoShell } from '../src/lib/edge/shell.mjs';
 import PAGES from '../src/lib/page-texts/staker-pages.json' with { type: 'json' };
@@ -346,6 +346,49 @@ test('a pool that the registry has just taken in has its page from the data alon
   assert.match(plain(stakersList({ list: fresh }).body), /href="\/stakers\/foo-sol\/"/);
   const small = pageOfSlug('small-stake-pools');
   assert.equal(small.group, 'MINOR_POOL');
+});
+
+test('programs that publish their rules only: who stakes, and where a validator may ask', () => {
+  const rules = (group, over, prog = {}) => ({ group, name: group, source: 'https://x.io', basis: 'rules', ...prog, epochs: [{ epoch: 1126, state: 'out', label: 'Meets the rules that can be measured', target: null, actual: 0, parts: [], issues: [], checks: [{ key: 'epochs', label: 'Epochs with stake', value: 300, limit: 100, rule: 'min', unit: 'epochs', ok: true }], ...over }] });
+  const programs = {
+    stke: rules('STKE_POOL', { state: 'in', label: 'In the pool', actual: 13397e9, since: 910, next: 13397e9, checks: [] }),
+    phase: rules('PHASE_POOL', {}, { apply: 'https://phase.cc/apply' }),
+    dyno: rules('DYNO_POOL', { checks: [{ key: 'commission', label: 'Commission', value: 8, limit: 5, rule: 'max', unit: '%', ok: false, soft: true }] }, { apply: 'https://www.dynosol.io' }),
+    firedancer: rules('FIREDANCER', { issues: [{ key: 'client', label: 'Does not run Firedancer' }] }, { apply: 'https://delegation.firedancer.io' }),
+    select: rules('MAR_SELECT', { label: 'By invitation', checks: undefined }),
+  };
+  const at = { ...shard, current: { ...epochs[5], epoch: 1126 } };
+  const p = validatorPage({ shard: at, list, programs: { programs } });
+  assert.match(p.md, /stakes 13,397 SOL with it, since epoch 910\./);
+  assert.match(p.body, /It can ask for stake at <a href="https:\/\/phase\.cc\/apply" rel="noopener">[^<]+<\/a>: it meets every rule there that can be measured, and the team decides about the rest\./);
+  assert.deepEqual(p.json.may_ask.map((x) => x.program), ['phase']);
+  assert.doesNotMatch(p.body + p.md + JSON.stringify(p.json), /undefined|NaN|Target 0/);
+  assert.equal(p.json.programs.find((x) => x.group === 'STKE_POOL').target_sol, null);
+  assert.equal(validatorPage({ shard: at, list, programs: { programs: { select: programs.select } } }).json.may_ask, undefined);
+});
+
+test('an address of the app carries the head of the page it belongs to', async () => {
+  const kept = globalThis.fetch;
+  const raw = { epoch: 1126, ts, network: 4e17, validators: 691, fields: ['group', 'name', 'category', 'image', 'url', 'active', 'validators', 'previous'], stakers: [['JITO_POOL', 'Jito Stake Pool', 'PERFORMANCE_POOLS', 'https://x/imgs/jito.svg', '', 9e15, 416, 9e15]] };
+  const jito = { group: 'JITO_POOL', epoch: 1126, ts, network: 4e17, active: 9e15, previous: 9e15, left: 0, joined: 0, keys: [], validators: [[VOTE, 'CryptoVik', 9e15, 0, 0, 9e15]], history: { epochs: [1125], ts: [ts], active: [9e15], validators: [1] } };
+  const files = { [`validators/${VOTE}.json`]: { ...shard, current: { ...epochs[5], epoch: 1126 } }, 'stakers/index.json': raw, 'stakers/JITO_POOL.json': jito, 'validators/index.json': { last_epoch: 1126, epoch: 1126, validators: [{ vote: VOTE, identity: shard.identity, name: 'CryptoVik', stake_rank: 1, active_lamports: 5e13, last_epoch: 1126 }] } };
+  let slow = 0;
+  globalThis.fetch = async (url) => { const f = files[String(url).split('/v1/mainnet-beta/')[1]]; if (slow) await new Promise((done) => { setTimeout(done, slow); }); return f ? new Response(JSON.stringify(f)) : new Response('', { status: 404 }); };
+  const app = '<head><title>App</title><meta name="description" content="d"><link rel="canonical" href="https://stakemap.info/"><meta property="og:url" content="https://stakemap.info/"><meta property="og:title" content="App"></head><main></main>';
+  const ask = async (q) => (await home({ request: new Request(`https://stakemap.info/${q}`), env: { ASSETS: { fetch: async (r) => new Response(new URL(r.url).pathname.startsWith('/shell') ? shell : app, { headers: { 'content-type': 'text/html' } }) } }, waitUntil() {} })).text();
+  const main = (html) => [html.match(/rel="canonical" href="([^"]*)/)[1], html.match(/og:url" content="([^"]*)/)[1], (html.match(/<title>/g) || []).length, (html.match(/rel="canonical"/g) || []).length];
+  try {
+    const page = `https://stakemap.info/validators/${VOTE}/`;
+    assert.deepEqual(main(await ask(`?validator=${VOTE}&epoch=1100&view=table`)), [page, page, 1, 1]);
+    assert.match(await ask(`?validator=${VOTE}`), /<title>CryptoVik: /);
+    assert.deepEqual(main(await ask(`?validator=${shard.identity}`)), [page, page, 1, 1]); // the identity leads to the vote account
+    assert.deepEqual(main(await ask('?pool=JITO_POOL')).slice(0, 2), ['https://stakemap.info/stakers/jito/', 'https://stakemap.info/stakers/jito/']);
+    for (const q of ['', '?view=map', '?pool=NOPE', '?validator=x', '?validator=11111111111111111111111111111111']) assert.deepEqual(main(await ask(q)), ['https://stakemap.info/', 'https://stakemap.info/', 1, 1], q);
+    slow = 500; // (two files, one after another: the visitor does not wait for the head)
+    const t0 = Date.now();
+    assert.equal(main(await ask(`?validator=${shard.identity}`))[2], 1);
+    assert.ok(Date.now() - t0 < 2200);
+  } finally { globalThis.fetch = kept; }
 });
 
 // ---- /2026/ ----

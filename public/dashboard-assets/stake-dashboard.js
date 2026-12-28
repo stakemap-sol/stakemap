@@ -429,14 +429,13 @@ document.addEventListener('DOMContentLoaded', function () {
         };
     };
     
-    // The kind of a staker. (The largest one has no name in public, so it stands
-    // next to the stake without a known owner.)
-    const kindOf = d => (d.group === 'LARGEST_STAKER' ? 'OTHER' : d.category || 'OTHER');
+    // The kind of a staker. (The stake of the founders stands with the large holders.)
+    const kindOf = d => (/^(SOLANA_)?FOUNDERS/.test(d.group) ? 'BIG_OLD_LOCK_STAKES' : d.category || 'OTHER');
     // Stakers that are no stake pools: their pages say "Stake from this owner"
     // where the page of a pool says "Stake in this pool".
-    const NO_POOLS = new Set(['COINBASE', 'KRAKEN', 'UPBIT', 'OKX', 'BINANCE_STAKING', 'ROBINHOOD', 'BITHUMB', 'COINSPOT', 'GEMINI', 'JUPITER_PERPS', 'LARGEST_STAKER']);
-    // How many of a kind: among the exchanges not every one has a pool.
-    const poolsCount = (n, cat) => n + (cat === 'CEX_POOL' || cat === 'OTHER' ? ' staker' : ' pool') + (n === 1 ? '' : 's');
+    const NO_POOLS = new Set(['COINBASE', 'KRAKEN', 'UPBIT', 'OKX', 'BINANCE_STAKING', 'ROBINHOOD', 'BITHUMB', 'COINSPOT', 'GEMINI', 'JUPITER_PERPS', 'FOUNDERS_NINE', 'FOUNDERS_THREE']);
+    // How many of a kind: an exchange or a holder need not have a pool.
+    const poolsCount = (n, cat) => n + (/^(CEX_POOL|BIG_OLD_LOCK_STAKES|OTHER)$/.test(cat) ? ' staker' : ' pool') + (n === 1 ? '' : 's');
     // The kinds of stakers by name: several of them, and one of them (the same
     // names as on the pages for search, src/lib/edge/kit.mjs).
     const CATEGORY_NAMES = {
@@ -1173,7 +1172,7 @@ document.addEventListener('DOMContentLoaded', function () {
         DRIFT_POOL: 'drift', BYBIT_POOL: 'bybit', FIREDANCER: 'firedancer', GATE_SOL: 'gate', FORWARD_SOL: 'forward-industries', MEXC_POOL: 'mexc',
         SELF_STAKE: 'self-stake', STKE_POOL: 'sol-strategies', BITGET_POOL: 'bitget', HELIUS_POOL: 'helius',
         COINBASE: 'coinbase', KRAKEN: 'kraken', UPBIT: 'upbit', OKX: 'okx', ROBINHOOD: 'robinhood', BITHUMB: 'bithumb', COINSPOT: 'coinspot', GEMINI: 'gemini',
-        JUPITER_PERPS: 'jupiter-perps', LARGEST_STAKER: 'largest-staker', BACKPACK_POOL: 'backpack', CRYPTO_COM_POOL: 'crypto-com', JAPAN_SOL: 'japan',
+        JUPITER_PERPS: 'jupiter-perps', FOUNDERS_NINE: 'solana-founders', FOUNDERS_THREE: 'solana-founders', SOLANA_FOUNDERS: 'solana-founders', BACKPACK_POOL: 'backpack', CRYPTO_COM_POOL: 'crypto-com', JAPAN_SOL: 'japan',
         DEFIN_POOL: 'definity', RAIKU_SOL: 'raiku', BONK_POOL: 'bonksol', ID_STAKE: 'node-identity'
     };
     const POOL_TILE_MIN = 1000;     // SOL, the limit of the small pools on the main page
@@ -1193,7 +1192,7 @@ document.addEventListener('DOMContentLoaded', function () {
         plot.dataset.season = seasonOf(epoch);
         plot.classList.toggle('is-large', !!html);
         ['role', 'tabindex', 'aria-label'].forEach((name, i) => { if (html) plot.setAttribute(name, ['button', '0', 'Look at this land in all four seasons'][i]); else plot.removeAttribute(name); });
-        plot.dataset.tileOf = html ? plotLandOf(group) : '';
+        plot.dataset.tileOf = html ? group : '';
         if (old && html.indexOf('"' + old.getAttribute('src') + '"') > 0) return;
         if (old) old.remove();
         plot.classList.remove('has-tile');
@@ -1263,15 +1262,13 @@ document.addEventListener('DOMContentLoaded', function () {
     });
     window.addEventListener('popstate', () => { const box = document.getElementById('cv-tile-view'); if (box && box.open) box.close(); });
     // sol: the stake of the whole pool in that epoch, looked up when it is not given.
-    const plotLandOf = group => (group === 'OTHER_STAKES' ? 'OTHER' : group);
     function plotTileHtml(group, epoch, width, sol, season) {
-        const land = plotLandOf(group);
-        if (!POOL_TILES[land]) return '';
+        if (!POOL_TILES[group]) return '';
         if (sol === undefined) {
             // (the land of an owner goes by the stake of all its parts)
             sol = cvMembers(group).reduce((a, name) => a + ((((cvHistoric && cvHistoric.byPool && cvHistoric.byPool[name]) || []).find(p => Number(p.epoch) === Number(epoch)) || {}).value || 0), 0);
         }
-        return sol >= POOL_TILE_MIN ? '<img class="cv-plot-tile" src="' + plotTileUrl(land, season || seasonOf(epoch), width) + '" alt="" loading="lazy" decoding="async">' : '';
+        return sol >= POOL_TILE_MIN ? '<img class="cv-plot-tile" src="' + plotTileUrl(group, season || seasonOf(epoch), width) + '" alt="" loading="lazy" decoding="async">' : '';
     }
 
     // A sprite that fails to load gives its place back to the flat logo.
@@ -2081,7 +2078,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
     function poolSubheaderSet(poolDef) {
         if (!poolDef) return;
-        const name = poolDef.group === 'OTHER' && cvOwnerByGroup.has('OTHER') ? cvPartLabel('OTHER') : cleanText(poolDef.long_name) || poolDef.short_name || poolDef.group;
+        const name = cleanText(poolDef.long_name) || poolDef.short_name || poolDef.group;
         subheaderSet(cvOwners.has(poolDef.group) ? 'Owner' : 'Pool', name, poolLogoMiniHtml(poolDef.group, poolDef),
             document.getElementById('pool-detail-image'), document.getElementById('pool-epoch-select'));
     }
@@ -3367,7 +3364,7 @@ document.addEventListener('DOMContentLoaded', function () {
     let cvOwnerByGroup = new Map();         // group of the registry -> key of its owner
     function cvSetOwners(list) {
         const good = (Array.isArray(list) && list.length ? list : OWNERS_KNOWN).filter(o => o && o.key && o.name && Array.isArray(o.groups) && o.groups.length > 1);
-        cvOwners = new Map(good.map(o => [o.key, o]));
+        cvOwners = new Map(good.map(o => [o.key, { ...o, category: kindOf({ group: o.key, category: o.category }) }]));
         cvOwnerByGroup = new Map();
         good.forEach(o => o.groups.forEach(p => cvOwnerByGroup.set(p.group, o.key)));
     }
@@ -3388,10 +3385,8 @@ document.addEventListener('DOMContentLoaded', function () {
     // The parts of an owner are programs or pools where they choose validators by
     // rules of their own; an exchange, or a holder without a name, has parts.
     const cvPartWord = key => (/^(DELEGATION_PROGRAMS|PAID_STAKEPOOLS)$/.test((cvOwners.get(key) || {}).category || '') ? 'programs' : 'parts');
-    // The stake without a known owner is one card, and the largest staker and
-    // everyone else are its parts. At a validator the two stand apart.
-    const isRest = name => name === 'OTHER' || name === 'OTHER_STAKES';
-    const cvFolds = name => { const key = cvOwnerByGroup.get(name); return key === 'OTHER_STAKES' ? undefined : key; };
+    const isRest = name => name === 'OTHER';
+    const cvFolds = name => cvOwnerByGroup.get(name);
     const cvPartLabel = name => { const o = cvOwners.get(cvOwnerByGroup.get(name)); return o ? (o.groups.find(p => p.group === name) || {}).label || name : name; };
     // "Stake in this pool", "Stake from this owner": the words of the page that is open.
     const cvByOwner = () => cvOwners.has(currentPoolGroup) || NO_POOLS.has(currentPoolGroup);
@@ -3526,7 +3521,7 @@ document.addEventListener('DOMContentLoaded', function () {
     // in place) and a row with the site of the pool and its keys.
     function poolCardHtml(g, sparklineData, highlightEpoch, isStale = false, selEpoch = null, owner = null, layers = null) {
         const title = cleanText(g.definition.long_name) || g.name;
-        const displayTitle = g.name === 'OTHER' ? (owner ? cvPartLabel('OTHER') : 'Other Stakes') : title;
+        const displayTitle = g.name === 'OTHER' ? 'Other Stakes' : title;
         const epoch = isStale ? Number(selEpoch) : Number(latestEpochNumber);
         const inEpoch = isStale ? ' in epoch ' + selEpoch : '';
         const pastEpoch = isStale ? selEpoch : null;
@@ -3573,7 +3568,7 @@ document.addEventListener('DOMContentLoaded', function () {
         }
         // Keys: one round sign each (the kind and the key are in its tooltip, a
         // click copies the key); a long list ends with the number of the rest.
-        const keys = ['OTHER', 'OTHER_STAKES', 'SELF_STAKE', 'ID_STAKE'].includes(g.name) ? []
+        const keys = ['OTHER', 'SELF_STAKE', 'ID_STAKE'].includes(g.name) ? []
             : g.staker_keys.map(k => [k, 'Staker']).concat(g.withdrawer_keys.map(k => [k, 'Withdrawer']));
         const keySign = ([k, kind]) => keySignHtml(kind, k, 'fa-key');
         const poolLink = escapeHtml(poolHref(g.name, epoch));
@@ -3996,7 +3991,7 @@ document.addEventListener('DOMContentLoaded', function () {
     const mapPlans = new Map();
     const mapSide = sol => Math.max(4, Math.min(17, Math.round(15 * Math.pow(sol / 3e7, 0.36))));
     // The name on a land: without the words that every pool has.
-    const mapName = g => (poolTitle(g).replace(/^Solana Foundation (?=\S)/, '').replace(/ (liquid staking|stake ?pool|staked sol|wrapped sol|staked|delegation program|delegation pool|performance pool|discretionary stake|stake|pool)$/i, '') || poolTitle(g));
+    const mapName = g => (poolTitle(g).replace(/ \(genesis\)$|^Old big (?=once)/g, '').replace(/^once/, 'Once').replace(/^Solana Foundation (?=\S)/, '').replace(/ (liquid staking|stake ?pool|staked sol|wrapped sol|staked|delegation program|delegation pool|performance pool|discretionary stake|stake|pool)$/i, '') || poolTitle(g));
     // The lands of one island, the largest in the middle: s = side in steps, x and y = middle of its top face.
     function mapPack(sides, wide) {
         const put = [];
@@ -4201,13 +4196,11 @@ document.addEventListener('DOMContentLoaded', function () {
     function poolsMapHtml(p, width) {
         const dark = document.body.classList.contains('dark-theme-body');
         const season = mapSeason || seasonOf(p.epoch);
-        // (the largest staker has a land of its own among the stake without a known owner)
-        const apart = [].concat(...p.list.map(g => (g.name === 'OTHER_STAKES' && g.parts ? g.parts : [g])));
-        const groups = p.categories.concat(p.categories.indexOf('OTHER') < 0 ? ['OTHER'] : []).map(cat => ({ cat, list: apart.filter(g => (g.category || 'OTHER') === cat).sort((a, b) => b.total_active_lamports - a.total_active_lamports) })).filter(G => G.list.length);
+        const groups = p.categories.concat(p.categories.indexOf('OTHER') < 0 ? ['OTHER'] : []).map(cat => ({ cat, list: p.list.filter(g => (g.category || 'OTHER') === cat).sort((a, b) => b.total_active_lamports - a.total_active_lamports) })).filter(G => G.list.length);
         const narrow = width < MAP_NARROW;
         const plan = mapPlan(groups, narrow);
         mapNow = { plan, season, narrow };
-        const by = new Map(apart.map(g => [g.name, g]));
+        const by = new Map(p.list.map(g => [g.name, g]));
         const x = v => (v / plan.w * 100).toFixed(3) + '%';
         const y = v => (v / plan.h * 100).toFixed(3) + '%';
         const land = (t) => {
@@ -4232,21 +4225,45 @@ document.addEventListener('DOMContentLoaded', function () {
             '<p class="cv-map-note">Islands are categories, lands are pools: the more stake, the larger the land. A sign opens the whole category.</p>';
     }
 
-    // The names stand under their lands where there is room. A name moves a
-    // little to the side before it touches a sign or another name, then it
-    // gives up its amount, then it stays away (the tooltip has it). Counted in
-    // the units of the map, the largest lands first.
+    // The names stand under their lands where there is room. A name moves
+    // around its land before it touches a sign, a name or the land of somebody
+    // else, then it gives up its amount, then it stays away (the tooltip has
+    // it). Counted in the units of the map, the largest lands first.
+    const mapInk = new Map();       // picture -> the part of it that is not empty, 0 to 1
+    function mapInkOf(img) {
+        const src = img.currentSrc || img.src;
+        if (!mapInk.has(src) && img.complete && img.naturalWidth) {
+            const n = 32;
+            let box = [n, n, 0, 0];
+            try {
+                const c = Object.assign(document.createElement('canvas'), { width: n, height: n }).getContext('2d', { willReadFrequently: true });
+                c.drawImage(img, 0, 0, n, n);
+                const a = c.getImageData(0, 0, n, n).data;
+                for (let i = 0; i < n * n; i++) if (a[i * 4 + 3] > 60) box = [Math.min(box[0], i % n), Math.min(box[1], Math.floor(i / n)), Math.max(box[2], i % n + 1), Math.max(box[3], Math.floor(i / n) + 1)];
+            } catch (_) { box = [n, n, 0, 0]; }     // (a picture of another address cannot be read: all of it counts)
+            mapInk.set(src, box[2] ? box.map(v => v / n) : [0, 0, 1, 1]);
+        }
+        return mapInk.get(src) || [0.04, 0.04, 0.96, 0.96];
+    }
     function mapNamesPlace() {
         const map = document.querySelector('#groups-grid-container .cv-map');
         if (!map || !map.clientWidth || !mapNow) return;
         const W = mapNow.plan.w, H = mapNow.plan.h;
         const unit = W / map.clientWidth;
+        const corner = map.getBoundingClientRect();
         const names = new Map(Array.from(map.querySelectorAll('.cv-map-name')).map(el => [el.getAttribute('data-at'), el]));
+        const waiting = [];
         const lands = Array.from(map.querySelectorAll('.cv-map-plot')).map(el => {
             const at = el.getAttribute('data-at');
             const [cx, cy, w] = at.split(' ').map(Number);
-            const half = w * (w < 66 ? 0.36 : 0.3);
-            return { cx, cy, w, name: names.get(at), logo: [cx - half, cy - w * (w < 66 ? 0.46 : 0.36), cx + half, cy + w * 0.12] };
+            const img = el.querySelector(':scope > img:not(.cv-plot-tile)');
+            let logo = [cx - w * 0.3, cy - w * 0.36, cx + w * 0.3, cy + w * 0.12];
+            if (img) {
+                if (!img.complete) waiting.push(img);
+                const r = img.getBoundingClientRect(), ink = mapInkOf(img);
+                logo = [r.left - corner.left + r.width * ink[0], r.top - corner.top + r.height * ink[1], r.left - corner.left + r.width * ink[2], r.top - corner.top + r.height * ink[3]].map(v => v * unit);
+            }
+            return { cx, cy, w, name: names.get(at), logo };
         }).sort((a, b) => b.w - a.w);
         const signs = Array.from(map.querySelectorAll('.cv-map-sign')).map(el => {
             const [cx, bottom] = el.getAttribute('data-at').split(' ').map(Number);
@@ -4254,29 +4271,33 @@ document.addEventListener('DOMContentLoaded', function () {
             return [cx - half, bottom - el.offsetHeight * unit, cx + half, bottom];
         });
         const put = [];
-        // The part of a name that would lie on something else (0 to 1).
-        const covered = (box, own) => {
-            if (box[0] < 4 || box[2] > W - 4 || box[3] > H - 4) return 1;
-            const on = o => Math.max(0, Math.min(box[2], o[2]) - Math.max(box[0], o[0])) * Math.max(0, Math.min(box[3], o[3]) - Math.max(box[1], o[1]));
-            const sum = list => list.reduce((a, o) => a + on(o), 0);
-            return (sum(lands.filter(p => p !== own).map(p => p.logo)) + 2 * sum(signs.concat(put))) / ((box[2] - box[0]) * (box[3] - box[1]));
-        };
         lands.forEach(p => {
             if (!p.name) return;
             p.name.classList.remove('is-short', 'is-away');
             const top = p.cy + 0.2595 * p.w;
-            const reach = Math.max(42, 6 * Math.round(p.w / 15));
             for (const short of [false, true]) {
                 p.name.classList.toggle('is-short', short);
                 const half = p.name.offsetWidth * unit / 2;
                 const tall = p.name.offsetHeight * unit;
+                const reach = p.w / 2 + half;
+                const near = lands.filter(o => Math.abs(o.cx - p.cx) < reach + half + o.w && Math.abs(o.cy - p.cy) < p.w + o.w);
+                const solid = near.map(o => o.logo).concat(signs, put);
                 let best = null;
-                // (under its land, or a little higher over the front edge)
-                for (const dy of [0, -0.07 * p.w, 0.05 * p.w]) for (let dx = -reach; dx <= reach; dx += 6) {
+                for (let dy = -0.35 * p.w; dy <= 0.13 * p.w; dy += 0.04 * p.w) for (let dx = -reach; dx <= reach; dx += 5) {
+                    const far = Math.hypot(dx, 2 * dy) / p.w * 0.12;
+                    if (best && far >= best.rank) continue;
                     const box = [p.cx + dx - half, top + dy, p.cx + dx + half, top + dy + tall];
-                    const cost = covered(box, p);
-                    const rank = cost + Math.abs(dx) / reach * 0.04 + Math.abs(dy) / p.w * 0.2;
-                    if (cost <= 0.14 && (!best || rank < best.rank)) best = { dx, dy, rank, box };
+                    if (box[0] < 4 || box[2] > W - 4 || box[3] > H - 4) continue;
+                    // The part of the name that lies on a sign or on another name, and how much of it stands on the land of somebody else.
+                    const on = solid.reduce((a, o) => a + Math.max(0, Math.min(box[2], o[2]) - Math.max(box[0], o[0])) * Math.max(0, Math.min(box[3], o[3]) - Math.max(box[1], o[1])), 0) / (2 * half * tall);
+                    if (on > 0.05) continue;
+                    let away = 0;
+                    for (const fx of [0.06, 0.28, 0.5, 0.72, 0.94]) for (const fy of [0.2, 0.8]) {
+                        const x = box[0] + 2 * half * fx, y = box[1] + tall * fy;
+                        if (near.some(o => o !== p && Math.abs(x - o.cx) / (o.w / 2) + Math.abs(y - o.cy) / (o.w / 4) < 0.94)) away += 0.1;
+                    }
+                    const rank = far + on + away * 0.7;
+                    if (away <= 0.4 && (!best || rank < best.rank)) best = { dx, dy, rank, box };
                 }
                 if (!best) continue;
                 p.name.style.marginLeft = (best.dx / W * 100).toFixed(3) + 'cqw';
@@ -4286,6 +4307,8 @@ document.addEventListener('DOMContentLoaded', function () {
             }
             p.name.classList.add('is-away');
         });
+        // (signs that are still on their way: once more when they are there)
+        if (waiting.length) Promise.all(waiting.map(img => new Promise(done => ['load', 'error'].forEach(e => img.addEventListener(e, done, { once: true }))))).then(() => { if (map.isConnected) mapNamesPlace(); });
     }
 
     function poolsEmptyHtml(p) {
@@ -7531,7 +7554,7 @@ document.addEventListener('DOMContentLoaded', function () {
         DEFIN_POOL: '#E055C8', FIREDANCER: '#7BC043', DOUBLEZERO: '#4A5FA5', EDGEVANA: '#1F5FBF', SELF_STAKE: '#9A8F3C', BOND_STAKE: '#6B8E9F',
         BINANCE_POOL: '#F0B90B', JUPITER_POOL: '#8BC34A', BIG_CURRENT_LOCKED: '#5D7183', BIG_OLD_ONCE_LOCKED: '#A9B7C2', DFDVSOL_POOL: '#D97757', SANCTUM_POOL: '#FF5A5A',
         PHANTOM_POOL: '#AB9FF2', BYBIT_POOL: '#F79A3E', HELIUS_POOL: '#FF7A45', MEXC_POOL: '#3355CC', BITGET_POOL: '#3FD0D8',
-        COINBASE: '#0052FF', KRAKEN: '#5741D9', UPBIT: '#2456B8', OKX: '#4B5563', BINANCE_STAKING: '#C99700', BITHUMB: '#F47521', GEMINI: '#00B8D4', ROBINHOOD: '#7FB800', COINSPOT: '#F2A900', JUPITER_PERPS: '#5FA777', LARGEST_STAKER: '#C9A227', OTHER: '#8A94A6',
+        COINBASE: '#0052FF', KRAKEN: '#5741D9', UPBIT: '#2456B8', OKX: '#4B5563', BINANCE_STAKING: '#C99700', BITHUMB: '#F47521', GEMINI: '#00B8D4', ROBINHOOD: '#7FB800', COINSPOT: '#F2A900', JUPITER_PERPS: '#5FA777', FOUNDERS_NINE: '#C9A227', FOUNDERS_THREE: '#E6CB73', OTHER: '#8A94A6',
         // (the smaller ones: the main colour of the logo)
         DRIFT_POOL: '#5FA4DB', GATE_SOL: '#3078DB', FORWARD_SOL: '#4D5663', HYLO_SOL: '#6C7A89', AXIOM_SOL: '#224199', BULK_SOL: '#5B6B7A', PRISMA_SOL: '#2C5CCA', RAKURAI_SOL: '#3095DB', RAIKU_SOL: '#7B6FD6',
         SAVE_SOL: '#DB6730', SFSOL_LST: '#254A94', THETA_SOL: '#926E48', CORVUS_SOL: '#5A5F73', BONK_POOL: '#DBC530', BACKPACK_POOL: '#DB3E3A', CRYPTO_COM_POOL: '#1F3C88', JAPAN_SOL: '#D23B4B',
@@ -9731,7 +9754,7 @@ document.addEventListener('DOMContentLoaded', function () {
         const by = new Map();
         const sums = [];
         Object.keys(cvHistoric.byPool).forEach(name => {
-            if (name === 'OTHER' || name === 'LARGEST_STAKER') return;
+            if (isRest(name)) return;
             let sum = 0;
             cvHistoric.byPool[name].forEach(p => {
                 const epoch = Number(p.epoch);
@@ -9874,7 +9897,11 @@ document.addEventListener('DOMContentLoaded', function () {
         }
         return cvHowPromise;
     }
-    const PG_ORDER = ['jito', 'sfdp', 'marinade', 'vault', 'jpool', 'jag', 'blaze', 'shinobi'];
+    // These eight publish what they look for and not what they decided: who is in
+    // comes from the chain, and next to it stands how a validator does against
+    // the rules that can be measured (basis = "rules").
+    const PG_RULES = ['select', 'phase', 'stke', 'dyno', 'firedancer', 'definity', 'star', 'layer33'];
+    const PG_ORDER = ['jito', 'sfdp', 'marinade', 'vault', 'jpool', 'jag', 'blaze', 'shinobi'].concat(PG_RULES);
     const PG_LAG = 3;                       // a record this many epochs old still speaks for today
     const PG_GOOD = ['Bonus', 'Approved', 'Has a seat', 'In the plan', 'Community Good slot', 'Performance slot', 'Direct Stake slot', 'Staked', 'Joining', 'Verified', 'Chosen by holders', 'In the pool'];
     const pgLabel = s => ({ 'In the plan': 'In the pool', 'Not in the plan': 'Leaves the pool' }[s] || s);
@@ -10465,11 +10492,11 @@ document.addEventListener('DOMContentLoaded', function () {
     // (an offer of 0.0155 SOL and a bond of 7 SOL, each with the digits it needs)
     const pgNum = v => String(Number(Number(v).toFixed(Math.abs(v) < 0.1 ? 4 : (Math.abs(v) < 10 ? 3 : 2))));
     function pgCheckList(list) {
-        const num = (v, unit) => (v === null || v === undefined ? 'not set' : unit === 'SOL' && Math.abs(Number(v)) < 1000 ? pgNum(v) + ' SOL' : unit === 'SOL' ? shortSol(Number(v)).replace(/\.0+(?=[MK]|$)/, '') + ' SOL'
+        const num = (v, unit) => (v === null || v === undefined ? 'not set' : unit === 'yes' ? (Number(v) ? 'yes' : 'no') : unit === 'SOL' && Math.abs(Number(v)) < 1000 ? pgNum(v) + ' SOL' : unit === 'SOL' ? shortSol(Number(v)).replace(/\.0+(?=[MK]|$)/, '') + ' SOL'
             : unit === 'version' ? escapeHtml(String(v)) : formatNumber(Number(v), Number(v) % 1 ? 2 : 0) + (unit === '%' ? '%' : ''));
-        return '<ul>' + list.slice().sort((a, b) => Number(a.ok) - Number(b.ok) || Number(pgNear(b)) - Number(pgNear(a))).map(c => '<li class="' + (c.ok ? (pgNear(c) ? 'near' : 'ok') : 'no') + '">' + pgMark(c.ok) + '<span>' + escapeHtml(c.label) +
+        return '<ul>' + list.slice().sort((a, b) => Number(a.ok) - Number(b.ok) || Number(pgNear(b)) - Number(pgNear(a))).map(c => '<li class="' + (c.ok ? (pgNear(c) ? 'near' : 'ok') : (c.soft ? 'near' : 'no')) + '">' + pgMark(c.ok) + '<span>' + escapeHtml(c.label) +
                 (c.ok && pgNear(c) ? '<em>close to the limit</em>' : '') + '</span><b>' + num(c.value, c.unit) +
-                '</b><small>' + (c.rule === 'min' ? 'min ' : 'max ') + num(c.limit, c.unit) + '</small></li>').join('') + '</ul>';
+                '</b><small>' + (c.unit === 'yes' ? 'asked for' : (c.soft ? 'better ' : '') + (c.rule === 'min' ? 'min ' : 'max ') + num(c.limit, c.unit)) + '</small></li>').join('') + '</ul>';
     }
     const pgDots = list => '<span class="cv-pg-dots" aria-hidden="true">' + list.map(c => '<i class="' + (c.ok ? 'ok' : 'no') + '"></i>').join('') + '</span>';
     const pgMet = list => list.filter(c => c.ok).length + ' of ' + list.length + ' rules met';
@@ -10847,25 +10874,48 @@ document.addEventListener('DOMContentLoaded', function () {
             if (!rec) return null;
             const g = entry && entry.groups.find(x => x.name === prog.group);
             const now = live ? (g ? g.active : 0) : (rec.actual || 0);
-            const r = { key, prog, rec, live, now, version: row && row.meta ? row.meta.version : null, client: row && row.meta ? row.meta.client : null, programs: slot.programs, testnet: live && key === 'sfdp' ? slot.testnet : null, offline: !!(row && row.meta && row.meta.delinquent) };
-            const card = PG_CARDS[key](r);
+            const r = { key, prog, rec, live, now, moving: live && g ? (g.activating || 0) - (g.deactivating || 0) : 0, version: row && row.meta ? row.meta.version : null, client: row && row.meta ? row.meta.client : null, programs: slot.programs, testnet: live && key === 'sfdp' ? slot.testnet : null, offline: !!(row && row.meta && row.meta.delinquent) };
+            const byRules = prog.basis === 'rules';
+            const card = byRules ? pgRulesCard(r) : PG_CARDS[key](r);
             // No stake and none planned: one line with the reason instead of a card.
             // (a pool keeps 1 SOL with everybody it once staked with)
-            const out = (rec.state !== 'in' || (key !== 'sfdp' && !(rec.target > 0))) && !(now >= 1e10) && !card.expect && !card.ahead;
+            const out = byRules ? !(rec.state === 'in' && (now >= 1e9 || r.moving > 0)) : (rec.state !== 'in' || (key !== 'sfdp' && !(rec.target > 0))) && !(now >= 1e10) && !card.expect && !card.ahead;
             return out && !card.why && !card.say ? null : { r, card, out, src: cvTlSource(prog.group) };
-        }).filter(Boolean).sort((a, b) => Number(a.out) - Number(b.out) || (a.out ? pgShort(a) - pgShort(b) : (b.r.rec.state === 'in') - (a.r.rec.state === 'in') || b.r.now - a.r.now));
+        }).filter(Boolean).sort((a, b) => Number(a.out) - Number(b.out) || (a.out ? Number(!!b.card.ask) - Number(!!a.card.ask) || pgShort(a) - pgShort(b) || rmTypical(b.r.key) - rmTypical(a.r.key) : (b.r.rec.state === 'in') - (a.r.rec.state === 'in') || b.r.now - a.r.now));
     }
+    const pgOffer = key => (((cvOffers || {})[key] || {}).offers || [])[0] || null;
+    // A program that publishes its rules only. ask = the validator meets every
+    // rule that can be measured, so it may ask; it has no right to the stake.
+    function pgRulesCard(r) {
+        const rec = r.rec;
+        const rules = (rec.checks || []).filter(c => !c.soft);
+        const miss = (rec.issues || []).length;
+        const label = String(rec.label || '');
+        const out = { pill: [label === 'Leaving' ? 'bad' : (rec.state === 'in' ? 'good' : 'mute'), label], plan: '', next: '', ahead: null, say: escapeHtml(label), why: pgIssues(rec.issues) };
+        if (rec.state === 'in') {
+            const day = cvEpochWhen(rec.since);
+            out.next = rec.since ? '<p>In the pool since ' + (rec.since > 820 ? '<b>epoch ' + rec.since + '</b>' + (day ? ', ' + new Intl.DateTimeFormat('en-GB', { month: 'long', year: 'numeric' }).format(day) : '') : 'before July 2025') + '.</p>' : '';
+            if (r.live && Math.abs(r.moving) >= 1e11) out.expect = { delta: r.moving, say: r.moving > 0 ? 'on its way, it counts from the next epoch on' : 'it leaves with the end of this epoch', why: (r.moving > 0 ? 'It is on its way and counts' : 'It is on its way out and leaves') + ' from epoch ' + (Number(latestEpochNumber) + 1) + ' on' };
+        } else if (rules.length && label !== 'Left the pool') {
+            const soft = (rec.checks || []).some(c => c.soft && !c.ok);
+            out.ask = !miss && !soft && isValidHttpUrl(r.prog.apply);
+            out.pill[1] = miss ? 'Misses ' + miss + ' of ' + rules.length + (rules.length === 1 ? ' rule' : ' rules') : (out.ask ? 'Can ask' : (soft ? 'Above its advice' : 'Meets its rules'));
+        } else out.pill[1] = label.replace(/^For members .*$/, 'For members').replace(/^Meets the rules .*$/, 'Meets its rules');
+        return out;
+    }
+    // What a program gives a validator as a rule, in lamports: the equal share, or what the one in the middle holds.
+    const rmTypical = key => { const o = ((cvOffers || {})[key] || {}).offers || []; const x = PG_RULES.indexOf(key) >= 0 ? o[0] : key === 'jito' ? o.find(y => y.key === 'share') : key === 'sfdp' ? o.find(y => y.key === 'residual') : null; return (x && (x.each || x.middle)) || 0; };
     // ============================================================
     // THE ROADMAP (v3.28.0): one block of the page of a validator for all
     // programs. What comes, in the order of time, with what has to be done
     // before it; then what would bring more; then every program as a tile
     // that opens its rules, the ways to its stake, a calculator and its past.
     // ============================================================
-    let cvRm = { vote: '', open: '' };      // the program that is open
+    let cvRm = { vote: '', open: '', more: false };     // the program that is open, and whether the ones without stake here are unfolded
     const RM_SIGNS = { ok: 'fa-check', soon: 'fa-clock', no: 'fa-exclamation', more: 'fa-plus', mute: 'fa-minus' };
-    const RM_ANY = 9e15;                    // no date: at the end of the list
+    const RM_ANY = 4e15;                    // no date: at the end of the list
     const rmAt = at => { const d = cvEpochWhen(at); return d ? d.getTime() : 9e14 + at; };
-    const rmTitle = title => String(title || '').replace(/ (Delegation Program|Stake ?Pool|Performance Pool|Stake)$/i, '').replace(/^Vault$/, 'The Vault');
+    const rmTitle = title => String(title || '').replace(/ (Delegation (Program|Pool)|Stake ?Pool|Performance Pool|Staked SOL|Stake|Pool)$/i, '').replace(/^Vault$/, 'The Vault');
     const rmFirst = s => s.charAt(0).toUpperCase() + s.slice(1);
     // The moments of one program: { at, epoch, day, tone, title, text, sol, now };
     // cond = the stake that goes when nothing is done, kind = the rule it is about.
@@ -10929,6 +10979,9 @@ document.addEventListener('DOMContentLoaded', function () {
         return list.map(x => ({ ...x, worth: worth(x) })).sort((a, b) => Number(b.worth) - Number(a.worth) || b.lamports - a.lamports);
     }
     const rmSol = l => cvTlShort(l).replace(/\.0(?=[MK])/, '') + ' SOL';
+    // (the last sentence of `text`, what the stake brings the validator itself and what it costs, in fewer words)
+    const rmShort = s => s.replace(/ To the validator itself this stake is worth about ([\d.,]+) SOL an epoch.*$/, (all, n) => (Number(n) >= 0.01 ? ' For the validator that is about ' + n + ' SOL an epoch.' : ''))
+        .replace(/, for ([\d.,]+) SOL an epoch\.( The Foundation would add [\d,]+ SOL to match it\.)? It would bring the validator about ([\d.,]+) SOL an epoch.*$/, (all, cost, more, brings) => '.' + (more || '') + ' It costs ' + cost + ' SOL an epoch and brings the validator about ' + (Math.abs(brings - cost) < 0.005 ? 'as much' : brings) + '.');
     function rmChances(m, E) {
         const row = cvFindLiveRow(m.vote);
         const runs = row && row.meta ? row.meta.version : null;
@@ -10940,7 +10993,7 @@ document.addEventListener('DOMContentLoaded', function () {
             const at = x.text.indexOf(': ');
             const keeps = Math.min(x.lamports, Math.max(0, x.keeps || 0));
             return { key: x.program, src: s && s.title ? s : { title: x.name, group: x.group, def: {} }, at: RM_ANY + (x.worth ? 0 : 2), day: 'Any time', tone: x.worth ? 'more' : 'mute', title: at > 0 ? x.text.slice(0, at) : x.text,
-                text: at > 0 ? rmFirst(x.text.slice(at + 2)) + (keeps >= 1e11 ? ' ' + rmSol(keeps) + ' of it lie here today and would stay.' : '') : '', sol: x.lamports, ahead: true, kind: one ? one.key : '' };
+                text: at > 0 ? rmShort(rmFirst(x.text.slice(at + 2))) + (keeps >= 1e11 ? ' ' + rmSol(keeps) + ' of it lie here today and would stay.' : '') : '', sol: x.lamports, ahead: true, kind: one ? one.key : '' };
         });
         // The best way for a staker, when it brings more than his own SOL.
         const slot = cvProgramsCache.get(m.vote);
@@ -10950,6 +11003,14 @@ document.addEventListener('DOMContentLoaded', function () {
                 text: '1,000 SOL of a staker become ' + formatNumber(w.sum, 0) + ': the pool adds ' + formatNumber(w.pool, 0) + (w.found >= 1 ? ', the Foundation ' + formatNumber(w.found, 0) : '') + '.' });
         }
         return list;
+    }
+    // Programs whose measured rules it all meets: it may ask there, the team decides. No amount, because nobody has promised one.
+    function rmAsks(rows) {
+        const asks = rows.filter(x => x.out && x.card.ask);
+        if (!asks.length) return [];
+        const names = asks.map(x => rmTitle(x.src.title));
+        return [{ key: asks.length === 1 ? asks[0].r.key : 'more', src: asks[0].src, at: RM_ANY + 1.5, day: 'Any time', tone: 'more', sol: 0, word: 'can ask', title: 'Ask at ' + (asks.length === 1 ? names[0] : asks.length + ' more programs'),
+            text: (asks.length === 1 ? 'It meets every rule there' : names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1] + ': it meets every rule') + ' that can be measured, the team decides.' }];
     }
     function rmRowHtml(i) {
         const day = i.day || cvTlDay(i.at);
@@ -10972,14 +11033,17 @@ document.addEventListener('DOMContentLoaded', function () {
     function rmTileHtml({ r, card, out, src }, m, E) {
         const open = cvRm.open === r.key;
         const goal = card.expect && !card.expect.cond ? Math.max(0, r.now + card.expect.delta) : null;
-        const tone = card.pill[0] === 'good' ? 'ok' : (card.pill[0] === 'bad' ? 'no' : 'mute');
-        return '<button type="button" class="cv-rm-tile is-' + tone + (open ? ' is-open' : '') + '" data-rm="' + r.key + '" aria-expanded="' + open + '">' + cvSourceLogoMini(src, 96) +
+        const tone = card.ask ? 'ask' : card.pill[0] === 'good' ? 'ok' : (card.pill[0] === 'bad' ? 'no' : 'mute');
+        const gives = out ? rmTypical(r.key) : 0;
+        return '<button type="button" class="cv-rm-tile is-' + tone + (out ? ' is-out' : '') + (open ? ' is-open' : '') + '" data-rm="' + r.key + '" aria-expanded="' + open + '">' + cvSourceLogoMini(src, 96) +
             '<span class="t"><b>' + escapeHtml(rmTitle(src.title)) + '</b><small>' + escapeHtml(pgLabel(card.pill[1])) + '</small></span>' +
-            '<span class="n"><b>' + (r.now >= 1e8 ? cvTlShort(r.now) : '0') + '</b>' + (goal === null ? '' : '<small class="' + (goal < r.now ? 'cv-vd-neg' : 'cv-vd-pos') + '"><i class="fas fa-arrow-right" aria-hidden="true"></i>' + cvTlShort(goal) + '</small>') + '</span>' +
+            '<span class="n">' + (out ? (gives >= 1e9 ? '<b>~' + cvTlShort(gives) + '</b><small>typical</small>' : '') : '<b>' + (r.now >= 1e8 ? cvTlShort(r.now) : '0') + '</b>') + (goal === null || out ? '' : '<small class="' + (goal < r.now ? 'cv-vd-neg' : 'cv-vd-pos') + '"><i class="fas fa-arrow-right" aria-hidden="true"></i>' + cvTlShort(goal) + '</small>') + '</span>' +
             (out ? '' : rmBarHtml(m, E, r)) + '</button>';
     }
     // Everything about one program: how it stands on the left, how to get its stake on the right.
-    function rmPanelHtml({ r, card, src }, m, E) {
+    function rmPanelHtml(x, m, E) {
+        const { r, card, src } = x;
+        if (r.prog.basis === 'rules') return rmRulesHtml(x, m, E);
         const checks = r.rec.checks || [];
         const why = card.expect ? pgExpectHtml(card.expect) : (card.why ? '<p class="cv-pg-why">' + escapeHtml(rmFirst(card.why)) + '</p>' : (card.say && !card.next ? '<p>' + card.say + '</p>' : ''));
         const page = '<a class="cv-pg-to" data-cv-nav href="' + escapeHtml(poolHref(r.prog.group, E, m.vote)) + '">' + escapeHtml(src.title) + ', its validators and its timeline</a>';
@@ -10988,8 +11052,37 @@ document.addEventListener('DOMContentLoaded', function () {
         const left = checks.length < 5;
         return '<section class="cv-rm-panel" data-pg="' + r.key + '" aria-label="' + escapeHtml(src.title) + '"><div class="cv-rm-side">' + why +
             (card.next ? '<div class="cv-pg-next">' + card.next + '</div>' : '') + (card.places || '') + (card.move ? '<p class="cv-pg-move">' + card.move + '</p>' : '') +
-            (checks.length ? '<div class="cv-pg-checks"><h5>The rules<span>' + pgDots(checks) + pgMet(checks) + '</span></h5>' + pgCheckList(checks) + '</div>' : '') + pgStrip(r.prog.timeline) + (left ? calc : '') + '</div>' +
+            (checks.length ? '<div class="cv-pg-checks"><h5>The rules<span>' + pgDots(checks) + pgMet(checks) + '</span></h5>' + pgCheckList(checks) + '</div>' : '') + rmWorthHtml(r, m) + pgStrip(r.prog.timeline) + (left ? calc : '') + '</div>' +
             '<div class="cv-rm-side">' + pgHowHtml(r, true) + (left ? '' : calc) + page + '</div></section>';
+    }
+    // The same for a program that publishes its rules only: what can be measured on the left, what its team decides on the right.
+    function rmRulesHtml({ r, card, src }, m, E) {
+        const o = pgOffer(r.key);
+        const checks = r.rec.checks || [];
+        const must = checks.filter(c => !c.soft);
+        const others = o && o.could_ask > 1 ? formatNumber(o.could_ask - 1, 0) + ' others outside of it' : '';
+        const how = o && o.how ? o.how : '';
+        const link = url => (isValidHttpUrl(url) ? '<a href="' + escapeHtml(url) + '" target="_blank" rel="noopener noreferrer">' + (r.rec.state !== 'in' && r.prog.apply === url ? 'Where to ask' : 'The rules in their words') + '<i class="fas fa-arrow-up-right-from-square" aria-hidden="true"></i></a>' : '');
+        return '<section class="cv-rm-panel" data-pg="' + r.key + '" aria-label="' + escapeHtml(src.title) + '"><div class="cv-rm-side">' + (card.expect ? pgExpectHtml(card.expect) : '') +
+            (card.next ? '<div class="cv-pg-next">' + card.next + '</div>' : '') +
+            (card.ask ? '<p class="cv-pg-why is-ask">It meets every rule here that can be measured, so it can ask for stake' + (others ? ', like ' + others : '') + '. The team decides.</p>' : card.why ? '<p class="cv-pg-why">' + escapeHtml(rmFirst(card.why)) + '</p>' : '') +
+            (checks.length ? '<div class="cv-pg-checks"><h5>Rules that can be measured<span>' + pgDots(must) + pgMet(must) + '</span></h5>' + pgCheckList(checks) + '</div>' : '') + rmWorthHtml(r, m) + pgStrip(r.prog.timeline) + '</div>' +
+            '<div class="cv-rm-side"><div class="cv-pg-how is-open"><h5>How it chooses</h5>' + (how ? '<p>' + escapeHtml(how) + '</p>' : '') +
+            (o && Array.isArray(o.asks_too) && o.asks_too.length && r.prog.apply ? '<h5>What else it asks for</h5><ul class="cv-rm-asks">' + o.asks_too.map(x => '<li>' + escapeHtml(x) + '</li>').join('') + '</ul>' : '') +
+            '<div class="cv-pg-how-foot">' + (r.prog.apply ? link(r.prog.apply) : '') + (r.prog.source !== r.prog.apply ? link(r.prog.source) : '') + '</div></div>' +
+            '<a class="cv-pg-to" data-cv-nav href="' + escapeHtml(poolHref(r.prog.group, E, m.vote)) + '">' + escapeHtml(src.title) + ', its validators and its timeline</a></div></section>';
+    }
+    // What the stake of a program is worth to the validator itself: its blocks and its commissions, by the averages of the network.
+    function rmWorthHtml(r, m) {
+        const row = r.live && cvIncome ? cvFindLiveRow(m.vote) : null;
+        const bps = row ? metaCommissionBps(row.meta) : null;
+        const n = lamportsToSol(r.now) / (cvIncome ? cvIncome.per : 1);
+        if (bps === null || n < 0.1) return '';
+        const blocks = n * cvIncome.block;
+        const own = n * (cvIncome.inflation * bps + (cvIncome.mev || 0) * (metaMevInfo(row.meta, null).bps || 0)) / 1e4;
+        const pays = r.key === 'marinade' && r.rec.pays > 0 ? r.rec.pays * lamportsToSol(r.now) / 1000 : 0;
+        return '<p class="cv-rm-worth"><i class="fas fa-coins" aria-hidden="true"></i><span>To the validator this stake is worth about <b>' + pgNum(blocks + own) + ' SOL</b> an epoch' + (own >= 0.005 ? ': ' + pgNum(blocks) + ' from blocks and ' + pgNum(own) + ' from its commission' : ', from its blocks') +
+            (pays >= 0.005 ? '. The auction takes ' + pgNum(pays) + ' of it' : '') + '.<small>By the averages of the network in epoch ' + cvIncome.epoch + '.</small></span></p>';
     }
     // ---------- the calculators inside a program ----------
     // What a new staker brings through this program, and for The Vault the
@@ -11040,37 +11133,45 @@ document.addEventListener('DOMContentLoaded', function () {
         block.addEventListener('click', (e) => {
             const set = e.target.closest('[data-ca-set]');
             if (set) { cvCa.sol = Math.max(1, Math.min(1e6, Math.round(Number(set.getAttribute('data-ca-set'))) || 1)); const field = document.getElementById('cv-ca-sol'); if (field) field.value = cvCa.sol; out(); return; }
+            if (e.target.closest('[data-rm-more]')) { const was = e.target.closest('[data-rm-more]').getAttribute('aria-expanded') === 'true'; cvRm.more = !was; rmOpen(was ? '' : cvRm.open, false); const line = block.querySelector('[data-rm-more]'); if (line) line.focus({ preventScroll: true }); return; }
             const tile = e.target.closest('[data-rm]');
             if (tile) { const key = tile.getAttribute('data-rm'); rmOpen(cvRm.open === key ? '' : key, false); }
         });
     }
     // Opens a program under its tile; from a line of the list or of the head of the page it is brought into sight.
     function rmOpen(key, go) {
-        cvRm.open = key;
+        if (key === 'more') { cvRm.more = true; cvRm.open = ''; } else cvRm.open = key;
         const grid = document.getElementById('cv-rm-tiles');
         const rows = grid && grid.__rows;
         if (!rows || !cvVd) return;
         grid.innerHTML = rmTilesHtml(rows, cvVd, cvVd.selectedEpoch);
         rmLive(grid);
-        const tile = grid.querySelector('[data-rm="' + key + '"]');
+        const tile = grid.querySelector(key === 'more' ? '[data-rm-more]' : '[data-rm="' + key + '"]');
         if (!go) { const back = tile || grid.querySelector('[data-rm]'); if (back && key) back.focus({ preventScroll: true }); return; }
         const to = tile || document.getElementById('cv-vd-roadmap');
         cvGo(to);
     }
     const rmLive = box => box.querySelectorAll('[data-how-live]').forEach(pgHowLive);
-    const rmTilesHtml = (rows, m, E) => rows.map(x => rmTileHtml(x, m, E) + (cvRm.open === x.r.key ? rmPanelHtml(x, m, E) : '')).join('');
+    function rmTilesHtml(rows, m, E) {
+        const grid = list => '<div class="cv-rm-tiles"' + (list.length % 4 && list.length % 3 !== 1 ? ' style="--wide:300px"' : '') + '>' + list.map(x => rmTileHtml(x, m, E) + (cvRm.open === x.r.key ? rmPanelHtml(x, m, E) : '')).join('') + '</div>';
+        const own = rows.filter(x => !x.out), more = rows.filter(x => x.out);
+        const asks = more.filter(x => x.card.ask).length;
+        const open = cvRm.more || !own.length || more.some(x => x.r.key === cvRm.open);
+        return (own.length ? grid(own) : '') + (!more.length ? '' : (own.length ? '<button type="button" class="cv-rm-more" data-rm-more="1" aria-expanded="' + open + '"><span class="logos" aria-hidden="true">' + more.map(x => cvSourceLogoMini(x.src, 96)).join('') + '</span><b>' + more.length + (more.length === 1 ? ' more program' : ' more programs') + '</b>' +
+            (asks ? '<em>' + asks + ' to ask at</em>' : '') + '<i class="fas fa-chevron-' + (open ? 'up' : 'down') + '" aria-hidden="true"></i></button>' : '') + (open ? grid(more) : ''));
+    }
     function cvVdRenderPrograms(m, E) {
         const block = document.getElementById('cv-vd-roadmap');
         const line = document.getElementById('cv-vd-ahead');
         if (!block || !line) return;
-        if (cvRm.vote !== m.vote) cvRm = { vote: m.vote, open: '' };
+        if (cvRm.vote !== m.vote) cvRm = { vote: m.vote, open: '', more: false };
         const rows = cvProgramRows(m, E);
         cvVdRenderYield(m, E);
         const live = E === Number(latestEpochNumber);
         // (what a staker brings: the offers of the pools come in a file of their own)
         if (live && m.isActive && rows.length && cvOffersUrl && !cvOffers) Promise.all([cvLoadOffers(), cvLoadHow()]).then(([o]) => { if (o && cvVd && cvVd.vote === m.vote && cvVd.selectedEpoch !== null) cvVdRenderPrograms(cvVd, cvVd.selectedEpoch); });
         const moments = rows.flatMap(rmMoments);
-        const chances = rmChances(m, E);
+        const chances = rmChances(m, E).concat(live && m.isActive ? rmAsks(rows) : []);
         block.style.display = rows.length || chances.length ? '' : 'none';
         document.getElementById('cv-vd-roadmap-title').textContent = live ? 'Roadmap' : 'Programs';
         document.getElementById('cv-vd-roadmap-lead').textContent = live ? 'what comes for its stake, and what would bring more' : 'in epoch ' + E;
@@ -11095,7 +11196,7 @@ document.addEventListener('DOMContentLoaded', function () {
         });
         const list = moments.concat(chances.filter(c => !twice.has(c))).sort((a, b) => a.at - b.at || (a.at >= RM_ANY ? b.sol - a.sol : a.sol - b.sol));
         document.getElementById('cv-vd-roadmap-body').innerHTML = head + (list.length ? '<div class="cv-tl-list cv-rm-list">' + list.map(rmRowHtml).join('') + '</div>' : '') +
-            (rows.length ? (live && list.length ? '<h4 class="cv-rm-h">Its programs</h4>' : '') + '<div class="cv-rm-tiles" id="cv-rm-tiles"' + (rows.length % 4 && rows.length % 3 !== 1 ? ' style="--wide:300px"' : '') + '></div>' : '');
+            (rows.length ? (live && list.length && rows.some(x => !x.out) ? '<h4 class="cv-rm-h">Its programs</h4>' : '') + '<div id="cv-rm-tiles"></div>' : '');
         const grid = document.getElementById('cv-rm-tiles');
         if (grid) {
             grid.__rows = rows;
@@ -11652,6 +11753,7 @@ document.addEventListener('DOMContentLoaded', function () {
     // ============================================================
     let cvOffersUrl = null;                 // the manifest names the file; without it there is no calculator
     let cvOffers = null;                    // program -> { epoch, asks, slots, offers }
+    let cvIncome = null;                    // { epoch, per, inflation, mev, block }: what 1,000 SOL of stake bring in an epoch, in SOL, the average of the network
     let cvOffersPromise = null;
     const CA_CROWD_MAX = 60;
     let cvCa = { sol: 1000, crowd: 0 };     // SOL of the staker; validators that share the elite part of The Vault
@@ -11660,6 +11762,7 @@ document.addEventListener('DOMContentLoaded', function () {
         if (!cvOffersPromise) {
             cvOffersPromise = cvFetchJsonState(cvOffersUrl).then(r => {
                 cvOffers = r.state === 'ok' && r.data && r.data.programs ? r.data.programs : null;
+                cvIncome = (cvOffers && r.data.income && r.data.income.per > 0 && r.data.income) || null;
                 if (!cvOffers) cvOffersPromise = null;
                 return cvOffers;
             }).catch(() => { cvOffersPromise = null; return null; });
@@ -12287,7 +12390,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 }
             }
             
-            document.getElementById('pool-detail-name').textContent = poolGroup === 'OTHER' && cvOwnerByGroup.has('OTHER') ? cvPartLabel('OTHER') : poolDef.long_name || poolDef.short_name;
+            document.getElementById('pool-detail-name').textContent = poolDef.long_name || poolDef.short_name;
             poolSubheaderSet(poolDef);
             cvPoolTimeline(poolGroup);
             const about = document.getElementById('pool-detail-description');
