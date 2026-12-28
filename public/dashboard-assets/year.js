@@ -100,7 +100,7 @@
             s.textContent = r.value[1] ? Math.round(r.value[1]).toLocaleString('en-US') + ' SOL' : '';
             a.appendChild(s); li.appendChild(a); hits.appendChild(li);
         });
-        if (!found.length && input.value.trim()) { const li = document.createElement('li'); li.className = 'none'; li.textContent = 'No validator with stake now has this name or key.'; hits.appendChild(li); }
+        if (!found.length && input.value.trim()) { const li = document.createElement('li'); li.className = 'none'; li.textContent = 'No validator with stake today has this name or key.'; hits.appendChild(li); }
         return found;
     }
     input.addEventListener('input', show);

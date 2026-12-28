@@ -149,7 +149,7 @@
     return '<div class="cmp-table" style="--n:' + X.length + '">' +
       row('1,000 SOL of July 2025 are now', X.map((x, i) => cell(x.thousand ? '<b>' + two(x.thousand) + '</b>' : '<small>' + (d.rows[i].since > START ? 'since epoch ' + d.rows[i].since : 'not known') + '</small>', x.thousand === best(thousand, true)))) +
       row('A year, at the pace of the last 30 epochs', X.map((x) => cell(typeof x.year === 'number' ? '<b>' + x.year.toFixed(2) + '%</b>' : '<small>no steady rate</small>', x.year === best(year, true)))) +
-      row('Kept of the rewards today', X.map((x) => cell('<b>' + pct(x.kept) + '</b><small>' + (x.token ? 'by the pool' : (typeof x.mev === 'number' ? 'and ' + pct(x.mev) + ' of MEV, ' : '') + past(x)) + '</small>', x.kept === best(kept, false)))) +
+      row('Share of the rewards kept today', X.map((x) => cell('<b>' + pct(x.kept) + '</b><small>' + (x.token ? 'by the pool' : (typeof x.mev === 'number' ? 'and ' + pct(x.mev) + ' of MEV, ' : '') + past(x)) + '</small>', x.kept === best(kept, false)))) +
       row('Your stake is with', X.map((x) => cell(x.token ? '<b>' + (x.validators || '-') + '</b><small>' + (x.validators === 1 ? 'validator' : 'validators') + ' of the pool</small>' : '<b>1</b><small>validator, your keys</small>'))) +
       row('To leave', X.map((x) => cell(x.token ? (typeof x.leave === 'number' ? '<b>' + pct(x.leave) + '</b><small>or a swap at any time</small>' : '<b>swap</b><small>at any time, other ways at the pool</small>') : '<b>0%</b><small>at the end of an epoch</small>'))) + '</div>';
   }
@@ -161,7 +161,7 @@
     const mine = (turn += 1);
     box.querySelector('.cmp-picked').innerHTML = chips();
     const note = box.querySelector('.cmp-note');
-    note.innerHTML = !picked.length ? 'Choose up to four, here or with the + in the tables below.' : (example ? 'An example: the three largest pool tokens and CryptoVik, the validator that builds StakeMap. Choose your own.' : (picked.length === MAX ? 'Four at once is the most.' : '')) + (picked.length && !example ? ' <button type="button" class="cmp-share">Copy the link</button>' : '');
+    note.innerHTML = !picked.length ? 'Choose up to four, here or with the + in the tables below.' : (example ? 'An example: the three largest pool tokens and CryptoVik, the validator that builds StakeMap. Choose your own.' : (picked.length === MAX ? 'Four at a time is the maximum.' : '')) + (picked.length && !example ? ' <button type="button" class="cmp-share">Copy the link</button>' : '');
     marks();
     const out = box.querySelector('.cmp-out');
     if (!picked.length) { out.innerHTML = ''; return Promise.resolve(); }
@@ -169,7 +169,7 @@
     return build().then((d) => {
       if (mine !== turn) return;
       out.classList.remove('wait');
-      out.innerHTML = d ? chart(d) + numbers(d) + '<p class="cmp-foot">Tokens before a fee for leaving; between the epochs with a known price a token is drawn along the median. Past rates are no promise.</p>' : '<p>The lines cannot be loaded right now. Please try again in a few minutes.</p>';
+      out.innerHTML = d ? chart(d) + numbers(d) + '<p class="cmp-foot">Tokens are shown before any exit fee; between epochs with a known price their line follows the median. Past rates are no promise.</p>' : '<p>The lines cannot be loaded right now. Please try again in a few minutes.</p>';
     });
   }
 
