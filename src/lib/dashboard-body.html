@@ -25,6 +25,23 @@
 			</div>
 		</nav>
 
+		<!-- The first thing of the page: one field for everything, on a strip of the map -->
+		<section class="cv-hero" id="cv-hero" aria-label="Search">
+			<a class="cv-hero-land is-left" data-cv-nav href="/"></a>
+			<a class="cv-hero-land is-right" data-cv-nav href="/"></a>
+			<p class="cv-hero-ask">Who stakes with whom on Solana?</p>
+			<div class="cv-hero-place">
+				<div class="cv-find" id="cv-find">
+					<i class="fas fa-search cv-find-ico" aria-hidden="true"></i>
+					<input type="text" id="cv-find-input" class="cv-find-input" placeholder="A pool, a validator, a wallet or a question" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" role="combobox" aria-expanded="false" aria-controls="cv-find-panel" aria-autocomplete="list" aria-label="Find a pool or a validator by name, token or key">
+					<kbd class="cv-find-key" aria-hidden="true">/</kbd>
+					<button type="button" class="cv-find-clear" aria-label="Clear the search"><i class="fas fa-times" aria-hidden="true"></i></button>
+					<div class="cv-find-panel" id="cv-find-panel" role="listbox" aria-label="What was found" hidden></div>
+				</div>
+				<div class="cv-hero-hints" id="cv-hero-hints"></div>
+			</div>
+		</section>
+
 		<!-- The line that leads to the year (cvYearLine) -->
 		<div id="cv-year" class="cv-year" hidden></div>
 
@@ -63,13 +80,6 @@
 
 				<div id="tab-content-pools" class="sp-tab-content active">
 					<div class="cv-list-tools" id="pools-tools">
-						<div class="cv-find" id="cv-find">
-							<i class="fas fa-search cv-find-ico" aria-hidden="true"></i>
-							<input type="text" id="cv-find-input" class="cv-find-input" placeholder="Find a pool, a validator or a wallet" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" role="combobox" aria-expanded="false" aria-controls="cv-find-panel" aria-autocomplete="list" aria-label="Find a pool or a validator by name, token or key">
-							<kbd class="cv-find-key" aria-hidden="true">/</kbd>
-							<button type="button" class="cv-find-clear" aria-label="Clear the search"><i class="fas fa-times" aria-hidden="true"></i></button>
-							<div class="cv-find-panel" id="cv-find-panel" role="listbox" aria-label="Pools and validators found" hidden></div>
-						</div>
 						<div class="cv-vd-toggle" id="pools-view-toggle" role="group" aria-label="View of the list">
 							<button type="button" data-view="cards" class="active" aria-pressed="true"><i class="fas fa-table-cells-large" aria-hidden="true"></i><span>Cards</span></button>
 							<button type="button" data-view="table" aria-pressed="false"><i class="fas fa-table-list" aria-hidden="true"></i><span>Table</span></button>
@@ -146,7 +156,8 @@
 						<div class="doc-card doc-wide" data-nav="What is where">
 							<h3><i class="fas fa-signs-post"></i>What Is Where</h3>
 							<ul>
-							  <li><i class="fas fa-layer-group" aria-hidden="true"></i><b>Pools:</b> every staker with a name as cards, as a table or on the map, where categories are islands and a land grows with the stake. On a phone a tap opens an island with all of its lands. What swims and flies on the map can be tapped as well: it tells something true about the epoch on the page, and in the next epoch it is somewhere else. In the card of an owner with several programs, such as the Solana Foundation, a click on a part shows it alone. The search finds pools, tokens, validators and keys at once.</li>
+							  <li><i class="fas fa-search" aria-hidden="true"></i><b>The search:</b> one field for all of it, at the top of the main page and behind the lens at the top of every other one; the key / opens it as well. It takes a pool, a token, a validator, a key, a wallet or a few words such as "jpool matching", "unlocks" or "how to get stake", and every answer leads straight to the place it is about.</li>
+							  <li><i class="fas fa-layer-group" aria-hidden="true"></i><b>Pools:</b> every staker with a name as cards, as a table or on the map, where categories are islands and a land grows with the stake. On a phone a tap opens an island with all of its lands. What swims and flies on the map can be tapped as well: it tells something true about the epoch on the page, and in the next epoch it is somewhere else. In the card of an owner with several programs, such as the Solana Foundation, a click on a part shows it alone.</li>
 							  <li><i class="fas fa-server" aria-hidden="true"></i><b>Validators:</b> the whole network in one list. Join several words with + to compare. "Stake from" puts the list in the order of what one pool gives, or of one part of it: the gauges of The Vault, the matching of JPool. The words "vault gauges" in the search do the same. The two round signs of a validator, a key and a ballot box, copy its identity key and its vote account.</li>
 							  <li><i class="fas fa-timeline" aria-hidden="true"></i><b>Timeline:</b> who came, who left, and why, epoch by epoch. Every pool and every validator has a timeline of its own.</li>
 							  <li><i class="fas fa-id-card" aria-hidden="true"></i><b>The page of a validator:</b> who stakes with it, what each part of the stake is given for, and what a staker earned. Table, Cards and Bubbles show the same stakers; a dashed outline with "new" or "leaving" marks stake that is arriving or leaving as a whole.</li>

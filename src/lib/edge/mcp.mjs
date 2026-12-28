@@ -4,7 +4,7 @@
 // The answers are Markdown from the same code as the pages, each with its page and its epoch.
 
 import { DATA, HOME, allPages, fmtSol, readStakerList, stakerOf } from './kit.mjs';
-import { programsList, stakerPage, validatorPage } from './pages.mjs';
+import { isUnlocked, programsList, stakerPage, validatorPage } from './pages.mjs';
 import { idleFacts } from './wallet.mjs';
 
 export const MODERN = '2026-07-28';
@@ -262,7 +262,7 @@ async function stakeMoves({ validator: query, staker: name, direction = 'all', l
   const who = [v && nameOf(v), p?.name].filter(Boolean).join(' and ');
   if (!hits.length) return `No move of 1,000 SOL or more${who ? ` for ${who}` : ''} in the ten epochs up to ${file.last_epoch}. ${v ? `Its whole history: ${pageOf(v)}` : ''}`;
   const nameAt = (vote) => file.names?.[vote] || nameOf({ vote });
-  const what = (r) => (r[at.type] === 'passed' ? `passed to ${stakerOf(r[at.other], stakers).name.replace(/^Stake without/, 'stake without')}, still active` : WORDS[r[at.type]] || r[at.type]);
+  const what = (r) => (r[at.type] === 'passed' && isUnlocked(r[at.group], r[at.other]) ? 'its lockup ended, still active' : r[at.type] === 'passed' ? `passed to ${stakerOf(r[at.other], stakers).name.replace(/^Stake without/, 'stake without')}, still active` : WORDS[r[at.type]] || r[at.type]);
   const most = Math.min(Math.max(Number(limit) || 30, 1), 100);
   return [`# Stake that moved${who ? `: ${who}` : ''}, ten epochs up to ${file.last_epoch}`,
     table(['Epoch', 'Validator', 'Vote account', 'Staker', 'What', 'Before, SOL', 'After, SOL', 'Why, where a program tells it'], hits.slice(0, most).map((r) => [r[at.epoch] === r[at.until] ? r[at.until] : `${r[at.epoch]} to ${r[at.until]}`, nameAt(r[at.vote]), r[at.vote], stakerOf(r[at.group], stakers).name, what(r), fmtSol(r[at.before] || 0), fmtSol(r[at.after] || 0), r[at.why] || '-'])),

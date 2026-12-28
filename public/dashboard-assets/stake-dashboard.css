@@ -16823,3 +16823,277 @@ body.dark-theme-body #stake-pool-dashboard .cv-path-step.is-task { --tone: #ffc4
 #stake-pool-dashboard .cv-src-card .card-main-content > .cv-ow.is-plan .cv-ow-keys:has(> :nth-child(5)) small {
     font-size: 10.5px;
 }
+
+/* THE FIRST THING OF THE PAGE (v3.36.0): one field for everything, on a strip of the map */
+#stake-pool-dashboard .cv-hero {
+    --sea: url("/brand/map/sea-winter.webp");
+    position: relative;
+    z-index: 5;
+    margin-bottom: 20px;
+    padding: 24px 20px 18px;
+    border-radius: 18px;
+    background: #2a7592 var(--sea) center / 520px;
+    color: #fff;
+    text-align: center;
+}
+#stake-pool-dashboard:has(#main-dashboard-view[style*="display: none"]) .cv-hero {
+    display: none;
+}
+#stake-pool-dashboard .cv-hero[data-season="spring"] { --sea: url("/brand/map/sea-spring.webp"); }
+#stake-pool-dashboard .cv-hero[data-season="summer"] { --sea: url("/brand/map/sea-summer.webp"); }
+#stake-pool-dashboard .cv-hero[data-season="autumn"] { --sea: url("/brand/map/sea-autumn.webp"); }
+#stake-pool-dashboard .cv-hero::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: radial-gradient(ellipse at 50% 40%, rgba(5, 52, 72, .34), rgba(5, 52, 72, .06) 70%);
+}
+body.dark-theme-body #stake-pool-dashboard .cv-hero::before {
+    background: linear-gradient(rgba(4, 22, 52, .72), rgba(4, 26, 58, .62));
+}
+#stake-pool-dashboard .cv-hero > * {
+    position: relative;
+}
+#stake-pool-dashboard .cv-hero-ask {
+    margin: 0 0 13px;
+    font-size: 22px;
+    font-weight: 700;
+    line-height: 1.25;
+    text-shadow: 0 1px 3px rgba(4, 34, 48, .7), 0 0 12px rgba(4, 34, 48, .4);
+}
+#stake-pool-dashboard .cv-hero-place {
+    max-width: 660px;
+    margin: 0 auto;
+}
+#stake-pool-dashboard .cv-hero .cv-find-input,
+#stake-pool-dashboard .cv-find-win .cv-find-input {
+    height: 56px;
+    padding: 0 56px 0 54px;
+    border-color: transparent;
+    font-size: 17px;
+    box-shadow: 0 6px 22px rgba(4, 34, 48, .34);
+}
+#stake-pool-dashboard .cv-hero .cv-find-input:focus,
+#stake-pool-dashboard .cv-find-win .cv-find-input:focus {
+    border-color: #ffd98a;
+}
+#stake-pool-dashboard .cv-hero .cv-find-ico,
+#stake-pool-dashboard .cv-find-win .cv-find-ico {
+    left: 22px;
+    font-size: 17px;
+    color: var(--header-color);
+}
+#stake-pool-dashboard .cv-hero .cv-find-panel,
+#stake-pool-dashboard .cv-find-win .cv-find-panel {
+    color: var(--text-color);
+    text-align: left;
+}
+#stake-pool-dashboard .cv-hero-hints {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 7px;
+    min-height: 34px;
+    margin: 13px -70px 0;
+}
+@media (max-width: 1260px) {
+    #stake-pool-dashboard .cv-hero-hints {
+        margin-inline: 0;
+    }
+}
+#stake-pool-dashboard .cv-find-win .cv-hero-hints {
+    margin-inline: 0;
+}
+#stake-pool-dashboard .cv-hint {
+    --z: 22px;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 34px;
+    max-width: 100%;
+    padding: 4px 14px 4px 9px;
+    box-sizing: border-box;
+    border: 0;
+    border-radius: 10px;
+    background: #0d5c5c;
+    box-shadow: 0 2px 0 rgba(6, 45, 52, .6);
+    color: #fff;
+    font-family: inherit;
+    font-size: 13.5px;
+    font-weight: 600;
+    line-height: 1.25;
+    text-align: left;
+    text-decoration: none;
+    cursor: pointer;
+}
+#stake-pool-dashboard .cv-hint > .fas {
+    width: 20px;
+    text-align: center;
+    color: #ffd98a;
+}
+#stake-pool-dashboard .cv-hint.is-turn {
+    justify-content: center;
+    width: 36px;
+    padding: 0;
+}
+#stake-pool-dashboard .cv-hint .cv-flow-logo {
+    width: 22px;
+    height: 22px;
+}
+#stake-pool-dashboard .cv-hint .cv-mark:has(> i) {
+    margin-right: 3px;
+}
+#stake-pool-dashboard .cv-hint:focus-visible {
+    outline: 2px solid #ffd98a;
+    outline-offset: 2px;
+}
+@media (hover: hover) {
+    #stake-pool-dashboard .cv-hint:hover {
+        background: #0b7a76;
+    }
+}
+#stake-pool-dashboard .cv-hero > .cv-hero-land {
+    position: absolute;
+    bottom: 12px;
+    width: 148px;
+    color: inherit;
+}
+#stake-pool-dashboard .cv-hero-land.is-left { left: 34px; }
+#stake-pool-dashboard .cv-hero-land.is-right { right: 34px; }
+#stake-pool-dashboard .cv-hero-land .cv-plot {
+    --plot-w: 148px;
+    display: block;
+    width: 148px;
+    height: 133px;
+    border: 0;
+    background: none;
+    animation: cv-afloat 7s ease-in-out infinite;
+}
+#stake-pool-dashboard .cv-hero-land.is-right .cv-plot {
+    animation-delay: -3.4s;
+}
+@keyframes cv-afloat {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-5px); }
+}
+@media (hover: hover) {
+    #stake-pool-dashboard .cv-hero-land:hover img:not(.cv-plot-tile) {
+        transform: translateY(-4px);
+    }
+}
+#stake-pool-dashboard .cv-hero-land img:not(.cv-plot-tile) {
+    transition: transform .2s ease;
+}
+@media (max-width: 1080px) {
+    #stake-pool-dashboard .cv-hero > .cv-hero-land {
+        display: none;
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    #stake-pool-dashboard .cv-hero-land .cv-plot {
+        animation: none;
+    }
+}
+/* the answers of the search stand first */
+#stake-pool-dashboard .cv-find-item.is-answer {
+    --z: 30px;
+}
+#stake-pool-dashboard .cv-find-item.is-answer .cv-find-text b,
+#stake-pool-dashboard .cv-find-item.is-answer .cv-find-text small {
+    white-space: normal;
+}
+#stake-pool-dashboard .cv-find-item.is-answer > .cv-flow-logo {
+    color: var(--header-color);
+}
+#stake-pool-dashboard .cv-find-item.is-answer .cv-find-num > .fas {
+    color: var(--header-color);
+    font-size: 13px;
+}
+/* the same field in a window, from every other page */
+#stake-pool-dashboard .cv-find-win {
+    width: min(720px, calc(100vw - 20px));
+    max-width: none;
+    height: min(720px, 86vh);
+    max-height: none;
+    margin: 8vh auto auto;
+    padding: 0;
+    border: 0;
+    background: none;
+    overflow: visible;
+}
+#stake-pool-dashboard .cv-find-win::backdrop {
+    background: rgba(4, 30, 40, .62);
+}
+#stake-pool-dashboard .cv-hero .cv-find-clear,
+#stake-pool-dashboard .cv-find-win .cv-find-clear {
+    right: 12px;
+}
+/* the views of the list stand at the end of the line of orders */
+#stake-pool-dashboard .cv-list-tools {
+    float: right;
+    margin: 0 0 12px 16px;
+}
+#stake-pool-dashboard .cv-list-tools > .cv-vd-toggle button {
+    padding: 7px 13px;
+}
+#stake-pool-dashboard .cv-list-tools + .cv-sortbar {
+    overflow: hidden;
+}
+#stake-pool-dashboard #pools-tools {
+    scroll-margin-top: 10px;
+}
+#stake-pool-dashboard #groups-grid-container {
+    clear: both;
+}
+@media (max-width: 560px) {
+    #stake-pool-dashboard .cv-list-tools {
+        margin: 0 0 10px 8px;
+    }
+    #stake-pool-dashboard .cv-list-tools > .cv-vd-toggle button {
+        padding: 9px 12px;
+    }
+}
+@media (max-width: 560px) {
+    #stake-pool-dashboard .cv-hero {
+        padding: 17px 12px 14px;
+        border-radius: 16px;
+    }
+    #stake-pool-dashboard .cv-hero-ask {
+        margin-bottom: 10px;
+        font-size: 18.5px;
+    }
+    #stake-pool-dashboard .cv-hero .cv-find,
+    #stake-pool-dashboard .cv-find-win .cv-find {
+        position: relative;
+    }
+    #stake-pool-dashboard .cv-hero .cv-find-input,
+    #stake-pool-dashboard .cv-find-win .cv-find-input {
+        height: 50px;
+        padding: 0 42px 0 44px;
+        font-size: 16px;
+    }
+    #stake-pool-dashboard .cv-hero .cv-find-ico,
+    #stake-pool-dashboard .cv-find-win .cv-find-ico {
+        left: 18px;
+    }
+    #stake-pool-dashboard .cv-hero-hints {
+        min-height: 109px;
+        margin-top: 10px;
+    }
+    #stake-pool-dashboard .cv-hint {
+        font-size: 13px;
+    }
+}
+/* (three parts of an owner on a narrow card) */
+@media (max-width: 430px) {
+    #stake-pool-dashboard .sp-pool-card .card-main-content > .cv-ow .cv-ow-keys button {
+        --z: 18px;
+        gap: 2px 5px;
+        padding-right: 2px;
+        padding-left: 4px;
+    }
+    #stake-pool-dashboard .sp-pool-card .card-main-content > .cv-ow .cv-ow-keys button b {
+        font-size: 12.5px;
+    }
+}

@@ -61,9 +61,12 @@ export const common = { structured, crumbsHtml, sourceBlock, sourceMd };
 // ---- moves -------------------------------------------------------------------
 
 const VERBS = { came: 'came with', back: 'came back with', left: 'left with', more: 'added', less: 'took back' };
+/** Stake whose lockup has ended counts with the once locked ones from then on: nobody has moved it. */
+export const isUnlocked = (a, b) => [a, b].sort().join() === 'BIG_CURRENT_LOCKED,BIG_OLD_ONCE_LOCKED';
 /** "Jito Stake Pool added 7,532 SOL" */
 export function moveText(m, list) {
   const who = stakerHere(m.name, list).name;
+  if (m.type === 'passed' && isUnlocked(m.name, m.to)) return `The lockup of ${fmtSol(m.change)} SOL ended, it stayed active`;
   if (m.type === 'passed') return `${fmtSol(m.change)} SOL of ${who} passed to ${stakerHere(m.to, list).name.replace(/^Stake without/, 'stake without')} and stayed active`;
   return `${who} ${VERBS[m.type]} ${fmtSol(m.change)} SOL`;
 }
@@ -241,13 +244,14 @@ export function stakerPage({ page, parts, list, pools = null }) {
 
   const files = [['this page as JSON', `${HOME}/stakers/${page.slug}.json`, 'application/json'], ['this page as Markdown', `${HOME}/stakers/${page.slug}.md`, 'text/markdown'], ['every pool in every epoch (JSON)', `${DATA}/aggregated-history.json`, 'application/json']];
   const crumbs = [{ name: 'Stakers', path: '/stakers/' }, { name: page.short || page.name, path }];
-  const keys = parts.flatMap((p) => p.keys || []);
+  // (type L stands for every account with a lockup that runs, its key says nothing)
+  const keys = parts.flatMap((p) => p.keys || []).filter(([type]) => type !== 'L');
   const heads = [{ text: '#', num: 1, aside: 1 }, { text: 'Validator' }, { text: 'Active stake, SOL', num: 1 }, { text: 'Share', num: 1 }, { text: `Since ${epoch - 1}`, num: 1 }];
   const lines = rows.map((r, i) => {
     const d = r.active - r.was;
     return [String(i + 1), { html: link(`/validators/${r.vote}/`, label(r)) }, fmtSol(r.active), esc(share(r.active, active)), r.was < HELD ? { html: 'new', cls: 'up' } : Math.abs(d) < HELD ? '0' : { html: signed(d), cls: d > 0 ? 'up' : 'down' }];
   });
-  const KIND = { W: 'Withdraw authority', S: 'Stake authority' };
+  const KIND = { W: 'Withdraw authority', S: 'Stake authority', U: 'Kept the lockup' };
   const how = programText(page.slug);
   const rules = how?.chooses ? howLines(how) : null;
   // A name that StakeMap found on the chain says how it is known, with the
