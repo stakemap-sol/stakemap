@@ -1479,9 +1479,11 @@ document.addEventListener('DOMContentLoaded', function () {
                 flow('total_activating_lamports', 'Activating', 'activating') + flow('total_deactivating_lamports', 'Deactivating', 'deactivating');
             return;
         }
-        const third = landHolders(all, of, sum, 1 / 3);
+        // Since Alpenglow a block becomes final with the votes of 60% of the stake:
+        // whoever holds more than 40% together can stop the network.
+        const stop = landHolders(all, of, sum, 0.4);
         box.innerHTML = tile('people', formatNumber(all.length, 0), 'validators with stake' + inEpoch) +
-            tile('share', formatNumber(third, 0), 'hold a third of all stake', 'The ' + third + ' largest validators together have more than a third of the stake. Without them the network could not agree on a block, so the more of them there are, the better.') +
+            tile('share', formatNumber(stop, 0), 'hold 40% of all stake', 'The ' + stop + ' largest validators together have more than 40% of the stake. Without them no block becomes final, so the more of them there are, the better.') +
             tile('active-stake', formatNumber(landHolders(all, of, sum, 0.5), 0), 'hold half of it') +
             tile('peak-stake', landPct(all.length ? of(all[0]) : 0, sum), 'of all stake is with the largest', all.length ? landName(all[0]) + ', ' + cvTlShort(of(all[0])) + ' SOL' : '');
     }
@@ -3175,10 +3177,10 @@ document.addEventListener('DOMContentLoaded', function () {
     // ============================================
     // What the tooltip of the mountain tells ("View from the top"): the
     // epoch on screen, how many validators - counted from the largest one
-    // down - hold more than a third and more than a half of its active
+    // down - hold more than 40% and more than a half of its active
     // stake, the highest total on record and the first one of the history.
-    // (A third is the share that can stop the network: the fewer validators
-    // hold it, the less the stake is spread.)
+    // (Since Alpenglow 40% is the share that can stop the network, before it
+    // was a third: the fewer validators hold it, the less the stake is spread.)
     let cvSummit = null;
     function cvSummitFacts(data, totalLamports, series, isPast) {
         const real = !data.__aggregated && Array.isArray(data.validators);
@@ -3197,7 +3199,7 @@ document.addEventListener('DOMContentLoaded', function () {
             epoch: data.metadata ? data.metadata.epoch : null,
             isPast: !!isPast,
             total: lamportsToSol(totalLamports),
-            third: totalLamports > 0 ? holders(1 / 3) : 0,
+            stop: totalLamports > 0 ? holders(0.4) : 0,
             half: totalLamports > 0 ? holders(1 / 2) : 0,
             high: has ? series.reduce((a, p) => (p.value > a.value ? p : a), series[0]) : null,
             first: has ? series.reduce((a, p) => (Number(p.epoch) < Number(a.epoch) ? p : a), series[0]) : null
@@ -3210,8 +3212,8 @@ document.addEventListener('DOMContentLoaded', function () {
         let html = '<div class="pool-tooltip-title cv-tip-pool">' + kitImg('alpine-tile', ' class="cv-tip-ico cv-tip-summit" aria-hidden="true"') +
             '<span>View from the top</span></div>' +
             (s.isPast && s.epoch !== null ? '<div class="pool-tooltip-epoch">Epoch ' + escapeHtml(String(s.epoch)) + '</div>' : '');
-        if (s.third > 0) {
-            html += cvTipRow(cvTipIco('stake-rank'), 'A third of the stake', count(s.third)) +
+        if (s.stop > 0) {
+            html += cvTipRow(cvTipIco('stake-rank'), '40% of the stake', count(s.stop)) +
                 cvTipRow(cvTipIco('validators'), 'Half of the stake', count(s.half));
         }
         if (s.high) html += cvTipRow(cvTipIco('peak-stake'), 'Peak in epoch ' + escapeHtml(String(s.high.epoch)), shortSol(s.high.value) + ' SOL');
@@ -3220,7 +3222,7 @@ document.addEventListener('DOMContentLoaded', function () {
             html += cvTipRow(cvTipIco('change'), 'Since epoch ' + escapeHtml(String(s.first.epoch)),
                 (climb >= 0 ? '+' : '-') + shortSol(Math.abs(climb)) + ' SOL');
         }
-        if (s.third > 0) html += '<div class="cv-flow-more">Validators are counted from the largest one down.</div>';
+        if (s.stop > 0) html += '<div class="cv-flow-more">Validators are counted from the largest one down.</div>';
         cvShowTipHtml(el, html);
     }
     function populateSummaryBlock(data, historicStakeData, highlightEpoch, isStale = false) {
