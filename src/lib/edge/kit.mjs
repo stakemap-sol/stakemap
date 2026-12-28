@@ -1,7 +1,7 @@
 // Small parts of the pages made at the edge: numbers, names, tables, the chart.
 // Pure functions, no I/O.
 
-import { fmtDate, fmtShare, fmtShort, fmtSol } from '../page-texts/page-texts.mjs';
+import { MONTHS, fmtDate, fmtShare, fmtShort, fmtSol } from '../page-texts/page-texts.mjs';
 
 export const HOME = 'https://stakemap.info';
 export const DATA = 'https://data.stakemap.info/v1/mainnet-beta';
@@ -19,8 +19,6 @@ const ENTITIES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ENTITIES[c]);
 export const share = (part, whole) => fmtShare(part, whole).replace('less than ', '<').replace('more than ', '>');
 export const signed = (lamports) => `${lamports > 0 ? '+' : lamports < 0 ? '-' : ''}${fmtSol(Math.abs(lamports))}`;
-// (written by hand: a locale formatter per row costs more than the whole page)
-const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 export const day = (iso) => { if (!iso) return ''; const d = new Date(iso); return `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()].slice(0, 3)} ${d.getUTCFullYear()}`; };
 export const month = (iso) => { const d = new Date(iso); return `${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}`; };
 export { fmtDate, fmtShare, fmtShort, fmtSol };

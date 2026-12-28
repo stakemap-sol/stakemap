@@ -7,6 +7,7 @@ import { DATA, HELD, HOME, allPages, pageOfSlug, readStakerList, withStake } fro
 export { usePages } from './kit.mjs';
 import { common, homeFacts, programsList, stakerPage, stakersList, validatorPage, validatorsList } from './pages.mjs';
 import { epochPage, epochsList, newestStories } from './epochs.mjs';
+import { unlocksCalendar, unlocksPage } from './unlocks.mjs';
 import { yieldsPage } from './yields.mjs';
 import { intoShell } from './shell.mjs';
 
@@ -161,6 +162,19 @@ export const epochs = (ctx) => answer(ctx, async (url) => {
   return give(ctx, url, epochPage({ story, index, list: readStakerList(must(list, 'list')) }, common), form);
 });
 
+/** /unlocks/, the same as .json and .md, and as a calendar to subscribe to: when locked stake opens. */
+export const unlocks = (ctx) => answer(ctx, async (url) => {
+  if (url.pathname === '/unlocks') return moved(`/unlocks/${url.search}`);
+  const form = url.pathname.match(/^\/unlocks(?:\/|\.(json|md|ics))$/);
+  if (!form) throw new NotFound();
+  const today = new Date().toISOString().slice(0, 10);
+  const file = await data('unlocks.json');
+  if (!file?.days) throw new NotFound();
+  if (form[1] === 'ics') return send(unlocksCalendar(file, today), 'text/calendar', { 'Access-Control-Allow-Origin': '*', 'X-Robots-Tag': 'noindex', 'Content-Disposition': 'inline; filename="solana-unlocks.ics"' });
+  const [index, list] = await Promise.all([data('validators/index.json'), data('stakers/index.json')]);
+  return give(ctx, url, unlocksPage({ unlocks: file, index: must(index, 'index'), list: readStakerList(must(list, 'list')), today }, common), form[1] || 'html');
+});
+
 const xml = (urls) => `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map((u) => `<url><loc>${HOME}${u.path}</loc><lastmod>${u.date}</lastmod></url>`).join('\n')}\n</urlset>\n`;
 export const sitemapValidators = (ctx) => answer(ctx, async () => {
   const [index, list] = await Promise.all([data('validators/index.json'), data('stakers/index.json')]);
@@ -168,9 +182,9 @@ export const sitemapValidators = (ctx) => answer(ctx, async () => {
   return send(xml([{ path: '/validators/', date }, ...withStake(must(index, 'index')).map((v) => ({ path: `/validators/${v.vote}/`, date }))]), 'application/xml');
 });
 export const sitemapStakers = (ctx) => answer(ctx, async () => {
-  const [raw, yields, stories] = await Promise.all([data('stakers/index.json'), extra('yields/network.json'), extra('digest/index.json')]);
+  const [raw, yields, stories, locked] = await Promise.all([data('stakers/index.json'), extra('yields/network.json'), extra('digest/index.json'), extra('unlocks.json')]);
   const list = readStakerList(must(raw, 'list'));
-  const own = [...(yields ? [{ path: '/yields/', date: list.ts }] : []), ...(stories?.epochs?.length ? [{ path: '/epochs/', date: stories.epochs[0].ended }, ...stories.epochs.map((e) => ({ path: `/epochs/${e.epoch}/`, date: e.ended }))] : [])];
+  const own = [...(locked?.days ? [{ path: '/unlocks/', date: locked.read_at }] : []), ...(yields ? [{ path: '/yields/', date: list.ts }] : []), ...(stories?.epochs?.length ? [{ path: '/epochs/', date: stories.epochs[0].ended }, ...stories.epochs.map((e) => ({ path: `/epochs/${e.epoch}/`, date: e.ended }))] : [])];
   const alive = (p) => (p.groups || [p.group]).some((g) => (list.byGroup.get(g)?.active || 0) >= HELD);
   return send(xml([{ path: '/stakers/', date: list.ts }, { path: '/delegation-programs/', date: list.ts }, ...own, ...allPages().filter(alive).map((p) => ({ path: `/stakers/${p.slug}/`, date: list.ts }))]), 'application/xml');
 });

@@ -272,3 +272,27 @@ test('what would bring a validator more stake', () => {
   assert.doesNotMatch(validatorPage({ shard: at, list, programs: { programs: {} } }).body, /id="reach"/);
 });
 
+test('when locked stake opens, as a page and as a calendar', async () => {
+  const { unlocksCalendar, unlocksPage } = await import('../src/lib/edge/unlocks.mjs');
+  const day = (date, sol, accounts = 1) => ({ date, lamports: sol * 1e9, accounts, validators: 1, groups: {} });
+  const days = [day('2027-01-07', 556605, 17), day('2027-01-11', 203828), day('2027-02-07', 558306, 17), day('2028-01-07', 564008)];
+  const months = [['2027-01', 760433], ['2027-02', 558306], ['2028-01', 564008]].map(([month, sol]) => ({ month, lamports: sol * 1e9 }));
+  const unlocks = { epoch: 1126, read_at: ts, days, months, validators: { [VOTE]: days.map((d) => [d.date, d.lamports]) } };
+  const index = { validators: [{ vote: VOTE, name: BAD }] };
+  const p = unlocksPage({ unlocks, index, list, today: '2026-12-28' }, common);
+  const html = intoShell(shell, p);
+  assert.doesNotMatch(html, /<script>alert|undefined|NaN/);
+  assert.match(p.body, /1,882,747 SOL are still locked .* The next part opens on 7 January 2027: 556,605 SOL in 17 accounts\. The last one opens on 7 January 2028\./);
+  assert.ok(p.title.length <= 62 && p.description.length >= 70 && p.description.length <= 160, p.description);
+  assert.equal(p.json.days.length, 4);
+  // (a day that has passed is no date of the calendar any more)
+  const later = unlocksPage({ unlocks, index, list, today: '2027-01-08' }, common);
+  assert.equal(later.json.next.date, '2027-01-11');
+  assert.doesNotMatch(later.body, /7 January 2027/);
+  assert.match(unlocksPage({ unlocks: { ...unlocks, days: [], months: [] }, index, list, today: '2026-12-28' }, common).body, /No stake account of Solana has a lockup/);
+  const ics = unlocksCalendar(unlocks, '2026-12-28');
+  assert.equal((ics.match(/BEGIN:VEVENT/g) || []).length, 4);
+  assert.ok(ics.startsWith('BEGIN:VCALENDAR\r\n') && ics.endsWith('END:VCALENDAR\r\n') && ics.split('\r\n').every((l) => l.length <= 75));
+  assert.match(ics, /DTSTART;VALUE=DATE:20270107\r\nDTEND;VALUE=DATE:20270108/);
+});
+

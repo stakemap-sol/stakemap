@@ -5,7 +5,7 @@ document.addEventListener('DOMContentLoaded', function () {
     // Dashboard release version, shown in the info line. The wrapper page
     // (src/pages/index.astro) parses this exact
     // line at build time for the JSON-LD softwareVersion: keep the format.
-    const DASHBOARD_VERSION = '3.25.0';
+    const DASHBOARD_VERSION = '3.26.0';
     const FALLBACK_JSON_URL = 'https://raw.githubusercontent.com/stakemap-sol/Solana-Stake-Pools-Research/main/stakepool-data/mainnet-beta/820/mainnet-beta-4.json';
     const MANIFEST_URL = 'https://raw.githubusercontent.com/stakemap-sol/Solana-Stake-Pools-Research/main/stakepool-data/mainnet-beta/manifest.json';
     // Phase 3: R2 live data endpoints. The manifest may carry live_data_url and
@@ -10661,6 +10661,21 @@ document.addEventListener('DOMContentLoaded', function () {
         if (!block || !line) return;
         const key = PA_FILES[group];
         const hide = () => { block.style.display = 'none'; line.style.display = 'none'; line.innerHTML = ''; };
+        // The locked stake: the day when the next part of it opens, and the way to the calendar.
+        if (group === 'BIG_CURRENT_LOCKED' && epoch === Number(latestEpochNumber) && cvProgramsUrl) {
+            if (cvPa && cvPa.unlock) return;
+            hide();
+            const own = cvPa = { group, unlock: true };
+            cvFetchJsonState(cvProgramsUrl.replace(/programs\/$/, '') + 'unlocks.json').then(r => {
+                const days = (r.state === 'ok' && r.data && Array.isArray(r.data.days) ? r.data.days : []).filter(d => d.date >= new Date().toISOString().slice(0, 10));
+                if (cvPa !== own || !days.length) return;
+                const sol = l => pgSol(l).replace(/\.0(?=[MK])/, '');
+                line.innerHTML = '<a class="cv-ahead is-note" href="/unlocks/"><span class="cv-lastmove-ico"><i class="fas fa-calendar-day" aria-hidden="true"></i></span><span><b>' + pgFrom(days[0].date) + ' ' + days[0].date.slice(0, 4) + '</b>: the lockup of ' + sol(days[0].lamports) + ' ends, ' +
+                    sol(days.reduce((a, d) => a + d.lamports, 0)) + ' in all are still locked</span><span class="cv-lastmove-go">The calendar<i class="fas fa-arrow-right" aria-hidden="true"></i></span></a>';
+                line.style.display = '';
+            });
+            return;
+        }
         if (!key || epoch !== Number(latestEpochNumber)) { hide(); cvPa = null; return; }
         const lineHtml = m => '<button type="button" class="cv-ahead ' + (m.strip.ok ? 'is-ok' : 'is-note') + '" data-pa-go="1"><span class="cv-lastmove-ico">' + cardIco('vote-account-age') + '</span><span>' + m.strip.text +
             '</span><span class="cv-lastmove-go">' + escapeHtml(m.title) + '<i class="fas fa-arrow-down" aria-hidden="true"></i></span></button>';

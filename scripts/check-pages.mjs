@@ -231,6 +231,18 @@ else {
       check((await get(`${ORIGIN}/dashboard-assets/compare.js`)).status === 200, path, 'the comparison has its script');
     }
   }
+  const unlocks = await get(`${ORIGIN}/unlocks/`);
+  if (unlocks.status !== 200) note('todo', '/unlocks/', 'when locked stake opens', `status ${unlocks.status}`);
+  else {
+    const path = '/unlocks/';
+    const p = common('list', unlocks, path);
+    if (p) {
+      unique(p.titles[0], path);
+      await twins(p, path);
+      const ics = await get(`${ORIGIN}/unlocks.ics`);
+      check(ics.status === 200 && /^text\/calendar/.test(ics.headers.get('content-type') || '') && ics.body.startsWith('BEGIN:VCALENDAR'), path, 'the calendar to subscribe to', `status ${ics.status}`);
+    }
+  }
   const all = await get(`${ORIGIN}/epochs/`);
   if (all.status !== 200) note('todo', '/epochs/', 'the pages of the epochs', `status ${all.status}`);
   else {

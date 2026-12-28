@@ -826,6 +826,82 @@ import Layout from '../layouts/Layout.astro';
       font-size: 10.5px;
     }
   }
+  /* When locked stake opens: a bar for every month, a block for every day in it. */
+  .sm-page .unlock {
+    margin: 0 0 12px;
+    padding: 18px 16px 12px;
+    border: 1px solid var(--color-border);
+    border-radius: 14px;
+    background: var(--color-card);
+  }
+  .sm-page .unlock > div {
+    display: grid;
+    grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+    align-items: end;
+    gap: 6px;
+  }
+  .sm-page .unlock a {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    color: var(--color-text);
+    text-align: center;
+    text-decoration: none;
+  }
+  .sm-page .unlock b {
+    font-size: 12.5px;
+    font-variant-numeric: tabular-nums;
+  }
+  .sm-page .unlock i {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    width: 100%;
+    height: calc(150px * var(--h) + 4px);
+    margin: 5px 0 7px;
+    border-radius: 7px 7px 3px 3px;
+    overflow: hidden;
+  }
+  .sm-page .unlock u {
+    display: block;
+    min-height: 2px;
+    background: linear-gradient(180deg, var(--color-primary), color-mix(in srgb, var(--color-primary) 62%, var(--color-card)));
+  }
+  .sm-page .unlock a:hover u {
+    background: var(--color-primary-dark);
+  }
+  .sm-page .unlock small {
+    height: 30px;
+    font-size: 12px;
+    line-height: 1.25;
+    color: var(--color-text-muted);
+  }
+  .sm-page .unlock figcaption {
+    font-size: 13px;
+    color: var(--color-text-muted);
+  }
+  .sm-page td [id^="m20"] {
+    scroll-margin-top: 90px;
+  }
+  @media (max-width: 620px) {
+    .sm-page .unlock {
+      padding: 14px 10px 10px;
+    }
+    .sm-page .unlock > div {
+      gap: 3px;
+    }
+    .sm-page .unlock i {
+      height: calc(110px * var(--h) + 4px);
+    }
+    .sm-page .unlock b {
+      font-size: 10.5px;
+      writing-mode: vertical-rl;
+      transform: rotate(180deg);
+    }
+    .sm-page .unlock small {
+      font-size: 10px;
+    }
+  }
   /* The story of an epoch, the list of all epochs, the way to the neighbours. */
   .sm-page .story {
     display: grid;
