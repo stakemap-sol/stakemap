@@ -9234,7 +9234,7 @@ document.addEventListener('DOMContentLoaded', function () {
         if (terms.length) {
             const found = list.filter(on);
             const s = found.reduce((a, v) => a + stake(v), 0);
-            facts = found.length ? '<b>' + formatNumber(found.length, 0) + '</b> of ' + formatNumber(list.length, 0) + ' found, together <b>' + cvTlShort(s) + ' SOL</b>, ' + landPct(s, sum) + ' of this stake' : 'No validator with these words';
+            facts = found.length ? '<b>' + formatNumber(found.length, 0) + '</b> of ' + formatNumber(list.length, 0) + ' found, together <b>' + cvTlShort(s) + ' SOL</b>, ' + landPct(s, sum) + ' of this stake' : 'No validator matches these words';
         } else if (list.length > 3) {
             const count = validators.filter(v => v.poolStake && meetsStakeThreshold(v.poolStake.active_lamports, v.poolStake.activating_lamports)).length;
             facts = (even ? 'All get about the same. ' : '') + 'Half of the stake is with <b>' + formatNumber(landHolders(list, stake, sum, 0.5), 0) + '</b> of ' + formatNumber(count, 0) + ' validators.';
@@ -9569,7 +9569,7 @@ document.addEventListener('DOMContentLoaded', function () {
             const list = (open ? named : named.slice(0, few)).concat(rows.filter(x => !x.why));
             return '<section class="' + (up ? 'is-in' : 'is-out') + '"><h4>' + (up ? 'Why stake came' : 'Why stake left') + '<b>' + cvSignedShort(all) + '</b></h4>' + list.map(x =>
                 '<button type="button" class="cv-wy-row' + (x.why ? '' : ' is-mute') + '" data-wy="' + escapeHtml(x.k) + '" aria-pressed="' + (st.why === x.k) + '">' + (net ? cvSourceLogoMini(cvTlSource(x.group), 96) : '') +
-                '<span class="t">' + escapeHtml(x.why ? x.why.charAt(0).toUpperCase() + x.why.slice(1) : 'No reason in the record') + '</span><span class="n">' + formatNumber(x.votes.size, 0) + (x.votes.size === 1 ? ' validator' : ' validators') + '</span>' +
+                '<span class="t">' + escapeHtml(x.why ? x.why.charAt(0).toUpperCase() + x.why.slice(1) : 'No reason recorded') + '</span><span class="n">' + formatNumber(x.votes.size, 0) + (x.votes.size === 1 ? ' validator' : ' validators') + '</span>' +
                 '<b>' + (x.sum < 0 ? '-' : '+') + cvTlShort(Math.abs(x.sum)) + '</b><i aria-hidden="true"><i style="width:' + Math.max(1.5, Math.abs(x.sum) / top * 100).toFixed(1) + '%"></i></i></button>').join('') +
                 (named.length > few ? '<button type="button" class="cv-vd-linkbtn" data-wy-all="' + (open ? '' : (up ? 'in' : 'out')) + '">' + (open ? 'Show less' : (named.length - few === 1 ? 'One more reason' : (named.length - few) + ' more reasons')) + '</button>' : '') + '</section>';
         };
@@ -9756,7 +9756,7 @@ document.addEventListener('DOMContentLoaded', function () {
             // (these two count the whole network, also the stake without a name)
             const all = new Map(cvNetSeries().map(p => [p.epoch, p]));
             const of = Array.from({ length: n }, (x, i) => all.get(e0 + i));
-            return [{ title: 'All stake of Solana: came and left', fmt: cvTlShort, v: of.map(p => (p ? p.value * 1e9 : 0)), down: of.map(p => (p ? p.down * 1e9 : 0)) },
+            return [{ title: 'All stake on Solana: what came and what left', fmt: cvTlShort, v: of.map(p => (p ? p.value * 1e9 : 0)), down: of.map(p => (p ? p.down * 1e9 : 0)) },
                 { name: 'Validators', title: 'Validators of Solana', fmt: v => formatNumber(v, 0), v: of.map(p => (p ? p.validators : null)) }];
         } });
     }
@@ -9936,11 +9936,11 @@ document.addEventListener('DOMContentLoaded', function () {
         const embed = x.badge ? '<a href="' + x.page + '"><img src="https://stakemap.info' + x.badge + '.svg" alt="' + escapeHtml(x.name) + ' on StakeMap" width="350" height="60"></a>' : '';
         const night = document.body.classList.contains('dark-theme-body');
         return '<div class="cv-share-head"><b>Share ' + escapeHtml(x.name) + '</b><button type="button" class="cv-share-x" aria-label="Close"><i class="fas fa-xmark" aria-hidden="true"></i></button></div>' +
-            (x.image ? '<figure><img src="' + escapeHtml(x.image + '?e=' + x.epoch) + '" width="1200" height="630" alt="' + escapeHtml(x.name) + ' on StakeMap"><figcaption>Links to this page come with this picture, drawn anew after every epoch.</figcaption></figure>' : '') +
+            (x.image ? '<figure><img src="' + escapeHtml(x.image + '?e=' + x.epoch) + '" width="1200" height="630" alt="' + escapeHtml(x.name) + ' on StakeMap"><figcaption>Links to this page show this picture, updated every epoch.</figcaption></figure>' : '') +
             '<div class="cv-share-row"><a href="' + escapeHtml(post) + '" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg><span>Post</span></a>' +
             copy('fa-link', 'Copy link', x.link) +
             (x.image ? '<button type="button" data-share-save="' + escapeHtml(x.image + '?e=' + x.epoch) + '"><i class="fas fa-download" aria-hidden="true"></i><span>Picture</span></button>' : '') + '</div>' +
-            (embed ? '<div class="cv-share-badge"><p>For a website: this sign, drawn anew after every epoch.</p>' +
+            (embed ? '<div class="cv-share-badge"><p>A badge for your website, updated every epoch.</p>' +
                 '<img src="' + escapeHtml(x.badge + (night ? '-dark' : '-light') + '.svg') + '" width="350" height="60" alt="' + escapeHtml(x.name) + ' on StakeMap" onerror="this.parentNode.remove()">' +
                 '<div class="cv-share-row">' + copy('fa-code', 'Copy the code', embed) + '</div></div>' : '');
     }
@@ -10000,11 +10000,11 @@ document.addEventListener('DOMContentLoaded', function () {
     const alLink = (url, text) => '<a href="' + url + '" target="_blank" rel="noopener">' + text + '<i class="fas fa-arrow-up-right-from-square" aria-hidden="true"></i></a>';
     // Where an operator reads: the words, and the line to copy.
     const AL_WAYS = [
-        ['discord', 'Discord', () => 'Add a bot for feeds to your server, for example ' + alLink('https://monitorss.xyz', 'MonitoRSS') + ', and give it this address:', u => u],
-        ['telegram', 'Telegram', () => 'Give this address to a bot for feeds, in a chat of your own or in a group:', u => u],
+        ['discord', 'Discord', () => 'Add a feed bot to your server, for example ' + alLink('https://monitorss.xyz', 'MonitoRSS') + ', and give it this address:', u => u],
+        ['telegram', 'Telegram', () => 'Give this address to a feed bot, in your own chat or in a group:', u => u],
         ['slack', 'Slack', () => 'Add ' + alLink('https://slack.com/help/articles/218688467-Add-RSS-feeds-to-Slack', 'the RSS app of Slack') + ' and send this line in the channel:', u => '/feed subscribe ' + u],
         ['mail', 'E-mail', () => 'Give this address to a service that sends feeds by e-mail, for example ' + alLink('https://blogtrottr.com', 'Blogtrottr') + ' or ' + alLink('https://feedrabbit.com', 'Feedrabbit') + ':', u => u],
-        ['reader', 'Feed reader', u => 'Add this address to your reader. For a program the same stands in ' + alLink(u.replace(/\.xml$/, '.json'), 'JSON') + ':', u => u]
+        ['reader', 'Feed reader', u => 'Add this address to your reader. For your own code there is the same feed as ' + alLink(u.replace(/\.xml$/, '.json'), 'JSON') + ':', u => u]
     ];
     function cvSetAlertsUrl(manifest) {
         cvAlertsUrl = manifest && typeof manifest.alerts_url === 'string' && manifest.alerts_url ? dataApiUrl(manifest.alerts_url).replace(/\/?$/, '/') : null;
@@ -10050,13 +10050,13 @@ document.addEventListener('DOMContentLoaded', function () {
         const line = way[3](feed);
         const shown = alShown();
         return '<div class="cv-share-head"><b>Stake alerts for ' + escapeHtml(x.name) + '</b><button type="button" class="cv-share-x" aria-label="Close"><i class="fas fa-xmark" aria-hidden="true"></i></button></div>' +
-            '<p class="cv-al-lead">What comes, what leaves and what puts stake at risk, up to a day before it counts. Free, without an account, new every hour.</p>' +
+            '<p class="cv-al-lead">What is coming, what is leaving and what puts stake at risk, up to a day before it takes effect. Free, no account needed, updated every hour.</p>' +
             (list.length ? '<ul class="cv-al-list">' + list.slice(0, x.all ? list.length : shown).map(cvAlertHtml).join('') + '</ul>' +
                 (list.length > shown && !x.all ? '<button type="button" class="cv-al-more" data-al-all="1">All ' + list.length + ' alerts<i class="fas fa-chevron-down" aria-hidden="true"></i></button>' : '')
-                : '<p class="cv-al-none">' + (x.list === null ? 'The last alerts could not be loaded, the feed works all the same.' : 'Nothing yet. What comes and what leaves will stand here.') + '</p>') +
-            '<div class="cv-al-get"><b>Get them where you read</b><div class="cv-al-ways" role="group" aria-label="Where to get the alerts">' +
+                : '<p class="cv-al-none">' + (x.list === null ? 'The latest alerts could not be loaded, but the feed itself works.' : 'Nothing yet. Stake that comes or leaves will show up here.') + '</p>') +
+            '<div class="cv-al-get"><b>Get them in the app you use</b><div class="cv-al-ways" role="group" aria-label="Where to get the alerts">' +
             AL_WAYS.map(w => '<button type="button" data-al-way="' + w[0] + '" aria-pressed="' + (w === way) + '">' + w[1] + '</button>').join('') + '</div>' +
-            (way[0] === 'telegram' && cvTelegramUrl ? '<p>The bot of StakeMap sends them to a chat of yours, or to a group:</p><div class="cv-al-bot"><a href="' + cvTelegramUrl + '?start=' + encodeURIComponent(x.vote) + '" target="_blank" rel="noopener"><i class="fas fa-paper-plane" aria-hidden="true"></i>To my chat</a><a class="is-second" href="' + cvTelegramUrl + '?startgroup=' + encodeURIComponent(x.vote) + '" target="_blank" rel="noopener">To a group</a></div></div>' :
+            (way[0] === 'telegram' && cvTelegramUrl ? '<p>The StakeMap bot sends them to your own chat or to a group:</p><div class="cv-al-bot"><a href="' + cvTelegramUrl + '?start=' + encodeURIComponent(x.vote) + '" target="_blank" rel="noopener"><i class="fas fa-paper-plane" aria-hidden="true"></i>To my chat</a><a class="is-second" href="' + cvTelegramUrl + '?startgroup=' + encodeURIComponent(x.vote) + '" target="_blank" rel="noopener">To a group</a></div></div>' :
             '<p>' + way[2](feed) + '</p><div class="cv-al-line"><code>' + escapeHtml(line) + '</code><button type="button" data-cv-copy="' + escapeHtml(line) + '"><i class="fas fa-copy" aria-hidden="true"></i><span>Copy</span><span class="is-done"><i class="fas fa-check" aria-hidden="true"></i> Copied</span></button></div></div>');
     }
     function cvAlertsOpen() {
@@ -10566,9 +10566,9 @@ document.addEventListener('DOMContentLoaded', function () {
         const L = (rec.ladder || []).filter(x => Array.isArray(x) && x[1] > 0);
         if (L.length < 2) return '';
         const top = Math.max.apply(null, L.map(x => x[1]));
-        return '<div class="cv-pg-stairs"><small>What a bond would have carried in the auction of epoch ' + rec.epoch + '</small><div>' + L.map(([bond, stake, cost]) =>
+        return '<div class="cv-pg-stairs"><small>How much stake each bond would have covered in the auction of epoch ' + rec.epoch + '</small><div>' + L.map(([bond, stake, cost]) =>
             '<span style="--h:' + (stake / top).toFixed(3) + '"><b>' + shortSol(lamportsToSol(stake)).replace(/\.0(?=[MK])/, '') + '</b><i></i><em>' + pgNum(bond) + ' SOL</em><small>' + pgNum(cost) + '</small></span>').join('') +
-            '</div><small>Under each bond what this stake would have cost, in SOL an epoch.</small></div>';
+            '</div><small>Below each bond: what this stake would have cost, in SOL per epoch.</small></div>';
     }
     const PG_CARDS = {
         jito: (r) => {
@@ -11212,11 +11212,11 @@ document.addEventListener('DOMContentLoaded', function () {
             const small = list.filter(x => x.v.label === 'Bond too small');
             const out = small.map(({ vote, v }) => ({ vote, ok: false, out: true, stake: v.actual || 0, why: [{ key: 'bond', text: 'bond of ' + pgNum(v.bond || 0) + ' SOL' + (v.needs && v.needs.stake > 0 ? ', with ' + pgNum(v.needs.bond) + ' SOL it would have won ' + sol(v.needs.stake) : '') }] }))
                 .sort((x, y) => (d.validators[y.vote].needs || { stake: 0 }).stake - (d.validators[x.vote].needs || { stake: 0 }).stake);
-            const again = d.rebuilt && d.rebuilt.validators > 0 && d.rebuilt.equal === d.rebuilt.validators ? ' StakeMap has held it once more from its published inputs, with the same result for all ' + formatNumber(d.rebuilt.validators, 0) + ' validators.' : '';
+            const again = d.rebuilt && d.rebuilt.validators > 0 && d.rebuilt.equal === d.rebuilt.validators ? ' StakeMap ran it again from its published inputs and got the same result for all ' + formatNumber(d.rebuilt.validators, 0) + ' validators.' : '';
             const sum = won.reduce((a, x) => a + x.v.target, 0);
             return { rows, out, outHead: ['Bond too small', 'What was missing', 'Stake today, SOL'], seats, all: rows.length, title: 'The auction', lead: 'epoch ' + d.epoch,
                 rail: [seats + ' offered enough', formatNumber(rows.length, 0)],
-                text: '<b>' + formatNumber(won.length, 0) + ' validators won ' + sol(sum) + '.</b> The best offers get stake first, and the last one that did left its stakers ' + pgNum(d.price) + ' SOL an epoch for every 1,000 SOL.' +
+                text: '<b>' + formatNumber(won.length, 0) + ' validators won ' + sol(sum) + '.</b> The best offers get stake first, and the last one that won left its stakers ' + pgNum(d.price) + ' SOL an epoch for every 1,000 SOL.' +
                     (small.length ? ' ' + formatNumber(small.length, 0) + ' more offered enough with too small a bond.' : ''),
                 small: 'An offer is what a validator leaves to its stakers: inflation and MEV after its commissions, what it shares of its blocks, and its bid.' + again,
                 heads: ['Place', 'Validator', 'Offer, SOL', 'Bond, SOL', 'Won, SOL'], yes: 'offered enough', no: 'outbid', line: 'Price ' + pgNum(d.price) + ' SOL', outside: 'Outbid', from: '1',
@@ -11776,7 +11776,7 @@ document.addEventListener('DOMContentLoaded', function () {
             '<div class="cv-ca-slide"><label for="cv-ca-crowd">Validators that share elite performance</label><output>' + n + '</output><input type="range" id="cv-ca-crowd" min="' + min + '" max="' + CA_CROWD_MAX + '" step="1" value="' + n + '" style="--at:' + at(n) + '%">' +
             '<div class="cv-ca-marks" aria-hidden="true">' + mark(even, 'both are equal', 'even') + '</div></div>' +
             '<p class="say"><b>' + (better ? 'With ' + n + ' validators elite performance brings ' + caSol(elite - seat) + ' more than the seat.' : 'With ' + n + ' validators the seat brings ' + caSol(seat - elite) + ' more.') + '</b> ' +
-            formatNumber(now, 0) + (now === 1 ? ' validator shares' : ' validators share') + ' it in epoch ' + (cvOffers.vault.epoch || '') + '. From ' + (even + 1) + ' validators on the seat is worth more.</p><small>' + escapeHtml(T.not_counted || '') + '</small></section>';
+            formatNumber(now, 0) + (now === 1 ? ' validator shares' : ' validators share') + ' it in epoch ' + (cvOffers.vault.epoch || '') + '. From ' + (even + 1) + ' validators on, the seat is worth more.</p><small>' + escapeHtml(T.not_counted || '') + '</small></section>';
     }
     function cvPoolAheadInit() {
         cvPoolSharesInit();

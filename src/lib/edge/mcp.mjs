@@ -211,7 +211,7 @@ async function delegationStatus({ validator: query }) {
 const reachLine = (r) => `- ${r.name}, ${sol(r.lamports)} more. ${r.text}`;
 
 async function withinReach({ validator: query, program, limit = 30 }) {
-  const note = 'Every program on its own, by the numbers of its last plan, auction or selection, with everybody else as they are.';
+  const note = 'Every program on its own, by its latest targets, auction or selection, as if nobody else changed anything.';
   if (query) {
     const v = await theValidator(query);
     const mine = (await data(`programs/by-validator/${v.vote}.json`))?.reach || [];
