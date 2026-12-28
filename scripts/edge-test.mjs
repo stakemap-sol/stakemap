@@ -170,7 +170,7 @@ test('one set of colours, and a land with its seasons', () => {
 // ---- what stakers earned, and the epochs -------------------------------------------
 
 const { common } = await import('../src/lib/edge/pages.mjs');
-const { epochPage, epochsList, newestStories } = await import('../src/lib/edge/epochs.mjs');
+const { epochLength, epochPage, epochsList, newestStories } = await import('../src/lib/edge/epochs.mjs');
 const { tokenYield, validatorYield, yieldsPage } = await import('../src/lib/edge/yields.mjs');
 const now = { epoch: 1125, commission: 0, mev_commission: 0, year30: 5.282, median30: 5.083, thousand: 1089.74, thousand_median: 1085.97, place: 109, ranked: 547, place_all: 11, ranked_all: 412, commission_max: 0, mev_commission_max: 0, raises: 0 };
 const earned = (change = {}) => ({ vote: VOTE, commission: [[820, 0]], mev_commission: [[820, 0]], now: { ...now, ...change } });
@@ -249,6 +249,11 @@ test('the pages of the epochs', () => {
     assert.equal((all.body.match(/href="\/epochs\/\d+\/"/g) || []).length, 2);
   }
   assert.match(newestStories(index).html, /\/epochs\/1125\//);
+  const ends = Array.from({ length: 12 }, (_, i) => ({ epoch: 1115 + i, ended: new Date(Date.UTC(2026, 11, 16, 0) + i * 26 * 36e5).toISOString() }));
+  const long = epochLength(ends, Date.parse(ends[11].ended) + 36e5);
+  assert.match(long.text, /^About 26 hours now, measured over the last ten epochs\. .* Epoch 1127 began on 27 December at 22:00 UTC and ends around 29 December, 00:00 UTC\.$/);
+  assert.doesNotMatch(epochLength(ends, Date.parse(ends[11].ended) + 30 * 36e5).text, /ends around/); // (the data is late: no promise)
+  assert.equal(epochLength(ends.slice(0, 2)), null);
   assert.equal(newestStories(null).html, '');
 });
 

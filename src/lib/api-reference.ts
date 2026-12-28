@@ -442,7 +442,7 @@ export function openApi(version: string) {
         deactivating: lamports,
         accounts: integer,
         stake_rank: integer,
-        groups: { type: 'object', description: 'Group of the registry -> [active, activating, deactivating] in lamports', additionalProperties: array(integer) },
+        groups: { type: 'object', description: 'Group of the registry -> [active, activating, deactivating, stake accounts], the amounts in lamports. A fifth number, where there is one, is the part of active that holders have taken out of the pool and that has not left yet, a sixth how much of it nobody has told to leave', additionalProperties: array(integer) },
       })),
     }),
     getValidators: object({

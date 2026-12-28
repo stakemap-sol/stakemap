@@ -57,25 +57,47 @@ ${about(epoch, date, files)}`;
   return { path, title, description, robots: '', date, files, jsonld: [...structured({ path, name: story.title, description, date, crumbs, files }), { '@context': 'https://schema.org', '@type': 'Article', headline: story.title.slice(0, 110), datePublished: date, dateModified: date, inLanguage: 'en', url: HOME + path, author: { '@type': 'Organization', name: 'CryptoVik', url: 'https://cryptovik.info/' }, publisher: { '@type': 'Organization', name: 'StakeMap', url: `${HOME}/` } }], body, json, md };
 }
 
+const LENGTH = 'How long is a Solana epoch?';
+const NUMBERS = ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
+const clock = (ms) => { const d = new Date(ms); return { day: d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' }), time: `${d.toISOString().slice(11, 16)} UTC` }; };
+/** How long an epoch takes, by the ends of the last ten, and when the one that runs began and will end. */
+export function epochLength(epochs, now = Date.now()) {
+  const all = epochs.filter((e) => Date.parse(e.ended) > 0).sort((a, b) => b.epoch - a.epoch).slice(0, 11);
+  const n = all.length > 1 ? all[0].epoch - all[all.length - 1].epoch : 0;
+  if (n < 3) return null;
+  const from = Date.parse(all[0].ended);
+  const ms = (from - Date.parse(all[all.length - 1].ended)) / n;
+  const hours = Math.round(ms / 36e5);
+  if (!(hours > 0 && hours < 100)) return null;
+  const began = clock(Math.round(from / 6e4) * 6e4);
+  const end = Math.round((from + ms) / 6e5) * 6e5;
+  const ends = clock(end);
+  const text = `About ${hours} hours now, measured over the last ${NUMBERS[n] || n} epochs. Until August 2026 it was about two days: the slots have become shorter since. Epoch ${all[0].epoch + 1} began on ${began.day} at ${began.time}${end > now ? ` and ends around ${ends.day}, ${ends.time}` : ''}.`;
+  return { hours, exact: Math.round(ms / 36e4) / 10, running: all[0].epoch + 1, began: new Date(from).toISOString(), ends: new Date(end).toISOString(), text };
+}
+
 /** All of them, the newest first; week - digest/week.json. */
-export function epochsList({ index, week = null }, { structured, crumbsHtml, sourceMd }) {
+export function epochsList({ index, week = null, now = Date.now() }, { structured, crumbsHtml, sourceMd }) {
   const all = [...index.epochs].sort((a, b) => b.epoch - a.epoch);
   const top = all[0];
   const path = '/epochs/';
   const h1 = 'Solana stake, epoch by epoch';
   const title = `${h1}${BRAND}`;
   const newest = `epoch ${top.epoch}, ended ${day(top.ended)}: ${rest(top.title)}`;
-  const description = [`Who staked more on Solana, who took stake back and why, a page for every epoch. The newest is ${newest}.`, `Who staked more on Solana and who took stake back, a page for every epoch. Newest: ${newest}.`].find((x) => x.length <= 165) || 'Who staked more on Solana, who took stake back and why, a page for every epoch.';
+  const long = epochLength(index.epochs, now);
+  const opens = long ? `A Solana epoch takes about ${long.hours} hours now. ` : '';
+  const description = [`${opens}Who staked more, who took stake back and why, a page for every epoch. The newest: ${newest}.`, `${opens}Who staked more, who took stake back and why, a page for every epoch, the newest is epoch ${top.epoch}.`].find((x) => x.length <= 165) || `${opens}Who staked more on Solana, who took stake back and why, a page for every epoch.`;
   const files = [['this page as Markdown', `${HOME}/epochs.md`, 'text/markdown'], ['the feed of all epochs (Atom)', FEED, 'application/atom+xml'], ['the list as JSON', `${DATA}/digest/index.json`, 'application/json']];
   const crumbs = [{ name: 'Epochs', path }];
-  const lead = 'An epoch of Solana lasts about a day. When one is over, StakeMap writes down who staked more, who took stake back and why: the pools, the delegation programs, the exchanges and the large holders, validator by validator.';
+  const lead = 'When an epoch of Solana is over, StakeMap writes down who staked more, who took stake back and why: the pools, the delegation programs, the exchanges and the large holders, validator by validator.';
   const row = (e) => `<li><a href="/epochs/${e.epoch}/"><time datetime="${esc((e.ended || '').slice(0, 10))}">Epoch ${e.epoch}<small>${esc(day(e.ended))}</small></time><span>${esc(rest(e.title))}</span></a></li>`;
   const body = `${crumbsHtml(crumbs)}<header class="top plain"><div><h1>${esc(h1)}</h1></div><a class="go" href="/?tab=timeline">Open the live timeline</a></header><div class="lead"><p>${esc(lead)}</p><p><a href="${FEED}">The feed</a> brings every new one to a reader, to Slack or to Discord.</p></div>
+${long ? `<section><h2>${LENGTH}</h2><p>${esc(long.text)}</p></section>` : ''}
 ${week ? `<section><h2>${esc(week.title)}</h2><ul class="story">${week.text.map((t) => `<li>${esc(t)}</li>`).join('')}</ul></section>` : ''}
 <section><h2>Every epoch</h2><ol class="epochs">${all.map(row).join('')}</ol></section>
 ${about(top.epoch, top.ended, files)}`;
-  const md = `# ${h1}\n\n${lead}\n\n${week ? `## ${week.title}\n\n${week.text.map((t) => `- ${t}`).join('\n')}\n\n` : ''}## Every epoch\n\n${all.map((e) => `- [Epoch ${e.epoch}](${HOME}/epochs/${e.epoch}/), ${day(e.ended)}: ${rest(e.title)}`).join('\n')}\n${sourceMd({ epoch: top.epoch, url: HOME + path, live: '/?tab=timeline' })}`;
-  return { path, title, description, robots: '', date: top.ended, files, jsonld: structured({ path, name: h1, description, date: top.ended, crumbs, files }), body, json: { kind: 'epochs', url: HOME + path, epochs: all.map((e) => ({ ...e, url: `${HOME}/epochs/${e.epoch}/` })) }, md };
+  const md = `# ${h1}\n\n${lead}\n\n${long ? `## ${LENGTH}\n\n${long.text}\n\n` : ''}${week ? `## ${week.title}\n\n${week.text.map((t) => `- ${t}`).join('\n')}\n\n` : ''}## Every epoch\n\n${all.map((e) => `- [Epoch ${e.epoch}](${HOME}/epochs/${e.epoch}/), ${day(e.ended)}: ${rest(e.title)}`).join('\n')}\n${sourceMd({ epoch: top.epoch, url: HOME + path, live: '/?tab=timeline' })}`;
+  return { path, title, description, robots: '', date: top.ended, files, jsonld: structured({ path, name: h1, description, date: top.ended, crumbs, files }), body, json: { kind: 'epochs', url: HOME + path, ...(long ? { epoch_hours: long.exact, running_epoch: { epoch: long.running, began: long.began, expected_end: long.ends } } : {}), epochs: all.map((e) => ({ ...e, url: `${HOME}/epochs/${e.epoch}/` })) }, md };
 }
 
 /** The newest stories as links under the app, with the feed for its head. */

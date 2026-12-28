@@ -139,6 +139,7 @@
 							  <li><b>From 0.1 SOL:</b> a validator counts from 0.1 SOL of active or activating stake. The figures of a pool use only the stake that comes from that pool.</li>
 							  <li><b>Since epoch 820:</b> every validator seen since then has a history of its own. Validators that hold no stake any more keep their pages, and the search knows former names as well.</li>
 							  <li><b>In motion:</b> "activating" and "deactivating" is stake on the move in this epoch. The new amount counts from the next one.</li>
+							  <li><b>Taken out:</b> whoever gives the token of a pool back can take stake instead of SOL. It counts with the pool until it is gone and stands apart there, <i class="cv-out-sign" aria-hidden="true"></i>hatched. In a chart it often tells why the stake of a pool went down.</li>
 							</ul>
 							<p class="small-note"><b>Vote account age</b> counts the epochs in which a vote account voted. It is a property of the vote account: a validator that moves to a new vote account starts again from zero. The numbers come from the Jito validator history where it covers the account and from this project's own records otherwise; "&ge; N" means the account is older than those records reach.</p>
 						</div>
@@ -284,6 +285,7 @@
 					<h3><i class="fas fa-mountain-sun"></i> <span id="pool-land-title">Stake over time</span><button type="button" class="cv-copy-btn cv-block-link" data-block-link="stake" data-cv-copy="" data-cv-copied="Link copied" data-cv-tip="Copy the link to this block" aria-label="Copy the link to this block"><i class="fas fa-link cv-link-icon" aria-hidden="true"></i><i class="fas fa-check cv-copied-icon" aria-hidden="true"></i></button></h3>
 					<span class="cv-vd-toggle cv-vd-toggle-sm cv-look" data-cv-look role="group" aria-label="Look of the charts"></span>
 				</div>
+				<p class="cv-out-line" id="pool-out" hidden></p>
 				<div class="cv-ly-box" id="pool-land"></div>
 			</div>
 

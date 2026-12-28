@@ -16021,3 +16021,89 @@ a.cv-sub-owner[hidden] {
         padding: 3px 2px;
     }
 }
+/* ---- STAKE THAT WAS TAKEN OUT OF A POOL (v3.31.0): one hatched sign everywhere ---- */
+.cv-out-sign {
+    display: inline-block;
+    flex: none;
+    width: 14px;
+    height: 14px;
+    margin-right: 8px;
+    border-radius: 4px;
+    background: repeating-linear-gradient(-45deg, #e0862b 0 2.4px, #ffe3bd 2.4px 5px);
+    vertical-align: -2px;
+}
+.cv-flow-row > .cv-out-sign {
+    margin: 0 5px 0 4px;
+}
+.cv-strip-row .cv-out-sign {
+    width: 10px;
+    height: 10px;
+    margin-right: 6px;
+    border-radius: 3px;
+    vertical-align: -1px;
+}
+.cv-tip-note {
+    margin: -2px 0 6px 28px;
+    max-width: 250px;
+    font-size: 12px;
+    line-height: 1.35;
+    opacity: .75;
+}
+#stake-pool-dashboard .cv-out {
+    display: inline-flex;
+    align-items: center;
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+#stake-pool-dashboard .cv-out .cv-out-sign {
+    width: 10px;
+    height: 10px;
+    margin-right: 5px;
+    border-radius: 3px;
+}
+#stake-pool-dashboard .cv-out-line {
+    margin: 0 0 12px;
+    color: var(--secondary-text-color);
+    font-size: 14px;
+    line-height: 1.45;
+}
+#stake-pool-dashboard .cv-out-line[hidden] {
+    display: none;
+}
+#stake-pool-dashboard .cv-out-line b {
+    color: var(--text-color);
+}
+#stake-pool-dashboard .cv-ly-out {
+    pointer-events: none;
+}
+#stake-pool-dashboard .cv-out-a { fill: #ffe3bd; }
+#stake-pool-dashboard .cv-out-b { fill: #e0862b; }
+#stake-pool-dashboard .cv-strip .is-apart { fill: #f0a04b; }
+/* (the tile of a row shows it under its amount) */
+#stake-pool-dashboard .cv-vrow-in.has-out .cv-cell-text small {
+    position: static;
+    width: auto;
+    height: auto;
+    margin: 0;
+    overflow: visible;
+    clip-path: none;
+    clip: auto;
+    color: inherit;
+}
+#stake-pool-dashboard .cv-out em {
+    font-style: normal;
+    white-space: pre;
+}
+/* (a cell of a card is narrow: the sign and the amount, the tip has the words) */
+#stake-pool-dashboard .cv-heads .cv-out em {
+    display: none;
+}
+@media (max-width: 768px) {
+    #stake-pool-dashboard .cv-st .cv-out em {
+        display: none;
+    }
+}
+.doc-card .cv-out-sign {
+    margin: 0 5px 0 1px;
+}
