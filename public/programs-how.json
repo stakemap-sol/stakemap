@@ -40,6 +40,18 @@
         }
       }
     },
+    "marinade": {
+      "checked": "2026-12-28",
+      "link": "https://docs.marinade.finance/marinade-protocol/protocol-overview/stake-auction-market/eligibility-criteria/",
+      "first": "Marinade gives its stake in an auction, held anew in every epoch.",
+      "parts": {
+        "auction": {
+          "label": "Won in the auction",
+          "what": "The best offers to stakers get stake first, each up to what its bond covers, what it asks for, and 15% of the pool.",
+          "how": "Create a bond with the Validator Bonds tool, put at least 7 SOL into it and set a bid. All winners pay the same price, so a higher bid is safer and costs no more."
+        }
+      }
+    },
     "vault": {
       "checked": "2026-12-27",
       "link": "https://docs.thevault.finance/delegation/stakepool-delegation-overview",

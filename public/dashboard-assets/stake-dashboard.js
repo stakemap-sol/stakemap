@@ -5,7 +5,7 @@ document.addEventListener('DOMContentLoaded', function () {
     // Dashboard release version, shown in the info line. The wrapper page
     // (src/pages/index.astro) parses this exact
     // line at build time for the JSON-LD softwareVersion: keep the format.
-    const DASHBOARD_VERSION = '3.21.0';
+    const DASHBOARD_VERSION = '3.22.0';
     const FALLBACK_JSON_URL = 'https://raw.githubusercontent.com/stakemap-sol/Solana-Stake-Pools-Research/main/stakepool-data/mainnet-beta/820/mainnet-beta-4.json';
     const MANIFEST_URL = 'https://raw.githubusercontent.com/stakemap-sol/Solana-Stake-Pools-Research/main/stakepool-data/mainnet-beta/manifest.json';
     // Phase 3: R2 live data endpoints. The manifest may carry live_data_url and
@@ -9439,7 +9439,7 @@ document.addEventListener('DOMContentLoaded', function () {
         }
         return cvHowPromise;
     }
-    const PG_ORDER = ['jito', 'sfdp', 'vault', 'jpool', 'jag', 'blaze', 'shinobi'];
+    const PG_ORDER = ['jito', 'sfdp', 'marinade', 'vault', 'jpool', 'jag', 'blaze', 'shinobi'];
     const PG_LAG = 3;                       // a record this many epochs old still speaks for today
     const PG_GOOD = ['Bonus', 'Approved', 'Has a seat', 'In the plan', 'Community Good slot', 'Performance slot', 'Direct Stake slot', 'Staked', 'Joining', 'Verified', 'Chosen by holders', 'In the pool'];
     const pgLabel = s => ({ 'In the plan': 'In the pool', 'Not in the plan': 'Leaves the pool' }[s] || s);
@@ -9552,6 +9552,7 @@ document.addEventListener('DOMContentLoaded', function () {
     // <vote>.xml for bots, e-mail and readers, and the same as <vote>.json for
     // this window. The bell counts what is open and puts stake at risk.
     let cvAlertsUrl = null;
+    let cvTelegramUrl = null;               // telegram_url of the manifest, only while the bot is on
     const cvAlertsCache = new Map();        // vote -> { at, list }, asked again after ten minutes
     const alShown = () => (window.innerWidth < 700 ? 3 : 5);     // (so the ways to get them stay in sight)
     const AL_SIGNS = { good: 'fa-arrow-up', bad: 'fa-arrow-down', warning: 'fa-exclamation', info: 'fa-info' };
@@ -9566,6 +9567,7 @@ document.addEventListener('DOMContentLoaded', function () {
     ];
     function cvSetAlertsUrl(manifest) {
         cvAlertsUrl = manifest && typeof manifest.alerts_url === 'string' && manifest.alerts_url ? dataApiUrl(manifest.alerts_url).replace(/\/?$/, '/') : null;
+        cvTelegramUrl = manifest && /^https:\/\/t\.me\/\w{5,40}$/.test(manifest.telegram_url || '') ? manifest.telegram_url : null;
     }
     // The alerts of a validator: what is open first, then the newest. null = they did not come.
     function cvAlertsOf(vote) {
@@ -9613,7 +9615,8 @@ document.addEventListener('DOMContentLoaded', function () {
                 : '<p class="cv-al-none">' + (x.list === null ? 'The last alerts could not be loaded, the feed works all the same.' : 'Nothing yet. What comes and what leaves will stand here.') + '</p>') +
             '<div class="cv-al-get"><b>Get them where you read</b><div class="cv-al-ways" role="group" aria-label="Where to get the alerts">' +
             AL_WAYS.map(w => '<button type="button" data-al-way="' + w[0] + '" aria-pressed="' + (w === way) + '">' + w[1] + '</button>').join('') + '</div>' +
-            '<p>' + way[2](feed) + '</p><div class="cv-al-line"><code>' + escapeHtml(line) + '</code><button type="button" data-cv-copy="' + escapeHtml(line) + '"><i class="fas fa-copy" aria-hidden="true"></i><span>Copy</span><span class="is-done"><i class="fas fa-check" aria-hidden="true"></i> Copied</span></button></div></div>';
+            (way[0] === 'telegram' && cvTelegramUrl ? '<p>The bot of StakeMap sends them to a chat of yours, or to a group:</p><div class="cv-al-bot"><a href="' + cvTelegramUrl + '?start=' + encodeURIComponent(x.vote) + '" target="_blank" rel="noopener"><i class="fas fa-paper-plane" aria-hidden="true"></i>To my chat</a><a class="is-second" href="' + cvTelegramUrl + '?startgroup=' + encodeURIComponent(x.vote) + '" target="_blank" rel="noopener">To a group</a></div></div>' :
+            '<p>' + way[2](feed) + '</p><div class="cv-al-line"><code>' + escapeHtml(line) + '</code><button type="button" data-cv-copy="' + escapeHtml(line) + '"><i class="fas fa-copy" aria-hidden="true"></i><span>Copy</span><span class="is-done"><i class="fas fa-check" aria-hidden="true"></i> Copied</span></button></div></div>');
     }
     function cvAlertsOpen() {
         const m = cvVd;
@@ -10017,8 +10020,10 @@ document.addEventListener('DOMContentLoaded', function () {
             list.map((p, i) => '<i class="' + cls(p, i) + '" style="flex-grow:' + Math.round(lamportsToSol(p.lamports)) + '"></i>').join('') + '</div><div class="cv-pg-keys">' +
             list.map((p, i) => '<span><i class="' + cls(p, i) + '" aria-hidden="true"></i>' + escapeHtml(p.label) + ' <b>' + shortSol(lamportsToSol(p.lamports)) + '</b></span>').join('') + '</div></div>';
     }
+    // (an offer of 0.0155 SOL and a bond of 7 SOL, each with the digits it needs)
+    const pgNum = v => String(Number(Number(v).toFixed(Math.abs(v) < 0.1 ? 4 : (Math.abs(v) < 10 ? 3 : 2))));
     function pgCheckList(list) {
-        const num = (v, unit) => (v === null || v === undefined ? 'not set' : unit === 'SOL' ? shortSol(Number(v)).replace(/\.0+(?=[MK]|$)/, '') + ' SOL'
+        const num = (v, unit) => (v === null || v === undefined ? 'not set' : unit === 'SOL' && Math.abs(Number(v)) < 1000 ? pgNum(v) + ' SOL' : unit === 'SOL' ? shortSol(Number(v)).replace(/\.0+(?=[MK]|$)/, '') + ' SOL'
             : unit === 'version' ? escapeHtml(String(v)) : formatNumber(Number(v), Number(v) % 1 ? 2 : 0) + (unit === '%' ? '%' : ''));
         return '<ul>' + list.slice().sort((a, b) => Number(a.ok) - Number(b.ok) || Number(pgNear(b)) - Number(pgNear(a))).map(c => '<li class="' + (c.ok ? (pgNear(c) ? 'near' : 'ok') : 'no') + '">' + pgMark(c.ok) + '<span>' + escapeHtml(c.label) +
                 (c.ok && pgNear(c) ? '<em>close to the limit</em>' : '') + '</span><b>' + num(c.value, c.unit) +
@@ -10105,6 +10110,23 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     // Every card: pill = [good | bad | mute, words], sum = [stake now, its plan in words], next = what comes, ahead = the line for the head of the page.
+    // Rules a program has announced and measures already: `coming` of a record
+    // holds the ones a validator would not meet today, with the day they begin.
+    const pgFrom = day => new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(day + 'T00:00:00Z'));
+    const PG_COMING = {
+        metrics: (c, epoch) => ['metrics in every hour of an epoch', c.reported === 0 ? 'It sent none in epoch ' + epoch : 'They were missing for ' + formatNumber(Number(c.value), 0) + ' hours of epoch ' + epoch, 'no metrics'],
+        votes: (c, epoch) => [formatNumber(Number(c.limit), 0) + '% voting performance', 'It had ' + formatNumber(Number(c.value), Number(c.value) % 1 ? 1 : 0) + '% in epoch ' + epoch, 'votes below ' + formatNumber(Number(c.limit), 0) + '%']
+    };
+    const pgComing = (rec, c) => (PG_COMING[c.key] ? PG_COMING[c.key](c, rec.epoch) : [pgLow(String(c.label || c.key)), 'It does not meet this rule by epoch ' + rec.epoch, pgLow(String(c.label || c.key))]);
+    // What a bond of each size carries in the auction of Marinade: a stair of bonds.
+    function pgStairs(rec) {
+        const L = (rec.ladder || []).filter(x => Array.isArray(x) && x[1] > 0);
+        if (L.length < 2) return '';
+        const top = Math.max.apply(null, L.map(x => x[1]));
+        return '<div class="cv-pg-stairs"><small>What a bond would have carried in the auction of epoch ' + rec.epoch + '</small><div>' + L.map(([bond, stake, cost]) =>
+            '<span style="--h:' + (stake / top).toFixed(3) + '"><b>' + shortSol(lamportsToSol(stake)).replace(/\.0(?=[MK])/, '') + '</b><i></i><em>' + pgNum(bond) + ' SOL</em><small>' + pgNum(cost) + '</small></span>').join('') +
+            '</div><small>Under each bond what this stake would have cost, in SOL an epoch.</small></div>';
+    }
     const PG_CARDS = {
         jito: (r) => {
             const rec = r.rec;
@@ -10180,12 +10202,53 @@ document.addEventListener('DOMContentLoaded', function () {
                     }
                 }
             }
+            // Rules that begin on a day to come and would not be met today.
+            const coming = r.live && Array.isArray(rec.coming) ? rec.coming.filter(c => c && c.from) : [];
+            if (coming.length) {
+                out.next += coming.map(c => { const [what, now] = pgComing(rec, c); return '<p class="cv-pg-rule is-no">' + pgMark(false) + '<span><b>From ' + pgFrom(c.from) + '</b> the program asks for ' + escapeHtml(what) + '. ' + escapeHtml(now) + '.' +
+                    (c.key === 'metrics' && c.reported === 0 && r.client ? (/fire|franken/i.test(r.client) ? ' Firedancer sends them when its telemetry is on.' : (/agave|jito|rakurai|raiku/i.test(r.client) ? ' Agave sends them when <code>SOLANA_METRICS_CONFIG</code> is set.' : '')) : '') + '</span></p>'; }).join('');
+                if (!none) out.also = [].concat(out.also || [], { ok: false, soon: true, text: '<b>' + escapeHtml(coming.map(c => pgComing(rec, c)[2]).join(', ').replace(/^./, x => x.toUpperCase())) + '</b>, the Foundation counts it from ' + pgFrom(coming[0].from) });
+            }
             // What an outage costs: the rule counts the skipped blocks of five epochs.
             const skip = r.live ? (rec.checks || []).find(c => c.key === 'skip_rate') : null;
             const hours = skip && skip.ok ? (Number(skip.limit) - Number(skip.value || 0)) / 100 * 5 * cvEpochPace() / 36e5 : 0;
             if (r.offline) out.next += '<p class="cv-pg-rule is-no">' + pgMark(false) + '<span><b>It is offline now.</b>' + (hours >= 1 ? ' About ' + formatNumber(hours, 0) + ' hours within five epochs are too many for the program.' : '') + '</span></p>';
             else if (hours >= 1) out.next += '<p class="cv-pg-rule is-ok">' + pgMark(true) + '<span>Room for about <b>' + formatNumber(hours, 0) + (Math.round(hours) === 1 ? ' hour' : ' hours') + ' offline</b> within five epochs: it skipped ' +
                 formatNumber(Number(skip.value || 0), Number(skip.value || 0) % 1 ? 2 : 0) + '% of its blocks, ' + formatNumber(Number(skip.limit), 0) + '% are allowed.</span></p>';
+            return out;
+        },
+        // An auction in every epoch: the best offers to stakers get stake first,
+        // each up to what its bond covers, what it asks for and a share of the pool.
+        marinade: (r) => {
+            const rec = r.rec;
+            const won = rec.target > 0;
+            const held = ' in the auction of epoch ' + rec.epoch;
+            const sol = lamports => pgSol(lamports).replace(/\.0(?=[MK])/, '');
+            // (what the blocks of such a stake bring on average, next to what it costs)
+            const block = Number((r.prog.rewards || {}).block) || 0;
+            const brings = lamports => (block > 0 ? ' The blocks of this stake would bring about ' + pgNum(lamportsToSol(lamports) / 1000 * block) + ' SOL on average.' : '');
+            const out = { pill: [won ? 'good' : 'mute', rec.label], plan: won ? 'won ' + sol(rec.target).replace(' SOL', '') : '', next: '', ahead: null };
+            const place = rec.place ? 'Place ' + rec.place + ' of ' + rec.of + ' by its offer to stakers' : '';
+            const w = !won && rec.needs && rec.needs.stake > 0 ? rec.needs : null;
+            if (won) {
+                out.next = '<p>' + (place ? '<b>' + place + '</b>' + held + '.' : '') + ({ bond: ' Its bond of <b>' + pgNum(rec.bond) + ' SOL</b> carries no more.', wish: ' It asks for no more stake.', share: ' One validator can get no more of the pool.', price: ' It was the last one that got stake.' }[rec.limit] || '') +
+                    (rec.pays > 0 ? ' It pays ' + pgNum(rec.pays) + ' SOL an epoch for every 1,000 SOL.' : '') + '</p>' + (rec.limit === 'bond' ? pgStairs(rec) : '');
+            } else if (w) {
+                const asks = [];
+                if (!(rec.bond >= w.bond)) asks.push('a bond of <b>' + pgNum(w.bond) + ' SOL</b>' + (rec.bond > 0 ? ' (it has ' + pgNum(rec.bond) + ')' : ''));
+                if (!(rec.bid >= w.bid)) asks.push('a bid of <b>' + pgNum(w.bid) + ' SOL</b>' + (asks.length ? '' : ' an epoch for every 1,000 SOL') + (rec.bid > 0 ? ' (it has ' + pgNum(rec.bid) + ')' : ''));
+                if (asks.length) {
+                    const all = asks.join(' and ');
+                    const first = all.charAt(0).toUpperCase() + all.slice(1);
+                    out.say = first + ' would have won <b>' + sol(w.stake) + '</b>' + held;
+                    out.next = '<p>' + (place ? '<b>' + place + '.</b> ' : '') + first + ' would have won <b>' + sol(w.stake) + '</b>' + held + ', for about ' + pgNum(w.cost) + ' SOL an epoch.' + brings(w.stake) + '</p>' + pgStairs(rec);
+                } else out.why = pgIssues(rec.issues);
+            } else out.why = pgIssues(rec.issues);
+            const gap = r.live ? pgGap(r.now, rec.target || 0) : 0;
+            if (gap) {
+                const turn = rec.queue && rec.queue.epochs > 0 ? ', half of this within about ' + (rec.queue.epochs === 1 ? 'one epoch' : formatNumber(rec.queue.epochs, 0) + ' epochs') : '';
+                out.expect = { delta: gap, why: 'It won ' + (won ? sol(rec.target) : 'nothing') + held + (won || !(rec.issues || []).length ? '' : ': ' + pgIssues(rec.issues)) + '. The pool moves its stake step by step' + turn };
+            }
             return out;
         },
         vault: r => pgPlanCard(r, r.rec.state === 'in' ? 'good' : 'mute', ', without a date'),
@@ -10363,7 +10426,7 @@ document.addEventListener('DOMContentLoaded', function () {
         // (a loss of a twentieth of all its stake is told in the head of the page as well)
         const losses = sure.filter(x => -x.card.expect.delta > 0.05 * total && !(x.card.ahead && !x.card.ahead.ok)).map(x => ({ r: x.r, src: x.src,
             card: { ahead: { ok: false, text: '<b>-' + pgSol(-x.card.expect.delta) + '</b> expected from ' + escapeHtml(x.src.title) } } }));
-        const also = rows.concat(outs).filter(x => x.card.also).map(x => ({ r: x.r, src: x.src, card: { ahead: x.card.also } }));
+        const also = rows.concat(outs).flatMap(x => [].concat(x.card.also || []).map(a => ({ r: x.r, src: x.src, card: { ahead: a } })));
         const rank = a => (a.ok ? 2 : (a.soon ? 1 : 0));
         const ahead = rows.filter(x => x.card.ahead).concat(also, losses).sort((a, b) => rank(a.card.ahead) - rank(b.card.ahead));
         line.style.display = ahead.length ? '' : 'none';
@@ -10374,10 +10437,11 @@ document.addEventListener('DOMContentLoaded', function () {
 
     // ---------- the page of a program: what comes next for everybody in it ----------
     // The Jito pool: who gets one of the seats of the next choice. The program
-    // of the Foundation: who runs the client version it asks for next.
+    // of the Foundation: who runs the client version it asks for next. Marinade:
+    // the offers of the newest auction, with the price as the line.
     const cvProgramFiles = new Map();
     const latestValidatorRows = () => { const s = cvLiveSnapshot(); return s && Array.isArray(s.validators) ? s.validators : []; };
-    const PA_FILES = { JITO_POOL: 'jito', SFDP_STAKE: 'sfdp' };
+    const PA_FILES = { JITO_POOL: 'jito', SFDP_STAKE: 'sfdp', MARINADE: 'marinade' };
     let cvPa = null;                        // { group, view, words, model }
     function cvLoadProgram(key) {
         if (!cvProgramsUrl) return Promise.resolve(null);
@@ -10398,7 +10462,7 @@ document.addEventListener('DOMContentLoaded', function () {
             .sort((x, y) => (y.seat - x.seat) || (y.stake - x.stake));
     }
     const paShare = (v, key) => ((v.parts || []).find(p => p.key === key) || {}).lamports || 0;
-    // Both programs in one shape: a rail with a line on it, a sentence, rows with a verdict.
+    // Every program in one shape: a rail with a line on it, a sentence, rows with a verdict.
     const PA_MODELS = {
         jito: (d) => {
             const a = d.ahead;
@@ -10426,6 +10490,26 @@ document.addEventListener('DOMContentLoaded', function () {
                 heads: ['Place', 'Validator', 'Commission / MEV', 'Age, epochs', 'Stake, SOL'], yes: 'a seat', no: 'no seat', line: a.seats + ' seats', outside: 'Outside', from: '1',
                 strip: { ok: false, text: '<b>' + a.seats + ' seats</b> from epoch ' + a.epoch + ', ' + formatNumber(list.length, 0) + ' validators pass the rules' } };
         },
+        marinade: (d) => {
+            const list = Object.keys(d.validators).map(vote => ({ vote, v: d.validators[vote] })).filter(x => x.v.place).sort((x, y) => x.v.place - y.v.place);
+            if (list.length < 10 || !(d.price > 0)) return null;
+            const sol = lamports => pgSol(lamports).replace(/\.0(?=[MK])/, '');
+            const rows = list.map(({ vote, v }) => ({ vote, no: v.place, ok: v.label !== 'Outbid', stake: v.target || 0, note: pgNum(v.offer), extra: pgNum(v.bond || 0) }));
+            const seats = rows.filter(r => r.ok).length;
+            const won = list.filter(x => x.v.target > 0);
+            const small = list.filter(x => x.v.label === 'Bond too small');
+            const out = small.map(({ vote, v }) => ({ vote, ok: false, out: true, stake: v.actual || 0, why: [{ key: 'bond', text: 'bond of ' + pgNum(v.bond || 0) + ' SOL' + (v.needs && v.needs.stake > 0 ? ', with ' + pgNum(v.needs.bond) + ' SOL it would have won ' + sol(v.needs.stake) : '') }] }))
+                .sort((x, y) => (d.validators[y.vote].needs || { stake: 0 }).stake - (d.validators[x.vote].needs || { stake: 0 }).stake);
+            const again = d.rebuilt && d.rebuilt.validators > 0 && d.rebuilt.equal === d.rebuilt.validators ? ' StakeMap has held it once more from its published inputs, with the same result for all ' + formatNumber(d.rebuilt.validators, 0) + ' validators.' : '';
+            const sum = won.reduce((a, x) => a + x.v.target, 0);
+            return { rows, out, outHead: ['Bond too small', 'What was missing', 'Stake today, SOL'], seats, all: rows.length, title: 'The auction', lead: 'epoch ' + d.epoch,
+                rail: [seats + ' offered enough', formatNumber(rows.length, 0)],
+                text: '<b>' + formatNumber(won.length, 0) + ' validators won ' + sol(sum) + '.</b> The best offers get stake first, and the last one that did left its stakers ' + pgNum(d.price) + ' SOL an epoch for every 1,000 SOL.' +
+                    (small.length ? ' ' + formatNumber(small.length, 0) + ' more offered enough with too small a bond.' : ''),
+                small: 'An offer is what a validator leaves to its stakers: inflation and MEV after its commissions, what it shares of its blocks, and its bid.' + again,
+                heads: ['Place', 'Validator', 'Offer, SOL', 'Bond, SOL', 'Won, SOL'], yes: 'offered enough', no: 'outbid', line: 'Price ' + pgNum(d.price) + ' SOL', outside: 'Outbid', from: '1',
+                strip: { ok: false, text: '<b>Auction of epoch ' + d.epoch + '</b>: ' + formatNumber(won.length, 0) + ' validators won ' + sol(sum) } };
+        },
         sfdp: (d) => {
             const live = new Map(latestValidatorRows().map(v => [v.info.vote_pubkey, v]));
             const rows = Object.keys(d.validators).map(vote => {
@@ -10446,7 +10530,8 @@ document.addEventListener('DOMContentLoaded', function () {
             const when = next.now ? 'now' : 'epoch ' + next.epoch + cvAbout(next.epoch);
             const out = paOut(d, v => v.state === 'in' && !(v.target > 0), () => false);
             const test = paTestnet(d, live);
-            return { rows: list, out, test, outHead: ['Got nothing in ' + d.epoch, 'Why', 'Stake, SOL'], seats: good.length, all: rows.length, title: 'The next client version', lead: when,
+            const soon = paComing(d, live);
+            return { rows: list, out, test, soon, outHead: ['Got nothing in ' + d.epoch, 'Why', 'Stake, SOL'], seats: good.length, all: rows.length, title: 'The next client version', lead: when,
                 rail: [formatNumber(good.length, 0) + ' ready', formatNumber(rows.length, 0)],
                 text: '<b>' + (next.now ? 'The program asks for ' : 'From epoch ' + next.epoch + ' the program asks for ') + next.client + ' ' + escapeHtml(next.min || '') + ' or newer.</b> ' +
                     (old.length ? formatNumber(old.length, 0) + ' of its ' + formatNumber(rows.length, 0) + ' validators run an older client and hold ' + pgSol(sum) + ' of its stake.' : 'All ' + formatNumber(rows.length, 0) + ' of its validators are ready.'),
@@ -10456,6 +10541,20 @@ document.addEventListener('DOMContentLoaded', function () {
                     (test && test.risk ? '; testnet nodes put ' + formatNumber(test.risk, 0) + (test.risk === 1 ? ' member' : ' members') + ' at risk' : (test && test.soon ? '; ' + formatNumber(test.soon, 0) + ' testnet nodes to update' + (test.first ? ', the first before ' + test.first : '') : '')) } };
         }
     };
+    // The members that would not meet the rules which begin on a day to come.
+    function paComing(d, live) {
+        const C = d.coming;
+        if (!C || !C.from || !Array.isArray(C.rules)) return null;
+        const rows = Object.keys(d.validators).filter(k => d.validators[k].state === 'in' && (d.validators[k].coming || []).length).map(vote => {
+            const v = d.validators[vote];
+            const row = live.get(vote);
+            const now = row ? (getResolvedGroups(row, cvLiveSnapshot().pool_definitions).find(g => g.name === d.group) || {}).active_lamports || 0 : v.actual || 0;
+            return { vote, ok: false, out: true, stake: now, why: v.coming.map(c => ({ key: c.key, text: c.key === 'metrics' ? (c.reported === 0 ? 'no metrics' : formatNumber(Number(c.value), 0) + ' hours without metrics') : c.key === 'votes' ? formatNumber(Number(c.value), Number(c.value) % 1 ? 1 : 0) + '% voting performance' : pgLow(String(c.label || c.key)) })) };
+        }).sort((a, b) => b.stake - a.stake);
+        const f = C.failing || {};
+        return { rows, label: 'From ' + pgFrom(C.from).replace(/^(\d+ \w{3})\w*$/, '$1'), text: '<b>From ' + pgFrom(C.from) + '</b> the program asks for metrics in every hour of an epoch and, from 25,000 SOL of stake on, for 95% voting performance. ' +
+            (rows.length ? formatNumber(rows.length, 0) + (rows.length === 1 ? ' member' : ' members') + (f.with_stake > 0 ? ', ' + (f.with_stake < rows.length ? formatNumber(f.with_stake, 0) + ' of them ' : '') + 'with ' + pgSol(f.lamports) + ' of its stake,' : '') + ' would not pass by the data of epoch ' + d.epoch + '.' : 'Every member would pass by the data of epoch ' + d.epoch + '.') };
+    }
     // The members with too few good epochs on testnet, and those who will have
     // too few when they do not update their node there.
     function paTestnet(d, live) {
@@ -10527,16 +10626,17 @@ document.addEventListener('DOMContentLoaded', function () {
         const words = p.words.trim().toLowerCase();
         const out = M.out || [];
         const test = (M.test && M.test.rows) || [];
-        const found = words ? M.rows.concat(out).filter(r => label(r.vote).toLowerCase().indexOf(words) >= 0 || r.vote.toLowerCase().indexOf(words) === 0 || String(info(r.vote).identity_pubkey || '').toLowerCase().indexOf(words) === 0) : null;
+        const soon = (M.soon && M.soon.rows) || [];
+        const found = words ? M.rows.concat(out.filter(r => !M.rows.some(x => x.vote === r.vote))).filter(r => label(r.vote).toLowerCase().indexOf(words) >= 0 || r.vote.toLowerCase().indexOf(words) === 0 || String(info(r.vote).identity_pubkey || '').toLowerCase().indexOf(words) === 0) : null;
         const no = M.rows.filter(r => !r.ok);
-        const list = found || (p.view === 'all' ? M.rows : (p.view === 'no' ? no : (p.view === 'test' ? test : p.view === 'out' ? out.filter(r => !p.reason || r.why.some(w => w.key === p.reason)) : M.rows.slice(Math.max(0, M.seats - 6), M.seats + 6))));
+        const list = found || (p.view === 'all' ? M.rows : (p.view === 'no' ? no : (p.view === 'test' ? test : p.view === 'soon' ? soon : p.view === 'out' ? out.filter(r => !p.reason || r.why.some(w => w.key === p.reason)) : M.rows.slice(Math.max(0, M.seats - 6), M.seats + 6))));
         document.getElementById('pool-ahead-title').innerHTML = escapeHtml(M.title) + ' <small class="cv-pg-lead is-kept">' + escapeHtml(M.lead) + '</small>';
-        const views = (M.first ? ['no', 'all'] : ['line', 'no', 'all']).concat(out.length ? ['out'] : [], test.length ? ['test'] : []);
-        const names4 = { line: ['At the line', 0], test: ['Testnet', test.length], no: [M.outside, no.length], all: ['All', M.rows.length], out: [M.outHead ? M.outHead[0] : '', out.length] };
+        const views = (M.first ? ['no', 'all'] : ['line', 'no', 'all']).concat(out.length ? ['out'] : [], test.length ? ['test'] : [], soon.length ? ['soon'] : []);
+        const names4 = { line: ['At the line', 0], test: ['Testnet', test.length], soon: [M.soon ? M.soon.label : '', soon.length], no: [M.outside, no.length], all: ['All', M.rows.length], out: [M.outHead ? M.outHead[0] : '', out.length] };
         const body = document.getElementById('pool-ahead-body');
         const html = '<div class="cv-pa-top"><div class="cv-pg-ladder is-ok is-wide' + (M.seats / M.all > 0.84 ? ' is-tight' : '') + '" style="--seats:' + (M.seats / M.all * 100).toFixed(2) + '%"><div class="cv-pg-rail" aria-hidden="true"></div>' +
             '<div class="cv-pg-rail-text"><span>' + M.from + '</span><span class="seats">' + escapeHtml(M.rail[0]) + '</span><span>' + escapeHtml(M.rail[1]) + '</span></div></div>' +
-            '<p>' + M.text + '</p><small>' + escapeHtml(M.small) + '</small>' + (M.test ? '<p>' + M.test.text + '</p>' : '') + (M.later || '') + '</div>' +
+            '<p>' + M.text + '</p><small>' + escapeHtml(M.small) + '</small>' + (M.test ? '<p>' + M.test.text + '</p>' : '') + (M.soon ? '<p>' + M.soon.text + '</p>' : '') + (M.later || '') + '</div>' +
             '<div class="cv-pa-tools"><label class="cv-pa-find"><i class="fas fa-search" aria-hidden="true"></i><input type="search" id="pool-ahead-find" placeholder="Find a validator" aria-label="Find a validator in this list" value="' + escapeHtml(p.words) + '"></label>' +
             '<div class="cv-vd-toggle" role="group" aria-label="What the list shows">' + views.map(k => '<button type="button" data-pa-view="' + k + '" class="' + (!found && p.view === k ? 'active' : '') + '">' + escapeHtml(names4[k][0]) +
                 (k === 'line' ? '' : ' <span class="cv-tl-count">' + names4[k][1] + '</span>') + '</button>').join('') + '</div></div>';

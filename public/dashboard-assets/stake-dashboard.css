@@ -14194,3 +14194,85 @@ body.dark-theme-body #stake-pool-dashboard .cv-al-line button {
         font-size: 18px;
     }
 }
+
+/* ==========================================================================
+   THE AUCTION OF MARINADE (v3.22.0)
+   What a bond of each size would have carried: a stair of bonds.
+   ========================================================================== */
+#stake-pool-dashboard .cv-pg-stairs > small {
+    display: block;
+}
+#stake-pool-dashboard .cv-pg-stairs > div {
+    display: grid;
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
+    gap: 6px;
+    margin: 10px 0 8px;
+}
+#stake-pool-dashboard .cv-pg-stairs span {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-end;
+    min-width: 0;
+    font-variant-numeric: tabular-nums;
+}
+#stake-pool-dashboard .cv-pg-stairs span b {
+    font-size: 13px;
+}
+#stake-pool-dashboard .cv-pg-stairs span i {
+    width: 100%;
+    height: calc(5px + 58px * var(--h));
+    margin: 4px 0 6px;
+    border-radius: 7px 7px 3px 3px;
+    background: linear-gradient(180deg, var(--header-color), color-mix(in srgb, var(--header-color) 45%, var(--card-bg)));
+}
+#stake-pool-dashboard .cv-pg-stairs span em {
+    font-size: 12.5px;
+    font-style: normal;
+    font-weight: 600;
+    white-space: nowrap;
+}
+#stake-pool-dashboard .cv-pg-stairs span small {
+    font-size: 11.5px;
+}
+
+/* ==========================================================================
+   ALERTS IN TELEGRAM WITH ONE TAP (v3.22.0)
+   ========================================================================== */
+#stake-pool-dashboard .cv-al-bot {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+#stake-pool-dashboard .cv-al-bot a {
+    display: inline-flex;
+    flex: 1 1 150px;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 42px;
+    padding: 0 16px;
+    border: 1px solid var(--header-color);
+    border-radius: 10px;
+    background: var(--header-color);
+    color: #fff;
+    font-size: 14.5px;
+    font-weight: 600;
+    text-decoration: none;
+}
+body.dark-theme-body #stake-pool-dashboard .cv-al-bot a {
+    color: #062a27;
+}
+#stake-pool-dashboard .cv-al-bot a.is-second,
+body.dark-theme-body #stake-pool-dashboard .cv-al-bot a.is-second {
+    background: transparent;
+    color: var(--header-color);
+}
+#stake-pool-dashboard .cv-pg-rule code {
+    padding: 1px 5px;
+    border-radius: 5px;
+    background: color-mix(in srgb, var(--text-color) 9%, transparent);
+    font-size: .86em;
+    overflow-wrap: anywhere;
+}
