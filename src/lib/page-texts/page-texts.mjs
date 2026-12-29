@@ -274,8 +274,11 @@ export function stakerTexts(p) {
 
   let base = page.title;
   if (!base) {
-    const say = (x) => (one ? `${x}: its Solana validator and stake` : `${x} validators: who gets its stake`);
+    // (a name that ends with a year or with a word in brackets is a part of an owner: "Private sale, 2021: its Solana validators and stake")
+    const part = /, \d{4}|\)$/.test(name);
+    const say = (x) => (one ? `${x}: its Solana validator and stake` : part ? `${x}: its Solana validators and stake` : `${x} validators: who gets its stake`);
     base = say(full).length > TITLE_MAX + 4 ? say(name) : say(full);
+    if (part && base.length > TITLE_MAX + 4) base = base.replace(/ and stake$/, '');
   }
 
   // "Stake ... stakes" would be silly for rows that are stake themselves.

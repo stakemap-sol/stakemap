@@ -18350,3 +18350,9 @@ body.dark-theme-body .cv-kt-foot {
         padding-right: 13px;
     }
 }
+/* (on a phone the round signs are larger: the words under all of them on one line) */
+@media (max-width: 768px) {
+    .pool-badge-wrapper.is-part .cv-mark {
+        margin: 3px 0;
+    }
+}

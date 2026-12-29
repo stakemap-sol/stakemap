@@ -5,7 +5,7 @@ document.addEventListener('DOMContentLoaded', function () {
     // Dashboard release version, shown in the info line. The wrapper page
     // (src/pages/index.astro) parses this exact
     // line at build time for the JSON-LD softwareVersion: keep the format.
-    const DASHBOARD_VERSION = '3.39.0';
+    const DASHBOARD_VERSION = '3.39.1';
     const FALLBACK_JSON_URL = 'https://raw.githubusercontent.com/stakemap-sol/Solana-Stake-Pools-Research/main/stakepool-data/mainnet-beta/820/mainnet-beta-4.json';
     const MANIFEST_URL = 'https://raw.githubusercontent.com/stakemap-sol/Solana-Stake-Pools-Research/main/stakepool-data/mainnet-beta/manifest.json';
     // Phase 3: R2 live data endpoints. The manifest may carry live_data_url and
@@ -1316,8 +1316,39 @@ document.addEventListener('DOMContentLoaded', function () {
         return `<div class="validator-image fallback">${escapeHtml(getInitials(validatorName, fallbackKey))}</div>`;
     }
     
+    // ---------- the logos of validators come from one place (v3.39.1) ----------
+    // A validator writes the address of its logo on the chain, and these addresses
+    // lead to about 250 hosts. Our data host keeps a copy of each of them
+    // (logos/<vote>.webp, 128 px): a list is there sooner, and no other host learns what
+    // a visitor looks at. Where there is no copy yet the address of the validator is
+    // asked after all, without telling it which page shows the logo.
+    const faceFrom = new Map();         // our copy -> the address that the validator wrote
+    const faceCopy = vote => validatorsBaseUrl.replace(/validators\/$/, 'logos/') + vote + '.webp';
+    function faceUrl(vote, own) {
+        if (!vote || !isValidHttpUrl(own)) return '';
+        const copy = faceCopy(vote);
+        if (brokenImages.has(copy)) return own;
+        faceFrom.set(copy, own);
+        return copy;
+    }
+    // (a logo that was looked up before its copy turned out to be missing)
+    const faceNow = url => (url && brokenImages.has(url) && faceFrom.has(url) ? faceFrom.get(url) : url);
+    const faceImg = url => (faceFrom.has(url) ? 'crossorigin="anonymous"' : 'referrerpolicy="no-referrer"') + ' src="' + escapeHtml(url) + '"';
+    function faceBack(img) {
+        const copy = img && img.tagName === 'IMG' && !(img.dataset || {}).favFace ? img.getAttribute('src') : '';
+        const own = copy ? faceFrom.get(copy) : '';
+        if (!own) return false;
+        brokenImages.add(copy);
+        img.removeAttribute('crossorigin');
+        img.referrerPolicy = 'no-referrer';
+        img.src = own;
+        return true;
+    }
+    // (heard before everybody else, so the letters come only when that address fails as well)
+    window.addEventListener('error', (e) => { if (faceBack(e.target)) e.stopImmediatePropagation(); }, true);
+
     window.handleValidatorImage = function(img, validatorName, fallbackKey) {
-        if (!img || typeof img !== 'object') return;
+        if (!img || typeof img !== 'object' || faceBack(img)) return;
         
         const imageUrl = img.src;
         const wrapper = img.parentNode;
@@ -2399,18 +2430,20 @@ document.addEventListener('DOMContentLoaded', function () {
         const pAct = pool.activating_lamports || 0;
         const ring = poolBadgeRing(pActive, pAct, pool.deactivating_lamports || 0);
         const movementClass = ring.cls;
+        // (every kind by itself: a part of the locked stake says with its sign where it comes from)
+        const asKind = cvSplit && !!ownSign(pool.name) && !ring.activatingOnly;
         const movementStyle = ring.share === null ? '' : ' style="--act-share:' + ring.share + '%"';
         const activeStakeFormatted = ring.activatingOnly
             ? '+' + formatCompact(lamportsToSol(pAct))
             : formatCompact(lamportsToSol(pActive));
         
 		return `
-			<div class="pool-badge-wrapper${movementClass}"${movementStyle} data-group="${escapeHtml(pool.name)}"
+			<div class="pool-badge-wrapper${asKind ? ' is-part' : movementClass}"${movementStyle} data-group="${escapeHtml(pool.name)}"
 				 onmouseenter="window.showPoolTooltip(this)"
 				 onmouseleave="window.hidePoolTooltip()">
-				<div class="pool-badge">
+				${asKind ? cvMark(pool.name, { paint: cvPartPaint(pool.name) }) : `<div class="pool-badge">
 					${badgeContentHtml}
-				</div>
+				</div>`}
 				<div class="pool-badge-stake">${activeStakeFormatted}</div>
 		
 				<div class="pool-tooltip-content" style="display: none;">
@@ -2475,8 +2508,8 @@ document.addEventListener('DOMContentLoaded', function () {
 			const validatorId = votePubkey.replace(/[^a-zA-Z0-9]/g, '') || `validator-${index}`;
 	
 			// Only http(s) icon URLs are used; anything else falls back to initials.
-			const rawImageUrl = validator.info?.icon_url || '';
-			const imageUrl = isValidHttpUrl(rawImageUrl) ? rawImageUrl : '';
+			const rawImageUrl = faceUrl(votePubkey, validator.info?.icon_url || '');
+			const imageUrl = favFace(votePubkey) || (isValidHttpUrl(rawImageUrl) ? rawImageUrl : '');
 	
 			const rawName = (validator.info?.name || '').trim();
 			const realName = hasRealName(rawName);
@@ -2505,7 +2538,7 @@ document.addEventListener('DOMContentLoaded', function () {
 			const flowsHtml = flowChip('activating', validator.totals?.total_activating_lamports || 0) +
 				flowChip('deactivating', validator.totals?.total_deactivating_lamports || 0);
 			const avatarHtml = imageUrl
-				? `<img class="validator-image" referrerpolicy="no-referrer" src="${escapeHtml(imageUrl)}" alt="${nameHtml}" loading="lazy"
+				? `<img class="validator-image" ${faceImg(imageUrl)} alt="${nameHtml}" loading="lazy"
 						data-fb-name="${nameHtml}" data-fb-key="${escapeHtml(identityPubkey)}">`
 				: createFallbackImage(validatorName, identityPubkey);
 	
@@ -2626,7 +2659,7 @@ document.addEventListener('DOMContentLoaded', function () {
     function splitBadgesHtml(pool, vote) {
         const d = cvSplit && splitAt && splitAt.epoch === rkEpoch() ? splitAt.by.get(pool.name) : null;
         const whole = pool.active_lamports || 0;
-        return whole < 1e9 ? '' : kindsOf(d, vote, whole).filter(k => k.lamports >= 1e8).map(k => '<div class="pool-badge-wrapper is-part' + (k.aim && kindGap(k.lamports, k.aim) ? ' is-short' : '') + '" data-cv-kind="' + escapeHtml(pool.name + '|' + kindId(k)) + '">' +
+        return whole < 1e9 ? '' : kindsOf(d, vote, whole).filter(k => k.lamports >= 1e9).map(k => '<div class="pool-badge-wrapper is-part' + (k.aim && kindGap(k.lamports, k.aim) ? ' is-short' : '') + '" data-cv-kind="' + escapeHtml(pool.name + '|' + kindId(k)) + '">' +
             kindMark(pool.name, k) + '<div class="pool-badge-stake">' + formatCompact(lamportsToSol(k.lamports)) + '</div></div>').join('');
     }
     // What one of these icons stands for: the part, how much of the stake of the pool it
@@ -2645,7 +2678,7 @@ document.addEventListener('DOMContentLoaded', function () {
         const short = it.aim ? kindGap(it.aim, it.lamports) : 0;
         const what = it.over ? (key ? 'It had this part until epoch ' + until + '. ' : '') + pool + ' has no target for this stake now and has not taken it back yet.' : how.what || '';
         const foot = it.over ? (why.length ? why[0].label : '') : short > 0 ? 'Target: ' + sol(it.aim) + ', ' + sol(short) + ' still to come' : prog === 'jito' || it.kind === 'chain' ? 'Read from the chain in epoch ' + d.epoch : 'Target of epoch ' + d.epoch + ': ' + sol(it.aim);
-        return '<div class="cv-kt"><div class="cv-kt-head">' + kindMark(group, k) + '<span><b>' + escapeHtml(it.over && !key ? OVER_WORDS : (from && from.label) || it.label) + '</b><small>' + escapeHtml(pool) + '</small></span></div>' +
+        return '<div class="cv-kt"><div class="cv-kt-head">' + kindMark(group, k) + '<span><b>' + escapeHtml((from && from.label) || it.label) + '</b><small>' + escapeHtml(pool) + '</small></span></div>' +
             '<div class="cv-kt-sum"><b>' + formatNumber(lamportsToSol(it.lamports), 0) + '<small> SOL</small></b>' + (list.length > 1 ? '<span>' + (pct < 1 ? '&lt;1' : pct > 99 ? '&gt;99' : Math.round(pct)) + '% of ' + cvTlShort(whole) + '</span>' : '') + '</div>' +
             (list.length > 1 ? '<div class="cv-kt-bar" aria-hidden="true">' + list.map(x => '<i class="' + (x.over ? 'is-over' : 'p' + Math.max(0, Object.keys(RK_NAMES[group] || {}).indexOf(x.key)) % 4) + (x === it ? ' is-it' : '') + '" style="flex-grow:' + Math.max(1, Math.round(x.lamports / all * 1000)) + '"></i>').join('') + '</div>' : '') +
             (what ? '<p>' + escapeHtml(what) + '</p>' : '') + (foot ? '<small class="cv-kt-foot">' + escapeHtml(foot) + '</small>' : '') + '</div>';
@@ -2723,7 +2756,7 @@ document.addEventListener('DOMContentLoaded', function () {
     const rkParts = (d, group) => {
         const list = ((d && d.parts_total) || []).filter(x => x.lamports > 0 && x.key !== 'leaving');
         const over = d && group ? validatorsData.map(v => kindShare({ d, group }, v, KIND_OVER)).filter(x => x > 0) : [];
-        return over.length ? list.concat({ key: KIND_OVER, label: OVER_WORDS, lamports: over.reduce((a, x) => a + x, 0), validators: over.length }) : list;
+        return over.length ? list.concat({ key: KIND_OVER, label: kindOverWords(d), lamports: over.reduce((a, x) => a + x, 0), validators: over.length }) : list;
     };
     const rkTitle = group => rmTitle(cvSourceTitle(group, cvSourceDef(group)));
     const rkPart = c => (c && c.part ? rkParts(c.d, c.group).find(x => x.key === c.part) || null : null);
@@ -5574,8 +5607,8 @@ document.addEventListener('DOMContentLoaded', function () {
         const box = document.getElementById(id);
         if (box) box.innerHTML = key ? favStarHtml(kind, key, name, 'is-head') : '';
     }
-    // Our own copy of the logo of a validator, and the small one that stays with the list.
-    const favFaceUrl = vote => validatorsBaseUrl.replace(/validators\/$/, 'logos/') + vote + '.webp';
+    // The small copy of the logo of a validator that stays with the list.
+    const favFace = vote => (favList.validators.find(v => v.vote === vote) || {}).face || '';
     function favFaceKeep(vote, img) {
         const mine = favList.validators.find(v => v.vote === vote);
         if (!mine || !img || !img.naturalWidth) return;
@@ -5617,9 +5650,9 @@ document.addEventListener('DOMContentLoaded', function () {
         const validators = favList.validators.map(f => {
             const v = rows.get(f.vote);
             const name = v && hasRealName(cleanText(v.info.name).trim()) ? landName(v) : (f.name || shortenPubkey(f.vote));
-            const has = f.face || (v ? isValidHttpUrl(v.info.icon_url) : true) && !brokenImages.has(favFaceUrl(f.vote));
+            const has = f.face || (v ? isValidHttpUrl(v.info.icon_url) : true) && !brokenImages.has(faceCopy(f.vote));
             return land('validator', f.vote, name, validatorHref(f.vote, epoch), v ? v.totals : null, tile(f.vote) + (!has ? letters(name, f.vote) :
-                '<img class="cv-fav-coin" src="' + (f.face || escapeHtml(favFaceUrl(f.vote))) + '"' + (f.face ? '' : ' crossorigin="anonymous"') + ' data-fav-face="' + escapeHtml(f.vote) + '" data-letters="' + escapeHtml(getInitials(name, f.vote)) + '" alt="">'));
+                '<img class="cv-fav-coin" src="' + (f.face || escapeHtml(faceCopy(f.vote))) + '"' + (f.face ? '' : ' crossorigin="anonymous"') + ' data-fav-face="' + escapeHtml(f.vote) + '" data-letters="' + escapeHtml(getInitials(name, f.vote)) + '" alt="">'));
         });
         const all = pools.concat(validators);
         const across = Math.max(3, Math.floor(((box.parentNode || {}).clientWidth - 40) / 124) || 9);
@@ -5637,7 +5670,10 @@ document.addEventListener('DOMContentLoaded', function () {
     }
     document.addEventListener('load', (e) => {
         const img = e.target;
-        if (img && img.dataset && img.dataset.favFace && !/^data:/.test(img.getAttribute('src'))) favFaceKeep(img.dataset.favFace, img);
+        if (!img || !img.dataset || !favList.validators.length || /^data:/.test(img.getAttribute('src') || '')) return;
+        if (img.dataset.favFace) favFaceKeep(img.dataset.favFace, img);
+        // (the page of a followed validator renews its copy)
+        else if (cvVd && img.parentElement && img.parentElement.id === 'cv-vd-avatar') favFaceKeep(cvVd.vote, img);
     }, true);
     document.addEventListener('error', (e) => {
         const img = e.target;
@@ -5680,6 +5716,8 @@ document.addEventListener('DOMContentLoaded', function () {
         const first = on && !favList.pools.length && !favList.validators.length;
         if (kind === 'pool') favList.pools = favList.pools.filter(g => favPool(g) !== key).concat(on ? [key] : []);
         else favList.validators = favList.validators.filter(v => v.vote !== key).concat(on ? [{ vote: key, name, face: '' }] : []);
+        const near = on && kind === 'validator' ? btn.closest('.validator-item, .cv-vrow, .cv-vd-header') : null;
+        if (near) favFaceKeep(key, near.querySelector('img.validator-image'));
         favSave();
         document.querySelectorAll('#stake-pool-dashboard .cv-fav').forEach(b => {
             if (b.dataset.fav !== kind || (kind === 'pool' ? favPool(b.dataset.favKey) : b.dataset.favKey) !== key) return;
@@ -5802,7 +5840,7 @@ document.addEventListener('DOMContentLoaded', function () {
             html += '<div class="cv-find-group">Validators<span>' + validators.length + '</span></div>' + validators.slice(0, FIND_SHOWN).map(h => {
                 const real = hasRealName(h.name);
                 const name = real ? h.name.trim() : shortenPubkey(h.vote);
-                const icon = isValidHttpUrl(h.icon) ? h.icon : '';
+                const icon = faceUrl(h.vote, h.icon);
                 const note = h.former ? 'Formerly ' + findMark(h.former, q) : h.oldId ? 'Earlier identity ' + escapeHtml(shortenPubkey(h.oldId)) : (findRateKey(h.identity, q) && !findRateKey(h.vote, q) ? 'Identity ' + escapeHtml(shortenPubkey(h.identity)) : escapeHtml(shortenPubkey(h.vote)));
                 return item(validatorHref(h.vote, h.gone ? null : epoch), cvMiniLogoHtml(icon, name, h.identity), findMark(name, q), note,
                     h.gone ? 'No stake' : cardSol(lamportsToSol(h.stake)).text + ' SOL', h.gone ? 'since epoch ' + (h.gone + 1) : '', h.gone ? 'is-gone' : '');
@@ -7391,7 +7429,8 @@ document.addEventListener('DOMContentLoaded', function () {
         return {
             vote, identity, rawName, realName, nameFromHistory: !!(liveRow && info.name_from_history),
             displayName: realName ? rawName : shortenPubkey(rawName || vote),
-            iconUrl: isValidHttpUrl(info.icon_url) ? info.icon_url : '',
+            iconUrl: faceUrl(vote, info.icon_url),
+            iconOwn: info.icon_url || '',
             website: isValidHttpUrl(info.website) ? info.website : '',
             details: cleanText(info.details || '').trim(),
             nameChanges: shard && Array.isArray(shard.name_changes) ? shard.name_changes : [],
@@ -7887,8 +7926,8 @@ document.addEventListener('DOMContentLoaded', function () {
         if (slot) slot.innerHTML = '';
     }
     function cvVdMiniAvatarHtml(m) {
-        if (m.iconUrl && !brokenImages.has(m.iconUrl)) {
-            return '<span class="cv-flow-logo cv-vd-mini"><img src="' + escapeHtml(m.iconUrl) + '" alt=""></span>';
+        if (m.iconUrl && !brokenImages.has(faceNow(m.iconUrl))) {
+            return '<span class="cv-flow-logo cv-vd-mini"><img ' + faceImg(faceNow(m.iconUrl)) + ' alt=""></span>';
         }
         return '<span class="cv-flow-logo is-initials">' + escapeHtml(getInitials(m.displayName, m.identity)) + '</span>';
     }
@@ -7987,8 +8026,9 @@ document.addEventListener('DOMContentLoaded', function () {
         const idThen = (entry && E !== m.lastEpoch) ? cvValueAt(m.identityChanges, 'identity', E) : null;
         const idDiffers = !!idThen && idThen !== m.identity;
         const shownIdentity = idDiffers ? idThen : m.identity;
-        const iconThen = thenInfo && isValidHttpUrl(thenInfo.icon_url) ? thenInfo.icon_url : '';
-        const shownIcon = (E !== m.lastEpoch && iconThen) ? iconThen : m.iconUrl;
+        // (our copy is the logo of today: another address in that epoch was another logo)
+        const iconThen = !thenInfo || !isValidHttpUrl(thenInfo.icon_url) ? '' : thenInfo.icon_url === m.iconOwn ? m.iconUrl : thenInfo.icon_url;
+        const shownIcon = faceNow((E !== m.lastEpoch && iconThen) ? iconThen : m.iconUrl);
         const avatarHtml = cvAvatarHtml(shownIcon, shownName, shownIdentity);
         const useThen = E !== m.lastEpoch && !!thenInfo;
         cvVdSetProfile(useThen ? (isValidHttpUrl(thenInfo.website) ? thenInfo.website : '') : m.website,
@@ -8020,7 +8060,7 @@ document.addEventListener('DOMContentLoaded', function () {
         if (barLogo) {
             const initials = '<span class="cv-flow-logo is-initials">' + escapeHtml(getInitials(shownName, shownIdentity)) + '</span>';
             barLogo.innerHTML = (shownIcon && !brokenImages.has(shownIcon))
-                ? '<span class="cv-flow-logo cv-vd-mini"><img referrerpolicy="no-referrer" src="' + escapeHtml(shownIcon) + '" alt=""></span>' : initials;
+                ? '<span class="cv-flow-logo cv-vd-mini"><img ' + faceImg(shownIcon) + ' alt=""></span>' : initials;
             const barImg = barLogo.querySelector('img');
             if (barImg) barImg.addEventListener('error', () => { barLogo.innerHTML = initials; });
         }
@@ -8654,8 +8694,8 @@ document.addEventListener('DOMContentLoaded', function () {
         return null;
     }
     function cvVdAvatarHtml(m) {
-        return (m.iconUrl && !brokenImages.has(m.iconUrl))
-            ? '<img class="validator-image" referrerpolicy="no-referrer" src="' + escapeHtml(m.iconUrl) + '" alt="" data-fb-name="' +
+        return (m.iconUrl && !brokenImages.has(faceNow(m.iconUrl)))
+            ? '<img class="validator-image" ' + faceImg(faceNow(m.iconUrl)) + ' alt="" data-fb-name="' +
               escapeHtml(m.displayName) + '" data-fb-key="' + escapeHtml(m.identity) + '">'
             : createFallbackImage(m.displayName, m.identity);
     }
@@ -8911,7 +8951,7 @@ document.addEventListener('DOMContentLoaded', function () {
             const hit = cvNameHit(r.vote, raw, true);
             const href = escapeHtml(validatorHref(r.vote, null));
             const info = cvFindLoadedInfo(r.vote);
-            const icon = [(info || {}).icon_url, r.icon_url].find(u => isValidHttpUrl(u) && !brokenImages.has(u)) || '';
+            const icon = [(info || {}).icon_url, r.icon_url].map(u => faceUrl(r.vote, u)).find(u => u && !brokenImages.has(u)) || '';
             const initials = escapeHtml(getInitials(name, r.identity));
             return '<div class="cv-inactive-row">' +
                 '<a class="cv-inactive-avatar" data-cv-nav href="' + href + '" tabindex="-1" aria-hidden="true">' +
@@ -8995,8 +9035,9 @@ document.addEventListener('DOMContentLoaded', function () {
         if (detailsText) initDescriptionCollapsers(details);
     }
     function cvAvatarHtml(iconUrl, name, key) {
+        iconUrl = faceNow(iconUrl);
         return (iconUrl && !brokenImages.has(iconUrl))
-            ? '<img class="validator-image" referrerpolicy="no-referrer" src="' + escapeHtml(iconUrl) + '" alt="" data-fb-name="' + escapeHtml(name) +
+            ? '<img class="validator-image" ' + faceImg(iconUrl) + ' alt="" data-fb-name="' + escapeHtml(name) +
               '" data-fb-key="' + escapeHtml(key || '') + '">'
             : createFallbackImage(name, key || '');
     }
@@ -9258,7 +9299,8 @@ document.addEventListener('DOMContentLoaded', function () {
             const state = CV_BUB_STATE[ring.cls] || '';
             const raw = cleanText(v.info.name).trim();
             const name = hasRealName(raw) ? raw : shortenPubkey(raw || v.info.vote_pubkey);
-            const icon = (isValidHttpUrl(v.info.icon_url) && !brokenImages.has(v.info.icon_url)) ? v.info.icon_url : '';
+            const face = faceUrl(v.info.vote_pubkey, v.info.icon_url);
+            const icon = brokenImages.has(face) ? '' : face;
             const initials = escapeHtml(getInitials(name, v.info.identity_pubkey || ''));
             // (--i times the entrance: a long map does not make its last bubbles
             // wait; --f is the phase of the sway, one of eight, so neighbours move apart)
@@ -9266,7 +9308,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 '" data-t="' + sizeOf(v).toFixed(4) + '" style="--i:' + Math.min(i, 36) + ';--f:' + (i % 8) + (state ? ';--mv:' + strength(v).toFixed(3) : '') +
                 (ring.share === null ? '' : ';--act:' + ring.share + '%') + '" aria-label="' + escapeHtml(name) + '">' +
                 '<span class="cv-bub-face">' + (icon
-                    ? '<img class="cv-pbub-img" referrerpolicy="no-referrer" src="' + escapeHtml(icon) + '" alt="" loading="lazy" decoding="async" data-fb="' + initials + '">'
+                    ? '<img class="cv-pbub-img" ' + faceImg(icon) + ' alt="" loading="lazy" decoding="async" data-fb="' + initials + '">'
                     : '<span class="cv-bub-initials">' + initials + '</span>') + '</span>' +
                 '<span class="cv-bub-val">' + (ring.activatingOnly ? '+' + formatCompact(lamportsToSol(ps.activating_lamports || 0))
                     : formatCompact(lamportsToSol(poolBubBy ? poolBubBy(v) : ps.active_lamports || 0))) + '</span>' +
@@ -9286,7 +9328,7 @@ document.addEventListener('DOMContentLoaded', function () {
         const ps = v.poolStake || {};
         const raw = cleanText(v.info.name).trim();
         const name = hasRealName(raw) ? raw : shortenPubkey(raw || vote);
-        const icon = isValidHttpUrl(v.info.icon_url) ? v.info.icon_url : '';
+        const icon = faceUrl(vote, v.info.icon_url);
         const sel = document.getElementById('pool-epoch-select');
         const past = (sel && sel.value && Number(sel.value) !== Number(latestEpochNumber)) ? sel.value : null;
         const exact = lamports => (lamportsToSol(lamports || 0) >= 0.005 ? formatNumber(lamportsToSol(lamports), 2) : '0') + ' SOL';
@@ -9439,9 +9481,10 @@ document.addEventListener('DOMContentLoaded', function () {
         if (html) cvShowTipHtml(el, html);
     }
     function cvMiniLogoHtml(iconUrl, name, key) {
+        iconUrl = faceNow(iconUrl);
         // (some validators write a sentence where the address of the logo belongs)
         return (iconUrl && /^(https?:)?\//.test(iconUrl) && !brokenImages.has(iconUrl))
-            ? '<span class="cv-flow-logo cv-vd-mini"><img referrerpolicy="no-referrer" src="' + escapeHtml(iconUrl) + '" data-mini="' + escapeHtml(getInitials(name, key || '')) + '" alt=""></span>'
+            ? '<span class="cv-flow-logo cv-vd-mini"><img ' + faceImg(iconUrl) + ' data-mini="' + escapeHtml(getInitials(name, key || '')) + '" alt=""></span>'
             : '<span class="cv-flow-logo is-initials">' + escapeHtml(getInitials(name, key || '')) + '</span>';
     }
     // ---------- validators list: tooltips, inactive mark, age on old epochs ----------
@@ -10534,7 +10577,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 (twice ? ' ' + formatNumber(twice, 0) + (twice === 1 ? ' has' : ' have') + ' stake from more than one of its ' + cvPartWord(group) + '.' : '');
         }
         box.innerHTML = '<div class="cv-ow cv-sp" style="' + (part && part.paint ? part.paint : '--c:' + (part ? PW_COLORS[Number((/p(\d)/.exec(part.cls) || [0, 0])[1])] : landColor(group))) + '"><div class="cv-ow-bar">' + bar + '</div>' +
-            (names.length ? '<div class="cv-ow-keys">' + names.map(v => '<a' + way(v) + '>' + cvMiniLogoHtml(isValidHttpUrl((v.info || {}).icon_url) ? v.info.icon_url : '', landName(v), landVotes(v)) + escapeHtml(landName(v)) + ' <b>' + landPct(stake(v), sum) + '</b></a>').join('') + '</div>' : '') +
+            (names.length ? '<div class="cv-ow-keys">' + names.map(v => '<a' + way(v) + '>' + cvMiniLogoHtml(faceUrl(landVotes(v), (v.info || {}).icon_url), landName(v), landVotes(v)) + escapeHtml(landName(v)) + ' <b>' + landPct(stake(v), sum) + '</b></a>').join('') + '</div>' : '') +
             (facts ? '<p class="cv-sp-facts">' + facts + '</p>' : '') + '</div>';
     }
     window.addEventListener('resize', debounce(() => {
@@ -10914,7 +10957,7 @@ document.addEventListener('DOMContentLoaded', function () {
         const passed = mv.type === 'passed';
         const freed = passed && isUnlocked(mv.group, mv.other);
         const tone = passed ? 'is-same' : (up ? 'is-in' : 'is-out');
-        const avatar = cvMiniLogoHtml(info.icon_url, name, info.identity_pubkey || mv.vote);
+        const avatar = cvMiniLogoHtml(faceUrl(mv.vote, info.icon_url), name, info.identity_pubkey || mv.vote);
         const validator = '<a class="cv-tl-name" data-cv-nav href="' + escapeHtml(validatorHref(mv.vote)) + '">' + cvLinkLabelHtml(name) + '</a>';
         let what;
         if (net) {
@@ -13083,7 +13126,7 @@ document.addEventListener('DOMContentLoaded', function () {
             '<div class="cv-pa-tools"><label class="cv-pa-find"><i class="fas fa-search" aria-hidden="true"></i><input type="search" id="pool-ahead-find" placeholder="Find a validator" aria-label="Find a validator in this list" value="' + escapeHtml(p.words) + '"></label>' +
             '<div class="cv-vd-toggle" role="group" aria-label="What the list shows">' + views.map(k => '<button type="button" data-pa-view="' + k + '" class="' + (!found && p.view === k ? 'active' : '') + '">' + escapeHtml(names4[k][0]) +
                 (k === 'line' ? '' : ' <span class="cv-tl-count">' + names4[k][1] + '</span>') + '</button>').join('') + '</div></div>';
-        const who = r => '<span class="who">' + cvMiniLogoHtml(isValidHttpUrl(info(r.vote).icon_url) ? info(r.vote).icon_url : '', label(r.vote), info(r.vote).identity_pubkey || r.vote) + '<b>' + escapeHtml(label(r.vote)) + '</b></span>';
+        const who = r => '<span class="who">' + cvMiniLogoHtml(faceUrl(r.vote, info(r.vote).icon_url), label(r.vote), info(r.vote).identity_pubkey || r.vote) + '<b>' + escapeHtml(label(r.vote)) + '</b></span>';
         const amount = r => '<span class="n s">' + (r.stake >= 1e8 ? shortSol(lamportsToSol(r.stake)) : '0') + '</span>';
         const step = r => (r.move === undefined ? '' : (r.move === null ? '<small class="new">new</small>' : (r.move ? '<small class="' + (r.move > 0 ? 'up' : 'down') + '"><i class="fas fa-caret-' + (r.move > 0 ? 'up' : 'down') + '" aria-hidden="true"></i>' + Math.abs(r.move) + '</small>' : '')));
         const whyRow = r => '<a class="cv-pa-row is-why' + (r.reach ? ' is-reach' : '') + '" data-cv-nav href="' + escapeHtml(validatorHref(r.vote)) + '">' + who(r) + '<span class="why">' + (r.seat ? '<em class="seat">has a seat today</em>' : '') +
@@ -13175,6 +13218,8 @@ document.addEventListener('DOMContentLoaded', function () {
     // (within five percent or ten SOL a stake is at its targets: it goes back and forth around them, and the
     // number of the program itself stays as it is, so that anybody can compare it with the page of the program)
     const kindGap = (now, goal) => (Math.abs(now - goal) > Math.max(0.05 * Math.max(now, goal), 1e10) ? now - goal : 0);
+    // (a program that counts it as a part of its own has a word for it)
+    const kindOverWords = d => (((d && d.parts_total) || []).find(p => p.key === 'leaving') || {}).label || OVER_WORDS;
     const kindsAt = new WeakMap();
     function kindsOf(d, vote, whole) {
         const r = d && d.validators ? d.validators[vote] : null;
@@ -13182,7 +13227,7 @@ document.addEventListener('DOMContentLoaded', function () {
         if (!kindsAt.has(d)) kindsAt.set(d, new Map());
         const kept = kindsAt.get(d).get(vote);
         if (kept && kept.whole === whole) return kept.list;
-        const parts = (r.parts || []).filter(p => p.lamports >= 1e9 && p.key !== 'leaving');
+        const parts = (r.parts || []).filter(p => p.lamports > 0 && p.key !== 'leaving');
         const goal = parts.reduce((a, p) => a + p.lamports, 0);
         // (nothing there yet: the targets alone)
         const gap = whole >= 1e9 ? kindGap(whole, goal) : 0;
@@ -13196,7 +13241,7 @@ document.addEventListener('DOMContentLoaded', function () {
             const from = (Array.isArray(r.over) ? r.over : []).filter(o => o && o.key && o.lamports > 0);
             const left = gap - from.reduce((a, o) => a + o.lamports, 0);
             from.forEach(o => list.push({ key: o.key, label: o.label || o.key, lamports: o.lamports, until: o.until || 0, over: true }));
-            if (!from.length || kindGap(left, 0) > 0) list.push({ key: '', label: OVER_WORDS, lamports: from.length ? left : gap, over: true });
+            if (!from.length || kindGap(left, 0) > 0) list.push({ key: '', label: kindOverWords(d), lamports: from.length ? left : gap, over: true });
         }
         kindsAt.get(d).set(vote, { whole, list });
         return list;
@@ -13215,11 +13260,11 @@ document.addEventListener('DOMContentLoaded', function () {
     }
     const stakeHere = (v, group) => (v.poolStake ? v.poolStake.active_lamports || 0 : (getResolvedGroups(v, validatorsPoolDefs).find(g => g.name === group) || {}).active_lamports || 0);
     const kindsHere = (w, v) => kindsOf(w.d, v.info.vote_pubkey, stakeHere(v, w.group));
-    const kindShare = (w, v, key) => kindsHere(w, v).filter(k => (key === KIND_OVER ? k.over : !k.over && k.key === key)).reduce((a, k) => a + k.lamports, 0);
+    const kindShare = (w, v, key) => kindsHere(w, v).filter(k => (key === KIND_OVER || key === 'leaving' ? k.over : !k.over && k.key === key)).reduce((a, k) => a + k.lamports, 0);
     const kindMark = (group, k) => (k.over ? cvMark(group, { sign: k.key ? cvPartSign(PW_FILES[group], k.key) : 'right-from-bracket', cls: 'is-over' }) : cvPartMark(group, k.key));
     // The parts of a pool in one shape for a list of validators: of(vote) = what a validator has of it, in lamports.
     const pwListParts = w => (w && w.d ? w.parts.filter(p => p.key !== KIND_OVER) : []).map((p, i) => ({ key: p.key, label: p.label, mark: cvMark(w.group, { sign: cvPartSign(w.key, p.key), cls: pwCls(w, p, i) }), short: (PART_SHORT[w.key] || {})[p.key] || cvShortPart(p.label), cls: pwCls(w, p, i),
-        words: '', of: v => kindShare(w, v, p.key) })).concat(!w || !w.d ? [] : [{ key: KIND_OVER, label: OVER_WORDS, mark: cvMark(w.group, { sign: 'right-from-bracket', cls: 'is-over' }), short: 'Surplus', cls: 'is-over', words: '', of: v => kindShare(w, v, KIND_OVER) }]);
+        words: '', of: v => kindShare(w, v, p.key) })).concat(!w || !w.d || w.parts.some(p => p.key === 'leaving') ? [] : [{ key: KIND_OVER, label: OVER_WORDS, mark: cvMark(w.group, { sign: 'right-from-bracket', cls: 'is-over' }), short: 'Surplus', cls: 'is-over', words: '', of: v => kindShare(w, v, KIND_OVER) }]);
     const PART_MIN = 5e8;                   // (in the line of a row less than half a SOL is no part of a stake; the list of a part holds everybody who has it)
     // (about how wide a name is in the small letters of a row)
     const partRoom = name => Array.from(name).reduce((a, c) => a + (/[iljtfrI ]/.test(c) ? 3.4 : /[mwMW]/.test(c) ? 9.2 : 6.4), 0);
@@ -14749,7 +14794,8 @@ document.addEventListener('DOMContentLoaded', function () {
         // holds only the validators that have it. The choice is one for the whole page
         // and stands in its address: /?pool=VAULT_POOL&part=gauges
         const poolParts = () => {
-            if (cvPw && cvPw.d && cvPw.group === currentPoolGroup) return pwListParts(cvPw);
+            // (stake over the targets only where a validator of this pool has it)
+            if (cvPw && cvPw.d && cvPw.group === currentPoolGroup) return pwListParts(cvPw).filter(p => p.key !== KIND_OVER || poolValidators.some(v => p.of(v) > 0));
             if (cvOp && cvOp.group === currentPoolGroup) return cvOp.order.map(name => ({ key: name, label: cvPartLabel(name), short: cvShortPart(cvPartLabel(name)), cls: 'is-real', paint: cvPartPaint(name), mark: cvMark(name, { paint: cvPartPaint(name) }), words: '',
                 of: v => (((v.poolStake || {}).parts || []).find(g => g.name === name) || {}).active_lamports || 0 }));
             return [];
@@ -15108,8 +15154,8 @@ document.addEventListener('DOMContentLoaded', function () {
                 const vHref = escapeHtml(validatorHref(validator.info.vote_pubkey, epochValue));
 
                 // Avatar
-                const rawImageUrl = validator.info?.icon_url || '';
-                const imageUrl = isValidHttpUrl(rawImageUrl) ? rawImageUrl : '';
+                const rawImageUrl = faceUrl(validator.info?.vote_pubkey, validator.info?.icon_url || '');
+                const imageUrl = favFace(validator.info?.vote_pubkey) || (isValidHttpUrl(rawImageUrl) ? rawImageUrl : '');
                 const identityPubkey = validator.info?.identity_pubkey || '';
                 const votePubkey = validator.info?.vote_pubkey || '';
                 const isKnownBroken = brokenImages.has(imageUrl);
@@ -15129,7 +15175,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
                 const avatarHtml = (imageUrl && !isKnownBroken) ?
                     `<div class="validator-image-wrapper">
-                        <img class="validator-image" referrerpolicy="no-referrer" src="${escapeHtml(imageUrl)}" alt="${nameHtml}" loading="lazy"
+                        <img class="validator-image" ${faceImg(imageUrl)} alt="${nameHtml}" loading="lazy"
                             data-fb-name="${nameHtml}" data-fb-key="${escapeHtml(identityPubkey)}">
                     </div>` :
                     `<div class="validator-image-wrapper">
