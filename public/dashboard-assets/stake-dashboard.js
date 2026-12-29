@@ -5,7 +5,7 @@ document.addEventListener('DOMContentLoaded', function () {
     // Dashboard release version, shown in the info line. The wrapper page
     // (src/pages/index.astro) parses this exact
     // line at build time for the JSON-LD softwareVersion: keep the format.
-    const DASHBOARD_VERSION = '3.38.1';
+    const DASHBOARD_VERSION = '3.38.2';
     const FALLBACK_JSON_URL = 'https://raw.githubusercontent.com/stakemap-sol/Solana-Stake-Pools-Research/main/stakepool-data/mainnet-beta/820/mainnet-beta-4.json';
     const MANIFEST_URL = 'https://raw.githubusercontent.com/stakemap-sol/Solana-Stake-Pools-Research/main/stakepool-data/mainnet-beta/manifest.json';
     // Phase 3: R2 live data endpoints. The manifest may carry live_data_url and
@@ -11704,7 +11704,7 @@ document.addEventListener('DOMContentLoaded', function () {
             const out = { pill: seat ? ['good', 'Seat ' + rec.rank + ' of ' + rec.of] : ['mute', 'No seat'],
                 plan: seat && rec.target > 0 ? (directed ? 'directed stake ' : 'equal share ') + shortSol(lamportsToSol(rec.target)) : '', next: '', ahead: null };
             // (what lies with a validator without a seat goes back in small steps)
-            if (r.live && !seat && !directed && !(rec.target > 0) && r.now > 1e11) out.expect = { delta: -r.now, say: 'it has no seat, and the pool takes its share back step by step', why: 'It has no seat, and the pool takes its share back step by step' };
+            if (r.live && !seat && !directed && !(rec.target > 0) && r.now > 1e11) out.expect = { delta: -r.now, say: 'it has no seat, so the pool takes its stake back step by step', why: 'It has no seat, so the pool takes its stake back step by step' };
             const a = r.live ? rec.ahead : null;
             const move = (rec.moves || []).slice().sort((x, y) => Math.abs(y.lamports) - Math.abs(x.lamports))[0];
             if (move) out.move = '<b class="' + (move.lamports > 0 ? 'cv-vd-pos">+' : 'cv-vd-neg">-') + pgSol(Math.abs(move.lamports)) + '</b> in epoch ' + rec.epoch + ': ' +
@@ -12031,7 +12031,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 text: a.place ? 'Place ' + a.place + ' of ' + a.of + ' by the data of epoch ' + rec.epoch + ': ' + (ok ? (seat ? 'it keeps its seat' : 'it gets a seat') : short + (short === 1 ? ' place' : ' places') + ' short of a seat') + '.'
                     : 'By the data of epoch ' + rec.epoch + ' it does not pass: ' + pgIssues(a.issues && a.issues.length ? a.issues : rec.issues) + '.',
                 sol: card.expect ? card.expect.delta : 0 });
-            else if (card.expect) push({ at: 2, day: 'Next epochs', tone: 'no', title: rmTitle(src.title), text: rmFirst(card.expect.say) + '.', sol: card.expect.delta });
+            else if (card.expect) push({ at: 2, day: 'Over time', tone: 'no', title: rmTitle(src.title), text: rmFirst(card.expect.say) + '.', sol: card.expect.delta });
         } else if (card.expect && !card.expect.cond && !lost) {
             const d = card.expect.delta;
             // (a loss of a few percent is no alarm)
@@ -12124,12 +12124,12 @@ document.addEventListener('DOMContentLoaded', function () {
         const out = [];
         const known = list.filter(i => !i.ahead && !i.cond && i.sol && i.key !== 'sfdp');
         const by = known.reduce((a, i) => a + i.sol, 0);
-        const rule = 'The Foundation gives ' + pgNum(M.rate) + ' SOL for every SOL that others stake here' + (M.cap < Infinity ? ', up to ' + formatNumber(M.cap / 1e9, 0) + ' SOL' : '') + '. ';
+        const rule = 'The Foundation adds ' + (M.rate === 0.5 ? 'half a' : pgNum(M.rate)) + ' SOL for every SOL that others stake here' + (M.cap < Infinity ? ', up to ' + formatNumber(M.cap / 1e9, 0) + ' SOL' : '') + '. ';
         const push = (from, to, o) => { if (Math.abs(to - from) >= 1e11) out.push({ key: 'sfdp', src: M.x.src, epoch: 0, day: 'After that', now: from, sol: to - from, ...o }); };
-        push(M.has, M.of(by), { at: known.reduce((a, i) => Math.max(a, i.at), 1) + 1, day: known.length ? 'After that' : 'Next epochs', tone: M.of(by) < M.has ? 'mute' : 'ok', title: 'Its matching follows', short: 'Its matching follows',
-            text: rule + 'With what the others change it goes from ' + rmSol(M.has) + ' to ' + rmSol(M.of(by)) + ', one epoch after each change.' });
+        push(M.has, M.of(by), { at: known.reduce((a, i) => Math.max(a, i.at), 1) + 1, day: known.length ? 'After that' : 'Next epochs', tone: M.of(by) < M.has ? 'mute' : 'ok', title: 'Matching follows', short: 'Matching follows',
+            text: rule + 'When the others change their stake, it follows one epoch later: from ' + rmSol(M.has).replace(/ SOL$/, '') + ' to ' + rmSol(M.of(by)) + '.' });
         const more = list.filter(i => i.ahead && i.sol > 0 && i.tone !== 'mute' && !i.paid && i.key !== 'sfdp').reduce((a, i) => a + i.sol - Math.min(i.sol, i.keeps || 0), 0);
-        push(M.of(by), M.of(by + more), { at: RM_ANY + 0.5, tone: 'more', ahead: true, title: 'The Foundation matches it', short: 'Its matching on top',
+        push(M.of(by), M.of(by + more), { at: RM_ANY + 0.5, tone: 'more', ahead: true, title: 'The Foundation matches it', short: 'Matching on top',
             text: rule + 'With the stake within reach that is ' + rmSol(M.of(by + more)) + ' in place of ' + rmSol(M.of(by)) + '.' });
         return out;
     }
