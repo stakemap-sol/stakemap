@@ -158,6 +158,8 @@ test('one set of colours, and a land with its seasons', () => {
   const app = fs.readFileSync(new URL('public/dashboard-assets/stake-dashboard.js', root), 'utf8');
   const block = app.slice(app.indexOf('    const STAKER_COLORS = {'), app.indexOf('    };', app.indexOf('    const STAKER_COLORS = {')));
   const theirs = Object.fromEntries([...block.matchAll(/([A-Z0-9_]+): '(#[0-9A-Fa-f]{6})'/g)].map((m) => [m[1], m[2]]));
+  // (the app writes a family of locked stake once, for the lockup that runs and for the time after it)
+  for (const k of ['INVESTORS', 'FROM_FOUNDERS', 'FOUNDATION', 'FTX_2021', 'FTX_2020', 'TDS22', 'OTHER']) { theirs[`LOCKED_${k}`] = theirs[`ONCE_${k}`] = theirs[k]; delete theirs[k]; }
   assert.deepEqual({ ...COLORS }, { ...theirs, OTHER: '#8A94A6' });
   const dates = ['2026-11-27', '2026-11-29', '2026-12-01', '2026-12-03', '2027-03-02'].map((d) => `${d}T00:00:00Z`);
   const svg = bands('t', [{ key: 'JITO_POOL', name: 'Jito', values: [1, 0, 3, 4, 5] }], 'a', 'b', dates);
