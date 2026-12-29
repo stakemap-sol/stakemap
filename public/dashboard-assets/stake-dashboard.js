@@ -5,7 +5,7 @@ document.addEventListener('DOMContentLoaded', function () {
     // Dashboard release version, shown in the info line. The wrapper page
     // (src/pages/index.astro) parses this exact
     // line at build time for the JSON-LD softwareVersion: keep the format.
-    const DASHBOARD_VERSION = '3.38.2';
+    const DASHBOARD_VERSION = '3.39.0';
     const FALLBACK_JSON_URL = 'https://raw.githubusercontent.com/stakemap-sol/Solana-Stake-Pools-Research/main/stakepool-data/mainnet-beta/820/mainnet-beta-4.json';
     const MANIFEST_URL = 'https://raw.githubusercontent.com/stakemap-sol/Solana-Stake-Pools-Research/main/stakepool-data/mainnet-beta/manifest.json';
     // Phase 3: R2 live data endpoints. The manifest may carry live_data_url and
@@ -1337,6 +1337,7 @@ document.addEventListener('DOMContentLoaded', function () {
         }
         
         const testImg = new Image();
+        testImg.referrerPolicy = 'no-referrer';
         
         testImg.onload = () => {
             imageCache.set(imageUrl, true);
@@ -1540,12 +1541,22 @@ document.addEventListener('DOMContentLoaded', function () {
         const group = el.getAttribute('data-group');
         if (!vote || !PW_FILES[group]) return;
         const E = rkEpoch();
+        // (what the pool has not taken back yet, or not brought yet)
+        const restHtml = r => {
+            const v = validatorsData.find(x => (x.info || {}).vote_pubkey === vote);
+            const now = v ? stakeHere(v, group) : 0;
+            const gap = now >= 1e9 ? kindGap(now, r.parts.reduce((a, p) => a + p.lamports, 0)) : 0;
+            if (!gap) return '';
+            const from = gap > 0 ? kindFrom((cvProgramsCache.get(vote).programs[r.key].epochs || []).filter(x => x.epoch <= r.rec.epoch), gap) : null;
+            return '<div class="pool-tooltip-parts"><small>' + (gap > 0 ? 'No target ' + (from ? 'since epoch ' + (from.until + 1) : 'now') + ', not taken back yet' : 'Still to come') + '</small>' +
+                cvTipRow(gap > 0 ? kindMark(group, { key: from ? from.key : '', over: true }) : '<i class="fas fa-arrow-trend-up cv-vd-pos" aria-hidden="true"></i>', gap > 0 ? (from ? from.label : OVER_WORDS) : 'To its targets', formatNumber(lamportsToSol(Math.abs(gap)), 0) + ' SOL') + '</div>';
+        };
         const put = () => {
             if (!tooltip.isConnected || !tooltip.classList.contains('visible') || tooltip.querySelector('.pool-tooltip-parts')) return;
             const r = cvRecOf(vote, group, E);
-            if (!r || !r.parts.length) return;
-            tooltip.insertAdjacentHTML('beforeend', '<div class="pool-tooltip-parts"><small>' + (r.key === 'jito' ? 'On the chain in epoch ' : 'Targets of epoch ') + r.rec.epoch + '</small>' +
-                r.parts.map(p => cvTipRow(cvPartMark(group, p.key), p.label, formatNumber(lamportsToSol(p.lamports), 0) + ' SOL')).join('') + '</div>');
+            if (!r || (!r.parts.length && !restHtml(r))) return;
+            tooltip.insertAdjacentHTML('beforeend', !r.parts.length ? restHtml(r) : '<div class="pool-tooltip-parts"><small>' + (r.key === 'jito' ? 'On the chain in epoch ' : 'Targets of epoch ') + r.rec.epoch + '</small>' +
+                r.parts.map(p => cvTipRow(cvPartMark(group, p.key), p.label, formatNumber(lamportsToSol(p.lamports), 0) + ' SOL')).join('') + '</div>' + restHtml(r));
             positionTip(el, tooltip);
         };
         const known = cvProgramsCache.get(vote);
@@ -2244,7 +2255,7 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     document.addEventListener('mouseover', (e) => {
-        const el = e.target && e.target.closest ? e.target.closest('[data-cv-tip],[data-cv-flow],[data-cv-vdtip],[data-cv-rich],[data-cv-also],[data-cv-pbub],[data-cv-summit]') : null;
+        const el = e.target && e.target.closest ? e.target.closest('[data-cv-tip],[data-cv-flow],[data-cv-vdtip],[data-cv-rich],[data-cv-also],[data-cv-pbub],[data-cv-summit],[data-cv-kind]') : null;
         if (!el || el === cvTipTarget) return;
         // On a touch screen a tap on a link or a button is its action: its
         // plain tooltip stays closed (it would be left on screen after the tap).
@@ -2258,13 +2269,14 @@ document.addEventListener('DOMContentLoaded', function () {
         else if (el.hasAttribute('data-cv-pbub')) showPoolBubTip(el);
         else if (el.hasAttribute('data-cv-summit')) showSummitTip(el);
         else if (el.hasAttribute('data-cv-also')) showAlsoTip(el);
+        else if (el.hasAttribute('data-cv-kind')) showKindTip(el);
         else if (el.hasAttribute('data-cv-vdtip')) showCvVdTip(el);
         else if (el.hasAttribute('data-cv-flow')) showFlowTip(el);
         else showCvTip(el);
     });
     document.addEventListener('mouseout', (e) => {
         if (!cvTipTarget) return;
-        const from = e.target && e.target.closest ? e.target.closest('[data-cv-tip],[data-cv-flow],[data-cv-vdtip],[data-cv-rich],[data-cv-also],[data-cv-pbub],[data-cv-summit]') : null;
+        const from = e.target && e.target.closest ? e.target.closest('[data-cv-tip],[data-cv-flow],[data-cv-vdtip],[data-cv-rich],[data-cv-also],[data-cv-pbub],[data-cv-summit],[data-cv-kind]') : null;
         if (from !== cvTipTarget) return;
         if (e.relatedTarget && cvTipTarget.contains(e.relatedTarget)) return;
         cvTipTarget = null;
@@ -2438,7 +2450,8 @@ document.addEventListener('DOMContentLoaded', function () {
 		if (!listContainer) return;
 	
 		let html = '';
-		const validatorsToRender = filteredValidators.slice(0, validatorsVisibleCount);
+		const validatorsToRender = favFirst(filteredValidators, 'validator', v => v.info?.vote_pubkey || '').slice(0, validatorsVisibleCount);
+		const ranks = new Map(filteredValidators.map((v, i) => [v, i + 1]));
 	
 		const inactiveHtml = cvInactiveMatchesHtml();
 		if (validatorsToRender.length === 0) {
@@ -2454,8 +2467,10 @@ document.addEventListener('DOMContentLoaded', function () {
 		splitLoad();
 	
 		validatorsToRender.forEach((validator, index) => {
-			const rank = index + 1;
+			const rank = ranks.get(validator);
 			const votePubkey = validator.info?.vote_pubkey || '';
+			const mine = favHas('validator', votePubkey);
+			const lastMine = mine && !favHas('validator', (validatorsToRender[index + 1] || { info: {} }).info?.vote_pubkey || '');
 			const identityPubkey = validator.info?.identity_pubkey || '';
 			const validatorId = votePubkey.replace(/[^a-zA-Z0-9]/g, '') || `validator-${index}`;
 	
@@ -2490,14 +2505,14 @@ document.addEventListener('DOMContentLoaded', function () {
 			const flowsHtml = flowChip('activating', validator.totals?.total_activating_lamports || 0) +
 				flowChip('deactivating', validator.totals?.total_deactivating_lamports || 0);
 			const avatarHtml = imageUrl
-				? `<img class="validator-image" src="${escapeHtml(imageUrl)}" alt="${nameHtml}" loading="lazy"
+				? `<img class="validator-image" referrerpolicy="no-referrer" src="${escapeHtml(imageUrl)}" alt="${nameHtml}" loading="lazy"
 						data-fb-name="${nameHtml}" data-fb-key="${escapeHtml(identityPubkey)}">`
 				: createFallbackImage(validatorName, identityPubkey);
 	
 			html += `
-				<div class="validator-item${isDelinquent ? ' is-delinquent' : ''}">
+				<div class="validator-item${isDelinquent ? ' is-delinquent' : ''}${mine ? ' is-fav' : ''}${lastMine ? ' is-fav-last' : ''}">
 					<div class="validator-main-info">
-						<div class="validator-rank">#${rank}</div>
+						<div class="validator-rank">#${rank}${favStarHtml('validator', votePubkey, validatorName, 'is-rank')}</div>
 						<a class="cv-vlink cv-vlink-avatar" data-cv-nav href="${vHref}" tabindex="-1" aria-hidden="true"><div class="validator-image-wrapper">${avatarHtml}</div></a>
 						<div class="validator-info">
 							<div class="validator-name cv-name-line">
@@ -2610,13 +2625,55 @@ document.addEventListener('DOMContentLoaded', function () {
     }
     function splitBadgesHtml(pool, vote) {
         const d = cvSplit && splitAt && splitAt.epoch === rkEpoch() ? splitAt.by.get(pool.name) : null;
-        const parts = d ? ((d.validators[vote] || {}).parts || []).filter(p => p.lamports >= 1e9 && p.key !== 'leaving') : [];
         const whole = pool.active_lamports || 0;
-        return parts.map(p => {
-            const words = p.label + ', ' + rkTitle(pool.name) + '\n' + (PW_FILES[pool.name] === 'jito' || p.kind === 'chain' ? 'On the chain in epoch ' : 'Target of epoch ') + d.epoch + ': ' + formatNumber(lamportsToSol(p.lamports), 0) + ' SOL\n' +
-                'All of its stake now: ' + formatNumber(lamportsToSol(whole), 0) + ' SOL';
-            return '<div class="pool-badge-wrapper is-part" data-cv-tip="' + escapeHtml(words) + '">' + cvPartMark(pool.name, p.key) + '<div class="pool-badge-stake">' + formatCompact(lamportsToSol(p.lamports)) + '</div></div>';
-        }).join('');
+        return whole < 1e9 ? '' : kindsOf(d, vote, whole).filter(k => k.lamports >= 1e8).map(k => '<div class="pool-badge-wrapper is-part' + (k.aim && kindGap(k.lamports, k.aim) ? ' is-short' : '') + '" data-cv-kind="' + escapeHtml(pool.name + '|' + kindId(k)) + '">' +
+            kindMark(pool.name, k) + '<div class="pool-badge-stake">' + formatCompact(lamportsToSol(k.lamports)) + '</div></div>').join('');
+    }
+    // What one of these icons stands for: the part, how much of the stake of the pool it
+    // is, what the pool gives it for, and what is still to come or to go.
+    function kindTipHtml(group, vote, id, whole, d, from) {
+        const list = kindsOf(d, vote, whole);
+        const it = list.find(k => kindId(k) === id);
+        if (!it) return '';
+        const key = it.key || (from && from.key) || '';
+        const k = { ...it, key }, prog = PW_FILES[group], pool = rkTitle(group);
+        const how = ((cvHow[prog] || {}).parts || {})[key] || {};
+        const all = list.reduce((s, x) => s + x.lamports, 0) || 1, pct = it.lamports / all * 100;
+        const sol = lamports => formatNumber(lamportsToSol(lamports), 0) + ' SOL';
+        const until = it.until || (from && from.until) || 0;
+        const why = (((d.validators[vote] || {}).parts || []).find(p => p.key === key) || {}).missing || [];
+        const short = it.aim ? kindGap(it.aim, it.lamports) : 0;
+        const what = it.over ? (key ? 'It had this part until epoch ' + until + '. ' : '') + pool + ' has no target for this stake now and has not taken it back yet.' : how.what || '';
+        const foot = it.over ? (why.length ? why[0].label : '') : short > 0 ? 'Target: ' + sol(it.aim) + ', ' + sol(short) + ' still to come' : prog === 'jito' || it.kind === 'chain' ? 'Read from the chain in epoch ' + d.epoch : 'Target of epoch ' + d.epoch + ': ' + sol(it.aim);
+        return '<div class="cv-kt"><div class="cv-kt-head">' + kindMark(group, k) + '<span><b>' + escapeHtml(it.over && !key ? OVER_WORDS : (from && from.label) || it.label) + '</b><small>' + escapeHtml(pool) + '</small></span></div>' +
+            '<div class="cv-kt-sum"><b>' + formatNumber(lamportsToSol(it.lamports), 0) + '<small> SOL</small></b>' + (list.length > 1 ? '<span>' + (pct < 1 ? '&lt;1' : pct > 99 ? '&gt;99' : Math.round(pct)) + '% of ' + cvTlShort(whole) + '</span>' : '') + '</div>' +
+            (list.length > 1 ? '<div class="cv-kt-bar" aria-hidden="true">' + list.map(x => '<i class="' + (x.over ? 'is-over' : 'p' + Math.max(0, Object.keys(RK_NAMES[group] || {}).indexOf(x.key)) % 4) + (x === it ? ' is-it' : '') + '" style="flex-grow:' + Math.max(1, Math.round(x.lamports / all * 1000)) + '"></i>').join('') + '</div>' : '') +
+            (what ? '<p>' + escapeHtml(what) + '</p>' : '') + (foot ? '<small class="cv-kt-foot">' + escapeHtml(foot) + '</small>' : '') + '</div>';
+    }
+    function showKindTip(el) {
+        const [group, id] = (el.getAttribute('data-cv-kind') || '').split('|');
+        const vote = (el.closest('[data-vote]') || el).getAttribute('data-vote') || '';
+        const d = splitAt && splitAt.by.get(group);
+        const v = validatorsData.find(x => (x.info || {}).vote_pubkey === vote);
+        if (!d || !v) return;
+        const whole = stakeHere(v, group);
+        const put = from => { const html = kindTipHtml(group, vote, id, whole, d, from); if (html) cvShowTipHtml(el, html); };
+        put(null);
+        if (!Object.keys(cvHow).length) cvLoadHow().then(() => { if (cvTipTarget === el) put(null); });
+        // (where stake over the targets came from: the records of this validator, one small file)
+        if (id !== KIND_OVER) return;
+        const found = () => {
+            if (cvTipTarget !== el) return;
+            const slot = cvProgramsCache.get(vote), prog = slot && slot.programs && slot.programs[PW_FILES[group]];
+            const over = kindsOf(d, vote, whole).find(k => kindId(k) === id);
+            const from = prog && over ? kindFrom((prog.epochs || []).filter(x => x.epoch <= d.epoch), over.lamports) : null;
+            if (!from) return;
+            put(from);
+            el.querySelector('.cv-mark').outerHTML = kindMark(group, { ...over, key: from.key });
+        };
+        const known = cvProgramsCache.get(vote);
+        if (known && known.state !== 'loading') { found(); return; }
+        setTimeout(() => { if (cvTipTarget === el) { const slot = cvLoadPrograms(vote); if (slot && slot.ready) slot.ready.then(found); } }, known ? 0 : 140);
     }
     document.addEventListener('click', (e) => {
         const b = e.target && e.target.closest ? e.target.closest('[data-split]') : null;
@@ -2662,11 +2719,16 @@ document.addEventListener('DOMContentLoaded', function () {
         if (!rkFiles.has(at)) rkFiles.set(at, cvFetchJsonState(cvProgramsUrl + at + '.json').then(x => (x.state === 'ok' && x.data && x.data.validators ? x.data : null)).catch(() => null).then(d => { if (!d) rkFiles.delete(at); return d; }));
         return rkFiles.get(at);
     }
-    const rkParts = d => ((d && d.parts_total) || []).filter(x => x.lamports > 0);
+    // (stake over the targets is one of them where somebody has it: it is counted when the stake of the epoch is there)
+    const rkParts = (d, group) => {
+        const list = ((d && d.parts_total) || []).filter(x => x.lamports > 0 && x.key !== 'leaving');
+        const over = d && group ? validatorsData.map(v => kindShare({ d, group }, v, KIND_OVER)).filter(x => x > 0) : [];
+        return over.length ? list.concat({ key: KIND_OVER, label: OVER_WORDS, lamports: over.reduce((a, x) => a + x, 0), validators: over.length }) : list;
+    };
     const rkTitle = group => rmTitle(cvSourceTitle(group, cvSourceDef(group)));
-    const rkPart = c => (c && c.part ? rkParts(c.d).find(x => x.key === c.part) || null : null);
+    const rkPart = c => (c && c.part ? rkParts(c.d, c.group).find(x => x.key === c.part) || null : null);
     const rkWords = c => (rkPart(c) ? rkPart(c).label + ', ' + rkTitle(c.group) : 'Stake from ' + rkTitle(c.group));
-    const rkLogo = c => (c.part ? cvPartMark(c.group, c.part) : cvSourceLogoMini(cvTlSource(c.group), 96));
+    const rkLogo = c => (c.part ? kindMark(c.group, { key: c.part === KIND_OVER ? '' : c.part, over: c.part === KIND_OVER }) : cvSourceLogoMini(cvTlSource(c.group), 96));
     // What every validator has of each of them in the epoch on the page.
     function rkCount() {
         const epoch = rkEpoch();
@@ -2676,14 +2738,14 @@ document.addEventListener('DOMContentLoaded', function () {
                 Object.assign(c, { epoch, key, d: null, parts: [], past: null, wait: true });
                 Promise.all([rkLoad(c.group, epoch), key && cvProgramsUrl ? cvLoadParts(key) : null]).then(([d, past]) => {
                     if (c.epoch !== epoch || rkEach().indexOf(c) < 0) return;
-                    Object.assign(c, { d, parts: rkParts(d), past, wait: false });
+                    Object.assign(c, { d, parts: rkParts(d, c.group), past, wait: false });
                     if (c.part && !c.parts.some(x => x.key === c.part)) c.part = '';     // (this epoch does not know the part)
                     rkAgain();
                 });
             }
             c.by = new Map(validatorsData.map(v => {
                 const vote = v.info.vote_pubkey;
-                if (c.part) return [vote, c.d ? paShare(c.d.validators[vote] || {}, c.part) : 0];
+                if (c.part) return [vote, c.d ? kindShare(c, v, c.part) : 0];
                 const g = getResolvedGroups(v, validatorsPoolDefs).find(x => x.name === c.group);
                 // (stake that only begins to come counts as well, with nothing active yet)
                 return [vote, g && meetsStakeThreshold(g.active_lamports, g.activating_lamports) ? Math.max(1, g.active_lamports || 0) : 0];
@@ -2804,9 +2866,9 @@ document.addEventListener('DOMContentLoaded', function () {
         const guess = cvRk || cvRkOpen ? [] : rkGuess(searchQuery).slice(0, 8);
         const one = rkPart(cvRk);
         const how = cvRk && all.length < 2 ? ((cvHow[PW_FILES[cvRk.group]] || {}).parts || {})[cvRk.part] : null;
-        const by = c => (PW_FILES[c.group] === 'jito' || rkPart(c).kind === 'chain' ? 'by the chain in epoch ' : 'by the targets of epoch ') + c.d.epoch;
+        const by = c => (c.part === KIND_OVER ? 'against the targets of epoch ' : PW_FILES[c.group] === 'jito' || rkPart(c).kind === 'chain' ? 'by the chain in epoch ' : 'by the targets of epoch ') + c.d.epoch;
         const named = all.filter(rkPart);
-        const said = cvRk && cvRk.wait ? '' : !named.length ? 'Active stake on the chain' + (cvRk && pwListParts(cvRk).length > 1 && all.length < 2 ? ', choose a part of it above' : '') + '. ' : all.length < 2 ? (how && how.what ? escapeHtml(how.what) + ' ' : '') + by(cvRk).replace('by', 'By') + '. '
+        const said = cvRk && cvRk.wait ? '' : !named.length ? 'Active stake on the chain' + (cvRk && pwListParts(cvRk).length > 1 && all.length < 2 ? ', choose a part of it above' : '') + '. ' : all.length < 2 ? (cvRk.part === KIND_OVER ? 'Stake that is there and has no target now: the pool has not taken it back yet. ' : how && how.what ? escapeHtml(how.what) + ' ' : '') + by(cvRk).replace(/^[ab]/, x => x.toUpperCase()) + '. '
             : 'In the order of the first one. Parts of a stake count ' + Array.from(new Set(named.map(by))).join(', or ') + '. ';
         const whole = all.map(c => '<a data-cv-nav href="' + escapeHtml(poolHref(c.group, rkEpoch()) + (rkPart(c) ? '&part=' + encodeURIComponent(c.part) : '')) + '">' + escapeHtml(rkTitle(c.group)) + ', the whole page</a>').filter((x, i, a) => a.indexOf(x) === i).join(' ');
         const at = Array.from(box.querySelectorAll('.cv-rk-parts')).map(x => x.scrollLeft);
@@ -3944,7 +4006,7 @@ document.addEventListener('DOMContentLoaded', function () {
         return `
             <div class="sp-block sp-group-card sp-pool-card" data-pool-group="${g.name}"${owner || g.parts ? ` data-owner="${(owner || g).name}"` : ''}>
                 <div class="card-header" style="cursor: pointer;">
-                    <a class="cv-card-link" data-cv-nav href="${poolLink}">${logoHtml}<span class="pool-name">${cvLinkLabelHtml(displayTitle)}</span></a>
+                    <a class="cv-card-link" data-cv-nav href="${poolLink}">${logoHtml}<span class="pool-name">${cvLinkLabelHtml(displayTitle)}</span></a>${isRest(g.name) ? '' : favStarHtml('pool', favPool(g.name), owner ? poolTitle(owner) : displayTitle, 'is-card')}
                 </div>
                 <div class="card-body">
                     <div class="card-main-content">
@@ -4167,7 +4229,7 @@ document.addEventListener('DOMContentLoaded', function () {
         const up = (g.total_activating_lamports || 0) >= MIN_ACTIVE_STAKE;
         const down = (g.total_deactivating_lamports || 0) >= MIN_ACTIVE_STAKE;
         const n = g.active_validator_count;
-        return '<a class="cv-tile" data-cv-nav href="' + escapeHtml(poolHref(g.name, epoch)) + '">' + poolLogoMini(g) +
+        return '<a class="cv-tile' + (favHas('pool', g.name) ? ' is-fav' : '') + '" data-cv-nav href="' + escapeHtml(poolHref(g.name, epoch)) + '">' + poolLogoMini(g) +
             '<span class="cv-tile-text"><b>' + escapeHtml(poolTitle(g)) + '</b><small>' + cardSol(sol).text + ' SOL' +
             '<span class="cv-tile-n">, ' + formatNumber(n) + (n === 1 ? ' validator' : ' validators') + '</span>' +
             (up ? ' <i class="fas fa-arrow-trend-up cv-vd-pos" aria-label="Stake is activating"></i>' : '') +
@@ -4308,7 +4370,7 @@ document.addEventListener('DOMContentLoaded', function () {
             // (the programs of an owner unfold under its row)
             const fold = g.parts ? '<button type="button" class="cv-ow-fold" data-owner-fold="' + escapeHtml(g.name) + '" aria-expanded="' + (open ? 'true' : 'false') + '">' + g.parts.length + ' ' + cvPartWord(g.name) + '<i class="fas fa-chevron-' + (open ? 'up' : 'down') + '" aria-hidden="true"></i></button>' : '';
             return '<div class="cv-st-row' + (part === undefined ? '' : ' is-part" style="' + cvPartPaint(g.name)) + '"><span class="cv-st-c cv-st-source"><a class="cv-st-logo" data-cv-nav href="' + href + '" tabindex="-1" aria-hidden="true">' +
-                poolLogoMini(g) + '</a><span class="cv-vd-src-text"><a class="cv-vd-src-name" data-cv-nav href="' + href + '">' + cvLinkLabelHtml(title) + '</a>' +
+                poolLogoMini(g) + '</a>' + (isRest(g.name) || part !== undefined ? '' : favStarHtml('pool', favPool(g.name), title, 'is-logo')) + '<span class="cv-vd-src-text"><a class="cv-vd-src-name" data-cv-nav href="' + href + '">' + cvLinkLabelHtml(title) + '</a>' +
                 (mode === 'category' || part !== undefined ? '' : '<span class="cv-vd-src-cat">' + escapeHtml(categoryOf(g)) + '</span>') + fold + '</span></span>' +
                 stake(g.total_active_lamports) + share(g) +
                 '<span class="cv-st-c" data-label="Validators">' + (g.active_validator_count ? formatNumber(g.active_validator_count) : NONE) + '</span>' +
@@ -4910,7 +4972,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 '</a>';
         };
         // (the names lie over all lands; the sign of the island says it for the stake without a known owner)
-        const label = t => (tall || (!only && t.w < 58) || t.name === 'OTHER' ? '' : '<span class="cv-map-name" data-at="' + [t.x, t.y, t.w].join(' ') + '" style="left:' + x(t.x) + ';top:' + y(t.y + 0.2595 * t.w) + '"><b>' + escapeHtml(mapName(by.get(t.name))) + '</b><small>' + cardSol(lamportsToSol(by.get(t.name).total_active_lamports)).text + '</small></span>');
+        const label = t => (tall || (!only && t.w < 58) || t.name === 'OTHER' ? '' : '<span class="cv-map-name" data-at="' + [t.x, t.y, t.w].join(' ') + '" style="left:' + x(t.x) + ';top:' + y(t.y + 0.2595 * t.w) + '"><b>' + (favHas('pool', t.name) ? '<i class="cv-map-fav">\u2605</i>' : '') + escapeHtml(mapName(by.get(t.name))) + '</b><small>' + cardSol(lamportsToSol(by.get(t.name).total_active_lamports)).text + '</small></span>');
         // (a narrow screen: the coast of an island is the edge of a button, and its sign is one too)
         const near = isle => {
             const ring = isle.rings[0].slice().sort((a, b) => b.length - a.length)[0], xs = ring.map(q => q[0]), ys = ring.map(q => q[1]);
@@ -5079,7 +5141,7 @@ document.addEventListener('DOMContentLoaded', function () {
             held.add(def.group);
             empty.push({ name: def.group, definition: def, category: kindOf(def) });
         });
-        const p = { list, empty, series, epoch, mode, isStale, selEpoch, highlightEpoch, categories: orderedCategories(list, categoryOrderInput) };
+        const p = { list: poolsView === 'map' ? list : favFirst(list, 'pool', g => g.name), empty, series, epoch, mode, isStale, selEpoch, highlightEpoch, categories: orderedCategories(list, categoryOrderInput) };
         const places = deckPlaces(container);
         const width = container.clientWidth || 1150;
         const columns = poolsColumns(width);
@@ -5470,7 +5532,189 @@ document.addEventListener('DOMContentLoaded', function () {
         if (!heroLands.length) heroLands = heroPick([]);
         heroPut(hero);
         findHintsDraw();
+        favDraw();
     }
+    // ============================================================
+    // FAVORITES (v3.39.0): a star puts a pool or a validator on top of its
+    // lists and on the strip of sea under the search. Nobody can follow who
+    // chose what: the list stands in this browser alone. No account, no cookie,
+    // no address that holds it, no event for the statistics, and no request
+    // because of it: the logo of a validator is kept beside it as a small copy.
+    // ============================================================
+    const FAV_KEY = 'stakemap:favorites';
+    const FAV_STAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.3L14.4 9.3 20.9 9.8 15.9 14 17.5 20.3 12 16.9 6.5 20.3 8.1 14 3.1 9.8 9.6 9.3Z"/></svg>';
+    const favText = x => typeof x === 'string';
+    function favRead() {
+        let d = null;
+        try { d = JSON.parse(safeStorage.getItem(FAV_KEY)); } catch (_) { d = null; }
+        const list = k => (d && Array.isArray(d[k]) ? d[k] : []);
+        return {
+            pools: list('pools').filter(favText),
+            validators: list('validators').filter(v => v && favText(v.vote) && /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(v.vote))
+                .map(v => ({ vote: v.vote, name: favText(v.name) ? v.name : '', face: favText(v.face) && /^data:image\/(webp|png);base64,[\w+/=]+$/.test(v.face) ? v.face : '' }))
+        };
+    }
+    let favList = favRead();
+    const favSave = () => safeStorage.setItem(FAV_KEY, JSON.stringify(favList));
+    const favPool = name => cvOwnerByGroup.get(name) || name;       // (the programs of one owner are one favorite)
+    const favHas = (kind, key) => (kind === 'pool' ? favList.pools.some(g => favPool(g) === favPool(key)) : favList.validators.some(v => v.vote === key));
+    // The same order, the favorites first.
+    function favFirst(list, kind, keyOf) {
+        const mine = list.filter(x => favHas(kind, keyOf(x)));
+        return mine.length ? mine.concat(list.filter(x => mine.indexOf(x) < 0)) : list;
+    }
+    const favTip = on => (on ? 'Take it off your favorites' : 'Add to your favorites');
+    const favStarHtml = (kind, key, name, cls) => {
+        const on = favHas(kind, key);
+        return '<button type="button" class="cv-fav' + (cls ? ' ' + cls : '') + '" data-fav="' + kind + '" data-fav-key="' + escapeHtml(key) + '" data-fav-name="' + escapeHtml(name) +
+            '" aria-pressed="' + on + '" aria-label="' + escapeHtml('Favorite: ' + name) + '" data-cv-tip="' + favTip(on) + '">' + FAV_STAR + '</button>';
+    };
+    // The star in the header of a page.
+    function favHead(id, kind, key, name) {
+        const box = document.getElementById(id);
+        if (box) box.innerHTML = key ? favStarHtml(kind, key, name, 'is-head') : '';
+    }
+    // Our own copy of the logo of a validator, and the small one that stays with the list.
+    const favFaceUrl = vote => validatorsBaseUrl.replace(/validators\/$/, 'logos/') + vote + '.webp';
+    function favFaceKeep(vote, img) {
+        const mine = favList.validators.find(v => v.vote === vote);
+        if (!mine || !img || !img.naturalWidth) return;
+        try {
+            const c = document.createElement('canvas');
+            c.width = c.height = 96;
+            c.getContext('2d').drawImage(img, 0, 0, 96, 96);
+            const face = c.toDataURL('image/webp', 0.86);
+            if (face.length > 60000 || face === mine.face) return;
+            mine.face = face;
+            favSave();
+        } catch (_) { /* (a picture of another host cannot be read) */ }
+    }
+    // The strip under the search: a small land for every favorite, in the season of the epoch.
+    let favOpen = false, favDrawn = '';
+    function favDraw() {
+        const box = document.getElementById('cv-favs');
+        if (!box || !heroOf) return;
+        const { list, epoch } = heroOf;
+        const season = seasonOf(epoch);
+        const dark = document.body.classList.contains('dark-theme-body');
+        const land = (kind, key, name, href, t, art) => {
+            const sol = t ? t.total_active_lamports || 0 : 0, up = t ? t.total_activating_lamports || 0 : 0, down = t ? t.total_deactivating_lamports || 0 : 0;
+            const net = Math.abs(up - down) >= MIN_ACTIVE_STAKE ? cvSignedSol(up - down) : null;
+            const say = [name, 'Active stake: ' + formatNumber(lamportsToSol(sol), 0) + ' SOL'].concat(up >= MIN_ACTIVE_STAKE ? ['On its way in: ' + formatNumber(lamportsToSol(up), 0) + ' SOL'] : [], down >= MIN_ACTIVE_STAKE ? ['On its way out: ' + formatNumber(lamportsToSol(down), 0) + ' SOL'] : []);
+            return '<div class="cv-fav-land' + (sol || up ? '' : ' is-empty') + '" data-fav-of="' + escapeHtml(key) + '"><a data-cv-nav href="' + escapeHtml(href) + '" data-cv-tip="' + escapeHtml(say.join('\n')) + '">' +
+                '<span class="cv-plot" data-season="' + season + '">' + art + '</span><span class="cap"><b>' + escapeHtml(name) + '</b><small>' + (sol || up ? cvTlShort(sol) : 'No stake') +
+                (net && net.text !== '0' ? ' <i class="' + (up > down ? 'is-in' : 'is-out') + '">' + net.text + '</i>' : '') + '</small></span></a>' + favStarHtml(kind, key, name, 'is-land') + '</div>';
+        };
+        const tile = key => '<img class="cv-plot-tile" src="' + plotTileUrl(key, season, 256) + '" alt="" decoding="async">';
+        const letters = (name, key) => '<span class="cv-fav-coin">' + escapeHtml(getInitials(name, key)) + '</span>';
+        const pools = favList.pools.map(favPool).filter((g, i, all) => all.indexOf(g) === i && cvDefOf(g)).map(key => {
+            const g = list.find(x => favPool(x.name) === key), def = cvDefOf(key);
+            const name = mapName(g || { name: key, definition: def }).replace(/^Vault$/, 'The Vault');
+            return land('pool', key, name, poolHref(key, epoch), g, tile(key) + (!def.image ? letters(name, key) :
+                '<img src="' + escapeHtml(resolveLogoUrlSync(def.image, dark, 256)) + '" data-logo-default="' + escapeHtml(def.image) + '" data-logo-iso="256" alt="">'));
+        });
+        const rows = new Map(favList.validators.length ? validatorsData.map(v => [(v.info || {}).vote_pubkey, v]) : []);
+        const validators = favList.validators.map(f => {
+            const v = rows.get(f.vote);
+            const name = v && hasRealName(cleanText(v.info.name).trim()) ? landName(v) : (f.name || shortenPubkey(f.vote));
+            const has = f.face || (v ? isValidHttpUrl(v.info.icon_url) : true) && !brokenImages.has(favFaceUrl(f.vote));
+            return land('validator', f.vote, name, validatorHref(f.vote, epoch), v ? v.totals : null, tile(f.vote) + (!has ? letters(name, f.vote) :
+                '<img class="cv-fav-coin" src="' + (f.face || escapeHtml(favFaceUrl(f.vote))) + '"' + (f.face ? '' : ' crossorigin="anonymous"') + ' data-fav-face="' + escapeHtml(f.vote) + '" data-letters="' + escapeHtml(getInitials(name, f.vote)) + '" alt="">'));
+        });
+        const all = pools.concat(validators);
+        const across = Math.max(3, Math.floor(((box.parentNode || {}).clientWidth - 40) / 124) || 9);
+        const more = all.length > across * 2 && !favOpen;
+        const html = !all.length ? '' : '<div class="cv-favs-head"><span class="t">' + FAV_STAR + 'Favorites</span><span class="n" tabindex="0" data-cv-tip="' +
+            'Only you can see this list\nIt stays in this browser: no account, no cookie, nothing is sent"><i class="fas fa-lock" aria-hidden="true"></i>Only in this browser</span></div>' +
+            '<div class="cv-favs-row">' + (more ? all.slice(0, across * 2) : all).join('') + '</div>' +
+            (all.length > across * 2 ? '<button type="button" class="cv-hint cv-favs-all" data-favs-all aria-expanded="' + favOpen + '">' + (favOpen ? 'Show less' : 'Show all ' + all.length) + '</button>' : '');
+        box.hidden = !html;
+        box.classList.toggle('is-few', all.length < across - 2);
+        if (html === favDrawn && box.childElementCount) return;
+        favDrawn = html;
+        box.innerHTML = html;
+        plotsReady(box);
+    }
+    document.addEventListener('load', (e) => {
+        const img = e.target;
+        if (img && img.dataset && img.dataset.favFace && !/^data:/.test(img.getAttribute('src'))) favFaceKeep(img.dataset.favFace, img);
+    }, true);
+    document.addEventListener('error', (e) => {
+        const img = e.target;
+        if (!img || !img.dataset || !img.dataset.favFace) return;
+        brokenImages.add(img.getAttribute('src'));
+        img.outerHTML = '<span class="cv-fav-coin">' + escapeHtml(img.dataset.letters || '') + '</span>';
+    }, true);
+    // What the visitor looks at stays where it is while something over it grows or moves.
+    function favStill(key, change) {
+        const root = document.documentElement;
+        const hero = document.getElementById('cv-hero');
+        const stars = () => Array.from(document.querySelectorAll('#stake-pool-dashboard .cv-fav:not(.is-land)')).filter(b => b.offsetParent && b.dataset.favKey !== key);
+        const seen = hero && hero.offsetParent && hero.getBoundingClientRect().bottom > 130 ? null : stars().find(b => b.getBoundingClientRect().top > 130);
+        const was = seen ? { key: seen.dataset.favKey, top: seen.getBoundingClientRect().top } : null;
+        const held = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.favKey : '';
+        root.style.overflowAnchor = 'none';
+        change();
+        const now = was && stars().find(b => b.dataset.favKey === was.key);
+        if (now) window.scrollBy({ top: now.getBoundingClientRect().top - was.top, behavior: 'instant' });
+        if (held && !document.activeElement.dataset.favKey) {
+            const same = Array.from(document.querySelectorAll('#stake-pool-dashboard .cv-fav')).find(b => b.offsetParent && b.dataset.favKey === held);
+            if (same) same.focus({ preventScroll: true });
+        }
+        requestAnimationFrame(() => { root.style.overflowAnchor = ''; });
+    }
+    let favRows = null;             // (the page of a pool draws its validators again)
+    function favLists(kind) {
+        const main = document.getElementById('main-dashboard-view');
+        if (!main || main.style.display === 'none') {
+            if (mainRenderedEpoch !== null) mainRenderedEpoch = -1;       // (drawn on the way back)
+            if (kind === 'validator' && currentPoolGroup && favRows) favRows();
+            return;
+        }
+        if (kind === 'pool') rerenderPools(); else renderValidatorsListItems();
+    }
+    function favToggle(btn) {
+        const kind = btn.dataset.fav, name = btn.dataset.favName;
+        const key = kind === 'pool' ? favPool(btn.dataset.favKey) : btn.dataset.favKey;
+        const on = !favHas(kind, key);
+        const first = on && !favList.pools.length && !favList.validators.length;
+        if (kind === 'pool') favList.pools = favList.pools.filter(g => favPool(g) !== key).concat(on ? [key] : []);
+        else favList.validators = favList.validators.filter(v => v.vote !== key).concat(on ? [{ vote: key, name, face: '' }] : []);
+        favSave();
+        document.querySelectorAll('#stake-pool-dashboard .cv-fav').forEach(b => {
+            if (b.dataset.fav !== kind || (kind === 'pool' ? favPool(b.dataset.favKey) : b.dataset.favKey) !== key) return;
+            b.setAttribute('aria-pressed', String(on));
+            b.setAttribute('data-cv-tip', favTip(on));
+            b.classList.toggle('is-pop', on);
+        });
+        if (window.hidePoolTooltip) window.hidePoolTooltip();
+        // (the first one says where it went)
+        if (first) {
+            const tip = btn.getAttribute('data-cv-tip');
+            btn.setAttribute('data-cv-tip', 'On top from now on\nOnly in this browser, nobody else can see it');
+            showCvTip(btn);
+            btn.setAttribute('data-cv-tip', tip);
+            const note = document.getElementById('dynamic-pool-tooltip');
+            setTimeout(() => { if (note && note.isConnected && window.hidePoolTooltip) window.hidePoolTooltip(); }, 2600);
+        }
+        setTimeout(() => favStill(key, () => { favDraw(); favLists(kind); }), calmMotion() ? 0 : (first ? 900 : 380));
+    }
+    document.addEventListener('click', (e) => {
+        const at = sel => (e.target && e.target.closest ? e.target.closest(sel) : null);
+        const star = at('#stake-pool-dashboard .cv-fav');
+        if (star) { e.preventDefault(); e.stopPropagation(); favToggle(star); return; }
+        if (at('[data-favs-all]')) { favOpen = !favOpen; favDraw(); }
+    }, true);
+    // (another tab of the same browser)
+    window.addEventListener('storage', (e) => {
+        if (e.key !== FAV_KEY && e.key !== null) return;
+        favList = favRead();
+        document.querySelectorAll('#stake-pool-dashboard .cv-fav').forEach(b => { const on = favHas(b.dataset.fav, b.dataset.favKey); b.setAttribute('aria-pressed', String(on)); b.setAttribute('data-cv-tip', favTip(on)); });
+        favDraw();
+        favLists('pool');
+        favLists('validator');
+    });
+
     // Other questions, and two other pools beside them.
     function findTurn() {
         findHintsDraw(true);
@@ -5505,10 +5749,11 @@ document.addEventListener('DOMContentLoaded', function () {
             win.setAttribute('aria-label', 'Search');
             document.getElementById('stake-pool-dashboard').appendChild(win);
             win.addEventListener('click', e => { if (e.target === win) win.close(); });
-            win.addEventListener('close', () => { findClear(); const place = document.querySelector('#cv-hero .cv-hero-place'); place.append(box, document.getElementById('cv-hero-hints')); });
+            win.addEventListener('close', () => { findClear(); const place = document.querySelector('#cv-hero .cv-hero-place'); place.append(box, document.getElementById('cv-hero-hints')); document.getElementById('cv-hero').append(document.getElementById('cv-favs')); });
         }
-        win.append(box, document.getElementById('cv-hero-hints'));
+        win.append(box, document.getElementById('cv-hero-hints'), document.getElementById('cv-favs'));
         findHintsDraw();
+        favDraw();
         if (win.showModal) win.showModal(); else win.setAttribute('open', '');
         input.focus();
     }
@@ -7754,6 +7999,7 @@ document.addEventListener('DOMContentLoaded', function () {
         m.shownIcon = shownIcon;
         m.shownIdentity = shownIdentity;
         cvVdSetName(shownName, hasRealName(shownRaw) ? shownRaw : '', m.vote);
+        favHead('cv-vd-fav', 'validator', m.vote, hasRealName(m.rawName) ? m.rawName : shortenPubkey(m.vote));
         // A yellow pill marks a name of the past: the one of the epoch on the
         // page, or the last one of a validator that publishes none now.
         const namePill = $('cv-vd-namepill');
@@ -7774,7 +8020,7 @@ document.addEventListener('DOMContentLoaded', function () {
         if (barLogo) {
             const initials = '<span class="cv-flow-logo is-initials">' + escapeHtml(getInitials(shownName, shownIdentity)) + '</span>';
             barLogo.innerHTML = (shownIcon && !brokenImages.has(shownIcon))
-                ? '<span class="cv-flow-logo cv-vd-mini"><img src="' + escapeHtml(shownIcon) + '" alt=""></span>' : initials;
+                ? '<span class="cv-flow-logo cv-vd-mini"><img referrerpolicy="no-referrer" src="' + escapeHtml(shownIcon) + '" alt=""></span>' : initials;
             const barImg = barLogo.querySelector('img');
             if (barImg) barImg.addEventListener('error', () => { barLogo.innerHTML = initials; });
         }
@@ -7891,7 +8137,7 @@ document.addEventListener('DOMContentLoaded', function () {
         blaze: { verified: 'certificate', custom: 'hand-pointer', rest: 'check-to-slot' }, jito: { share: 'equals', directed: 'hand-pointer', leaving: 'right-from-bracket' }, marinade: { auction: 'gavel' }, shinobi: { seat: 'chair' }
     };
     const cvPartSign = (program, key) => (PART_SIGNS[program] || {})[key] || 'chart-pie';
-    const OWN_SIGNS = { INVESTORS: 'sack-dollar', FROM_FOUNDERS: 'key', FOUNDATION: 'building-columns', FTX_2021: 'handshake', FTX_2020: 'handshake', TDS22: 'flask', OTHER: 'question' };
+    const OWN_SIGNS = { INVESTORS: 'sack-dollar', FROM_FOUNDERS: 'key', FOUNDATION: 'building-columns', FTX_2021: 'handshake', FTX_2020: 'handshake', TDS22: 'flask', TEAM: 'people-group', SALE_2021: 'receipt', VALIDATORS_2020: 'server', OTHER: 'question' };
     const ownSign = group => OWN_SIGNS[(/^(?:LOCKED|ONCE)_(\w+)$/.exec(group) || [])[1]] || '';
     function cvMark(group, { sign = ownSign(group), paint = '', cls = '' } = {}) {
         const def = cvSourceDef(group);
@@ -8409,7 +8655,7 @@ document.addEventListener('DOMContentLoaded', function () {
     }
     function cvVdAvatarHtml(m) {
         return (m.iconUrl && !brokenImages.has(m.iconUrl))
-            ? '<img class="validator-image" src="' + escapeHtml(m.iconUrl) + '" alt="" data-fb-name="' +
+            ? '<img class="validator-image" referrerpolicy="no-referrer" src="' + escapeHtml(m.iconUrl) + '" alt="" data-fb-name="' +
               escapeHtml(m.displayName) + '" data-fb-key="' + escapeHtml(m.identity) + '">'
             : createFallbackImage(m.displayName, m.identity);
     }
@@ -8526,7 +8772,7 @@ document.addEventListener('DOMContentLoaded', function () {
         DAO_POOL: '#DBAA30', EVERSOL_STAKE: '#304EDB', LAINE_POOL: '#6D7785', LAYER33_POOL: '#4A4F5A', LIDO_POOL: '#30B1DB', MANGO_SOL: '#DBAE30', MARGINFI_POOL: '#B4C24A', PICO_POOL: '#D9A72C', SOCEAN_POOL: '#DB4775',
         ID_STAKE: '#C98F2B', MINOR_POOL: '#9AA3AF', ALAMEDA_MAIN: '#7A8794', ALAMEDA_PLUS: '#98A3AD',
         // (locked stake by where it comes from: the same colour while the lockup runs and after it)
-        ...Object.fromEntries(Object.entries({ INVESTORS: '#1A9A8B', FROM_FOUNDERS: '#D4AF37', FOUNDATION: '#8B6FE8', FTX_2021: '#2F7FC4', FTX_2020: '#7DBFEA', TDS22: '#E0726A', OTHER: '#93A0AB' }).flatMap(([k, c]) => [['LOCKED_' + k, c], ['ONCE_' + k, c]]))
+        ...Object.fromEntries(Object.entries({ INVESTORS: '#1A9A8B', FROM_FOUNDERS: '#D4AF37', FOUNDATION: '#8B6FE8', FTX_2021: '#2F7FC4', FTX_2020: '#7DBFEA', TDS22: '#E0726A', TEAM: '#6FB0BC', SALE_2021: '#C98F6B', VALIDATORS_2020: '#8FB36A', OTHER: '#93A0AB' }).flatMap(([k, c]) => [['LOCKED_' + k, c], ['ONCE_' + k, c]]))
     };
     const CV_PALETTE = ['#FF8A4C', '#2FA37C', '#EC5F8A', '#8BC34A', '#B07AA1', '#5AA9A1', '#A3714F', '#7C6CF2', '#C2B23A', '#F28E9C',
         '#86BCB6', '#D9534F', '#6C8EF5', '#D4A6C8', '#9C755F', '#A3A948'];
@@ -8750,7 +8996,7 @@ document.addEventListener('DOMContentLoaded', function () {
     }
     function cvAvatarHtml(iconUrl, name, key) {
         return (iconUrl && !brokenImages.has(iconUrl))
-            ? '<img class="validator-image" src="' + escapeHtml(iconUrl) + '" alt="" data-fb-name="' + escapeHtml(name) +
+            ? '<img class="validator-image" referrerpolicy="no-referrer" src="' + escapeHtml(iconUrl) + '" alt="" data-fb-name="' + escapeHtml(name) +
               '" data-fb-key="' + escapeHtml(key || '') + '">'
             : createFallbackImage(name, key || '');
     }
@@ -9020,7 +9266,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 '" data-t="' + sizeOf(v).toFixed(4) + '" style="--i:' + Math.min(i, 36) + ';--f:' + (i % 8) + (state ? ';--mv:' + strength(v).toFixed(3) : '') +
                 (ring.share === null ? '' : ';--act:' + ring.share + '%') + '" aria-label="' + escapeHtml(name) + '">' +
                 '<span class="cv-bub-face">' + (icon
-                    ? '<img class="cv-pbub-img" src="' + escapeHtml(icon) + '" alt="" loading="lazy" decoding="async" data-fb="' + initials + '">'
+                    ? '<img class="cv-pbub-img" referrerpolicy="no-referrer" src="' + escapeHtml(icon) + '" alt="" loading="lazy" decoding="async" data-fb="' + initials + '">'
                     : '<span class="cv-bub-initials">' + initials + '</span>') + '</span>' +
                 '<span class="cv-bub-val">' + (ring.activatingOnly ? '+' + formatCompact(lamportsToSol(ps.activating_lamports || 0))
                     : formatCompact(lamportsToSol(poolBubBy ? poolBubBy(v) : ps.active_lamports || 0))) + '</span>' +
@@ -9195,7 +9441,7 @@ document.addEventListener('DOMContentLoaded', function () {
     function cvMiniLogoHtml(iconUrl, name, key) {
         // (some validators write a sentence where the address of the logo belongs)
         return (iconUrl && /^(https?:)?\//.test(iconUrl) && !brokenImages.has(iconUrl))
-            ? '<span class="cv-flow-logo cv-vd-mini"><img src="' + escapeHtml(iconUrl) + '" data-mini="' + escapeHtml(getInitials(name, key || '')) + '" alt=""></span>'
+            ? '<span class="cv-flow-logo cv-vd-mini"><img referrerpolicy="no-referrer" src="' + escapeHtml(iconUrl) + '" data-mini="' + escapeHtml(getInitials(name, key || '')) + '" alt=""></span>'
             : '<span class="cv-flow-logo is-initials">' + escapeHtml(getInitials(name, key || '')) + '</span>';
     }
     // ---------- validators list: tooltips, inactive mark, age on old epochs ----------
@@ -10301,7 +10547,7 @@ document.addEventListener('DOMContentLoaded', function () {
     // the seasons would read as one more thing to understand, so they stay away.
     // The parts of an owner, epoch by epoch, for the hill of its card: the band
     // of a part is as thick as its share of the stake in that epoch.
-    const hillLayers = (names, series) => names.map(name => ({ name, color: cvPartColor(name), at: new Map((series(name) || []).map(d => [Number(d.epoch), d.value])) }));
+    const hillLayers = (names, series) => names.map(name => ({ name, color: cvPartColor(name).replace('var(--header-color)', '#0b756c'), at: new Map((series(name) || []).map(d => [Number(d.epoch), d.value])) }));
     function landMini(container, points, W, H, group, layers) {
         const svg = container.querySelector('svg');
         if (!svg || points.length < 2) return;
@@ -11910,7 +12156,8 @@ document.addEventListener('DOMContentLoaded', function () {
         const goal = Math.max(rec.target || 0, parts.reduce((a, p) => a + p.lamports, 0));
         const gap = pgGap(now, goal);
         if (!parts.length || (parts.length < 2 && !gap)) return null;
-        if (gap) parts.push({ label: gap > 0 ? 'on its way' : 'leaves', lamports: Math.abs(gap), way: gap > 0 ? 'in' : 'out', color: gap > 0 ? '#2fae5b' : '#dc3545' });
+        const slot = cvProgramsCache.get(m.vote), from = gap < 0 ? kindFrom((slot.programs[key].epochs || []).filter(x => x.epoch <= rec.epoch), -gap) : null;
+        if (gap) parts.push({ label: gap > 0 ? 'on its way' : (from ? from.label + ', leaves' : 'leaves'), sign: from ? from.key : '', lamports: Math.abs(gap), way: gap > 0 ? 'in' : 'out', color: gap > 0 ? '#2fae5b' : '#dc3545' });
         return { parts, goal, gap, epoch: rec.epoch, group, key };
     }
     // One bar: the parts of a target in the shades of its pool, what is still on its way lies hatched over their end, what leaves stands behind them.
@@ -11921,7 +12168,7 @@ document.addEventListener('DOMContentLoaded', function () {
     }
     // (in a card the names are short: they stand in one line)
     const PLAN_SHORT = { 'Direct stake matching': 'Matching', 'Direct stake leaders': 'Leaders', 'Directed stake': 'Directed', 'Elite performance': 'Elite', 'Direct stake': 'Direct', 'Community Good': 'Community', 'Verified Validators': 'Verified', 'Chosen by holders': 'Chosen', 'Gauge votes and the equal part': 'Gauges', 'Won in the auction': 'Auction', 'Directed stake and snapshot providers': 'Directed' };
-    const planPartsHtml = (plan, short) => '<div class="cv-ow is-plan">' + planBarHtml(plan, 'cv-ow-bar cv-rm-bar') + '<div class="cv-ow-keys">' + plan.parts.map(x => '<span' + (x.way ? ' class="is-' + x.way + '"' : '') + '>' + cvMark(plan.group, { sign: x.way ? (x.way === 'in' ? 'arrow-down' : 'arrow-up') : cvPartSign(plan.key, x.key), paint: '--c:' + x.color }) + '<small>' + escapeHtml(short ? PLAN_SHORT[x.label] || x.label : x.label) + '</small><b>' +
+    const planPartsHtml = (plan, short) => '<div class="cv-ow is-plan">' + planBarHtml(plan, 'cv-ow-bar cv-rm-bar') + '<div class="cv-ow-keys">' + plan.parts.map(x => '<span' + (x.way ? ' class="is-' + x.way + '"' : '') + '>' + cvMark(plan.group, { sign: x.way && !x.sign ? (x.way === 'in' ? 'arrow-down' : 'arrow-up') : cvPartSign(plan.key, x.sign || x.key), paint: '--c:' + x.color }) + '<small>' + escapeHtml(short ? PLAN_SHORT[x.label] || x.label : x.label) + '</small><b>' +
         (x.way ? (x.way === 'in' ? '+' : '-') : '') + cvTlShort(x.lamports) + '</b></span>').join('') + '</div></div>';
     // The programs that say something about a validator in an epoch.
     function cvProgramRows(m, E) {
@@ -12919,16 +13166,67 @@ document.addEventListener('DOMContentLoaded', function () {
     const pwPlace = (w, p, i) => { const order = w.past ? w.past.parts.map(x => x.key) : []; const at = order.indexOf(p.key); return at < 0 ? order.length + i : at; };
     const pwReal = (w, p) => w.key === 'jito' || p.kind === 'chain';
     const pwCls = (w, p, i) => 'p' + (pwPlace(w, p, i) % 4) + (pwReal(w, p) ? ' is-real' : '');
+    // What a validator has of every part of a pool, so that all of it together is the
+    // stake that is really there (v3.39.0). A target that is not reached yet counts with
+    // what has come of it. Stake over the targets is a part of its own until the pool
+    // takes it back: The Vault gives a part to six validators now, and fifty others still
+    // hold what they had of it before. d = the file of the program, whole = the stake on the chain.
+    const KIND_OVER = 'over', OVER_WORDS = 'Above its targets';
+    // (within five percent or ten SOL a stake is at its targets: it goes back and forth around them, and the
+    // number of the program itself stays as it is, so that anybody can compare it with the page of the program)
+    const kindGap = (now, goal) => (Math.abs(now - goal) > Math.max(0.05 * Math.max(now, goal), 1e10) ? now - goal : 0);
+    const kindsAt = new WeakMap();
+    function kindsOf(d, vote, whole) {
+        const r = d && d.validators ? d.validators[vote] : null;
+        if (!r) return [];
+        if (!kindsAt.has(d)) kindsAt.set(d, new Map());
+        const kept = kindsAt.get(d).get(vote);
+        if (kept && kept.whole === whole) return kept.list;
+        const parts = (r.parts || []).filter(p => p.lamports >= 1e9 && p.key !== 'leaving');
+        const goal = parts.reduce((a, p) => a + p.lamports, 0);
+        // (nothing there yet: the targets alone)
+        const gap = whole >= 1e9 ? kindGap(whole, goal) : 0;
+        // (less than the targets: the largest part is the one on its way, when the others fit into what is there)
+        const top = parts.reduce((a, p) => (a && a.lamports >= p.lamports ? a : p), null);
+        const last = gap < 0 ? whole - goal + top.lamports : 0;
+        const here = p => (gap >= 0 ? p.lamports : last > 0.02 * top.lamports ? (p === top ? last : p.lamports) : Math.round(p.lamports * whole / goal));
+        const list = parts.map(p => ({ key: p.key, label: p.label, kind: p.kind, aim: p.lamports, lamports: here(p) }));
+        if (gap > 0) {
+            // (over: the parts it came from, when the file knows them)
+            const from = (Array.isArray(r.over) ? r.over : []).filter(o => o && o.key && o.lamports > 0);
+            const left = gap - from.reduce((a, o) => a + o.lamports, 0);
+            from.forEach(o => list.push({ key: o.key, label: o.label || o.key, lamports: o.lamports, until: o.until || 0, over: true }));
+            if (!from.length || kindGap(left, 0) > 0) list.push({ key: '', label: OVER_WORDS, lamports: from.length ? left : gap, over: true });
+        }
+        kindsAt.get(d).set(vote, { whole, list });
+        return list;
+    }
+    const kindId = k => (k.over ? KIND_OVER + (k.key ? ':' + k.key : '') : k.key);
+    // The part that stake over the targets came from, by the records of the epochs before:
+    // the last epoch in which a part was larger by about that much.
+    function kindFrom(list, gap) {
+        const last = list[list.length - 1];
+        const now = new Map(((last || {}).parts || []).map(p => [p.key, p.lamports || 0]));
+        for (let i = list.length - 2; i >= 0; i--) {
+            const lost = (list[i].parts || []).filter(p => p.key !== 'leaving').map(p => ({ key: p.key, label: p.label, by: (p.lamports || 0) - (now.get(p.key) || 0) })).sort((a, b) => b.by - a.by)[0];
+            if (lost && lost.by > 0.6 * gap) return { key: lost.key, label: lost.label, until: list[i].epoch };
+        }
+        return null;
+    }
+    const stakeHere = (v, group) => (v.poolStake ? v.poolStake.active_lamports || 0 : (getResolvedGroups(v, validatorsPoolDefs).find(g => g.name === group) || {}).active_lamports || 0);
+    const kindsHere = (w, v) => kindsOf(w.d, v.info.vote_pubkey, stakeHere(v, w.group));
+    const kindShare = (w, v, key) => kindsHere(w, v).filter(k => (key === KIND_OVER ? k.over : !k.over && k.key === key)).reduce((a, k) => a + k.lamports, 0);
+    const kindMark = (group, k) => (k.over ? cvMark(group, { sign: k.key ? cvPartSign(PW_FILES[group], k.key) : 'right-from-bracket', cls: 'is-over' }) : cvPartMark(group, k.key));
     // The parts of a pool in one shape for a list of validators: of(vote) = what a validator has of it, in lamports.
-    const pwListParts = w => (w && w.d ? w.parts : []).map((p, i) => ({ key: p.key, label: p.label, mark: cvMark(w.group, { sign: cvPartSign(w.key, p.key), cls: pwCls(w, p, i) }), short: (PART_SHORT[w.key] || {})[p.key] || cvShortPart(p.label), cls: pwCls(w, p, i),
-        words: pwReal(w, p) ? '' : ', target of epoch ' + w.d.epoch, of: v => paShare(w.d.validators[v.info.vote_pubkey] || {}, p.key) }));
+    const pwListParts = w => (w && w.d ? w.parts.filter(p => p.key !== KIND_OVER) : []).map((p, i) => ({ key: p.key, label: p.label, mark: cvMark(w.group, { sign: cvPartSign(w.key, p.key), cls: pwCls(w, p, i) }), short: (PART_SHORT[w.key] || {})[p.key] || cvShortPart(p.label), cls: pwCls(w, p, i),
+        words: '', of: v => kindShare(w, v, p.key) })).concat(!w || !w.d ? [] : [{ key: KIND_OVER, label: OVER_WORDS, mark: cvMark(w.group, { sign: 'right-from-bracket', cls: 'is-over' }), short: 'Surplus', cls: 'is-over', words: '', of: v => kindShare(w, v, KIND_OVER) }]);
     const PART_MIN = 5e8;                   // (in the line of a row less than half a SOL is no part of a stake; the list of a part holds everybody who has it)
     // (about how wide a name is in the small letters of a row)
     const partRoom = name => Array.from(name).reduce((a, c) => a + (/[iljtfrI ]/.test(c) ? 3.4 : /[mwMW]/.test(c) ? 9.2 : 6.4), 0);
     // What a stake consists of, in one row of a list: a bar with a colour for every
     // part, and under it the amounts, each part in the same column in all rows.
     function cvPartsHtml(parts, v, on) {
-        const list = parts.map((p, i) => ({ p, i, x: p.of(v) })).filter(r => r.x >= PART_MIN);
+        const list = parts.map(p => ({ p, x: p.of(v) })).filter(r => r.x >= PART_MIN);
         if (!list.length) return '';
         const off = p => (on && p.key !== on ? ' is-off' : '');
         const paint = p => (p.paint ? ';' + p.paint : '');
@@ -12943,9 +13241,15 @@ document.addEventListener('DOMContentLoaded', function () {
                 shown.map(r => '<span class="it' + off(r.p) + '" data-cv-tip="' + escapeHtml(r.p.label + r.p.words + ': ' + formatNumber(lamportsToSol(r.x), 0) + ' SOL') + '">' + r.p.mark + '<b>' + amount(r.x) + '</b><small>' + escapeHtml(r.p.short) + '</small></span>').join('') +
                 (rest.length ? '<span class="it is-more" data-cv-tip="' + escapeHtml(rest.map(r => r.p.label + ': ' + formatNumber(lamportsToSol(r.x), 0) + ' SOL').join('\n')) + '">+' + rest.length + '</span>' : '') + '</div>';
         }
-        return '<div class="cv-vparts" style="--n:' + parts.length + ';--cols:' + parts.map(p => 'minmax(0,' + Math.round(28 + Math.max(37, partRoom(p.short))) + 'fr)').join(' ') + '"><span class="bar" aria-hidden="true">' +
+        // (stake over the targets stands in the column of a part that this validator has not, right after the last one it has)
+        const cols = parts.filter(p => p.key !== KIND_OVER);
+        const taken = list.filter(r => r.p.key !== KIND_OVER).map(r => cols.indexOf(r.p));
+        const free = cols.map((p, i) => i).filter(i => !taken.includes(i));
+        const after = free.find(i => i > Math.max(-1, ...taken));
+        const column = r => (r.p.key !== KIND_OVER ? cols.indexOf(r.p) : after !== undefined ? after : free.length ? free[0] : cols.length) + 1;
+        return '<div class="cv-vparts" style="--n:' + cols.length + ';--cols:' + cols.map(p => 'minmax(0,' + Math.round(28 + Math.max(37, partRoom(p.short))) + 'fr)').join(' ') + '"><span class="bar" aria-hidden="true">' +
             list.map(r => '<i class="' + r.p.cls + off(r.p) + '" style="flex-grow:' + Math.max(1, Math.round(lamportsToSol(r.x))) + paint(r.p) + '"></i>').join('') + '</span>' +
-            list.map(r => '<span class="it' + off(r.p) + '" style="grid-column:' + (r.i + 1) + '" data-cv-tip="' + escapeHtml(r.p.label + r.p.words + ': ' + formatNumber(lamportsToSol(r.x), 0) + ' SOL') + '">' + r.p.mark + '<b>' + amount(r.x) + '</b><small>' + escapeHtml(r.p.short) + '</small></span>').join('') + '</div>';
+            list.slice().sort((a, b) => column(a) - column(b)).map(r => '<span class="it' + off(r.p) + '" style="grid-column:' + column(r) + '" data-cv-tip="' + escapeHtml(r.p.label + r.p.words + ': ' + formatNumber(lamportsToSol(r.x), 0) + ' SOL') + '">' + r.p.mark + '<b>' + amount(r.x) + '</b><small>' + escapeHtml(r.p.short) + '</small></span>').join('') + '</div>';
     }
     function cvPoolShares(group, epoch) {
         const block = document.getElementById('pool-why');
@@ -13785,6 +14089,7 @@ document.addEventListener('DOMContentLoaded', function () {
             }
             
             document.getElementById('pool-detail-name').textContent = poolDef.long_name || poolDef.short_name;
+            favHead('pool-fav', 'pool', isRest(poolGroup) ? '' : favPool(poolGroup), cleanText((cvDefOf(favPool(poolGroup)) || poolDef).long_name) || poolGroup);
             poolSubheaderSet(poolDef);
             cvPoolTimeline(poolGroup);
             const about = document.getElementById('pool-detail-description');
@@ -14824,7 +15129,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
                 const avatarHtml = (imageUrl && !isKnownBroken) ?
                     `<div class="validator-image-wrapper">
-                        <img class="validator-image" src="${escapeHtml(imageUrl)}" alt="${nameHtml}" loading="lazy"
+                        <img class="validator-image" referrerpolicy="no-referrer" src="${escapeHtml(imageUrl)}" alt="${nameHtml}" loading="lazy"
                             data-fb-name="${nameHtml}" data-fb-key="${escapeHtml(identityPubkey)}">
                     </div>` :
                     `<div class="validator-image-wrapper">
@@ -14852,7 +15157,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 return `
                     <div class="cv-vrow${isDelinquent ? ' is-delinquent' : ''}${state ? ' is-' + state : ''}">
                         <div class="cv-vrow-who">
-                            <span class="pv-rank" data-cv-tip="${part ? 'Place by ' + escapeHtml(part.label) + ', of ' + displayValidators.length : cvHere('Rank by stake in this pool') + ', of ' + poolValidators.length}">#${poolRankByVote.get(validator.info.vote_pubkey) || '-'}</span>
+                            <span class="cv-vrow-no"><span class="pv-rank" data-cv-tip="${part ? 'Place by ' + escapeHtml(part.label) + ', of ' + displayValidators.length : cvHere('Rank by stake in this pool') + ', of ' + poolValidators.length}">#${poolRankByVote.get(validator.info.vote_pubkey) || '-'}</span>${favStarHtml('validator', votePubkey, name, 'is-rank')}</span>
                             <a class="cv-vlink cv-vlink-avatar" data-cv-nav href="${vHref}" tabindex="-1" aria-hidden="true">${avatarHtml}</a>
                             <div class="cv-vrow-name cv-name-line">
                                 <a class="cv-name-text cv-vlink" data-cv-nav href="${vHref}" data-cv-tip="${nameHtml}" data-cv-tip-when="clipped">${cvLinkLabelHtml(name)}</a>
@@ -14871,7 +15176,8 @@ document.addEventListener('DOMContentLoaded', function () {
                 `;
             };
 
-            const rowsHtml = (from, to) => displayValidators.slice(from, to).map(rowHtml).join('');
+            const rowsOrder = favFirst(displayValidators, 'validator', v => v.info.vote_pubkey);
+            const rowsHtml = (from, to) => rowsOrder.slice(from, to).map(rowHtml).join('');
             // Images that failed before the error listener could see them.
             const checkImages = () => container.querySelectorAll('img.validator-image').forEach(img => {
                 if (img.complete && img.naturalHeight === 0) {
@@ -14998,6 +15304,7 @@ document.addEventListener('DOMContentLoaded', function () {
         const urlParams = new URLSearchParams(window.location.search);
         const poolParam = urlParams.get('pool');
         cvShowPool = showPoolDetail;
+        favRows = renderPoolValidatorsTable;
         cvShowMain = showMainDashboard;
         cvMovesInit();
         cvPoolAheadInit();

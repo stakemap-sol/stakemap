@@ -16967,16 +16967,16 @@ body.dark-theme-body #stake-pool-dashboard .cv-hero::before {
         background: #0b7a76;
     }
 }
-#stake-pool-dashboard .cv-hero > .cv-hero-land {
+#stake-pool-dashboard .cv-hero-top > .cv-hero-land {
     position: absolute;
-    bottom: 9px;
+    bottom: -9px;
     width: 156px;
     color: #fff;
     text-align: center;
     text-decoration: none;
 }
-#stake-pool-dashboard .cv-hero-land.is-left { left: 30px; }
-#stake-pool-dashboard .cv-hero-land.is-right { right: 30px; }
+#stake-pool-dashboard .cv-hero-land.is-left { left: 10px; }
+#stake-pool-dashboard .cv-hero-land.is-right { right: 10px; }
 #stake-pool-dashboard .cv-hero-land .cap {
     display: block;
     margin-top: -5px;
@@ -17036,7 +17036,7 @@ body.dark-theme-body #stake-pool-dashboard .cv-hero::before {
     transition: transform .2s ease;
 }
 @media (max-width: 1080px) {
-    #stake-pool-dashboard .cv-hero > .cv-hero-land {
+    #stake-pool-dashboard .cv-hero-top > .cv-hero-land {
         display: none;
     }
 }
@@ -17830,5 +17830,523 @@ body.dark-theme-body .pool-tooltip-parts > small {
 @media (max-width: 560px) {
     #stake-pool-dashboard .cv-fam-tab .cv-mark {
         --z: 28px;
+    }
+}
+
+/* ============================================================
+   FAVORITES (v3.39.0): a star on a pool or a validator, and the strip of
+   small lands under the search. The list stands in this browser alone.
+   ============================================================ */
+#stake-pool-dashboard .cv-fav {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: none;
+    color: var(--secondary-text-color);
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+}
+#stake-pool-dashboard .cv-fav svg {
+    width: 20px;
+    height: 20px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.6;
+    stroke-linejoin: round;
+    opacity: .72;
+    transition: opacity .15s, fill .15s;
+}
+#stake-pool-dashboard .cv-fav[aria-pressed="true"] {
+    color: #c98a12;
+}
+#stake-pool-dashboard .cv-fav[aria-pressed="true"] svg {
+    fill: #ffc84a;
+    opacity: 1;
+}
+body.dark-theme-body #stake-pool-dashboard .cv-fav[aria-pressed="true"] {
+    color: #ffc84a;
+}
+#stake-pool-dashboard .cv-fav:focus-visible {
+    outline: 2px solid var(--header-color);
+    outline-offset: 1px;
+}
+@media (hover: hover) {
+    #stake-pool-dashboard .cv-fav:hover {
+        background: color-mix(in srgb, var(--header-color) 11%, transparent);
+    }
+    #stake-pool-dashboard .cv-fav:hover svg {
+        opacity: 1;
+    }
+}
+#stake-pool-dashboard .cv-fav.is-pop svg {
+    animation: cv-star .45s cubic-bezier(.2, .9, .3, 1.3);
+}
+@keyframes cv-star {
+    0% { transform: scale(.55) rotate(-24deg); }
+    55% { transform: scale(1.4) rotate(7deg); }
+    100% { transform: none; }
+}
+/* on the card of a pool: its corner */
+#stake-pool-dashboard .sp-pool-card .card-header {
+    position: relative;
+}
+#stake-pool-dashboard .cv-fav.is-card {
+    position: absolute;
+    top: -12px;
+    right: -14px;
+}
+/* in a table: the corner of the logo, there when it is lit or the pointer is on the row */
+#stake-pool-dashboard .cv-st-row .cv-st-source {
+    position: relative;
+}
+#stake-pool-dashboard .cv-fav.is-logo {
+    position: absolute;
+    z-index: 2;
+    top: 50%;
+    left: 1px;
+    width: 26px;
+    height: 26px;
+    margin-top: -31px;
+    background: none;
+}
+#stake-pool-dashboard .cv-fav.is-logo svg {
+    width: 17px;
+    height: 17px;
+}
+#stake-pool-dashboard .cv-fav.is-logo[aria-pressed="false"] svg {
+    fill: var(--card-bg);
+}
+#stake-pool-dashboard .cv-fav.is-logo[aria-pressed="false"] {
+    opacity: 0;
+}
+#stake-pool-dashboard .cv-fav.is-logo:focus-visible {
+    opacity: 1;
+}
+@media (hover: hover) {
+    #stake-pool-dashboard .cv-st-row:hover .cv-fav.is-logo {
+        opacity: 1;
+    }
+}
+@media (hover: none) {
+    #stake-pool-dashboard .cv-fav.is-logo[aria-pressed="false"] {
+        display: none;
+    }
+}
+/* a small tile that is a favorite */
+#stake-pool-dashboard .cv-tile.is-fav .cv-tile-text b::before {
+    content: "\2605\00a0";
+    color: #d79a1c;
+}
+/* in both lists of validators: under the place of the row */
+#stake-pool-dashboard .validator-item .validator-rank {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 1px;
+}
+#stake-pool-dashboard .cv-fav.is-rank {
+    width: 28px;
+    height: 28px;
+    margin: 0 -4px -10px 0;
+}
+#stake-pool-dashboard .cv-fav.is-rank svg {
+    width: 18px;
+    height: 18px;
+}
+#stake-pool-dashboard .cv-vrow-no {
+    display: flex;
+    grid-area: rank;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 1px;
+}
+#stake-pool-dashboard .cv-vrow-no .cv-fav.is-rank {
+    margin: 0 0 -10px -5px;
+}
+#stake-pool-dashboard .validator-item.is-fav-last {
+    margin-bottom: 14px;
+}
+@media (max-width: 768px) {
+    #stake-pool-dashboard .validator-item .cv-fav.is-rank {
+        position: absolute;
+        top: -9px;
+        right: -8px;
+        width: 34px;
+        height: 34px;
+        margin: 0;
+    }
+    #stake-pool-dashboard .validator-item .cv-fav.is-rank svg {
+        width: 21px;
+        height: 21px;
+    }
+}
+/* in the header of a page: the first of its buttons */
+#stake-pool-dashboard .cv-fav-slot {
+    display: contents;
+}
+#stake-pool-dashboard .cv-fav.is-head {
+    width: 41px;
+    height: 41px;
+    border: 1px solid var(--header-color);
+    border-radius: 8px;
+    color: var(--header-color);
+}
+#stake-pool-dashboard .cv-fav.is-head svg {
+    width: 21px;
+    height: 21px;
+    opacity: 1;
+}
+#stake-pool-dashboard .cv-fav.is-head[aria-pressed="true"] {
+    border-color: #d79a1c;
+    color: #c98a12;
+}
+@media (max-width: 768px) {
+    #stake-pool-dashboard .pool-detail-header {
+        position: relative;
+    }
+    #stake-pool-dashboard .cv-fav.is-head {
+        position: absolute;
+        top: 12px;
+        right: 12px;
+        width: 40px;
+        height: 40px;
+    }
+    #stake-pool-dashboard .cv-fav.is-head,
+    #stake-pool-dashboard .cv-fav.is-head[aria-pressed="true"] {
+        border-color: transparent;
+    }
+}
+/* ---- the strip ---- */
+#stake-pool-dashboard .cv-favs {
+    margin: 20px -8px -6px;
+    padding: 8px 12px 10px;
+    border-radius: 13px;
+    background: rgba(3, 34, 50, .46);
+    color: #fff;
+    text-align: left;
+}
+#stake-pool-dashboard .cv-favs[hidden] {
+    display: none;
+}
+#stake-pool-dashboard .cv-favs-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 2px;
+    font-size: 13.5px;
+    font-weight: 700;
+    line-height: 20px;
+}
+#stake-pool-dashboard .cv-favs-head .t svg {
+    width: 17px;
+    height: 17px;
+    margin-right: 6px;
+    vertical-align: -3px;
+    fill: #ffd98a;
+}
+#stake-pool-dashboard .cv-favs-head .n {
+    color: #d8e8ee;
+    font-size: 12px;
+    font-weight: 500;
+    cursor: default;
+}
+#stake-pool-dashboard .cv-favs-head .n .fas {
+    margin-right: 6px;
+    font-size: 10.5px;
+}
+#stake-pool-dashboard .cv-favs-row {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px 6px;
+}
+#stake-pool-dashboard .cv-fav-land {
+    position: relative;
+    width: 118px;
+    text-align: center;
+}
+#stake-pool-dashboard .cv-fav-land > a {
+    display: block;
+    border-radius: 10px;
+    color: #fff;
+    text-decoration: none;
+}
+#stake-pool-dashboard .cv-fav-land > a:focus-visible {
+    outline: 2px solid #ffd98a;
+}
+#stake-pool-dashboard .cv-fav-land .cv-plot {
+    --plot-w: 86px;
+    position: relative;
+    display: block;
+    width: 86px;
+    height: 77px;
+    margin: 0 auto;
+    padding: 0;
+    border: 0;
+    background: none;
+}
+#stake-pool-dashboard .cv-fav-land.cv-fav-land .cv-plot > .cv-plot-tile {
+    display: block;
+}
+#stake-pool-dashboard .cv-fav-land.is-empty .cv-plot {
+    filter: grayscale(.8);
+    opacity: .75;
+}
+#stake-pool-dashboard .cv-fav-land .cap {
+    display: block;
+    margin-top: -2px;
+    text-shadow: 0 1px 3px rgba(4, 32, 44, .9);
+    line-height: 1.25;
+}
+#stake-pool-dashboard .cv-fav-land .cap b {
+    display: block;
+    overflow: hidden;
+    font-size: 12.5px;
+    font-weight: 700;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+#stake-pool-dashboard .cv-fav-land .cap small {
+    font-size: 12px;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+#stake-pool-dashboard .cv-fav-land .cap i {
+    margin-left: 2px;
+    font-style: normal;
+    font-weight: 600;
+}
+#stake-pool-dashboard .cv-fav-land .cap i.is-in { color: #8df0b4; }
+#stake-pool-dashboard .cv-fav-land .cap i.is-out { color: #ffb4b0; }
+/* (a validator stands on its land as a coin, like a pool without a sign in 3D) */
+#stake-pool-dashboard .cv-fav-land .cv-plot > .cv-fav-coin {
+    --coin: .7px;
+    position: absolute;
+    z-index: 2;
+    top: 13%;
+    left: 27%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    border: 1px solid #1d2b33;
+    border-radius: 50%;
+    background: #fff;
+    color: #17333c;
+    font-size: 14px;
+    font-weight: 700;
+    object-fit: cover;
+    box-shadow: var(--coin) calc(var(--coin) * -.6) 0 #b9c4c9, calc(var(--coin) * 2) calc(var(--coin) * -1.2) 0 #b2bec4, calc(var(--coin) * 3) calc(var(--coin) * -1.8) 0 #abb8be,
+        calc(var(--coin) * 4) calc(var(--coin) * -2.4) 0 #a5b2b8, calc(var(--coin) * 5) calc(var(--coin) * -3) 0 #9eacb3, calc(var(--coin) * 6) calc(var(--coin) * -3.6) 0 #1d2b33;
+}
+#stake-pool-dashboard .cv-fav.is-land {
+    position: absolute;
+    top: -3px;
+    right: 0;
+    width: 30px;
+    height: 30px;
+}
+#stake-pool-dashboard .cv-fav.is-land svg {
+    width: 15px;
+    height: 15px;
+    stroke: #7a4f00;
+    stroke-width: 1.2;
+}
+@media (hover: hover) {
+    #stake-pool-dashboard .cv-fav-land:not(:hover):not(:focus-within) > .cv-fav.is-land {
+        opacity: 0;
+    }
+    #stake-pool-dashboard .cv-fav-land > a:hover b {
+        text-decoration: underline;
+        text-underline-offset: 2px;
+    }
+}
+/* (a few of them: the title and the note stand beside the lands) */
+@media (min-width: 900px) {
+    #stake-pool-dashboard .cv-hero .cv-favs.is-few {
+        position: relative;
+    }
+    #stake-pool-dashboard .cv-hero .cv-favs.is-few > .cv-favs-head {
+        position: absolute;
+        top: 9px;
+        right: 13px;
+        left: 13px;
+        margin: 0;
+    }
+}
+#stake-pool-dashboard .cv-favs-all {
+    display: flex;
+    margin: 10px auto 2px;
+    padding: 4px 14px;
+}
+#stake-pool-dashboard .cv-find-win .cv-favs {
+    margin: 12px 0 0;
+}
+@media (max-width: 560px) {
+    #stake-pool-dashboard .cv-favs {
+        margin: 14px -4px -6px;
+        padding: 7px 6px 9px;
+    }
+    #stake-pool-dashboard .cv-favs-head {
+        padding: 0 5px;
+    }
+    #stake-pool-dashboard .cv-favs-row {
+        gap: 8px 2px;
+    }
+    #stake-pool-dashboard .cv-fav-land {
+        width: calc((100% - 4px) / 3);
+    }
+    #stake-pool-dashboard .cv-fav-land .cap b {
+        font-size: 12px;
+        letter-spacing: -.2px;
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    #stake-pool-dashboard .cv-fav.is-pop svg {
+        animation: none;
+    }
+}
+
+/* ============================================================
+   EVERY KIND OF A STAKE ADDS UP (v3.39.0): stake over the targets is a part
+   of its own, and the tooltip of a kind says what it is for
+   ============================================================ */
+.cv-mark.is-over,
+body.dark-theme-body .cv-mark.is-over {
+    --c: #d9606b;
+    box-shadow: none;
+    outline: 1.5px dashed var(--c);
+    outline-offset: -1.5px;
+}
+.pool-badge-wrapper.is-part {
+    cursor: default;
+}
+/* (a target that has not been reached yet) */
+.pool-badge-wrapper.is-part.is-short .cv-mark {
+    box-shadow: none;
+    outline: 1.5px dashed var(--c);
+    outline-offset: -1.5px;
+}
+#stake-pool-dashboard .cv-vparts .bar i.is-over {
+    background: repeating-linear-gradient(135deg, #d9606b 0 4px, color-mix(in srgb, #d9606b 45%, var(--card-bg)) 4px 8px);
+}
+.pool-tooltip.cv-flow-tip:has(> .cv-kt) {
+    width: 292px;
+    max-width: calc(100vw - 20px);
+    padding: 14px 15px 13px;
+    border-radius: 14px;
+    background-color: rgba(255, 255, 255, .97);
+}
+body.dark-theme-body .pool-tooltip.cv-flow-tip:has(> .cv-kt) {
+    background-color: rgba(27, 37, 41, .97);
+}
+.cv-kt-head {
+    display: flex;
+    align-items: center;
+    gap: 13px;
+}
+.cv-kt-head .cv-mark.cv-mark {
+    --z: 42px;
+    margin: 0 4px 3px 0;
+}
+.cv-kt-head b {
+    display: block;
+    font-size: 15px;
+    font-weight: 700;
+    line-height: 1.25;
+}
+.cv-kt-head small {
+    font-size: 12.5px;
+    color: var(--secondary-text-color);
+}
+.cv-kt-sum {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px;
+    margin-top: 10px;
+}
+.cv-kt-sum b {
+    font-size: 21px;
+    font-weight: 700;
+    line-height: 1.2;
+    font-variant-numeric: tabular-nums;
+}
+.cv-kt-sum b small {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--secondary-text-color);
+}
+.cv-kt-sum span {
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+    color: var(--secondary-text-color);
+}
+.cv-kt-bar {
+    display: flex;
+    gap: 2px;
+    height: 9px;
+    margin-top: 8px;
+    border-radius: 999px;
+    overflow: hidden;
+}
+.cv-kt-bar i {
+    --c: #0b756c;
+    min-width: 4px;
+    background: var(--c);
+    opacity: .3;
+}
+.cv-kt-bar i.is-it { opacity: 1; }
+body.dark-theme-body .cv-kt-bar i { --c: #2dd4bf; }
+.cv-kt-bar i.p1,
+body.dark-theme-body .cv-kt-bar i.p1 { --c: #63c2b3; }
+.cv-kt-bar i.p2,
+body.dark-theme-body .cv-kt-bar i.p2 { --c: #e2a63b; }
+.cv-kt-bar i.p3,
+body.dark-theme-body .cv-kt-bar i.p3 { --c: #8a6fd1; }
+.cv-kt-bar i.is-over,
+body.dark-theme-body .cv-kt-bar i.is-over {
+    background: repeating-linear-gradient(135deg, #d9606b 0 4px, #eab0b5 4px 8px);
+}
+.cv-kt p {
+    margin: 11px 0 0;
+    font-size: 13.5px;
+    line-height: 1.42;
+}
+.cv-kt-foot {
+    display: block;
+    margin-top: 6px;
+    font-size: 12px;
+    line-height: 1.4;
+    color: var(--secondary-text-color);
+}
+body.dark-theme-body .cv-kt-head small,
+body.dark-theme-body .cv-kt-sum b small,
+body.dark-theme-body .cv-kt-sum span,
+body.dark-theme-body .cv-kt-foot {
+    color: #b9b9b9;
+}
+/* (on the map a favorite has a star before its name) */
+#stake-pool-dashboard .cv-map-fav {
+    margin-right: 3px;
+    font-style: normal;
+    color: #ffc84a;
+}
+/* (on the narrowest phones a long name leaves the corner to the star) */
+@media (max-width: 345px) {
+    #stake-pool-dashboard .sp-pool-card .card-header .pool-name {
+        padding-right: 13px;
     }
 }

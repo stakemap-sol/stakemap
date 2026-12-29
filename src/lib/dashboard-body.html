@@ -27,6 +27,7 @@
 
 		<!-- The first thing of the page: one field for everything, on a strip of the map -->
 		<section class="cv-hero" id="cv-hero" aria-label="Search">
+			<div class="cv-hero-top">
 			<a class="cv-hero-land is-left" data-cv-nav href="/"></a>
 			<a class="cv-hero-land is-right" data-cv-nav href="/"></a>
 			<p class="cv-hero-ask">Who stakes with whom on Solana?</p>
@@ -40,6 +41,8 @@
 				</div>
 				<div class="cv-hero-hints" id="cv-hero-hints"></div>
 			</div>
+			</div>
+			<div class="cv-favs" id="cv-favs" hidden></div>
 		</section>
 
 		<!-- The line that leads to the year (cvYearLine) -->
@@ -208,6 +211,7 @@
 						</div>
 					</div>
 					<div class="pool-header-right">
+						<span class="cv-fav-slot" id="pool-fav"></span>
 						<button type="button" class="cv-share-btn" data-share="pool" hidden><i class="fas fa-share-nodes" aria-hidden="true"></i> Share</button>
 						<a id="pool-detail-url" class="pool-official-link" href="#" target="_blank" rel="noopener">
 							<i class="fas fa-external-link-alt"></i> Learn More
@@ -397,6 +401,7 @@
 						</div>
 					</div>
 					<div class="pool-header-right">
+						<span class="cv-fav-slot" id="cv-vd-fav"></span>
 						<button type="button" class="cv-share-btn cv-al-btn" id="cv-vd-alerts" aria-label="Stake alerts" hidden><i class="fas fa-bell" aria-hidden="true"></i> Alerts<span class="n" aria-hidden="true"></span></button>
 						<button type="button" class="cv-share-btn" data-share="validator" hidden><i class="fas fa-share-nodes" aria-hidden="true"></i> Share</button>
 						<a id="cv-vd-website" class="pool-official-link" target="_blank" rel="noopener noreferrer">
