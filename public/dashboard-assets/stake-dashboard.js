@@ -5,7 +5,7 @@ document.addEventListener('DOMContentLoaded', function () {
     // Dashboard release version, shown in the info line. The wrapper page
     // (src/pages/index.astro) parses this exact
     // line at build time for the JSON-LD softwareVersion: keep the format.
-    const DASHBOARD_VERSION = '3.38.0';
+    const DASHBOARD_VERSION = '3.38.1';
     const FALLBACK_JSON_URL = 'https://raw.githubusercontent.com/stakemap-sol/Solana-Stake-Pools-Research/main/stakepool-data/mainnet-beta/820/mainnet-beta-4.json';
     const MANIFEST_URL = 'https://raw.githubusercontent.com/stakemap-sol/Solana-Stake-Pools-Research/main/stakepool-data/mainnet-beta/manifest.json';
     // Phase 3: R2 live data endpoints. The manifest may carry live_data_url and
@@ -2591,7 +2591,7 @@ document.addEventListener('DOMContentLoaded', function () {
             { attr: ' data-rk-open="1" aria-expanded="' + (cvRkOpen === 1) + '"', icon: 'fa-layer-group', label: 'Stake from', active: validatorsSortMode === 'from', dir: false },
             item('activating', 'fa-arrow-trend-up', 'Activating', true),
             item('deactivating', 'fa-arrow-trend-down', 'Deactivating', true), item('age', 'fa-hourglass-half', 'Age', true)];
-        sortBarRender(sortBar, items, validatorsSortAsc ? 'asc' : 'desc', pastEpochBadge + (cvProgramsUrl ? '<button type="button" class="cv-split" data-split aria-pressed="' + cvSplit + '" data-cv-tip="One icon for every part of a stake: the gauges of The Vault, the matching of JPool"><i class="fas fa-puzzle-piece" aria-hidden="true"></i><span>Split stakes</span></button>' : ''));
+        sortBarRender(sortBar, items, validatorsSortAsc ? 'asc' : 'desc', pastEpochBadge + (cvProgramsUrl ? '<button type="button" class="cv-split" data-split aria-pressed="' + cvSplit + '" data-cv-tip="One icon for every part of a stake: the gauges of The Vault, the matching of JPool"><i class="fas fa-puzzle-piece" aria-hidden="true"></i><span>Kinds of stake</span></button>' : ''));
         rkRender();
     }
     // ============================================================
@@ -4471,9 +4471,12 @@ document.addEventListener('DOMContentLoaded', function () {
             const high = tall ? mapSignHigh(MAP_TALL, tall) : 36;
             // (a sign can be wider than its island and the water around it)
             const from = one ? box[0] : Math.min(box[0], sign[0] - half), to = one ? box[2] : Math.max(box[2], sign[0] + half);
-            for (let y = Math.floor(box[1] / MAP_CELL); y <= box[3] / MAP_CELL; y++) for (let x = Math.floor(from / MAP_CELL); x <= to / MAP_CELL; x++) {
+            const up = one ? box[1] : Math.min(box[1], sign[1] - high - 2);
+            // (on a narrow map a cell counts as soon as the sign touches it: half a cell in place of the margins of the two sizes)
+            const part = tall ? MAP_CELL / 2 - 3 : 0;
+            for (let y = Math.floor((up - part) / MAP_CELL); y <= box[3] / MAP_CELL; y++) for (let x = Math.floor((from - part) / MAP_CELL); x <= (to + part) / MAP_CELL; x++) {
                 const X = (x + 0.5) * MAP_CELL, Y = (y + 0.5) * MAP_CELL;
-                if (field(X, Y) < room || (!one && Math.abs(X - sign[0]) < half && Y > sign[1] - high && Y < sign[1])) cells.push([x, y]);
+                if (field(X, Y) < room || (!one && Math.abs(X - sign[0]) < half + part && Y > sign[1] - high - part && Y < sign[1] + part)) cells.push([x, y]);
             }
             return { cat: G.cat, lands, grid, sign, cells, sum };
         });
@@ -5349,9 +5352,10 @@ document.addEventListener('DOMContentLoaded', function () {
     const FIND_PAGES = [
         { href: '/wallet/', icon: 'wallet', say: 'Where is my SOL staked?', note: 'With whom, what it earned there, what lies idle. The address stays in your browser', words: 'wallet my sol stake staked address account mine idle lies checker' },
         { href: '/yields/', icon: 'seedling', say: 'What does staking SOL really pay?', note: 'Every validator and every pool token, measured on the chain', words: 'yield yields apy apr reward rewards earn earned earns pay pays rate rates best return compare token tokens lst commission commissions mev fee fees' },
-        { href: '/unlocks/', icon: 'lock-open', say: 'Which locked stake opens next?', note: 'Day by day until 2028, with the validators', words: 'unlock unlocks unlocked locked lock lockup vesting opens calendar schedule' },
-        { href: '/2026/', icon: 'mountain-sun', say: 'What did my validator bring in 2026?', note: 'Every validator and every pool, with a picture to share', words: '2026 year review recap annual' },
+        { href: '/unlocks/', icon: 'lock-open', say: 'Which locked SOL unlocks next?', note: 'Day by day until 2028, with the validators', words: 'unlock unlocks unlocked locked lock lockup vesting opens calendar schedule' },
+        { href: '/2026/', icon: 'mountain-sun', say: 'What did my stake earn in 2026?', note: 'Every validator and every pool, with a picture to share', words: '2026 year review recap annual' },
         { href: '/delegation-programs/', icon: 'hand-holding-dollar', say: 'Who gives stake to validators?', note: 'All programs, what each of them asks for and how to apply', words: 'delegation delegations program programs give gives get stake apply grant grants criteria rules requirements more sfdp' },
+        { href: '/stakers/', icon: 'coins', say: 'Who are the largest stakers of Solana?', note: 'Pools, programs, exchanges and large holders, each with its validators', words: 'largest biggest top staker stakers holder holders whale whales rich' },
         { href: '/epochs/', icon: 'hourglass-half', say: 'How long is an epoch now?', note: 'Measured over the last ten, and what every epoch changed', words: 'epoch epochs long length ends start hours duration time' },
         { href: '/?view=map', icon: 'map-location-dot', say: 'What is hidden on the map?', note: 'Eight things on the water, other ones in every epoch', words: 'map island islands hidden easter egg eggs' },
         { href: '/?tab=timeline', icon: 'timeline', say: 'What moved in the last epoch?', note: 'Every large move of stake, with the reason where it is known', words: 'timeline moved moves move changes changed last news history what' },
@@ -5406,10 +5410,12 @@ document.addEventListener('DOMContentLoaded', function () {
             const all = FIND_PAGES.map(p => ({ href: p.href, lead: '<i class="fas fa-' + p.icon + '" aria-hidden="true"></i>', say: p.say })).concat([
                 ['JPOOL_POOL', 'matching', 'How to get JPool matching?'], ['VAULT_POOL', 'leaders', 'How to become a leader of The Vault?'], ['JITO_POOL', 'share', 'How to get a seat in the Jito pool?'], ['JAG_POOL', 'goods', 'How to get stake for public goods?']
             ].filter(x => has(x[0])).map(([g, p, say]) => ({ href: poolHref(g) + '&part=' + p + '#shares', lead: cvPartMark(g, p), say })), [
-                ['VAULT_POOL', 'gauges', 'Who has the most Vault gauges?'], ['VAULT_POOL', 'leaders', 'Who leads The Vault and has JPool matching?', 'JPOOL_POOL.matching']
+                ['VAULT_POOL', 'gauges', 'Who has the most Vault gauges?'], ['VAULT_POOL', 'leaders', 'Which leaders of The Vault also have JPool matching?', 'JPOOL_POOL.matching']
             ].filter(x => has(x[0])).map(([g, p, say, also]) => ({ href: '/?tab=validators&from=' + g + '&part=' + p + (also ? '&also=' + also : ''), lead: cvPartMark(g, p), say })), [
-                ['SOLANA_FOUNDATION', 'Where does the Solana Foundation stake?'], ['KRAKEN', 'Who runs the stake of Kraken?'], ['SOLANA_FOUNDERS', 'What came out of the genesis of Solana?'], ['BINANCE', 'Where is the SOL of Binance staked?'], ['FIREDANCER', 'Who gets stake from Firedancer?']
-            ].filter(x => has(x[0])).map(([g, say]) => ({ href: poolHref(g), lead: cvSourceLogoMini(cvTlSource(g), 96), say })));
+                ['SOLANA_FOUNDATION', 'Where does the Solana Foundation stake?'], ['KRAKEN', 'Which validators does Kraken use?'], ['SOLANA_FOUNDERS', 'Who got stake in the genesis of Solana?'], ['BINANCE', 'Where is the SOL of Binance staked?'], ['FIREDANCER', 'Who gets stake from Firedancer?']
+            ].filter(x => has(x[0])).map(([g, say]) => ({ href: poolHref(g), lead: cvSourceLogoMini(cvTlSource(g), 96), say })), !has('SOLANA_FOUNDATION') ? [] : [
+                { href: '/delegation-programs/#sfdp', lead: cvSourceLogoMini(cvTlSource('SOLANA_FOUNDATION'), 96), say: 'How to get stake from the Solana Foundation?' }
+            ]);
             const was = new Set(findHints.map(h => h.href));
             const free = all.filter(h => !was.has(h.href));
             for (let i = free.length - 1; i > 0; i--) { const k = Math.floor(Math.random() * (i + 1)); [free[i], free[k]] = [free[k], free[i]]; }
@@ -12094,30 +12100,34 @@ document.addEventListener('DOMContentLoaded', function () {
         return own.map(x => step(cvTlSource(x.name), x.name, x)).concat(Math.abs(rest.by) >= least ? [step({ ...cvTlSource('OTHER'), title: 'Other stakers' }, '', rest)] : []);
     }
     // The Foundation matches the stake of others: half a SOL for every SOL, up to
-    // its cap. by = how much theirs changes, back = what that does to the matching.
-    // (held against the record of epoch 1126: right for 316 of its 317 members)
-    function rmMatched(entry, rows) {
+    // its cap. Its record of an epoch counts their stake one epoch later, so what
+    // they have changed since then comes next, and by = what they change after now.
+    // (held against ten records since epoch 1100: right for 99 of 100 members)
+    function rmMatched(m, E, rows) {
+        const entry = m.epochs.find(e => e.epoch === E);
         const x = rows.find(y => y.r.key === 'sfdp');
         const o = caOffer('sfdp', 'matching');
         if (!entry || !x || !o || !(o.rate > 0) || !(x.r.rec.target > 0) || (x.card.expect && !x.card.expect.cond && x.card.expect.delta <= -x.r.now)) return null;
-        const has = paShare(x.r.rec, 'matching'), others = Math.max(0, entry.active - x.r.now);
+        const others = e => Math.max(0, e.active - ((e.groups.find(g => g.name === x.r.prog.group) || {}).active || 0));
+        const at = m.epochs.find(e => e.epoch === Math.min(E, x.r.rec.epoch + 1));
         const cap = o.cap || Infinity, limit = (Number((caAsk('sfdp', 'third_party_stake') || {}).limit) || Infinity) * 1e9;
         const of = n => (n > limit ? 0 : Math.min(cap, Math.max(0, n) * o.rate));
-        // (whoever gets another matching than the rule says today is left alone)
-        return Math.abs(of(others) - has) > 0.02 * Math.min(cap, 5e13) ? null : { x, rate: o.rate, cap, of: by => of(others + by) };
+        const has = paShare(x.r.rec, 'matching'), off = at ? has - of(others(at)) : Infinity;
+        // (whoever gets another matching than the rule says is left alone)
+        return Math.abs(off) > 0.02 * Math.min(cap, 5e13) ? null : { x, rate: o.rate, cap, has, of: by => Math.max(0, of(others(entry) + by) + off) };
     }
     // Two steps that nobody announces: what the matching does after the changes
     // that are known, and what it would add to the ones within reach.
-    function rmFollows(list, entry, rows) {
-        const M = rmMatched(entry, rows);
+    function rmFollows(list, m, E, rows) {
+        const M = rmMatched(m, E, rows);
         if (!M) return [];
         const out = [];
         const known = list.filter(i => !i.ahead && !i.cond && i.sol && i.key !== 'sfdp');
         const by = known.reduce((a, i) => a + i.sol, 0);
         const rule = 'The Foundation gives ' + pgNum(M.rate) + ' SOL for every SOL that others stake here' + (M.cap < Infinity ? ', up to ' + formatNumber(M.cap / 1e9, 0) + ' SOL' : '') + '. ';
         const push = (from, to, o) => { if (Math.abs(to - from) >= 1e11) out.push({ key: 'sfdp', src: M.x.src, epoch: 0, day: 'After that', now: from, sol: to - from, ...o }); };
-        push(M.of(0), M.of(by), { at: known.reduce((a, i) => Math.max(a, i.at), 0) + 1, tone: by < 0 ? 'mute' : 'ok', title: 'Its matching follows', short: 'Its matching follows',
-            text: rule + 'What the others change before this step takes it from ' + rmSol(M.of(0)) + ' to ' + rmSol(M.of(by)) + ', one epoch after each of them.' });
+        push(M.has, M.of(by), { at: known.reduce((a, i) => Math.max(a, i.at), 1) + 1, day: known.length ? 'After that' : 'Next epochs', tone: M.of(by) < M.has ? 'mute' : 'ok', title: 'Its matching follows', short: 'Its matching follows',
+            text: rule + 'With what the others change it goes from ' + rmSol(M.has) + ' to ' + rmSol(M.of(by)) + ', one epoch after each change.' });
         const more = list.filter(i => i.ahead && i.sol > 0 && i.tone !== 'mute' && !i.paid && i.key !== 'sfdp').reduce((a, i) => a + i.sol - Math.min(i.sol, i.keeps || 0), 0);
         push(M.of(by), M.of(by + more), { at: RM_ANY + 0.5, tone: 'more', ahead: true, title: 'The Foundation matches it', short: 'Its matching on top',
             text: rule + 'With the stake within reach that is ' + rmSol(M.of(by + more)) + ' in place of ' + rmSol(M.of(by)) + '.' });
@@ -12527,7 +12537,7 @@ document.addEventListener('DOMContentLoaded', function () {
             if (c) { twice.add(c); i.sol = c.sol; i.keeps = c.keeps; i.ahead = true; }
         });
         const steps = moments.concat(chances.filter(c => !twice.has(c)));
-        const list = steps.concat(live && m.isActive ? rmFollows(steps, entry, rows) : []).sort((a, b) => a.at - b.at || (a.at >= RM_ANY ? b.sol - a.sol : a.sol - b.sol));
+        const list = steps.concat(live && m.isActive ? rmFollows(steps, m, E, rows) : []).sort((a, b) => a.at - b.at || (a.at >= RM_ANY ? b.sol - a.sol : a.sol - b.sol));
         // (the same step stays told when the file of the programs comes once more)
         const told = cvRm.path && cvRm.step !== null ? cvRm.path.steps[cvRm.step] : null;
         cvRm.path = live && total > 0 && list.length ? { steps: rmPathSteps(list, total), season: seasonOf(E) } : null;
