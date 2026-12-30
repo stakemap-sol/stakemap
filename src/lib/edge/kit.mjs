@@ -49,11 +49,20 @@ const WHAT = {
   DELEGATION_PROGRAMS: 'a program that delegates stake to Solana validators', CEX_POOL: 'an exchange that stakes SOL', DEX_POOL: 'a DeFi protocol that stakes SOL',
   OWN_STAKES: 'stake that comes from validators themselves', BIG_OLD_LOCK_STAKES: 'a large holder of staked SOL',
 };
+// A part of the locked stake says where it came from, not whose it is today: nobody "stakes" there.
+function lockWords({ group, name }) {
+  const state = /^(LOCKED|ONCE)_/.exec(group)?.[1];
+  if (!state) return {};
+  const own = String(name || group).replace(/ \((once locked|locked)\)$/, '');
+  const how = state === 'ONCE' ? 'that was locked once and is still staked, on' : 'under a lockup that still runs, staked on';
+  return { what: state === 'ONCE' ? 'SOL that was locked once and is still staked' : 'staked SOL under a lockup that still runs',
+    says: '{sol} SOL of it is on {n} validators', describe: `${own}: {sol} SOL ${how} {n} Solana validators` };
+}
 function pagesOf(rows) {
   rows.forEach((r) => {
     const slug = String(r.group).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
     if (!slug || BY_GROUP.has(r.group) || BY_SLUG.has(slug) || NO_PAGE.has(r.group) || !(r.active >= 1e9) || PAGES.some((p) => p.groups?.includes(r.group))) return;
-    const page = { group: r.group, slug, name: r.name || r.group, what: WHAT[r.category] || 'a stake pool on Solana', byData: true };
+    const page = { group: r.group, slug, name: r.name || r.group, what: WHAT[r.category] || 'a stake pool on Solana', ...lockWords(r), byData: true };
     PAGES = [...PAGES, page];
     BY_GROUP.set(r.group, page);
     BY_SLUG.set(slug, page);

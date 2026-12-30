@@ -204,10 +204,11 @@ export const badges = (ctx) => answer(ctx, async (url) => {
   const ask = url.pathname.match(/^\/badge\/([A-Za-z0-9-]+?)(?:-(light|dark))?\.svg$/);
   if (!ask) throw new NotFound();
   const [, id, look = 'auto'] = ask;
+  // (the list comes first: a staker that nobody has written about has its name from there)
+  const list = readStakerList(must(await data('stakers/index.json'), 'list'));
   const page = KEY.test(id) ? null : pageOfSlug(id);
   if (!page && !KEY.test(id)) throw new NotFound();
-  const [raw, ...files] = await Promise.all([data('stakers/index.json'), ...(page ? (page.groups || [page.group]).map((g) => data(`stakers/${g}.json`)) : [data(`validators/${id}.json`)])]);
-  const list = readStakerList(must(raw, 'list'));
+  const files = await Promise.all(page ? (page.groups || [page.group]).map((g) => data(`stakers/${g}.json`)) : [data(`validators/${id}.json`)]);
   const parts = files.filter(Boolean);
   const what = !parts.length ? null : page ? stakerBadge(page, parts, list) : validatorBadge(parts[0], list);
   if (!what) throw new NotFound();

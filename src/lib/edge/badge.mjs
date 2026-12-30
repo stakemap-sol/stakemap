@@ -26,7 +26,7 @@ function widthOf(text, size, bold = false) {
 function fit(text, sizes, bold) {
   const size = sizes.find((s) => widthOf(text, s, bold) <= TEXT) || sizes.at(-1);
   let out = text;
-  while (out.length > 1 && widthOf(out === text ? out : `${out}...`, size, bold) > TEXT) out = out.slice(0, -1).trimEnd();
+  while (out.length > 1 && widthOf(out === text ? out : `${out}...`, size, bold) > TEXT) out = out.slice(0, -1).replace(/[\s,.:;(-]+$/, '');
   return { text: out === text ? out : `${out}...`, size };
 }
 
