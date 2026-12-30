@@ -5,7 +5,7 @@ document.addEventListener('DOMContentLoaded', function () {
     // Dashboard release version, shown in the info line. The wrapper page
     // (src/pages/index.astro) parses this exact
     // line at build time for the JSON-LD softwareVersion: keep the format.
-    const DASHBOARD_VERSION = '3.44.3';
+    const DASHBOARD_VERSION = '3.45.0';
     const FALLBACK_JSON_URL = 'https://raw.githubusercontent.com/stakemap-sol/Solana-Stake-Pools-Research/main/stakepool-data/mainnet-beta/820/mainnet-beta-4.json';
     const MANIFEST_URL = 'https://raw.githubusercontent.com/stakemap-sol/Solana-Stake-Pools-Research/main/stakepool-data/mainnet-beta/manifest.json';
     // Phase 3: R2 live data endpoints. The manifest may carry live_data_url and
@@ -251,6 +251,7 @@ document.addEventListener('DOMContentLoaded', function () {
     let poolRowsFor = '';
     let poolIndexAsked = false;   // the validators index is on its way for the ages of the list
     let poolDetailSortMode = 'pool-stake';      // or 'part:<key>': by one part of what the pool gives
+    let poolPartWant = '';                      // the part that was asked for: an epoch may not know it, the next one does
     let poolPartsCame = null;                   // the list is told when the parts of the pool are there
     let poolPartPick = null;                    // a part of the stake is chosen, wherever that happens: (key) => the shares, the land and the list follow
     let poolDetailSortOrder = 'desc'; // 'desc' = the largest first, 'asc' = the smallest first
@@ -1525,6 +1526,7 @@ document.addEventListener('DOMContentLoaded', function () {
     function updateValidatorStats(isStale = false, epochNum = null) {
         const box = document.getElementById('validators-stats-summary');
         if (!box) return;
+        if (!validatorsData.length) { box.innerHTML = ''; return; }
         const of = v => (v.totals || {}).total_active_lamports || 0;
         const inEpoch = isStale && epochNum ? ' in epoch ' + epochNum : '';
         const all = validatorsData.slice().sort((a, b) => of(b) - of(a));
@@ -2019,6 +2021,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 const i = step === 'latest' ? 0 : sel.selectedIndex + (step === 'older' ? 1 : -1);
                 if (i < 0 || i >= sel.options.length || i === sel.selectedIndex) return;
                 sel.selectedIndex = i;
+                epochStep = step === 'older' ? 1 : step === 'newer' ? -1 : 0;
                 sel.dispatchEvent(new Event('change'));
                 subheaderSyncEpoch();
             });
@@ -2348,6 +2351,7 @@ document.addEventListener('DOMContentLoaded', function () {
         if (!el) return;
         e.preventDefault();
         e.stopPropagation();
+        if (el.closest('#cv-share')) shareTold(el.querySelector('.fa-code') ? 'sign' : 'link');
         copyText(el.hasAttribute('data-block-link') ? cvBlockUrl(el) : (el.getAttribute('data-cv-copy') || '')).then((ok) => {
             el.classList.remove('is-copied', 'is-copy-failed');
             void el.offsetWidth;
@@ -2444,7 +2448,7 @@ document.addEventListener('DOMContentLoaded', function () {
             const color = vlColor(r.name), cat = typed ? vlCat(r.of[0].name) : '';
             const d = files && r.at >= 1e9 ? files.get(r.name) : null;
             const kinds = d ? splitKinds(d, vote, r.at, r.out).filter(k => k.lamports >= 1e9) : [];
-            kinds.forEach((k, i) => out.push({ name: r.name, kind: k, at: k.lamports, act: 0, out: 0, size: k.lamports, cat,
+            kinds.forEach((k, i) => out.push({ name: r.name, kind: k, at: k.lamports, of: r.at, act: 0, out: 0, size: k.lamports, cat,
                 paint: k.over ? '' : '--c:' + (i ? 'color-mix(in srgb,' + color + ' ' + [100, 74, 54, 38][Math.min(3, i)] + '%,var(--card-bg))' : color) }));
             if (!kinds.length) out.push({ name: r.name, at: r.at, act: r.act, out: r.out, size: Math.max(r.at, r.act, r.out), cat, paint: '--c:' + color });
         });
@@ -2493,7 +2497,8 @@ document.addEventListener('DOMContentLoaded', function () {
         const lit = cx.own ? new Set() : asked;
         const signs = some => some.map(x => vlSignHtml(x, lit, x.size < all * VL_QUIET, x.at > 0 && x.at >= all * VL_ARC)).join('');
         const its = !typed ? signs(list) : Array.from(new Set(list.map(x => x.cat))).map(c => {
-            const mine = list.filter(x => x.cat === c), sum = mine.reduce((a, x) => a + x.at, 0);
+            // (the sum is the stake on the chain, with and without its kinds: those can stand at their targets)
+            const mine = list.filter(x => x.cat === c), sum = Array.from(new Map(mine.map(x => [x.name, x.of === undefined ? x.at : x.of])).values()).reduce((a, x) => a + x, 0);
             return '<span class="cv-vl-set" data-type="' + escapeHtml(c) + '"><span class="t">' + escapeHtml(c === 'OTHER' ? 'No known owner' : navName(categoryName(c))) + (mine.length > 1 && sum >= 1e9 ? ' <b>' + formatCompact(lamportsToSol(sum)) + '</b>' : '') + '</span><span class="i">' + signs(mine) + '</span></span>';
         }).join('');
         return '<div class="cv-vl-of' + (typed ? ' is-typed' : '') + '">' + parts + (its ? '<div class="cv-vl-its">' + its + '</div>' : '') + '</div>';
@@ -2566,6 +2571,10 @@ document.addEventListener('DOMContentLoaded', function () {
 	function renderValidatorsListItems() {
 		const listContainer = document.getElementById('validators-list-items-container');
 		if (!listContainer) return;
+		if (!validatorsData.length && epochMissing(rkEpoch())) {
+			listContainer.innerHTML = '<div class="validators-no-results"><p>The validators of epoch ' + rkEpoch() + ' could not be loaded. <button type="button" class="cv-vd-linkbtn" data-list-retry="1">Try again</button></p></div>';
+			return;
+		}
 	
 		let html = '';
 		const validatorsToRender = favFirst(filteredValidators, 'validator', v => v.info?.vote_pubkey || '').slice(0, validatorsVisibleCount);
@@ -2739,14 +2748,21 @@ document.addEventListener('DOMContentLoaded', function () {
             return by.size ? by : null;
         }).catch(() => null);
     }
+    const splitKept = new Map();    // epoch -> { p, at }
+    function splitBy(epoch) {
+        const live = epoch === Number(latestEpochNumber), kept = splitKept.get(epoch);
+        if (kept && (!live || Date.now() - kept.at < LIVE_FRESH_MS)) return kept.p;
+        const each = () => Promise.all(Object.keys(PW_FILES).map(g => rkLoad(g, epoch).then(d => [g, d]))).then(list => new Map(list.filter(x => x[1] && x[1].validators)));
+        const p = keepThere((live ? splitFile() : Promise.resolve(null)).then(by => by || each()).then(by => { if (!by.size) splitKept.delete(epoch); return by; }));
+        splitKept.set(epoch, { p, at: Date.now() });
+        if (splitKept.size > 8) splitKept.delete(splitKept.keys().next().value);
+        return p;
+    }
     function splitLoad() {
         const epoch = rkEpoch();
         if (!cvSplit || (splitAt && splitAt.epoch === epoch)) return;
-        const mine = splitAt = { epoch, by: new Map() };
-        (epoch === Number(latestEpochNumber) ? splitFile() : Promise.resolve(null)).then(by => {
-            if (by) { mine.by = by; return null; }
-            return Promise.all(Object.keys(PW_FILES).map(g => rkLoad(g, epoch).then(d => { if (d && d.validators) mine.by.set(g, d); })));
-        }).then(() => { if (cvSplit && splitAt === mine) renderValidatorsListItems(); });
+        const p = splitBy(epoch), by = thereNow(p), mine = splitAt = { epoch, by: by || new Map() };
+        if (!by) p.then(x => { mine.by = x; if (cvSplit && splitAt === mine) renderValidatorsListItems(); });
     }
     // (stake that the pool takes back in this very epoch: the surplus is what goes)
     const splitKinds = (d, vote, whole, out) => kindsOf(d, vote, whole).map(k => (k.over && out >= MIN_ACTIVE_STAKE ? { ...k, out } : k));
@@ -2834,7 +2850,7 @@ document.addEventListener('DOMContentLoaded', function () {
     let cvRk = null;                // { group, part, epoch, key, d, parts, past, by, bySearch, also }: d = the file with the parts, by = vote -> lamports, bySearch = the words in the search field name it, also = the other conditions, in the same shape
     let cvRkOpen = 0;               // the pools to choose from are unfolded: for the condition 1, 2, 3 or for a new one
     const RK_MAX = 3;               // (more of them no row could show)
-    const rkNew = (group, part) => ({ group, part: part || '', epoch: null, d: null, parts: [], by: new Map(), also: [] });
+    const rkNew = (group, part) => ({ group, part: part || '', want: part || '', epoch: null, d: null, parts: [], by: new Map(), also: [] });
     const rkEach = () => (cvRk ? [cvRk].concat(cvRk.also) : []);
     const rkList = list => { if (!list.length) return null; list.forEach(c => { c.also = []; }); list[0].also = list.slice(1); return list[0]; };
     const rkAddress = list => list.map(c => c.group + (c.part ? '.' + c.part : '')).join('-');
@@ -2851,8 +2867,18 @@ document.addEventListener('DOMContentLoaded', function () {
         if (!key || !cvProgramsUrl) return Promise.resolve(null);
         if (epoch === Number(latestEpochNumber)) return cvLoadProgram(key);
         const at = key + '/' + epoch;
-        if (!rkFiles.has(at)) rkFiles.set(at, cvFetchJsonState(cvProgramsUrl + at + '.json').then(x => (x.state === 'ok' && x.data && x.data.validators ? x.data : null)).catch(() => null).then(d => { if (!d) rkFiles.delete(at); return d; }));
+        // (an epoch without a file stays without one; a request that failed is made again the next time)
+        if (!rkFiles.has(at)) rkFiles.set(at, keepThere(cvFetchJsonState(cvProgramsUrl + at + '.json').then(x => (x.state === 'ok' && x.data && x.data.validators ? x.data : null), () => { rkFiles.delete(at); return null; })));
+        if (rkFiles.size > 60) rkFiles.delete(rkFiles.keys().next().value);     // (somebody who walks through all epochs)
         return rkFiles.get(at);
+    }
+    // The same with the parts over time: both together, or what is there of them at this very moment.
+    const rkBoth = (group, epoch) => { const key = PW_FILES[group]; return Promise.all([rkLoad(group, epoch), key && cvProgramsUrl ? cvLoadParts(key) : null]); };
+    function rkNow(group, epoch) {
+        const key = PW_FILES[group];
+        if (!key || !cvProgramsUrl) return [null, null];
+        const d = thereNow(epoch === Number(latestEpochNumber) ? cvProgramFiles.get(key) : rkFiles.get(key + '/' + epoch)), past = thereNow(pwPast.get(key));
+        return d === undefined || past === undefined ? undefined : [d, partsLong(past)];
     }
     // (stake over the targets is one of them where somebody has it: it is counted when the stake of the epoch is there)
     const rkParts = (d, group) => {
@@ -2874,12 +2900,16 @@ document.addEventListener('DOMContentLoaded', function () {
         const epoch = rkEpoch();
         rkEach().forEach(c => {
             if (c.epoch !== epoch) {
-                const key = PW_FILES[c.group];
-                Object.assign(c, { epoch, key, d: null, parts: [], past: null, wait: true });
-                Promise.all([rkLoad(c.group, epoch), key && cvProgramsUrl ? cvLoadParts(key) : null]).then(([d, past]) => {
-                    if (c.epoch !== epoch || rkEach().indexOf(c) < 0) return;
+                const put = ([d, past]) => {
                     Object.assign(c, { d, parts: rkParts(d, c.group), past, wait: false });
-                    if (c.part && !c.parts.some(x => x.key === c.part)) c.part = '';     // (this epoch does not know the part)
+                    c.part = c.want && c.parts.some(x => x.key === c.want) ? c.want : '';     // (this epoch may not know the part)
+                };
+                Object.assign(c, { epoch, key: PW_FILES[c.group], d: null, parts: [], past: null, wait: true, part: c.want });
+                const now = rkNow(c.group, epoch);
+                if (now) put(now);
+                else rkBoth(c.group, epoch).then(x => {
+                    if (c.epoch !== epoch || rkEach().indexOf(c) < 0) return;
+                    put(x);
                     rkAgain();
                 });
             }
@@ -2913,7 +2943,7 @@ document.addEventListener('DOMContentLoaded', function () {
         const all = rkEach();
         const i = Math.min(at || 0, all.length);
         if (!group) all.splice(i, 1);
-        else if (all[i] && all[i].group === group) all[i].part = part || '';
+        else if (all[i] && all[i].group === group) all[i].part = all[i].want = part || '';
         else all[i] = rkNew(group, part);
         const was = !!cvRk;
         cvRk = rkList(all.filter((c, n) => !all.slice(0, n).some(x => x.group === c.group && x.part === c.part)));     // (the same twice says nothing)
@@ -3099,7 +3129,8 @@ document.addEventListener('DOMContentLoaded', function () {
     });
     
 	function initValidatorsData(validators, isStale, epochNum, poolDefs, scriptInfo) {
-		validatorsData = validators || [];
+		// (an epoch whose snapshot could not be loaded has sums from the history and no validators)
+		validatorsData = epochMissing(epochNum) ? [] : validators || [];
 		validatorsPoolDefs = poolDefs || latestPoolDefinitions;
 		validatorsScriptInfo = scriptInfo || null;
 		if (!liveRedraw) validatorsVisibleCount = firstRows();
@@ -6778,7 +6809,13 @@ document.addEventListener('DOMContentLoaded', function () {
     // opens an old epoch on a pool detail page - the validators table needs real
     // per-validator stake data which pseudo-snapshots cannot provide.
     // Returns the full snapshot or null on failure.
-    async function loadEpochFull(epoch) {
+    // (two views can ask for the same epoch in the same moment: one request answers both)
+    const epochLoads = new Map();
+    function loadEpochFull(epoch) {
+        if (!epochLoads.has(epoch)) epochLoads.set(epoch, readEpochFull(epoch).finally(() => epochLoads.delete(epoch)));
+        return epochLoads.get(epoch);
+    }
+    async function readEpochFull(epoch) {
         // Check in-session cache first
         if (fullEpochCache.has(epoch)) {
             // A hit moves the epoch to the "recently used" end.
@@ -6829,37 +6866,78 @@ document.addEventListener('DOMContentLoaded', function () {
         }
     }
     
-    // Show/hide a small loader overlay for lazy snapshot loads.
-    // Targets the pool detail content area to avoid covering the whole page.
-    // (several loads can run at once - a newer choice while an older one is
-    // still loading - so the loader counts them and leaves with the last)
-    let epochLoaderDepth = 0;
-    function showEpochLoader(message = 'Loading epoch data...') {
-        epochLoaderDepth++;
-        let loader = document.getElementById('pool-epoch-loader');
-        if (!loader) {
-            loader = document.createElement('div');
-            loader.id = 'pool-epoch-loader';
-            loader.className = 'pool-epoch-loader';
-            loader.innerHTML = `
-                <div class="pool-epoch-loader-inner">
-                    <i class="fas fa-spinner fa-spin"></i>
-                    <span class="pool-epoch-loader-text"></span>
-                </div>
-            `;
-            document.body.appendChild(loader);
+    // ---------- another epoch (v3.45.0) ----------
+    // Nothing covers the page while the numbers of another epoch are on their way: the line at the top
+    // runs, what stands there of the epoch before turns pale, and then all of it changes at once.
+    // (several loads can run at once - a newer choice while an older one is still loading - so they are
+    // counted and the line goes with the last; a load that is quicker than an eye shows nothing)
+    let epochWaits = 0, epochShapes = 0;
+    function epochWait(epoch, page) {
+        epochWaits++;
+        let line = document.getElementById('cv-epoch-wait');
+        if (!line) {
+            line = document.createElement('div');
+            line.id = 'cv-epoch-wait';
+            line.setAttribute('role', 'status');
+            line.innerHTML = '<i class="cv-wait-line"></i><span></span>';
+            document.body.appendChild(line);
         }
-        loader.querySelector('.pool-epoch-loader-text').textContent = message;
-        loader.style.display = 'flex';
+        line.lastChild.textContent = 'Loading epoch ' + epoch;
+        document.documentElement.classList.add('cv-epoch-on');
+        // (a page that opens in a past epoch has nothing of its own to show yet: its shape stands there)
+        const shape = page && document.getElementById('sofzp-loader-overlay');
+        // (on a first visit it stands there already)
+        if (shape) { epochShapes++; if (shape.classList.contains('hidden')) shape.className = 'cv-wait is-page is-late'; }
+        let open = true;
+        return () => {
+            if (!open) return;
+            open = false;
+            if (shape && !--epochShapes) shape.classList.add('hidden');
+            epochWaits = Math.max(0, epochWaits - 1);
+            if (epochWaits) return;
+            document.documentElement.classList.remove('cv-epoch-on');
+            line.lastChild.textContent = '';
+        };
     }
-    
-    function hideEpochLoader() {
-        epochLoaderDepth = Math.max(0, epochLoaderDepth - 1);
-        if (epochLoaderDepth > 0) return;
-        const loader = document.getElementById('pool-epoch-loader');
-        if (loader) loader.style.display = 'none';
+    // The snapshot of an epoch and what else the view reads of it (the files of the programs behind the parts
+    // of a stake). A file that is late comes after the snapshot and is drawn when it is there.
+    const EPOCH_PATIENCE_MS = 2500;
+    const epochMissing = epoch => { const e = epochMap.get(Number(epoch)); return !!(e && e.__aggregated); };
+    async function epochThere(epoch, needs) {
+        const all = Promise.all(needs.map(p => Promise.resolve(p).catch(() => null)));
+        if (epochMissing(epoch)) await loadEpochFull(Number(epoch));
+        let timer = 0;
+        await Promise.race([all, new Promise(done => { timer = setTimeout(done, EPOCH_PATIENCE_MS); })]);
+        clearTimeout(timer);
     }
-    
+    // The arrows beside the epoch: whoever takes one step takes the next one too, so the epoch after it is fetched ahead.
+    let epochStep = 0;
+    function epochAhead(sel, needs) {
+        const step = epochStep, o = step && sel && sel.options[sel.selectedIndex + step];
+        epochStep = 0;
+        if (!o || document.hidden || (navigator.connection && navigator.connection.saveData)) return;
+        const epoch = Number(o.value);
+        (window.requestIdleCallback || (f => setTimeout(f, 200)))(() => { needs(epoch); if (epochMissing(epoch)) loadEpochFull(epoch); });
+    }
+    // What somebody is reading keeps its place on the screen when the page is drawn again for another epoch:
+    // the list itself, or the block around it. What stands over it changes its height (a past epoch adds a
+    // line to each card), and the rows are new elements, so a browser has nothing to hold on to. Held only
+    // when a visitor is at it or below its top; higher on the page nothing is touched.
+    function keepInPlace(places, redraw) {
+        const topOf = q => { const el = document.querySelector(q); return el && el.offsetParent ? el.getBoundingClientRect().top : null; };
+        const held = places.find(q => { const y = topOf(q); return y !== null && y <= window.innerHeight * 0.6; });
+        const before = held ? topOf(held) : 0;
+        redraw();
+        if (!held) return;
+        const settle = () => {
+            const now = topOf(held);
+            // (at once: the page scrolls smoothly by default, and a glide here would be the jump itself)
+            if (now !== null && Math.abs(now - before) >= 1) window.scrollBy({ top: now - before, left: 0, behavior: 'instant' });
+        };
+        settle();
+        requestAnimationFrame(() => requestAnimationFrame(settle));
+    }
+
     // Phase 3: the latest snapshot is served from the R2 live endpoint first
     // (fresher, off-git, updated every published run), with a silent fallback
     // to the GitHub file from the manifest. ANY live failure - network error,
@@ -7424,20 +7502,23 @@ document.addEventListener('DOMContentLoaded', function () {
     // latest choice is drawn when its data is there (an answer that arrives
     // for an older choice is kept in the cache and not drawn).
     let mainEpochSeq = 0;
+    // (the names of now and the ages, for the rows of a past epoch: one file, once)
+    const indexNeeds = epoch => (epoch === Number(latestEpochNumber) || cvIndexData ? [] : [loadValidatorsIndex()]);
+    // What the list of validators reads beside the snapshot: every kind of a stake, and the parts of what it is sorted by.
+    const mainNeeds = epoch => (!(document.getElementById('tab-content-validators') || document.body).classList.contains('active') ? [] : indexNeeds(epoch).concat(cvSplit && !thereNow(splitBy(epoch)) ? [splitBy(epoch)] : [], rkEach().filter(c => !rkNow(c.group, epoch)).map(c => rkBoth(c.group, epoch))));
     async function switchToEpochWithLazyLoad(epochNum, historicData) {
         const numKey = Number(epochNum);
         const seq = ++mainEpochSeq;
-        const entry = epochMap.get(numKey);
-        if (entry && entry.__aggregated) {
-            showEpochLoader(`Loading epoch ${numKey}...`);
-            try {
-                await loadEpochFull(numKey);
-            } finally {
-                hideEpochLoader();
-            }
+        const needs = liveRedraw ? [] : mainNeeds(numKey);         // (newer numbers of the same epoch are drawn at once)
+        if (epochMissing(numKey) || needs.length) {
+            const done = epochWait(numKey);
+            try { await epochThere(numKey, needs); } finally { done(); }
         }
         if (seq !== mainEpochSeq) return;
-        switchToEpoch(epochNum, historicData);
+        keepInPlace(mainRenderedEpoch === null ? [] : ['#validators-list-items-container', '#groups-grid-container', '#main-dashboard-view .sp-tab-content.active'], () => switchToEpoch(epochNum, historicData));
+        // (a part that this epoch does not know leaves the address, and comes back with an epoch that does)
+        if (cvRk && !currentPoolGroup && !cvVd && document.getElementById('tab-content-validators').classList.contains('active')) setUrlState({ tab: 'validators', epoch: numKey === Number(latestEpochNumber) ? 'latest' : String(numKey), search: searchQuery || null });
+        epochAhead(document.getElementById('epoch-select'), mainNeeds);
     }
 
     function switchToEpoch(epochNum, historicData) {
@@ -7518,6 +7599,10 @@ document.addEventListener('DOMContentLoaded', function () {
     let cvLiveRanksFor = null;
     const cvShardCache = new Map();
 
+    // A file that is kept as a promise can be read at once when it is there (thereNow), so a view
+    // is drawn whole and not in two steps (v3.45.0).
+    const keepThere = p => { p.then(v => { p.there = { v }; }, () => {}); return p; };
+    const thereNow = p => (p && p.there ? p.there.v : undefined);
     function cvFetchJsonState(url) {
         return fetchWithTimeout(url, {}, VALIDATOR_FILE_TIMEOUT_MS).then(res => {
             if (res.status === 404) return { state: 'missing', data: null };
@@ -11765,9 +11850,12 @@ document.addEventListener('DOMContentLoaded', function () {
         png.catch(() => {});
         return { jpg, png };
     }
+    // (how often people share, for the statistics: the way they do it, and not what)
+    const shareTold = how => { if (window.plausible) window.plausible('Share', { url: window.location.origin + '/', props: { page: 'app', how } }); };
     // One press: the words as they stand in the field now.
     function cvShareGo(el, box, e) {
         const words = (box.querySelector('textarea') || {}).value || '', x = box.__share, to = el.getAttribute('data-share-go');
+        shareTold(to === 'x' ? 'post' : to);
         if (to === 'x') el.href = 'https://x.com/intent/post?' + new URLSearchParams({ text: words, url: x.link, via: 'stakemap_sol' }).toString();
         else if (to === 'telegram') el.href = 'https://t.me/share/url?' + new URLSearchParams({ url: x.link, text: words }).toString();
         else {
@@ -11794,13 +11882,14 @@ document.addEventListener('DOMContentLoaded', function () {
                 box.addEventListener('click', (e) => {
                     const save = e.target.closest('[data-share-save]');
                     if (e.target === box || e.target.closest('.cv-share-x')) { box.close(); return; }
-                    if (save) { cvShareSave(save); return; }
+                    if (save) { shareTold('picture'); cvShareSave(save); return; }
                     const go = e.target.closest('[data-share-go]'), turn = e.target.closest('[data-share-turn]'), pic = e.target.closest('[data-share-pic]');
                     if (go) cvShareGo(go, box, e);
                     if (turn) {
                         box.__at = ((box.__at || 0) + 1) % box.__share.words.length;
                         box.querySelector('textarea').value = shareEnd(box.__share.words[box.__at]);
                     }
+                    if (pic) shareTold('picture');
                     if (pic && box.__pic) {
                         const done = () => { pic.classList.add('is-copied'); setTimeout(() => pic.classList.remove('is-copied'), 1800); };
                         navigator.clipboard.write([new ClipboardItem({ 'image/png': box.__pic.png })]).then(done)
@@ -13400,7 +13489,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 key === 'sfdp' ? cvFetchJsonState(cvProgramsUrl + 'sfdp/testnet.json').then(r => (r.state === 'ok' && r.data && r.data.validators ? r.data : null)).catch(() => null) : null])
                 .then(([r, , testnet]) => (r.state === 'ok' && r.data && r.data.validators ? (testnet ? { ...r.data, testnet } : r.data) : null)).catch(() => null)
                 .then(d => { if (!d) cvProgramFiles.delete(key); return d; });
-            cvProgramFiles.set(key, p);
+            cvProgramFiles.set(key, keepThere(p));
         }
         return cvProgramFiles.get(key);
     }
@@ -13834,25 +13923,31 @@ document.addEventListener('DOMContentLoaded', function () {
         // (the programs of an owner are its tabs at the top)
         if (cvOwners.has(group)) { cvPw = null; pwPastDraw(); document.getElementById('pool-why-one').innerHTML = ''; block.style.display = 'none'; return; }
         const key = PW_FILES[group];
-        const live = epoch === Number(latestEpochNumber);
         if (!key || !cvProgramsUrl) { cvPw = null; block.style.display = 'none'; return; }
         if (cvPw && cvPw.group === group && cvPw.epoch === epoch && cvPw.d) return;
         const mine = { group, epoch, key, d: null, part: poolDetailSortMode.startsWith('part:') ? poolDetailSortMode.slice(5) : '' };
         cvPw = mine;
-        cvLoadParts(key).then(past => { mine.past = past; if (cvPw === mine && mine.d) { cvPoolSharesRender(); if (poolPartsCame) poolPartsCame(); } });
-        // (a finished epoch has a file of its own; where there is none the block stays away)
-        const file = live ? cvLoadProgram(key) : cvFetchJsonState(cvProgramsUrl + key + '/' + epoch + '.json').then(r => (r.state === 'ok' && r.data && r.data.validators ? r.data : null)).catch(() => null);
-        Promise.all([file, cvLoadHow()]).then(([d]) => {
-            if (cvPw !== mine) return;
+        mine.wait = true;                       // (its file is on the way)
+        const put = d => {
+            mine.wait = false;
             const parts = ((d && d.parts_total) || []).filter(p => p.lamports > 0);
-            if (parts.length < 2) { block.style.display = 'none'; if (poolPartsCame) poolPartsCame(); return; }
+            if (parts.length < 2) { block.style.display = 'none'; return; }
             mine.d = d;
             mine.parts = parts;
             if (!parts.some(p => p.key === mine.part)) mine.part = '';     // (this epoch does not know the part)
             block.style.display = '';
             cvPoolSharesRender();
+        };
+        // (everything is there: the list that is drawn next has the parts from the start)
+        const now = rkNow(group, epoch);
+        if (now && Object.keys(cvHow).length) { mine.past = now[1]; put(now[0]); if (mine.d) requestAnimationFrame(() => cvOpenBlock(document.getElementById('pool-detail-view'))); return; }
+        cvLoadParts(key).then(past => { mine.past = past; if (cvPw === mine && mine.d) { cvPoolSharesRender(); if (poolPartsCame) poolPartsCame(); } });
+        // (a finished epoch has a file of its own; where there is none the block stays away)
+        Promise.all([rkLoad(group, epoch), cvLoadHow()]).then(([d]) => {
+            if (cvPw !== mine) return;
+            put(d);
             if (poolPartsCame) poolPartsCame();
-            cvOpenBlock(document.getElementById('pool-detail-view'));
+            if (mine.d) cvOpenBlock(document.getElementById('pool-detail-view'));
         });
     }
     function cvPoolSharesRender() {
@@ -13893,12 +13988,13 @@ document.addEventListener('DOMContentLoaded', function () {
     // that is chosen stands alone, with the number of its validators under it.
     const pwPast = new Map();               // key of a program -> promise of its parts.json
     function cvPartsFile(key) {
-        if (!pwPast.has(key)) pwPast.set(key, cvFetchJsonState(cvProgramsUrl + key + '/parts.json').then(r => (r.state === 'ok' && r.data && (r.data.parts || []).length > 1 && (r.data.epochs || []).length ? r.data : null))
-            .catch(() => { pwPast.delete(key); return null; }));
+        if (!pwPast.has(key)) pwPast.set(key, keepThere(cvFetchJsonState(cvProgramsUrl + key + '/parts.json').then(r => (r.state === 'ok' && r.data && (r.data.parts || []).length > 1 && (r.data.epochs || []).length ? r.data : null))
+            .catch(() => { pwPast.delete(key); return null; })));
         return pwPast.get(key);
     }
     // (three epochs are a way, one or two are not)
-    const cvLoadParts = key => cvPartsFile(key).then(d => (d && d.epochs.length > 2 ? d : null));
+    const partsLong = d => (d && d.epochs.length > 2 ? d : null);
+    const cvLoadParts = key => cvPartsFile(key).then(partsLong);
     function pwPastDraw(resized) {
         const box = document.getElementById('pool-why-land');
         const head = document.getElementById('pool-why-past-head');
@@ -14529,13 +14625,13 @@ document.addEventListener('DOMContentLoaded', function () {
         
         setActiveSortButton(currentSortMode);
         activateTab(initialTab);
-        switchToEpochWithLazyLoad(initialEpoch, fetched.historicData);
+        const drawn = switchToEpochWithLazyLoad(initialEpoch, fetched.historicData);
 
         // (what waits over the page goes when the asked view stands in its place: the main page now, a list
         // after its scroll, the page of a pool or a validator when it is drawn, a way back at the old place)
         const uncover = () => { if (loader) loader.classList.add('hidden'); };
         if (!loader || loader.classList.contains('is-home')) uncover();
-        else setTimeout(uncover, 1500);
+        else setTimeout(uncover, mainNeeds(initialEpoch).length || epochMissing(initialEpoch) ? 8000 : 1500);
         document.getElementById('stake-pool-dashboard').classList.remove('is-loading');
         if ((document.getElementById('cv-find-input') || {}).value) findRender();
         // A plain visit starts at the top. A link that names another tab (or a
@@ -14545,12 +14641,12 @@ document.addEventListener('DOMContentLoaded', function () {
             if (initialTab === 'pools' && POOLS_VIEWS.indexOf(poolsViewAsked) < 0) {
                 window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
             } else {
-                requestAnimationFrame(() => requestAnimationFrame(() => {
+                drawn.then(() => requestAnimationFrame(() => requestAnimationFrame(() => {
                     requestAnimationFrame(uncover);
                     if (initialTab === 'pools') { cvHold(document.getElementById('pools-tools')); return; }
                     const tabsNavAtLoad = document.querySelector('.sp-tabs-nav');
                     if (tabsNavAtLoad) tabsNavAtLoad.scrollIntoView({ behavior: 'instant', block: 'start' });
-                }));
+                })));
             }
         }
 
@@ -14756,6 +14852,8 @@ document.addEventListener('DOMContentLoaded', function () {
                 poolLink.classList.add('pool-official-link-hidden');
             }
             
+            // (what this page reads beside the snapshot of an epoch: the parts of its stake)
+            const poolNeeds = epoch => indexNeeds(epoch).concat(cvOwners.has(poolGroup) || !PW_FILES[poolGroup] || (rkNow(poolGroup, epoch) && Object.keys(cvHow).length) ? [] : [rkBoth(poolGroup, epoch), cvLoadHow()]);
             const poolEpochSelect = document.getElementById('pool-epoch-select');
             if (poolEpochSelect && epochMap && epochMap.size > 0) {
                 poolEpochSelect.innerHTML = '';
@@ -14811,22 +14909,19 @@ document.addEventListener('DOMContentLoaded', function () {
                         mainEpochSelect.value = newEpoch;
                     }
                     
-                    // Block E Phase 3: lazy-load full snapshot if this epoch entry is pseudo.
-                    // Validators table needs real per-validator data which pseudo cannot provide.
+                    // The rows need the snapshot of the epoch, their parts the file of the program: drawn when both are there.
                     const epochNum = Number(newEpoch);
-                    const entry = epochMap.get(epochNum);
-                    if (entry && entry.__aggregated) {
-                        showEpochLoader(`Loading epoch ${epochNum}...`);
-                        try {
-                            await loadEpochFull(epochNum);
-                        } finally {
-                            hideEpochLoader();
-                        }
+                    const needs = liveRedraw ? [] : poolNeeds(epochNum);
+                    if (epochMissing(epochNum) || needs.length) {
+                        const done = epochWait(epochNum);
+                        try { await epochThere(epochNum, needs); } finally { done(); }
                     }
                     // (a newer choice, or leaving the page, overtakes a load in flight)
                     if (this.value !== newEpoch || currentPoolGroup !== poolGroup) return;
-                    
-                    keepPoolBlockInPlace(() => updatePoolMetrics(poolGroup));
+                    // (a part that the epoch before did not know comes back with one that does)
+                    if (poolPartWant && !/^part:/.test(poolDetailSortMode)) { poolDetailSortMode = 'part:' + poolPartWant; poolDetailSortOrder = 'desc'; }
+                    keepInPlace(['#pool-validators-table'], () => updatePoolMetrics(poolGroup));
+                    epochAhead(this, poolNeeds);
                 };
             }
             
@@ -14843,6 +14938,7 @@ document.addEventListener('DOMContentLoaded', function () {
             if (!viaHistory || params.get('from') || member) params.delete('part');
             params.delete('from');
             const askedPart = params.get('part');
+            poolPartWant = askedPart || '';
             if (askedPart) { poolDetailSortMode = 'part:' + askedPart; poolDetailSortOrder = 'desc'; }
             else if (hold || /^part:/.test(poolDetailSortMode)) { poolDetailSortMode = 'pool-stake'; poolDetailSortOrder = 'desc'; }
             // Opened from a validator page (?find=<vote>): the table starts filtered to that validator.
@@ -14861,14 +14957,11 @@ document.addEventListener('DOMContentLoaded', function () {
             const initialEpoch = poolEpochSelect && poolEpochSelect.value
                 ? Number(poolEpochSelect.value)
                 : latestEpochNumber;
-            const initialEntry = epochMap && epochMap.get(initialEpoch);
-            if (initialEntry && initialEntry.__aggregated) {
-                showEpochLoader(`Loading epoch ${initialEpoch}...`);
-                try {
-                    await loadEpochFull(initialEpoch);
-                } finally {
-                    hideEpochLoader();
-                }
+            if (epochMissing(initialEpoch)) {
+                const done = epochWait(initialEpoch, true);
+                try { await epochThere(initialEpoch, poolNeeds(initialEpoch)); } finally { done(); }
+                // (somebody has gone on to another page meanwhile)
+                if (currentPoolGroup !== poolGroup) return;
             }
             
             updatePoolMetrics(poolGroup);
@@ -14881,27 +14974,6 @@ document.addEventListener('DOMContentLoaded', function () {
             }
         }
         
-        // The validators of a pool keep their place on screen when the page
-        // is drawn again for another epoch. The cards above them change
-        // their height (a past epoch adds a line to each), and the rows and
-        // the bubbles are new elements, so a browser has nothing to hold on
-        // to. The list (or the map) is held only when a visitor is at it or
-        // below its top; higher on the page nothing is touched.
-        function keepPoolBlockInPlace(redraw) {
-            const block = document.getElementById('pool-validators-table');
-            const before = block ? block.getBoundingClientRect().top : null;
-            redraw();
-            if (before === null || before > window.innerHeight * 0.6) return;
-            const settle = () => {
-                if (!block.isConnected) return;
-                const now = block.getBoundingClientRect().top;
-                // (at once: the page scrolls smoothly by default, and a glide here would be the jump itself)
-                if (Math.abs(now - before) >= 1) window.scrollBy({ top: now - before, left: 0, behavior: 'instant' });
-            };
-            settle();
-            requestAnimationFrame(() => requestAnimationFrame(settle));
-        }
-
         function showMainDashboard(opts) {
             const viaHistory = !!(opts && opts.history);
             currentPoolGroup = null;
@@ -15190,7 +15262,8 @@ document.addEventListener('DOMContentLoaded', function () {
                 all: validators.reduce((a, v) => a + ((v.totals || {}).total_active_lamports || 0), 0) };
             cvFamily(poolGroup, Number(currentEpochNumber), familySums);
             // (an address that names a part nobody knows shows all of it)
-            if (/^part:/.test(poolDetailSortMode) && !poolPart() && !(cvPw && cvPw.group === poolGroup && !cvPw.d)) { poolDetailSortMode = 'pool-stake'; poolDetailSortOrder = 'desc'; poolPartAddress(); }
+            if (/^part:/.test(poolDetailSortMode) && !poolPart() && !(cvPw && cvPw.group === poolGroup && cvPw.wait)) { poolDetailSortMode = 'pool-stake'; poolDetailSortOrder = 'desc'; }
+            poolPartAddress();
             poolListMissing = currentEpochData.__aggregated && poolStats.validator_count > 0 ? Number((currentEpochData.metadata || {}).epoch) : null;
             
             // Authority keys
@@ -15203,8 +15276,8 @@ document.addEventListener('DOMContentLoaded', function () {
         }
         
         document.addEventListener('click', (e) => {
-            if (!(e.target && e.target.closest && e.target.closest('[data-pool-retry]'))) return;
-            const sel = document.getElementById('pool-epoch-select');
+            const again = e.target && e.target.closest && e.target.closest('[data-pool-retry],[data-list-retry]');
+            const sel = again && document.getElementById(again.hasAttribute('data-list-retry') ? 'epoch-select' : 'pool-epoch-select');
             if (sel) sel.dispatchEvent(new Event('change'));
         });
         function updatePoolAuthorityKeys(poolGroup) {
@@ -15404,12 +15477,14 @@ document.addEventListener('DOMContentLoaded', function () {
             window.history.replaceState(window.history.state, '', window.location.pathname + '?' + params.toString());
         }
         poolPartsCame = () => {
-            if (/^part:/.test(poolDetailSortMode) && !poolPart()) { poolDetailSortMode = 'pool-stake'; poolDetailSortOrder = 'desc'; poolPartAddress(); }
+            if (/^part:/.test(poolDetailSortMode) && !poolPart()) { poolDetailSortMode = 'pool-stake'; poolDetailSortOrder = 'desc'; }
+            poolPartAddress();
             sortPoolValidators();
             renderPoolValidatorsTable();
             poolSpreadNow();
         };
         poolPartPick = key => {
+            poolPartWant = key || '';
             poolDetailSortMode = key ? 'part:' + key : 'pool-stake';
             poolDetailSortOrder = 'desc';
             if (cvPw) { cvPw.part = key; if (cvPw.d) cvPoolSharesRender(); }
@@ -15946,18 +16021,18 @@ document.addEventListener('DOMContentLoaded', function () {
         cvVdInit();
         lookButtons();
         if (searchQuery) cvEnsureIndexForSearch(searchQuery);
+        // (what stands over the page goes when the asked view is drawn: the page of a pool in a past epoch waits for its numbers)
+        let shown = drawn;
         if (urlState.validator) {
             // activateTab() above rewrote the epoch parameter: restore the link as it came.
             window.history.replaceState(window.history.state, '', validatorHref(urlState.validator, urlState.epoch));
             cvRenderRoute(came === null);
-            if (came === null) requestAnimationFrame(uncover);
+            shown = Promise.resolve();
         } else if (poolParam) {
-            setTimeout(() => {
-                showPoolDetail(poolParam, { history: true, fresh: came === null });
-                if (came === null) requestAnimationFrame(uncover);
-            }, 100);
+            shown = new Promise(done => setTimeout(() => Promise.resolve(showPoolDetail(poolParam, { history: true, fresh: came === null })).then(done, done), 100));
         }
-        if (came !== null) setTimeout(() => { placeBack(came); setTimeout(uncover, 60); }, 120);
+        if (came === null) { if (urlState.validator || poolParam) shown.then(() => requestAnimationFrame(uncover)); }
+        else { setTimeout(() => placeBack(came), 120); shown.then(() => setTimeout(uncover, 180)); }
         
         
         window.addEventListener('resize', refreshDescCollapsers);

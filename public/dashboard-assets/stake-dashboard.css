@@ -1036,72 +1036,6 @@ body.dark-theme-body .pool-tooltip-epoch {
 	color: var(--secondary-text-color);
 }
 
-/* Block E Phase 3: epoch loader overlay shown during lazy load of full snapshot.
-   IMPORTANT: this loader is appended to document.body (outside the dashboard
-   container) so CSS variables defined inside #stake-pool-dashboard are NOT
-   available here. Use concrete colors with theme-specific overrides instead. */
-.pool-epoch-loader {
-	display: none;
-	position: fixed;
-	top: 0;
-	left: 0;
-	right: 0;
-	bottom: 0;
-	background: rgba(0, 0, 0, 0.6);
-	z-index: 10001;
-	align-items: center;
-	justify-content: center;
-	backdrop-filter: blur(4px);
-}
-
-.pool-epoch-loader-inner {
-	background: #1a1c23;
-	color: #ffffff;
-	border: 1px solid #2a2d36;
-	border-radius: 16px;
-	padding: 32px 48px;
-	display: flex;
-	flex-direction: column;
-	align-items: center;
-	gap: 18px;
-	box-shadow: 0 12px 48px rgba(0, 0, 0, 0.5);
-	min-width: 280px;
-}
-
-/* Light theme override - body.light-theme is set by the dashboard theme switcher */
-body.light-theme .pool-epoch-loader-inner,
-body:not(.dark-theme) .pool-epoch-loader-inner {
-	background: #ffffff;
-	color: #1a1c23;
-	border-color: #e5e7eb;
-}
-
-body:not(.dark-theme) .pool-epoch-loader {
-	background: rgba(255, 255, 255, 0.6);
-}
-
-.pool-epoch-loader-inner i {
-	color: #4a90ff;
-	font-size: 36px;
-}
-
-.pool-epoch-loader-text {
-	font-size: 16px;
-	font-weight: 600;
-	text-align: center;
-	color: inherit;
-}
-
-@media (max-width: 600px) {
-	.pool-epoch-loader-inner {
-		padding: 24px 32px;
-		min-width: 220px;
-	}
-	.pool-epoch-loader-inner i {
-		font-size: 30px;
-	}
-}
-
 #stake-pool-dashboard .pool-detail-svg-fallback svg {
 	width: 100% !important;
 	height: 100% !important;
@@ -17111,4 +17045,62 @@ body.dark-theme-body #stake-pool-dashboard .cv-vl-it > .c.is-over {
 }
 #stake-pool-dashboard.is-loading .cv-find {
     pointer-events: auto;
+}
+
+/* ---- ANOTHER EPOCH (v3.45.0) ----
+   Nothing covers the page: the line at the top runs, the numbers of the epoch before turn pale and all
+   of it changes at once. What is there within a blink shows neither. */
+#cv-epoch-wait {
+    visibility: hidden;
+}
+#cv-epoch-wait > span {
+    position: fixed;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+#cv-epoch-wait > .cv-wait-line {
+    animation: none;
+    transform: scaleX(0);
+}
+.cv-epoch-on #cv-epoch-wait {
+    visibility: visible;
+}
+.cv-epoch-on #cv-epoch-wait > .cv-wait-line {
+    animation: cv-wait-go 5s 0.12s cubic-bezier(0.1, 0.65, 0.2, 1) both;
+}
+#summary-container,
+#info-notes-container,
+#main-dashboard-view .sp-tab-content,
+#pool-detail-view .pool-metrics-grid,
+#pool-why,
+#pool-detail-view .pool-validators-section {
+    transition: opacity 0.18s ease;
+}
+.cv-epoch-on #summary-container,
+.cv-epoch-on #info-notes-container,
+.cv-epoch-on #main-dashboard-view .sp-tab-content,
+.cv-epoch-on #pool-detail-view .pool-metrics-grid,
+.cv-epoch-on #pool-why,
+.cv-epoch-on #pool-detail-view .pool-validators-section {
+    opacity: 0.45;
+    pointer-events: none;
+    transition: opacity 0.22s ease 0.14s;
+}
+/* (a page that opens in a past epoch: an empty page first, its shape when it takes longer) */
+#sofzp-loader-overlay.is-late:not(.hidden) {
+    transition: none;
+}
+.cv-wait.is-late > .cv-wait-page {
+    animation: cv-late 0.2s ease 0.2s both;
+}
+.cv-wait.is-late > .cv-wait-line {
+    display: none;
+}
+@keyframes cv-late {
+    from {
+        opacity: 0;
+    }
 }
