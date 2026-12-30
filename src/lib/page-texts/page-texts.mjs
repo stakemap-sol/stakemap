@@ -284,7 +284,9 @@ export function stakerTexts(p) {
   // "Stake ... stakes" would be silly for rows that are stake themselves.
   const says = page.says || (one ? '{who} stakes {sol} SOL with one Solana validator' : '{who} stakes {sol} SOL with {n} Solana validators');
 
+  // (a note belongs to the name: it comes before everything else)
   const description = fit(`${fill(page.describe || says, fmtShort(p.active)).replace('{who}', `${The}${full}`)} at epoch ${p.epoch}.`, [
+    ...(page.note ? [page.note] : []),
     page.describe
       ? 'See which ones and how it changed.'
       : one
@@ -293,7 +295,7 @@ export function stakerTexts(p) {
     `Every epoch since ${p.since || 'July 2025'}.`,
   ]);
 
-  const lead = [`${The}${page.token && page.what.includes(page.token) ? name : full} ${page.many ? 'are' : 'is'} ${page.what}.`];
+  const lead = [`${The}${page.token && page.what.includes(page.token) ? name : full} ${page.many ? 'are' : 'is'} ${page.what}.`, ...(page.note ? [page.note] : [])];
   let now = `At epoch ${p.epoch} (${fmtDate(p.date)}) ${fill(says, fmtSol(p.active)).replace('{who}', 'it')}`;
   if (one && p.largest) now += `, ${p.largest.name}`;
   lead.push(`${now}. That is ${fmtShare(p.active, p.network)} of all active stake on Solana.`);

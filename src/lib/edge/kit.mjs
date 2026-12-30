@@ -56,7 +56,8 @@ function lockWords({ group, name }) {
   const own = String(name || group).replace(/ \((once locked|locked)\)$/, '');
   const how = state === 'ONCE' ? 'that was locked once and is still staked, on' : 'under a lockup that still runs, staked on';
   return { what: state === 'ONCE' ? 'SOL that was locked once and is still staked' : 'staked SOL under a lockup that still runs',
-    says: '{sol} SOL of it is on {n} validators', describe: `${own}: {sol} SOL ${how} {n} Solana validators` };
+    says: '{sol} SOL of it is on {n} validators', describe: `${own}: {sol} SOL ${how} {n} Solana validators`,
+    ...(/_FTX_/.test(group) ? { note: 'It does not belong to them any more.' } : {}) };
 }
 function pagesOf(rows) {
   rows.forEach((r) => {

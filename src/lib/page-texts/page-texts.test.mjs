@@ -91,6 +91,14 @@ test('names that need an article get one inside sentences only', () => {
   assert.equal(t.headings.rules, 'How the Solana Foundation chooses validators');
 });
 
+test('a note stands right after the name, before everything else', () => {
+  const page = { name: 'Sold to FTX and Alameda, 2021 (once locked)', what: 'SOL that was locked once and is still staked', describe: 'Sold to FTX and Alameda, 2021: {sol} SOL that was locked once and is still staked, on {n} Solana validators', says: '{sol} SOL of it is on {n} validators', note: 'It does not belong to them any more.' };
+  const t = stakerTexts({ page, active: 21_140e9, network: 416e15, epoch: 1129, date: base.date, validators: 4 });
+  assert.match(t.description, /at epoch 1129\. It does not belong to them any more\./);
+  assert.ok(t.description.length <= 160);
+  assert.equal(t.lead[1], 'It does not belong to them any more.');
+});
+
 test('the list of delegation programs is optional', () => {
   const common = { epoch: 1126, date: base.date, validators: 691, stakers: 64, network: 416e15 };
   assert.equal(listTexts(common).programs, undefined);

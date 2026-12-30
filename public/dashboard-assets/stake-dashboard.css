@@ -804,15 +804,6 @@
     border-color: var(--header-color);
 }
 
-/* Rank badge */
-.validator-rank {
-    font-size: 14px;
-    font-weight: 700;
-    color: var(--secondary-text-color);
-    min-width: 32px;
-    text-align: center;
-}
-
 /* Validator image */
 #validators-list-items-container .validator-image-wrapper {
     position: relative;
@@ -842,139 +833,10 @@
     font-size: 20px;
     font-weight: 700;
 }
-
-/* Validator info */
-.validator-info {
-    flex: 1;
-    min-width: 0;
-}
-.validator-name {
-    font-size: 16px;
-    font-weight: 600;
-    color: var(--text-color);
-    margin-bottom: 4px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
 .validator-pubkeys {
     display: flex;
     flex-direction: column;
     gap: 2px;
-}
-.validator-pubkey {
-    font-size: 11px;
-    color: var(--secondary-text-color);
-    font-family: 'Courier New', monospace;
-    opacity: 0.8;
-}
-.validator-pubkey span {
-    opacity: 0.7;
-    margin-right: 4px;
-}
-
-/* Stake stats */
-.validator-stake-stats {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    min-width: 120px;
-}
-.stake-stat {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    font-size: 13px;
-}
-.stake-stat i {
-    width: 14px;
-    text-align: center;
-    font-size: 12px;
-}
-.stake-stat .value {
-    font-weight: 600;
-}
-.stake-stat.active { color: var(--text-color); }
-.stake-stat.active i { color: #9945FF; }
-.stake-stat.activating { color: var(--cv-in, #28a745); }
-.stake-stat.activating i { color: var(--cv-in, #28a745); }
-.stake-stat.deactivating { color: var(--cv-out, #dc3545); }
-.stake-stat.deactivating i { color: var(--cv-out, #dc3545); }
-
-.validator-pools {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: flex-start; /* Changed from flex-end */
-    align-items: flex-start;
-    gap: 12px;
-    max-width: 420px; /* Slightly increased width */
-    margin-left: auto;
-}
-
-.pool-badge-wrapper {
-    position: relative;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    margin: 0 4px;
-    min-width: 60px;
-}
-
-.pool-badge {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 36px;
-    height: 36px;
-    border-radius: 50%;
-    background-color: var(--logo-bg);
-    border: 2px solid var(--logo-border);
-    overflow: hidden;
-    flex-shrink: 0;
-    transition: all 0.2s ease;
-}
-
-.pool-badge:hover {
-    border-color: var(--header-color);
-    transform: scale(1.05);
-}
-
-/* Pool image inside the circular badge.
-   object-fit: contain so non-square logos (Jito horizontal, Marinade-bonds
-   wide, etc.) fit fully inside the circle. Padding gives breathing room
-   between logo and the circle border. cover was clipping these logos. */
-.pool-badge-image {
-    width: 100%;
-    height: 100%;
-    object-fit: contain;
-    padding: 12%;
-    box-sizing: border-box;
-}
-
-.pool-badge-initials {
-    font-weight: 700;
-    font-size: 16px;
-    color: var(--text-color);
-}
-
-.pool-badge svg {
-    width: 60%;
-    height: 60%;
-
-    color: var(--secondary-text-color);
-}
-
-.pool-badge-stake {
-    font-size: 11px !important;
-    font-weight: 500;
-    color: var(--secondary-text-color) !important;
-    margin-top: 4px;
-    white-space: nowrap;
-    text-align: center;
-}
-
-.pool-badge-stake {
-    color: #a0a0a0 !important;
 }
 
 .pool-tooltip {
@@ -1085,13 +947,6 @@ body.dark-theme-body .pool-tooltip-stat .label {
     margin: 0;
 }
 
-	.validator-main-info {
-		display: flex;
-		align-items: center;
-		gap: 16px;
-		width: 100%;
-	}
-
 /* Mobile responsiveness */
 @media (max-width: 768px) {
     .validators-sort-bar {
@@ -1111,52 +966,6 @@ body.dark-theme-body .pool-tooltip-stat .label {
 		margin-bottom: 12px;
 	}
 
-	.validator-main-info {
-		display: flex;
-		align-items: center;
-		gap: 16px;
-		width: 100%;
-	}
-
-	.validator-info {
-		text-align: left; /* Revert to left align for better readability */
-	}
-
-	.validator-stake-stats {
-		width: 100%;
-		flex-direction: row;
-		justify-content: center; /* Changed to center */
-		align-items: center;
-		flex-wrap: wrap; /* Allow wrapping on small screens */
-		gap: 24px; /* Add gap between items */
-		/* margin-top: 12px; */
-		padding-top: 16px;
-		border-top: 1px solid var(--border-color);
-	}
-
-	.validator-pools {
-		width: 100%;
-		max-width: none;
-		/* margin-top: 12px; */
-		margin-left: 0;
-		padding-top: 16px; /* Increased padding-top */
-		border-top: 1px solid var(--border-color);
-		justify-content: center; /* Center the pool icons */
-	}
-
-    .pool-badge-wrapper {
-        min-width: 50px;
-    }
-
-    .pool-badge {
-        width: 40px;
-        height: 40px;
-    }
-
-    .pool-badge-initials {
-        font-size: 14px;
-    }
-
 	.validators-sort-badge {
 		order: -1; /* Move to the top */
 		width: 100%;
@@ -1167,17 +976,9 @@ body.dark-theme-body .pool-tooltip-stat .label {
 }
 
 @media (max-width: 480px) {
-
-    .validator-rank {
-        min-width: 24px;
-        font-size: 12px;
-    }
     .validator-image-wrapper {
         width: 40px;
         height: 40px;
-    }
-    .validator-name {
-        font-size: 14px;
     }
 }
 
@@ -1211,35 +1012,9 @@ body.dark-theme-body .pool-tooltip-stat .label {
     flex-wrap: nowrap;
 }
 
-.validator-item > .validator-main-info {
-    flex: 1 1 300px;
-    min-width: 250px;
-}
-
-.validator-item > .validator-stake-stats {
-    flex: 0 0 180px;
-    display: flex;
-    flex-direction: row;
-    justify-content: flex-start;
-    gap: 16px;
-}
-
-.validator-item > .validator-pools {
-    flex: 2 1 420px;
-    justify-content: flex-start;
-    margin-left: 12px;
-}
-
 @media (max-width: 992px) {
     .validator-item {
         flex-wrap: wrap;
-    }
-    .validator-item > .validator-pools {
-        width: 100%;
-        margin-top: 16px;
-        padding-top: 16px;
-        border-top: 1px solid var(--border-color);
-        justify-content: flex-start;
     }
 }
 
@@ -1249,57 +1024,14 @@ body.dark-theme-body .pool-tooltip-stat .label {
         align-items: stretch;
         gap: 16px;
     }
-
-    .validator-item > .validator-main-info,
-    .validator-item > .validator-stake-stats,
-    .validator-item > .validator-pools {
-        width: 100%;
-        border-top: 1px solid var(--border-color);
-        padding-top: 16px;
-        margin-top: 0;
-    	flex: 1 1 1px;
-    }
-
-    .validator-item > .validator-main-info {
-        border-top: none;
-        padding-top: 0;
-    }
-
-    .validator-item > .validator-stake-stats {
-        flex-direction: row;
-        justify-content: center;
-        gap: 24px;
-    }
-
-    .validator-item > .validator-pools {
-        justify-content: center;
-    }
 }
 
 .validator-item {
     min-height: 85px;
 }
 
-#stake-pool-dashboard .validator-pubkey span {
-    color: var(--text-color-secondary);
-    font-weight: 500;
-    margin-right: 4px;
-}
-
 #stake-pool-dashboard .validators-search-input {
     padding-left: 40px !important;
-}
-
-.validator-identity,
-.validator-vote-account {
-    font-size: 11px;
-    color: var(--secondary-text-color);
-    font-family: 'Courier New', monospace;
-    opacity: 0.8;
-    margin-top: 2px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
 }
 
 .validators-sort-badge {
@@ -3205,63 +2937,6 @@ body:not(.dark-theme-body) #stake-pool-dashboard .cv-client-mark.inv-light img {
     opacity: 0.55;
 }
 
-/* Pool badge rings for stake movement (validators list). Green =
-   activating, red = deactivating, split = both, dashed = the whole
-   relationship is arriving (activating only) or leaving (exiting). */
-#stake-pool-dashboard .pool-badge-wrapper.is-activating .pool-badge,
-#stake-pool-dashboard .pool-badge-wrapper.is-activating .pool-badge:hover,
-#stake-pool-dashboard .pool-badge-wrapper.is-activating-only .pool-badge,
-#stake-pool-dashboard .pool-badge-wrapper.is-activating-only .pool-badge:hover {
-    border-color: rgba(40, 167, 69, 0.85);
-}
-#stake-pool-dashboard .pool-badge-wrapper.is-deactivating .pool-badge,
-#stake-pool-dashboard .pool-badge-wrapper.is-deactivating .pool-badge:hover,
-#stake-pool-dashboard .pool-badge-wrapper.is-exiting .pool-badge,
-#stake-pool-dashboard .pool-badge-wrapper.is-exiting .pool-badge:hover {
-    border-color: rgba(220, 53, 69, 0.85);
-}
-#stake-pool-dashboard .pool-badge-wrapper.is-activating.is-deactivating .pool-badge,
-#stake-pool-dashboard .pool-badge-wrapper.is-activating.is-deactivating .pool-badge:hover {
-    /* Both directions at once: the ring splits in proportion, the activating
-       share in green from the top, clockwise. --act-share comes from JS. */
-    border-color: transparent;
-    background:
-        linear-gradient(var(--logo-bg), var(--logo-bg)) padding-box,
-        conic-gradient(rgba(40, 167, 69, 0.85) 0 var(--act-share, 50%), rgba(220, 53, 69, 0.85) 0) border-box;
-}
-#stake-pool-dashboard .pool-badge-wrapper.is-activating-only .pool-badge,
-#stake-pool-dashboard .pool-badge-wrapper.is-exiting .pool-badge {
-    border-style: dashed;
-}
-#stake-pool-dashboard .pool-badge-wrapper.is-activating-only .pool-badge-stake {
-    color: var(--cv-in, #28a745) !important;
-}
-#stake-pool-dashboard .pool-badge-wrapper.is-exiting .pool-badge-stake {
-    color: var(--cv-out, #dc3545) !important;
-}
-
-/* Desktop and tablet: the name column is as wide as the keys line plus a
-   little, long names truncate there, and the stake column gets the freed
-   space instead of running into the pool badges. */
-@media (min-width: 769px) {
-    #stake-pool-dashboard .validator-item > .validator-main-info {
-        flex: 0 0 auto;
-        width: auto;
-        min-width: 0;
-    }
-    #stake-pool-dashboard .validator-item .validator-info {
-        flex: 0 0 300px;
-        width: 300px;
-        max-width: 300px;
-    }
-    #stake-pool-dashboard .validator-item > .validator-stake-stats {
-        flex: 1 1 200px;
-        min-width: 180px;
-        flex-wrap: wrap;
-        row-gap: 6px;
-    }
-}
-
 /* Pool page charts: blocks may shrink below their content (the grid tracks
    are minmax(0, 1fr)), so nothing pushes the page wider than a phone. */
 
@@ -3303,12 +2978,6 @@ body:not(.dark-theme-body) #stake-pool-dashboard .cv-client-mark.inv-light img {
 }
 #stake-pool-dashboard .pv-validator-details {
     flex: 1 1 auto;
-}
-
-/* Stake movement by pool: tooltip on the activating and deactivating
-   numbers of a validator row. */
-#stake-pool-dashboard .validator-stake-stats [data-cv-flow] {
-    cursor: pointer;
 }
 .pool-tooltip.cv-flow-tip {
     min-width: 210px;
@@ -3516,9 +3185,6 @@ body.dark-theme-body .cv-subheader-title {
     }
     #stake-pool-dashboard .pv-validator-name.cv-name-line .cv-name-text {
         max-width: none;
-    }
-    #stake-pool-dashboard .validator-item > .validator-pools {
-        margin-left: 0;
     }
 }
 @media (hover: none) {
@@ -3937,7 +3603,6 @@ body.dark-theme-body .pool-tooltip.is-pinned { background-color: rgba(30, 30, 30
     display: inline-flex; align-items: center; gap: 5px; padding: 1px 8px; border: 1px solid rgba(220, 53, 69, 0.35); border-radius: 999px;
     background: rgba(220, 53, 69, 0.1); color: var(--cv-out, #dc3545); font-size: 11px; font-weight: 600;
 }
-#stake-pool-dashboard .stake-stat.active[data-cv-flow] { cursor: default; }
 /* Tooltip pieces (tooltips live in body, so no dashboard scope). */
 .cv-tip-who { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; padding-bottom: 8px; border-bottom: 1px solid rgba(128, 128, 128, 0.3); font-size: 13px; font-weight: 700; }
 .cv-tip-who .cv-flow-logo { flex: 0 0 22px; width: 22px; height: 22px; }
@@ -3959,11 +3624,6 @@ body.dark-theme-body .pool-tooltip.is-pinned { background-color: rgba(30, 30, 30
 #stake-pool-dashboard .cv-corner:hover { color: var(--header-color); }
 /* Docs: the card about the validator page spans both columns. */
 #stake-pool-dashboard .docs-grid-main .doc-wide { grid-column: 1 / -1; }
-@media (min-width: 1280px) {
-    /* Stake numbers of a list row, a little larger where there is room (narrower rows would wrap). */
-    #stake-pool-dashboard .validator-item .stake-stat { font-size: 14.5px; }
-    #stake-pool-dashboard .validator-item .stake-stat i { font-size: 13px; }
-}
 @media (max-width: 1023px) {
     #stake-pool-dashboard .cv-src-card .cv-corner { display: block; flex-shrink: 0; margin-left: auto; }
     #stake-pool-dashboard .cv-st svg.cv-go,
@@ -6621,84 +6281,13 @@ body.dark-theme-body #stake-pool-dashboard .cv-vrow {
         grid-template-columns: minmax(0, 0.56fr) minmax(0, 1fr);
     }
 }
-/* ==========================================================================
-   VALIDATORS LIST: ROWS (v3.2.0)
-   Who a validator is reads in two lines: the name (the largest text of a
-   row), then one line of small things - the signs of its keys first (they
-   start where the name starts, in every row), then the chips. Its stake
-   reads in the same two lines: the total stake, and under it the stake on
-   the move. The numbers are small chips with the signs of the set. On a
-   phone the whole card is centred: the logo over the name, then the same
-   line of keys and chips; the rank stands in the top corner.
-   ========================================================================== */
-#stake-pool-dashboard .validator-item > .validator-main-info {
-    display: grid;
-    grid-template-columns: auto auto 330px;
-    grid-template-areas: "rank logo info" "rank logo sub";
-    align-items: center;
-    gap: 6px 16px;
-}
-#stake-pool-dashboard .validator-item .validator-rank {
-    grid-area: rank;
-}
 #stake-pool-dashboard .validator-item .cv-vlink-avatar {
     grid-area: logo;
 }
-#stake-pool-dashboard .validator-item .validator-info {
-    grid-area: info;
-    align-self: end;
-}
-#stake-pool-dashboard .validator-item .validator-main-info > .cv-chipline {
-    grid-area: sub;
-    align-self: start;
-}
 /* (the signs of the keys open the line: one place in every row, whatever
    the chips after them, and next to the validator they belong to) */
-#stake-pool-dashboard .validator-item .validator-main-info > .cv-chipline > .cv-key-signs,
 #stake-pool-dashboard .cv-inactive-main > .cv-chipline > .cv-key-signs {
     margin-right: 3px;
-}
-#stake-pool-dashboard .validator-item .validator-name {
-    margin-bottom: 0;
-    font-size: 18px;
-    font-weight: 700;
-    line-height: 1.25;
-}
-/* The stake: the total in the first line, the stake on the move under it. */
-#stake-pool-dashboard .validator-item > .validator-stake-stats {
-    flex-direction: column;
-    flex-wrap: nowrap;
-    align-items: flex-start;
-    justify-content: center;
-    gap: 6px;
-}
-#stake-pool-dashboard .validator-stake-stats .stake-flows {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-}
-#stake-pool-dashboard .validator-stake-stats .stake-stat {
-    gap: 6px;
-    padding: 4px 10px 4px 6px;
-    border-radius: 10px;
-    background: var(--bg-color);
-    font-size: 13.5px;
-    line-height: 1.2;
-}
-/* (in the dark theme a chip stands out of its card as softly as it does in
-   the light one) */
-body.dark-theme-body #stake-pool-dashboard .validator-stake-stats .stake-stat {
-    background: #191814;
-}
-#stake-pool-dashboard .validator-stake-stats .stake-stat img.cv-ico {
-    width: 22px;
-    height: 22px;
-}
-/* The amount under the logo of a staker is strong enough to read at a glance. */
-#stake-pool-dashboard .validator-pools .pool-badge-stake {
-    font-size: 12px !important;
-    font-weight: 600;
-    color: var(--secondary-text-color) !important;
 }
 /* Inactive validators found by the search: the chips of their last epoch
    and the signs of their keys are one line too. */
@@ -6708,112 +6297,7 @@ body.dark-theme-body #stake-pool-dashboard .validator-stake-stats .stake-stat {
 #stake-pool-dashboard .cv-inactive-main > .cv-chipline {
     margin-top: 3px;
 }
-@media (min-width: 769px) {
-    /* (the rank keeps one width and ends at the logo, like the number of a
-       list item: the logos, the names and the signs of the keys stand in the
-       same columns in the first row and in the six hundredth) */
-    #stake-pool-dashboard .validator-item .validator-rank {
-        width: 38px;
-        min-width: 38px;
-        text-align: right;
-        white-space: nowrap;
-    }
-    /* (one width for the column of the stake, so the logos of the stakers
-       start on one line in every row) */
-    #stake-pool-dashboard .validator-item > .validator-stake-stats {
-        flex: 0 0 204px;
-        min-width: 0;
-    }
-}
-@media (min-width: 769px) and (max-width: 992px) {
-    /* Tablets: the stakers stand under the row, across its whole width (the
-       gap of the row is the air above their line: no margin on top of it). */
-    #stake-pool-dashboard .validator-item > .validator-pools {
-        flex: 1 1 100%;
-        max-width: none;
-        margin-left: 0;
-        margin-top: 0;
-    }
-}
-@media (max-width: 768px) {
-    /* Phones: the card is centred from top to bottom, as its stake and its
-       stakers are. The logo stands in the middle with the rank in the corner
-       beside it, the name under it (a long name takes a second line instead
-       of being cut: no tooltip under a finger), then the keys and the chips
-       in one centred line. */
-    #stake-pool-dashboard .validator-item > .validator-main-info {
-        position: relative;
-        grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-        grid-template-areas: "rank logo ." "info info info" "sub sub sub";
-        justify-items: center;
-        gap: 8px 12px;
-        min-width: 0;
-    }
-    #stake-pool-dashboard .validator-item .validator-rank {
-        justify-self: start;
-        min-width: 0;
-        text-align: left;
-    }
-    #stake-pool-dashboard .validator-item .validator-info {
-        align-self: center;
-        min-width: 0;
-        max-width: 100%;
-        text-align: center;
-    }
-    #stake-pool-dashboard .validator-item .validator-name {
-        justify-content: center;
-        overflow: visible;
-        white-space: normal;
-    }
-    /* A centred line holds nothing a visitor does not see. The name is
-       centred by its letters alone: the arrow of the link stands out of the
-       flow, right after the last letter (in the room the link keeps on both
-       of its sides), and the button that copies the name is not here (the
-       page of the validator copies it, as the desktop row does). */
-    #stake-pool-dashboard .validator-item .validator-name > a.cv-name-text {
-        position: relative;
-        display: -webkit-box;
-        -webkit-box-orient: vertical;
-        -webkit-line-clamp: 2;
-        padding: 0 24px;
-        white-space: normal;
-        overflow-wrap: anywhere;
-    }
-    #stake-pool-dashboard .validator-item .validator-name .cv-name-run {
-        display: block;
-    }
-    #stake-pool-dashboard .validator-item .validator-name svg.cv-go {
-        position: absolute;
-        margin-top: 0.24em;
-    }
-    #stake-pool-dashboard .validator-item .validator-name > .cv-copy-btn {
-        display: none;
-    }
-    #stake-pool-dashboard .validator-item .validator-main-info > .cv-chipline {
-        justify-content: center;
-    }
-    #stake-pool-dashboard .validator-item .validator-main-info > .cv-chipline > .cv-key-signs {
-        margin-right: 2px;
-    }
-    #stake-pool-dashboard .validator-item > .validator-stake-stats {
-        align-items: center;
-        gap: 8px;
-    }
-    #stake-pool-dashboard .validator-stake-stats .stake-flows {
-        justify-content: center;
-        gap: 8px;
-    }
-}
 @media (max-width: 345px) {
-    /* The narrowest phones: slightly smaller signs, so the keys and the
-       chips of most validators still stand in one line. */
-    #stake-pool-dashboard .validator-item .validator-main-info > .cv-chipline {
-        gap: 4px;
-    }
-    #stake-pool-dashboard .validator-item .validator-main-info > .cv-chipline > .cv-key-signs {
-        gap: 4px;
-        margin-right: 1px;
-    }
     #stake-pool-dashboard .validator-item .cv-key-signs .cv-key.cv-key-ico {
         width: 24px;
         height: 24px;
@@ -8230,14 +7714,6 @@ body.dark-theme-body #stake-pool-dashboard .cv-cell-text b.cv-vd-neg.is-soft {
     width: 30px;
     height: 25px;
 }
-/* The rank of a phone card of the validators list stands in its corner, as
-   far from the top edge as from the left one. */
-@media (max-width: 768px) {
-    #stake-pool-dashboard .validator-item .validator-rank {
-        align-self: start;
-        line-height: 1;
-    }
-}
 /* Bubbles of a pool page. A map of forty-one to a hundred and twenty bubbles
    sways like a small one: its bubbles arrive quickly, and each takes one of
    eight phases, so neighbours move apart. (A larger map stands still.) */
@@ -8365,12 +7841,6 @@ body.dark-theme-body #stake-pool-dashboard .cv-cell-text b.cv-vd-neg.is-soft {
     flex: 0 0 100%;
     order: 9;
     min-width: 0;
-}
-@media (max-width: 768px) {
-    /* (the phone card of the validators list is centred, and so is this line) */
-    #stake-pool-dashboard .validator-item .validator-main-info > .cv-chipline .cv-age-line {
-        justify-content: center;
-    }
 }
 
 /* ==========================================================================
@@ -10324,8 +9794,6 @@ body.dark-theme-body #stake-pool-dashboard .cv-find-panel {
     #stake-pool-dashboard .cv-pg-card {
         padding: 14px;
     }
-}
-@media (prefers-reduced-motion: reduce) {
 }
 /* ---------- the page of a program: what comes next for everybody in it ---------- */
 #stake-pool-dashboard #pool-ahead-line {
@@ -15087,15 +14555,6 @@ body.dark-theme-body .cv-sub-nav button:focus-visible {
 #stake-pool-dashboard .cv-rk-say a {
     color: var(--header-color);
 }
-#stake-pool-dashboard .stake-stat.is-from {
-    border: 1px solid var(--header-color);
-    background: color-mix(in srgb, var(--header-color) 10%, transparent);
-    font-weight: 700;
-}
-#stake-pool-dashboard .stake-stat.is-from .cv-flow-logo {
-    width: 22px;
-    height: 22px;
-}
 @media (max-width: 640px) {
     #stake-pool-dashboard .cv-rk-parts {
         flex-basis: 100%;
@@ -15208,18 +14667,6 @@ body.dark-theme-body .cv-sub-nav button:focus-visible {
     width: auto;
     height: auto;
     clip-path: none;
-}
-/* (in the list of all validators the same line stands under the chips of the validator) */
-#stake-pool-dashboard .validator-item > .validator-main-info > .cv-vparts {
-    grid-column: 3;
-    width: 100%;
-    margin-top: 4px;
-}
-@media (max-width: 768px) {
-    #stake-pool-dashboard .validator-item > .validator-main-info > .cv-vparts {
-        grid-column: 1 / -1;
-        max-width: 420px;
-    }
 }
 #stake-pool-dashboard .cv-rk-lead {
     margin-right: 4px;
@@ -17166,28 +16613,12 @@ body.dark-theme-body #stake-pool-dashboard .cv-hero::before {
 #stake-pool-dashboard .cv-rk-say a:not(:last-child) {
     margin-right: 12px;
 }
-#stake-pool-dashboard .stake-stat.is-from .cv-mark {
-    --z: 21px;
-    margin-right: 3px;
-}
-#stake-pool-dashboard .stake-stat.is-from + .stake-stat.is-from {
-    border-style: dashed;
-}
 /* (the columns are as wide as the names of the parts) */
 #stake-pool-dashboard .cv-vparts {
     grid-template-columns: var(--cols, repeat(var(--n, 2), minmax(0, 1fr)));
 }
 #stake-pool-dashboard .cv-vparts .it small {
     font-size: 10.5px;
-}
-@media (min-width: 769px) {
-    #stake-pool-dashboard .validator-item > .validator-main-info > .cv-vparts {
-        width: calc(100% + 12px);
-        column-gap: 5px;
-    }
-    #stake-pool-dashboard .validator-item > .validator-main-info > .cv-vparts .it {
-        column-gap: 6px;
-    }
 }
 @container cvrows (max-width: 429.98px) {
     #stake-pool-dashboard .cv-vparts {
@@ -17238,13 +16669,6 @@ body.dark-theme-body #stake-pool-dashboard .cv-hero::before {
 .cv-sortbar .cv-split:focus-visible {
     outline: 2px solid var(--header-color);
     outline-offset: 2px;
-}
-.pool-badge-wrapper.is-part .cv-mark {
-    --z: 34px;
-    margin: 1px 0;
-}
-.pool-badge-wrapper.is-part .cv-mark > i {
-    font-size: 11px;
 }
 /* (in the tooltip of a pool: what its stake is given for) */
 .pool-tooltip-parts {
@@ -17322,43 +16746,6 @@ body.dark-theme-body .pool-tooltip-parts > small {
     #stake-pool-dashboard .cv-rk-parts.has-less ~ .cv-scroll-prev {
         display: inline-flex;
         justify-self: start;
-    }
-}
-/* (on a phone the amounts of a row share a line, what moves stands under it; the name of a part goes under its mark) */
-@media (max-width: 768px) {
-    #stake-pool-dashboard .validator-item > .validator-stake-stats {
-        flex-flow: row wrap;
-        justify-content: center;
-    }
-    #stake-pool-dashboard .validator-stake-stats .stake-flows {
-        flex: 0 0 100%;
-    }
-}
-@media (max-width: 560px) {
-    #stake-pool-dashboard .validator-item > .validator-main-info > .cv-vparts {
-        grid-template-columns: repeat(var(--n, 2), minmax(0, 1fr));
-        gap: 5px 4px;
-    }
-    #stake-pool-dashboard .validator-item > .validator-main-info > .cv-vparts .it {
-        --z: 20px;
-        gap: 2px 6px;
-    }
-    #stake-pool-dashboard .validator-item > .validator-main-info > .cv-vparts .it .cv-mark {
-        grid-row: 1;
-    }
-    #stake-pool-dashboard .validator-item > .validator-main-info > .cv-vparts .it small {
-        grid-column: 1 / -1;
-        grid-row: 2;
-    }
-}
-@media (max-width: 345px) {
-    #stake-pool-dashboard .validator-item > .validator-main-info > .cv-vparts .it {
-        --z: 17px;
-        gap: 2px 4px;
-        font-size: 11.5px;
-    }
-    #stake-pool-dashboard .validator-item > .validator-main-info > .cv-vparts .it small {
-        font-size: 10px;
     }
 }
 /* (the head of a chosen share: three ways on, one shape; a sign stands before its words with some air) */
@@ -17945,13 +17332,6 @@ body.dark-theme-body #stake-pool-dashboard .cv-fav[aria-pressed="true"] {
     content: "\2605\00a0";
     color: #d79a1c;
 }
-/* in both lists of validators: under the place of the row */
-#stake-pool-dashboard .validator-item .validator-rank {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-end;
-    gap: 1px;
-}
 #stake-pool-dashboard .cv-fav.is-rank {
     width: 28px;
     height: 28px;
@@ -18063,11 +17443,49 @@ body.dark-theme-body #stake-pool-dashboard .cv-fav[aria-pressed="true"] {
     margin-right: 6px;
     font-size: 10.5px;
 }
-#stake-pool-dashboard .cv-favs-row {
+#stake-pool-dashboard .cv-favs-row,
+#stake-pool-dashboard .cv-favs-lands {
     display: flex;
     flex-wrap: wrap;
     justify-content: center;
     gap: 8px 6px;
+}
+/* (pools and validators, when there are both: two plates, side by side or one under the other) */
+#stake-pool-dashboard .cv-favs-row:not(.is-two) > .cv-favs-set {
+    flex: 1 1 100%;
+}
+#stake-pool-dashboard .cv-favs-row.is-two {
+    gap: 8px;
+    margin: 7px 0 2px;
+}
+#stake-pool-dashboard .cv-favs-row.is-two > .cv-favs-set {
+    flex: 1 1 auto;
+    padding: 7px 10px 9px;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, .06);
+}
+#stake-pool-dashboard .cv-favs-set .k {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 2px;
+    font-size: 12.5px;
+    font-weight: 600;
+    line-height: 22px;
+    color: #d8e8ee;
+}
+#stake-pool-dashboard .cv-favs-set .k img {
+    width: 22px;
+    height: 22px;
+}
+#stake-pool-dashboard .cv-favs-set.is-loose {
+    position: relative;
+}
+#stake-pool-dashboard .cv-favs-set.is-loose .k {
+    position: absolute;
+    top: 7px;
+    left: 10px;
+    margin: 0;
 }
 #stake-pool-dashboard .cv-fav-land {
     position: relative;
@@ -18203,8 +17621,16 @@ body.dark-theme-body #stake-pool-dashboard .cv-fav[aria-pressed="true"] {
     #stake-pool-dashboard .cv-favs-head {
         padding: 0 5px;
     }
-    #stake-pool-dashboard .cv-favs-row {
+    #stake-pool-dashboard .cv-favs-row,
+    #stake-pool-dashboard .cv-favs-lands {
         gap: 8px 2px;
+    }
+    #stake-pool-dashboard .cv-favs-row.is-two > .cv-favs-set {
+        flex: 1 1 100%;
+        padding: 6px 4px 8px;
+    }
+    #stake-pool-dashboard .cv-favs-set .k {
+        margin-left: 4px;
     }
     #stake-pool-dashboard .cv-fav-land {
         width: calc((100% - 4px) / 3);
@@ -18243,15 +17669,6 @@ body.dark-theme-body .cv-mark.is-over {
 .cv-mark.is-over.is-going,
 body.dark-theme-body .cv-mark.is-over.is-going {
     --c: #d9606b;
-}
-.pool-badge-wrapper.is-part {
-    cursor: default;
-}
-/* (a target that has not been reached yet) */
-.pool-badge-wrapper.is-part.is-short .cv-mark {
-    box-shadow: none;
-    outline: 1.5px dashed var(--c);
-    outline-offset: -1.5px;
 }
 #stake-pool-dashboard .cv-vparts .bar i.is-over {
     background: repeating-linear-gradient(135deg, #8b9592 0 4px, color-mix(in srgb, #8b9592 45%, var(--card-bg)) 4px 8px);
@@ -18381,12 +17798,6 @@ body.dark-theme-body .cv-kt-foot {
 @media (max-width: 345px) {
     #stake-pool-dashboard .sp-pool-card .card-header .pool-name {
         padding-right: 13px;
-    }
-}
-/* (on a phone the round signs are larger: the words under all of them on one line) */
-@media (max-width: 768px) {
-    .pool-badge-wrapper.is-part .cv-mark {
-        margin: 3px 0;
     }
 }
 
@@ -18546,62 +17957,6 @@ body.dark-theme-body .cv-kt-head em.is-going {
 }
 
 /* ============================================================
-   THE STAKERS OF A VALIDATOR IN ITS ROW (v3.40.0): the drawn signs in their
-   circles, and by category every kind of staker in a place of its own
-   ============================================================ */
-.pool-badge-image[data-logo-iso] {
-    padding: 0;
-    object-fit: cover;
-}
-.pool-badge-image[data-logo-iso][src^="/pool-logos/"] {
-    padding: 2px;
-    object-fit: contain;
-}
-.pool-badge > img[data-logo-stem="other"] {
-    width: 100%;
-    height: 100%;
-    padding: 2px;
-    box-sizing: border-box;
-}
-.pool-badge > img[data-logo-stem="other"] + svg {
-    display: none;
-}
-#stake-pool-dashboard .validator-pools.is-typed {
-    gap: 8px;
-}
-#stake-pool-dashboard .cv-type {
-    padding: 6px 7px 7px;
-    border-radius: 12px;
-    background: color-mix(in srgb, var(--text-color) 4.5%, transparent);
-}
-#stake-pool-dashboard .cv-type .t {
-    margin: 0 4px 6px;
-    font-size: 11.5px;
-    line-height: 1.25;
-    color: var(--secondary-text-color);
-    white-space: nowrap;
-}
-#stake-pool-dashboard .cv-type .t b {
-    margin-left: 3px;
-    font-weight: 650;
-    color: var(--text-color);
-}
-#stake-pool-dashboard .cv-type .i {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 9px 4px;
-}
-#stake-pool-dashboard .cv-type .pool-badge-wrapper {
-    min-width: 50px;
-    margin: 0;
-}
-@media (max-width: 768px) {
-    #stake-pool-dashboard .validator-pools.is-typed {
-        justify-content: flex-start;
-    }
-}
-
-/* ============================================================
    A FIELD TO FIND A POOL BY (v3.40.0): the choice of "Stake from" has a search
    on top, and all of them stand by category
    ============================================================ */
@@ -18711,17 +18066,6 @@ body.dark-theme-body .cv-kt-head em.is-going {
     }
     #stake-pool-dashboard .cv-rk-search input {
         font-size: 16px;
-    }
-}
-@media (min-width: 1100px) {
-    /* (by category the stakers have the room between the name and them) */
-    #stake-pool-dashboard .validator-item > .validator-pools.is-typed {
-        flex: 0 1 552px;
-        max-width: 552px;
-    }
-    #stake-pool-dashboard .validator-item:has(> .is-typed) > .validator-main-info {
-        flex: 1 1 250px;
-        min-width: 0;
     }
 }
 
@@ -18947,5 +18291,505 @@ body.dark-theme-body #stake-pool-dashboard .cv-share-row > .is-main {
 @media (max-width: 768px) {
     #stake-pool-dashboard .cv-share-row > .is-main {
         grid-column: 1 / -1;
+    }
+}
+
+/* ============================================================
+   A ROW OF THE LIST OF VALIDATORS (v3.42.0): who it is, how much stake it
+   has, and where that comes from. One bar with the share of every staker in
+   its colour, under it their signs with the amounts. All rows are one card,
+   the columns stand on the same lines from the first row to the last.
+   ============================================================ */
+#stake-pool-dashboard .cv-vls {
+    border: 1px solid var(--border-color);
+    border-radius: 16px;
+    background: var(--card-bg);
+    overflow: clip;
+}
+#stake-pool-dashboard .cv-vl-head,
+#stake-pool-dashboard .validator-item.cv-vl {
+    display: grid;
+    grid-template-columns: 36px 46px minmax(180px, 272px) 116px minmax(0, 1fr);
+    align-items: center;
+    gap: 0 16px;
+    padding: 13px 22px 13px 16px;
+}
+#stake-pool-dashboard .cv-vl-head {
+    padding-top: 9px;
+    padding-bottom: 8px;
+    font-size: 11.5px;
+    line-height: 1.3;
+    color: var(--secondary-text-color);
+}
+#stake-pool-dashboard .cv-vl-head span:first-child {
+    text-align: right;
+}
+#stake-pool-dashboard .validator-item.cv-vl {
+    min-height: 0;
+    margin: 0;
+    border: 0;
+    border-top: 1px solid var(--border-color);
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+    transform: none;
+    cursor: default;
+    transition: background-color .16s ease;
+}
+@media (hover: hover) {
+    #stake-pool-dashboard .validator-item.cv-vl:hover {
+        border-color: var(--border-color);
+        background: color-mix(in srgb, var(--header-color) 5%, transparent);
+        box-shadow: none;
+        transform: none;
+    }
+}
+#stake-pool-dashboard .cv-vl-no {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 0;
+}
+#stake-pool-dashboard .cv-vl-no .no {
+    font-size: 13px;
+    font-weight: 650;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    color: var(--secondary-text-color);
+}
+#stake-pool-dashboard .cv-vl-no .cv-fav.is-rank {
+    margin: 0 -6px -8px 0;
+}
+#stake-pool-dashboard #validators-list-items-container .cv-vl .validator-image-wrapper {
+    width: 46px;
+    height: 46px;
+}
+#stake-pool-dashboard .validator-item.cv-vl > .cv-vlink-avatar {
+    grid-area: auto;
+}
+#stake-pool-dashboard .cv-vl-who {
+    min-width: 0;
+}
+#stake-pool-dashboard .cv-vl-name {
+    margin-bottom: 5px;
+    font-size: 16.5px;
+    font-weight: 700;
+    line-height: 1.25;
+}
+#stake-pool-dashboard .cv-vl-who > .cv-formerly {
+    margin: -3px 0 5px;
+}
+/* how much */
+#stake-pool-dashboard .cv-vl-sum {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+    min-width: 0;
+    font-variant-numeric: tabular-nums;
+}
+#stake-pool-dashboard .cv-vl-sum .all,
+#stake-pool-dashboard .cv-vl-sum .from,
+#stake-pool-dashboard .cv-vl-flows > span {
+    display: inline-flex;
+    align-items: center;
+    white-space: nowrap;
+}
+#stake-pool-dashboard .cv-vl-sum .all {
+    gap: 7px;
+}
+#stake-pool-dashboard .cv-vl-sum .all b {
+    font-size: 18px;
+    font-weight: 700;
+    letter-spacing: -.01em;
+}
+#stake-pool-dashboard .cv-vl-sum .all img.cv-ico {
+    width: 20px;
+    height: 20px;
+}
+#stake-pool-dashboard .cv-vl-flows {
+    display: flex;
+    gap: 7px;
+    font-size: 12px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+#stake-pool-dashboard .cv-vl-flows > span {
+    gap: 3px;
+}
+#stake-pool-dashboard .cv-vl-flows.is-narrow {
+    display: none;
+}
+#stake-pool-dashboard .cv-vl-flows img.cv-ico {
+    width: 14px;
+    height: 14px;
+}
+#stake-pool-dashboard .cv-vl-sum .all.is-activating,
+#stake-pool-dashboard .cv-vl-flows .is-activating {
+    color: var(--cv-in, #28a745);
+}
+#stake-pool-dashboard .cv-vl-sum .all.is-deactivating,
+#stake-pool-dashboard .cv-vl-flows .is-deactivating {
+    color: var(--cv-out, #dc3545);
+}
+#stake-pool-dashboard .cv-vl-sum .all.is-none {
+    color: var(--secondary-text-color);
+}
+#stake-pool-dashboard .cv-vl-sum .from {
+    gap: 8px;
+}
+#stake-pool-dashboard .cv-vl-sum .from b {
+    font-size: 14px;
+    font-weight: 600;
+}
+#stake-pool-dashboard .cv-vl-sum .from.is-first b {
+    font-size: 18px;
+    font-weight: 700;
+}
+#stake-pool-dashboard .cv-vl-sum .from .cv-mark,
+#stake-pool-dashboard .cv-vl-sum .from .cv-flow-logo {
+    --z: 21px;
+    width: 21px;
+    height: 21px;
+}
+#stake-pool-dashboard .cv-vl-sum small {
+    font-size: 12px;
+    color: var(--secondary-text-color);
+}
+/* where it comes from */
+#stake-pool-dashboard .cv-vl-of {
+    min-width: 0;
+}
+#stake-pool-dashboard .cv-vl-of > .cv-vparts {
+    margin-bottom: 11px;
+    padding: 0;
+}
+#stake-pool-dashboard .cv-vl-bar {
+    display: flex;
+    gap: 2px;
+    height: 9px;
+    margin-bottom: 9px;
+    border-radius: 5px;
+    overflow: hidden;
+}
+#stake-pool-dashboard .cv-vl-bar i {
+    flex: 1 1 0;
+    min-width: 3px;
+    background: var(--c, #8a94a6);
+    transition: opacity .16s ease;
+}
+/* (deep blues and greys of some logos would drown in the night) */
+body.dark-theme-body #stake-pool-dashboard .cv-vl-bar i {
+    background: color-mix(in srgb, var(--c, #8a94a6) 84%, #fff);
+}
+#stake-pool-dashboard .cv-vl-bar i.is-rest,
+body.dark-theme-body #stake-pool-dashboard .cv-vl-bar i.is-rest {
+    background: color-mix(in srgb, #8a94a6 46%, var(--card-bg));
+}
+#stake-pool-dashboard .cv-vl-bar i.is-over,
+body.dark-theme-body #stake-pool-dashboard .cv-vl-bar i.is-over {
+    background: repeating-linear-gradient(135deg, #8b9592 0 4px, color-mix(in srgb, #8b9592 45%, var(--card-bg)) 4px 8px);
+}
+#stake-pool-dashboard .cv-vl-bar i.is-first {
+    margin-left: 5px;
+}
+#stake-pool-dashboard .cv-vl-bar i.is-off {
+    opacity: .32;
+}
+#stake-pool-dashboard .cv-vl-of.has-lit .cv-vl-bar i {
+    opacity: .3;
+}
+#stake-pool-dashboard .cv-vl-of.has-lit .cv-vl-bar i.is-lit {
+    opacity: 1;
+}
+#stake-pool-dashboard .cv-vl-its {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 7px 15px;
+}
+#stake-pool-dashboard .cv-vl-it {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+    line-height: 1.2;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+    transition: opacity .16s ease;
+}
+#stake-pool-dashboard .cv-vl-it b {
+    font-weight: 600;
+}
+#stake-pool-dashboard .cv-vl-it.is-off {
+    opacity: .5;
+}
+#stake-pool-dashboard .cv-vl-it.is-off:hover {
+    opacity: 1;
+}
+#stake-pool-dashboard .cv-vl-it .cv-flow-logo {
+    flex: none;
+    width: 25px;
+    height: 25px;
+}
+#stake-pool-dashboard .cv-vl-it .cv-mark {
+    --z: 25px;
+}
+#stake-pool-dashboard .cv-vl-it .cv-mark:has(> i) {
+    margin-right: 5px;
+}
+#stake-pool-dashboard .cv-vl-it.is-short .cv-mark {
+    box-shadow: none;
+    outline: 1.5px dashed var(--c);
+    outline-offset: -1.5px;
+}
+/* (a ring for stake on the move, as on the bubbles: green comes, red leaves, dashed = all of it) */
+#stake-pool-dashboard .cv-vl-it.is-activating .cv-flow-logo,
+#stake-pool-dashboard .cv-vl-it.is-activating-only .cv-flow-logo {
+    border: 2px solid var(--cv-in, #28a745);
+}
+#stake-pool-dashboard .cv-vl-it.is-deactivating .cv-flow-logo,
+#stake-pool-dashboard .cv-vl-it.is-exiting .cv-flow-logo {
+    border: 2px solid var(--cv-out, #dc3545);
+}
+#stake-pool-dashboard .cv-vl-it.is-activating.is-deactivating .cv-flow-logo {
+    border-color: transparent;
+    background:
+        linear-gradient(var(--logo-bg), var(--logo-bg)) padding-box,
+        conic-gradient(var(--cv-in, #28a745) 0 var(--act-share, 50%), var(--cv-out, #dc3545) 0) border-box;
+}
+#stake-pool-dashboard .cv-vl-it.is-activating-only .cv-flow-logo,
+#stake-pool-dashboard .cv-vl-it.is-exiting .cv-flow-logo {
+    border-style: dashed;
+}
+#stake-pool-dashboard .cv-vl-it.is-activating-only b {
+    color: var(--cv-in, #28a745);
+}
+#stake-pool-dashboard .cv-vl-it.is-exiting b {
+    color: var(--cv-out, #dc3545);
+}
+#stake-pool-dashboard .cv-vl-more {
+    display: inline-grid;
+    place-items: center;
+    min-width: 32px;
+    height: 25px;
+    padding: 0 8px;
+    border: 1px solid var(--border-color);
+    border-radius: 999px;
+    background: none;
+    font: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--secondary-text-color);
+    cursor: pointer;
+}
+#stake-pool-dashboard .cv-vl-more .fas {
+    font-size: 10px;
+}
+@media (hover: hover) {
+    #stake-pool-dashboard .cv-vl-more:hover {
+        border-color: var(--header-color);
+        color: var(--header-color);
+    }
+}
+#stake-pool-dashboard .cv-vl-more:focus-visible {
+    outline: 2px solid var(--header-color);
+    outline-offset: 2px;
+}
+/* by category: every group with its name over its signs */
+#stake-pool-dashboard .cv-vl-of.is-typed .cv-vl-its {
+    align-items: flex-end;
+    gap: 9px 22px;
+}
+#stake-pool-dashboard .cv-vl-set {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    min-width: 0;
+}
+#stake-pool-dashboard .cv-vl-set .t {
+    font-size: 11px;
+    line-height: 1.2;
+    white-space: nowrap;
+    color: var(--secondary-text-color);
+}
+#stake-pool-dashboard .cv-vl-set .t b {
+    font-weight: 650;
+    color: var(--text-color);
+}
+#stake-pool-dashboard .cv-vl-set .i {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px 12px;
+}
+/* (the favorites in front end with a strip of the page) */
+#stake-pool-dashboard .validator-item.cv-vl.is-fav-last {
+    margin: 0;
+}
+#stake-pool-dashboard .validator-item.cv-vl.is-fav-last + .cv-vl {
+    border-top: 9px solid var(--bg-color);
+}
+@media (max-width: 1040px) {
+    /* a tablet: the stake at the end of the first line, the bar under both */
+    #stake-pool-dashboard .cv-vl-head {
+        display: none;
+    }
+    #stake-pool-dashboard .validator-item.cv-vl {
+        grid-template-columns: 36px 46px minmax(0, 1fr) auto;
+        gap: 11px 14px;
+    }
+    #stake-pool-dashboard .validator-item.cv-vl:first-of-type {
+        border-top: 0;
+    }
+    #stake-pool-dashboard .cv-vl-sum {
+        align-items: flex-end;
+    }
+    #stake-pool-dashboard .cv-vl-of {
+        grid-column: 2 / -1;
+    }
+}
+@media (max-width: 720px) {
+    /* a phone: who it is and how much in the first line, its chips under both, then the bar.
+       The place stands on the upper corner of the logo, the star on the lower one */
+    #stake-pool-dashboard .validator-item.cv-vl {
+        position: relative;
+        grid-template-columns: 46px minmax(0, 1fr) auto;
+        align-items: start;
+        gap: 6px 11px;
+        padding: 14px 14px 15px;
+    }
+    #stake-pool-dashboard .cv-vl-no,
+    #stake-pool-dashboard .cv-vl-who {
+        display: contents;
+    }
+    #stake-pool-dashboard .cv-vl-no .no {
+        position: absolute;
+        top: 7px;
+        left: 6px;
+        z-index: 1;
+        padding: 1px 6px;
+        border-radius: 999px;
+        background: var(--card-bg);
+        box-shadow: 0 0 0 1px var(--border-color);
+        font-size: 11px;
+        line-height: 1.35;
+    }
+    #stake-pool-dashboard .cv-vl .cv-vl-no .cv-fav.is-rank {
+        top: 40px;
+        right: auto;
+        left: 38px;
+        z-index: 1;
+        width: 32px;
+        height: 32px;
+        margin: 0;
+    }
+    #stake-pool-dashboard .cv-vl .cv-vl-no .cv-fav.is-rank::before {
+        content: "";
+        position: absolute;
+        inset: 5px;
+        z-index: -1;
+        border-radius: 50%;
+        background: var(--card-bg);
+        box-shadow: 0 0 0 1px var(--border-color);
+    }
+    #stake-pool-dashboard .cv-vl .cv-vl-no .cv-fav.is-rank svg {
+        width: 14px;
+        height: 14px;
+    }
+    #stake-pool-dashboard .validator-item.cv-vl > .cv-vlink-avatar {
+        grid-area: 1 / 1 / span 2 / 2;
+    }
+    #stake-pool-dashboard .cv-vl-name {
+        grid-area: 1 / 2;
+        align-self: center;
+        min-width: 0;
+        margin: 0;
+        font-size: 16px;
+        white-space: normal;
+    }
+    #stake-pool-dashboard .cv-vl-name > a.cv-name-text {
+        display: -webkit-box;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 2;
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+    #stake-pool-dashboard .cv-vl-name > .cv-copy-btn {
+        display: none;
+    }
+    #stake-pool-dashboard .cv-vl-sum {
+        grid-area: 1 / 3;
+        align-self: center;
+    }
+    #stake-pool-dashboard .cv-vl-who > .cv-chipline {
+        grid-area: 2 / 2 / auto / -1;
+    }
+    #stake-pool-dashboard .cv-vl-who > .cv-chipline > .cv-key-signs {
+        order: 1;
+        gap: 5px;
+    }
+    #stake-pool-dashboard .cv-vl-who > .cv-chipline .cv-key.cv-key-ico {
+        width: 24px;
+        height: 24px;
+    }
+    #stake-pool-dashboard .cv-vl-who > .cv-formerly,
+    #stake-pool-dashboard .cv-vl-who > .cv-gone {
+        grid-column: 2 / -1;
+        margin: 0;
+    }
+    #stake-pool-dashboard .cv-vl-flows.is-wide {
+        display: none;
+    }
+    #stake-pool-dashboard .cv-vl-flows.is-narrow {
+        display: flex;
+        margin-left: auto;
+    }
+    #stake-pool-dashboard .cv-vl-of {
+        margin-top: 5px;
+    }
+    #stake-pool-dashboard .cv-vl-of {
+        grid-column: 1 / -1;
+    }
+    #stake-pool-dashboard .cv-vl-its {
+        gap: 7px 11px;
+    }
+    #stake-pool-dashboard .cv-vl-it {
+        gap: 5px;
+        font-size: 12.5px;
+    }
+    #stake-pool-dashboard .cv-vl-it .cv-flow-logo {
+        width: 23px;
+        height: 23px;
+    }
+    #stake-pool-dashboard .cv-vl-it .cv-mark {
+        --z: 23px;
+    }
+}
+/* (with "Stake from" the parts of the pool stand over the bar; on a phone the name of a part goes under its mark) */
+@media (max-width: 560px) {
+    #stake-pool-dashboard .cv-vl-of > .cv-vparts {
+        grid-template-columns: repeat(var(--n, 2), minmax(0, 1fr));
+        gap: 5px 4px;
+    }
+    #stake-pool-dashboard .cv-vl-of > .cv-vparts .it {
+        --z: 20px;
+        gap: 2px 6px;
+    }
+    #stake-pool-dashboard .cv-vl-of > .cv-vparts .it .cv-mark {
+        grid-row: 1;
+    }
+    #stake-pool-dashboard .cv-vl-of > .cv-vparts .it small {
+        grid-column: 1 / -1;
+        grid-row: 2;
+    }
+}
+@media (max-width: 345px) {
+    #stake-pool-dashboard .cv-vl-of > .cv-vparts .it {
+        --z: 17px;
+        gap: 2px 4px;
+        font-size: 11.5px;
+    }
+    #stake-pool-dashboard .cv-vl-of > .cv-vparts .it small {
+        font-size: 10px;
     }
 }
