@@ -24,50 +24,6 @@
         --logo-border-inner: rgba(255, 255, 255, 0.1);
     }
 
-    #sofzp-loader-overlay {
-        position: fixed;
-        inset: 0;
-        background-color: rgba(248, 249, 250, 0.85);
-        z-index: 10001;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        transition: opacity 0.4s ease;
-        backdrop-filter: blur(4px);
-    }
-    .dark-theme #sofzp-loader-overlay {
-        background-color: rgba(18, 18, 18, 0.85);
-    }
-    #sofzp-loader-overlay.hidden {
-        opacity: 0;
-        pointer-events: none;
-    }
-    .loader-content {
-        text-align: center;
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        gap: 16px;
-    }
-    .loader-spinner {
-        width: 48px;
-        height: 48px;
-        border: 5px solid var(--border-color);
-        border-bottom-color: var(--header-color);
-        border-radius: 50%;
-        display: inline-block;
-        box-sizing: border-box;
-        animation: rotation 1s linear infinite;
-    }
-    @keyframes rotation {
-        0% { transform: rotate(0deg); }
-        100% { transform: rotate(360deg); }
-    }
-    .loader-text {
-        font-size: 16px;
-        font-weight: 500;
-        color: var(--text-color);
-    }
     .sofzp-dashboard-section.is-loading {
         min-height: 85vh;
     }
@@ -588,9 +544,6 @@
 
     /* --- Skeletons --- */
     @keyframes shimmer { 0% { background-position: -468px 0; } 100% { background-position: 468px 0; } }
-    .skeleton { background: #ccc; background-image: linear-gradient(to right, #ccc 0%, #ddd 20%, #ccc 40%, #ccc 100%); background-repeat: no-repeat; background-size: 800px 104px; animation: shimmer 1.5s linear infinite; border-radius: 4px; }
-    .dark-theme .skeleton { background: #333; background-image: linear-gradient(to right, #333 0%, #444 20%, #333 40%, #333 100%); }
-    .skeleton-text { width: 80%; height: 20px; margin-top: 8px; } .skeleton-text-small { width: 50%; height: 16px; margin-top: 8px; } .skeleton-img { width: 50px; height: 50px; border-radius: 50%; }
     .sort-btn { border:1px solid var(--border-color); background: var(--bg-color); color: var(--text-color); padding:8px 12px; border-radius:999px; font-size:14px; cursor:pointer; transition: background .2s, border-color .2s, color .2s, transform .05s; }
     .sort-btn:hover { border-color: var(--header-color); }
     .sort-btn:active { transform: translateY(1px); }
@@ -15179,14 +15132,6 @@ body.dark-theme-body .pool-tooltip-parts > small {
 }
 
 /* ---- LESS WORK FOR THE COMPUTER (v3.37.0): what nobody sees does not move ---- */
-/* (the curtain of the first loading goes away for good, with its wheel) */
-#sofzp-loader-overlay.hidden {
-    visibility: hidden;
-    transition: opacity 0.4s ease, visibility 0s linear 0.4s;
-}
-#sofzp-loader-overlay.hidden .loader-spinner {
-    animation: none;
-}
 /* (on the map the large signs float, a small one when somebody looks at it; the shade under them lies still) */
 #stake-pool-dashboard .cv-map-plot.is-live::before {
     animation: none;
@@ -16535,10 +16480,28 @@ body.dark-theme-body #stake-pool-dashboard .cv-vl-ring circle.is-over {
 #stake-pool-dashboard .cv-vl-who > .cv-formerly {
     margin: -1px 0 3px;
 }
+/* (what has no room in the line goes as a whole, never in pieces) */
 #stake-pool-dashboard .cv-vl .cv-chipline {
-    flex-wrap: nowrap;
+    flex-wrap: wrap;
+    align-content: flex-start;
     gap: 0 10px;
-    min-height: 24px;
+    height: 24px;
+    overflow: hidden;
+}
+#stake-pool-dashboard .cv-vl .cv-chipline .cv-chip {
+    flex: none;
+}
+#stake-pool-dashboard .cv-vl .cv-chipline .cv-chip:not(.cv-chip-delinquent),
+#stake-pool-dashboard .cv-vl .cv-chipline .cv-chip-fees .cv-seg {
+    height: 24px;
+}
+#stake-pool-dashboard .cv-vl .cv-chipline .cv-chip-fees {
+    flex: 0 1 auto;
+    flex-wrap: wrap;
+    align-content: flex-start;
+}
+#stake-pool-dashboard .cv-vl .cv-chipline .cv-chip-delinquent {
+    margin: 1px 0;
 }
 #stake-pool-dashboard .cv-vl .cv-chipline .cv-meta {
     flex-wrap: nowrap;
@@ -16895,11 +16858,13 @@ body.dark-theme-body #stake-pool-dashboard .cv-vl-it > .c.is-over {
         -webkit-line-clamp: 2;
         white-space: normal;
         overflow-wrap: anywhere;
-        padding-right: 1.16em;
+        position: relative;
+        padding-right: 1.2em;
     }
-    /* (the arrow stands beside the last word, never alone on a line of its own) */
+    /* (the arrow stands beside the last word and takes no room in the line, so it is never alone on one) */
     #stake-pool-dashboard .cv-vl-name .cv-go {
-        margin-right: -1.12em;
+        position: absolute;
+        margin-top: 0.22em;
     }
     #stake-pool-dashboard .cv-vl-name > .cv-copy-btn {
         display: none;
@@ -16912,31 +16877,9 @@ body.dark-theme-body #stake-pool-dashboard .cv-vl-it > .c.is-over {
         grid-area: 2 / 2;
         align-self: center;
     }
-    /* (a quiet word that has no room goes as a whole) */
     #stake-pool-dashboard .cv-vl-who > .cv-chipline {
         grid-area: 2 / 3 / auto / -1;
-        flex-wrap: wrap;
-        align-content: flex-start;
-        height: 24px;
         margin-right: 30px;
-        overflow: hidden;
-    }
-    #stake-pool-dashboard .cv-vl .cv-chipline .cv-chip {
-        flex: none;
-    }
-    #stake-pool-dashboard .cv-vl .cv-chipline .cv-chip:not(.cv-chip-delinquent) {
-        height: 24px;
-    }
-    #stake-pool-dashboard .cv-vl .cv-chipline .cv-chip-fees {
-        flex: 0 1 auto;
-        flex-wrap: wrap;
-        align-content: flex-start;
-    }
-    #stake-pool-dashboard .cv-vl .cv-chipline .cv-chip-fees .cv-seg {
-        height: 24px;
-    }
-    #stake-pool-dashboard .cv-vl .cv-chipline .cv-chip-delinquent {
-        margin: 1px 0;
     }
     #stake-pool-dashboard .cv-vl-who > .cv-formerly,
     #stake-pool-dashboard .cv-vl-who > .cv-gone {
@@ -16998,4 +16941,174 @@ body.dark-theme-body #stake-pool-dashboard .cv-vl-it > .c.is-over {
     #stake-pool-dashboard .cv-vl-who > .cv-chipline {
         margin-right: 23px;
     }
+}
+
+/* ---- THE FIRST SECOND OF A VISIT (v3.44.0) ----
+   The page is seen at once, with quiet empty places where the numbers will stand. A thin line at the
+   top says that they are on their way. An address of a pool, a validator or a list shows the shape of
+   that page and not the main one, which is somewhere else. */
+#sofzp-loader-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 45;
+    pointer-events: none;
+    transition: opacity 0.16s ease, visibility 0s linear 0.16s;
+}
+#sofzp-loader-overlay.hidden {
+    opacity: 0;
+    visibility: hidden;
+}
+.cv-wait-line {
+    position: fixed;
+    inset: 0 0 auto;
+    z-index: 10001;
+    height: 3px;
+    background: linear-gradient(90deg, #2dd4bf, #f0b445);
+    transform-origin: 0 50%;
+    transform: scaleX(0.04);
+    animation: cv-wait-go 7s 0.25s cubic-bezier(0.1, 0.65, 0.2, 1) forwards;
+}
+.hidden > .cv-wait-line {
+    animation: none;
+    transform: none;
+}
+@keyframes cv-wait-go {
+    to {
+        transform: scaleX(0.92);
+    }
+}
+.cv-wait-page {
+    display: none;
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 1200px;
+    height: 100%;
+    margin: 0 auto;
+    padding: 134px 25px 0;
+    overflow: hidden;
+}
+.cv-wait:not(.is-home) {
+    background: var(--bg-color);
+}
+.cv-wait:not(.is-home) > .cv-wait-page {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+}
+.cv-wait-page i,
+.cv-wait-page b,
+.cv-wait-land,
+.cv-wait-in i,
+.cv-wait-cards i {
+    display: block;
+    border-radius: 12px;
+    background: color-mix(in srgb, var(--text-color) 7%, transparent);
+}
+.cv-wait-head {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+}
+.cv-wait-head b {
+    flex: none;
+    width: 76px;
+    height: 76px;
+    border-radius: 50%;
+}
+.cv-wait-head span {
+    display: grid;
+    gap: 11px;
+    width: min(420px, 60%);
+}
+.cv-wait-head span i {
+    height: 24px;
+}
+.cv-wait-head span i + i {
+    width: 58%;
+    height: 14px;
+}
+.cv-wait-tiles {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+}
+.cv-wait-tiles i {
+    height: 78px;
+}
+.cv-wait-land {
+    height: 330px;
+}
+.cv-wait-rows {
+    display: none;
+    gap: 10px;
+}
+.cv-wait-rows i {
+    height: 78px;
+}
+.cv-wait.is-list .cv-wait-head,
+.cv-wait.is-list .cv-wait-land {
+    display: none;
+}
+.cv-wait.is-list .cv-wait-rows {
+    display: grid;
+}
+.cv-wait-in {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: 14px;
+}
+.cv-wait-in i {
+    width: min(320px, 60%);
+    height: 24px;
+}
+.cv-wait-in i + i {
+    flex: 1 1 auto;
+    width: 100%;
+}
+.cv-wait-cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+    gap: 16px;
+}
+.cv-wait-cards i {
+    height: 230px;
+}
+#stake-pool-dashboard.is-loading #summary-container {
+    display: flex;
+}
+/* (a slow breath, all of it together) */
+@media (prefers-reduced-motion: no-preference) {
+    .cv-wait-page,
+    .cv-wait-in,
+    .cv-wait-cards {
+        animation: cv-wait-breath 1.7s ease-in-out infinite alternate;
+    }
+    .hidden > .cv-wait-page {
+        animation: none;
+    }
+    @keyframes cv-wait-breath {
+        to {
+            opacity: 0.55;
+        }
+    }
+}
+@media (max-width: 720px) {
+    .cv-wait-page {
+        padding-top: 126px;
+    }
+    .cv-wait-tiles {
+        grid-template-columns: 1fr 1fr;
+    }
+    .cv-wait-head b {
+        width: 60px;
+        height: 60px;
+    }
+}
+/* (what needs the numbers waits for them, the field takes words already) */
+#stake-pool-dashboard.is-loading > .dashboard-content-container {
+    pointer-events: none;
+}
+#stake-pool-dashboard.is-loading .cv-find {
+    pointer-events: auto;
 }

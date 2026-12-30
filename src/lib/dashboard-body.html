@@ -1,10 +1,22 @@
 <div id="stake-pool-dashboard" class="sofzp-dashboard-section is-loading">
-    <div id="sofzp-loader-overlay">
-        <div class="loader-content">
-            <div class="loader-spinner"></div>
-            <div class="loader-text">Loading data... <span id="loader-progress-text">0%</span></div>
+    <!-- The first second of a visit: a thin line over the page. An address that opens a page of its
+         own (a pool, a validator, a list) shows the shape of it until its numbers are there. -->
+    <div id="sofzp-loader-overlay" class="cv-wait" role="status" aria-label="Loading stake data">
+        <i class="cv-wait-line"></i>
+        <div class="cv-wait-page" aria-hidden="true">
+            <div class="cv-wait-head"><b></b><span><i></i><i></i></span></div>
+            <div class="cv-wait-tiles"><i></i><i></i><i></i><i></i></div>
+            <div class="cv-wait-land"></div>
+            <div class="cv-wait-rows"><i></i><i></i><i></i><i></i><i></i><i></i></div>
         </div>
     </div>
+    <script>
+        (function () {
+            var q = new URLSearchParams(location.search), back = false;
+            try { back = performance.getEntriesByType('navigation')[0].type === 'back_forward' && Number((history.state || {}).y) > 300; } catch (e) { /* the top of the page */ }
+            document.getElementById('sofzp-loader-overlay').classList.add(q.get('validator') || q.get('pool') ? 'is-page' : back || q.get('tab') && q.get('tab') !== 'pools' || q.get('view') ? 'is-list' : 'is-home');
+        })();
+    </script>
 
     <div class="dashboard-content-container">
 		<!-- Breadcrumbs navigation (always visible) -->

@@ -5,7 +5,7 @@ document.addEventListener('DOMContentLoaded', function () {
     // Dashboard release version, shown in the info line. The wrapper page
     // (src/pages/index.astro) parses this exact
     // line at build time for the JSON-LD softwareVersion: keep the format.
-    const DASHBOARD_VERSION = '3.43.1';
+    const DASHBOARD_VERSION = '3.44.0';
     const FALLBACK_JSON_URL = 'https://raw.githubusercontent.com/stakemap-sol/Solana-Stake-Pools-Research/main/stakepool-data/mainnet-beta/820/mainnet-beta-4.json';
     const MANIFEST_URL = 'https://raw.githubusercontent.com/stakemap-sol/Solana-Stake-Pools-Research/main/stakepool-data/mainnet-beta/manifest.json';
     // Phase 3: R2 live data endpoints. The manifest may carry live_data_url and
@@ -116,7 +116,8 @@ document.addEventListener('DOMContentLoaded', function () {
     const CACHE_PREFIX = 'cv:cache:';
     const CACHE_MAX_CHARS = 500000;
 
-    async function fetchJsonWithCache(url, label, timeoutMs) {
+    // keep: gets the text of an answer that came from the network (see "what this browser has seen last").
+    async function fetchJsonWithCache(url, label, timeoutMs, keep) {
         const cacheKey = CACHE_PREFIX + url;
         // Try cache first.
         try {
@@ -148,7 +149,36 @@ document.addEventListener('DOMContentLoaded', function () {
         if (text.length <= CACHE_MAX_CHARS) {
             safeStorage.setItem(cacheKey, '{"ts":' + Date.now() + ',"data":' + text + '}', 'session');
         }
+        if (keep) keep(text);
         return data;
+    }
+
+    // ---------- what this browser has seen last (v3.44.0) ----------
+    // A reload, and a visit within the same few minutes, shows the numbers that stood here before
+    // without asking for them again: they are as fresh as those of an open page (LIVE_FRESH_MS), which
+    // renews them later as it always does. Older ones are never shown first, so no number changes
+    // under the eyes of a visitor. The copies stay in the browser, one of each file.
+    const LAST_STORE = 'stakemap-last', LAST_AT = 'stakemap:last';
+    const lastKey = name => window.location.origin + '/__last/' + name;
+    const lastOpen = () => (window.caches ? window.caches.open(LAST_STORE) : Promise.reject(new Error('no store')));
+    async function lastRead() {
+        const at = Number(safeStorage.getItem(LAST_AT));
+        if (!at || !(Date.now() - at < LIVE_FRESH_MS)) return null;
+        try {
+            const box = await lastOpen();
+            const [manifest, live] = await Promise.all(['manifest', 'live'].map(n => box.match(lastKey(n)).then(r => (r ? r.json() : null))));
+            const age = Date.now() - liveTime(live);
+            return manifest && live && age > -60000 && age < LIVE_FRESH_MS ? { manifest, live } : null;
+        } catch (_) { return null; }
+    }
+    // (the time of the snapshot, not of the visit: what is shown first is never older than that)
+    function lastKeep(name, text, snap) {
+        lastOpen().then(box => box.put(lastKey(name), new Response(text, { headers: { 'Content-Type': 'application/json' } })))
+            .then(() => { if (snap) safeStorage.setItem(LAST_AT, String(liveTime(snap))); }).catch(() => {});
+    }
+    function lastForget() {
+        safeStorage.setItem(LAST_AT, '0');
+        return window.caches ? window.caches.delete(LAST_STORE).catch(() => false) : Promise.resolve(false);
     }
     
     // Safe storage wrapper. Edge with Tracking Prevention enabled and Firefox
@@ -6041,6 +6071,7 @@ document.addEventListener('DOMContentLoaded', function () {
         const input = document.getElementById('cv-find-input');
         const box = document.getElementById('cv-find');
         if (!panel || !input || !box) return;
+        if (!latestPoolDefinitions.length) return;      // (the numbers are on their way: main() asks again when they are there)
         const q = findNorm(input.value);
         findQuery = q;
         box.classList.toggle('has-value', input.value.length > 0);
@@ -6393,7 +6424,7 @@ document.addEventListener('DOMContentLoaded', function () {
         liveAskedAt = Date.now();
         try {
             const resp = await fetchWithTimeout(liveFileUrl, { cache: 'no-cache' }, LIVE_FETCH_TIMEOUT_MS);
-            const live = resp.ok ? await resp.json() : null;
+            const text = resp.ok ? await resp.text() : '', live = text ? JSON.parse(text) : null;
             if (!live || !live.metadata || !Array.isArray(live.validators) || !live.validators.length || !Array.isArray(live.pool_definitions) || !(liveTime(live) > liveTime(mine))) return;
             const E = Number(live.metadata.epoch);
             const turned = E !== Number(latestEpochNumber);
@@ -6404,6 +6435,7 @@ document.addEventListener('DOMContentLoaded', function () {
             }
             if (!away) await cvQuietMoment();
             faceMarksRead(live.validators);
+            lastKeep('live', text, live);
             cvApplyLive(live);
         } catch (_) {
             /* the next minute asks again */
@@ -6502,7 +6534,7 @@ document.addEventListener('DOMContentLoaded', function () {
         return true;
     }
     function cvEpochTurned(epoch, away, turned) {
-        const reload = () => { safeStorage.setItem(EPOCH_TURNED_KEY, String(epoch), 'session'); window.location.reload(); };
+        const reload = () => { safeStorage.setItem(EPOCH_TURNED_KEY, String(epoch), 'session'); lastForget().then(() => window.location.reload()); };
         if (away && safeStorage.getItem(EPOCH_TURNED_KEY, 'session') !== String(epoch)) { reload(); return; }
         if (document.getElementById('cv-epoch-turned')) return;
         const note = document.createElement('div');
@@ -6545,21 +6577,6 @@ document.addEventListener('DOMContentLoaded', function () {
     // ============================================
     // DATA LOADING
     // ============================================
-    function updateLoaderProgress(percentage, text = "Loading data...") {
-        const progressText = document.getElementById('loader-progress-text');
-        const loaderText = document.querySelector('#sofzp-loader-overlay .loader-text');
-
-        if (progressText) {
-            progressText.textContent = `${Math.round(percentage)}%`;
-        }
-        if (loaderText) {
-            const currentText = loaderText.childNodes[0]?.nodeValue || '';
-            if (currentText.trim() !== text) {
-                loaderText.childNodes[0].nodeValue = text + " ";
-            }
-        }
-    }
-
     // ============================================
     // BLOCK E PHASE 3: AGGREGATED HISTORY SUPPORT
     // ============================================
@@ -6927,16 +6944,18 @@ document.addEventListener('DOMContentLoaded', function () {
         });
         return out;
     }
-    async function tryFetchFromApp(manifest, logos) {
+    // seen: the live file of a few minutes ago, when this browser has one.
+    async function tryFetchFromApp(manifest, logos, seen) {
         if (!manifest.live_app_url || !manifest.history_app_url) return null;
         poolsFileUrl = dataApiUrl(manifest.live_app_url).replace(/[^/]*$/, 'pools.json');
-        updateLoaderProgress(15, 'Loading stake data...');
+        let text = '';
+        const small = seen ? 350 : 1500;        // (how long the small files may keep the page waiting)
         const [h, latestData, status] = await Promise.all([
             fetchJsonWithCache(dataApiUrl(manifest.history_app_url), 'history (columns)'),
-            fetchJsonWithCache(dataApiUrl(manifest.live_app_url), 'live (light)', LIVE_FETCH_TIMEOUT_MS),
-            Promise.race([firstStatus, new Promise(resolve => setTimeout(resolve, 4000, null))]),
-            Promise.race([logos, new Promise(resolve => setTimeout(resolve, 1500))]),
-            Promise.race([cvIdleLoad(), new Promise(resolve => setTimeout(resolve, 1500))])
+            seen || fetchJsonWithCache(dataApiUrl(manifest.live_app_url), 'live (light)', LIVE_FETCH_TIMEOUT_MS, got => { text = got; }),
+            seen ? null : Promise.race([firstStatus, new Promise(resolve => setTimeout(resolve, 4000, null))]),
+            Promise.race([logos, new Promise(resolve => setTimeout(resolve, small))]),
+            Promise.race([cvIdleLoad(), new Promise(resolve => setTimeout(resolve, small))])
         ]);
         const n = h && Array.isArray(h.epochs) ? h.epochs.length : 0;
         const whole = n > 0 && h.groups && Array.isArray(h.ts) && h.ts.length === n && Array.isArray(h.total_active) && h.total_active.length === n &&
@@ -6947,7 +6966,7 @@ document.addEventListener('DOMContentLoaded', function () {
         // The light copy is made after the documented file and can stop alone.
         const behind = Date.parse((status || {}).last_success_utc) - Date.parse(latestData.metadata.timestamp_utc);
         if (behind > LIGHT_BEHIND_MAX_MS) throw new Error('the light copy is ' + Math.round(behind / 60000) + ' minutes behind');
-        updateLoaderProgress(75, 'Building the page...');
+        if (text) { lastKeep('manifest', JSON.stringify(manifest)); lastKeep('live', text, latestData); }
         validatorsBaseUrl = dataApiUrl(manifest.live_data_url || LIVE_DATA_URL_DEFAULT).replace(/[^/]*$/, 'validators/');
         faceMarksRead(latestData.validators);
         buildCanonicalKeyGroup(latestData.pool_definitions);
@@ -6981,7 +7000,6 @@ document.addEventListener('DOMContentLoaded', function () {
         allEpochData = combined;
         epochMap = new Map(combined.map(d => [d.metadata.epoch, d]));
         latestEpochNumber = Math.max(...epochMap.keys());
-        updateLoaderProgress(100, 'Done');
         return { latestData: epochMap.get(latestEpochNumber), historicData: { overall, byPool }, epochs: Array.from(epochMap.keys()).sort((a, b) => a - b) };
     }
 
@@ -6995,7 +7013,6 @@ document.addEventListener('DOMContentLoaded', function () {
             return null; // Old manifest - caller falls back to historic_data_urls
         }
         
-        updateLoaderProgress(10, "Loading aggregated history...");
         
         console.log('[stake-dashboard] Loading aggregated history and latest snapshot in parallel');
         // Load aggregated and latest in parallel. Both go through the
@@ -7020,14 +7037,12 @@ document.addEventListener('DOMContentLoaded', function () {
             throw err;
         }
         
-        updateLoaderProgress(50, "Processing aggregated data...");
         
         if (!aggregated.epochs || !Array.isArray(aggregated.epochs)) {
             console.warn('Aggregated history has invalid structure, falling back');
             return null;
         }
         
-        updateLoaderProgress(75, "Building dashboard...");
         
         // Convert each aggregated entry to pseudo-snapshot
         const pseudoSnapshots = aggregated.epochs.map(synthesizeSnapshot);
@@ -7078,7 +7093,6 @@ document.addEventListener('DOMContentLoaded', function () {
         epochMap = epochMapLocal;
         latestEpochNumber = latest;
         
-        updateLoaderProgress(100, "Done");
         
         return {
             latestData: epochMap.get(latestEpochNumber),
@@ -7092,8 +7106,8 @@ document.addEventListener('DOMContentLoaded', function () {
     
     async function fetchAllFromManifest() {
         try {
-            console.log('[stake-dashboard] Fetching manifest from: ' + MANIFEST_URL);
-            const manifest = await fetchJsonWithCache(MANIFEST_URL, 'manifest', MANIFEST_TIMEOUT_MS);
+            const last = await lastRead();
+            const manifest = last ? last.manifest : await fetchJsonWithCache(MANIFEST_URL, 'manifest', MANIFEST_TIMEOUT_MS);
             cvSetEventsUrl(manifest);
             cvSetProgramsUrl(manifest);
             cvSetCardsUrl(manifest);
@@ -7107,9 +7121,11 @@ document.addEventListener('DOMContentLoaded', function () {
             initStalenessMonitor(manifest);
 
             try {
-                const light = await tryFetchFromApp(manifest, logos);
+                const light = await tryFetchFromApp(manifest, logos, last && last.live);
                 if (light) return light;
             } catch (appErr) {
+                // (the copies did not do: once more, everything from the network)
+                if (last) { await lastForget(); return fetchAllFromManifest(); }
                 appHistory = null;
                 console.warn('[stake-dashboard] light files not used, taking the documented ones:', appErr && appErr.message);
             }
@@ -7133,21 +7149,18 @@ document.addEventListener('DOMContentLoaded', function () {
 
             let loadedCount = 0;
             const totalToLoad = urls.length;
-            updateLoaderProgress(0);
 
             const fetches = urls.map(url =>
                 fetchWithTimeout(url, { cache: "default" })
                 .then(res => {
                     if (!res.ok) return null;
                     loadedCount++;
-                    updateLoaderProgress((loadedCount / totalToLoad) * 100);
                     return res.json();
                 })
                 .catch(() => null)
             );
 
             const results = await Promise.allSettled(fetches);
-            updateLoaderProgress(100, "Processing data...");
 
             const valid = results
                 .filter(r => r.status === 'fulfilled' && r.value)
@@ -11636,6 +11649,11 @@ document.addEventListener('DOMContentLoaded', function () {
     const shareSol = lamports => cvTlShort(lamports) + ' SOL';
     const sharePct = (part, all) => { const x = all > 0 ? part / all * 100 : 0; return x >= 0.1 ? formatNumber(x, x >= 10 ? 0 : 1).replace(/\.0$/, '') + '%' : ''; };
     const shareMany = (n, one) => formatNumber(n, 0) + ' ' + one + (n === 1 ? '' : 's');
+    // (one sign in front of the words that others post, and a question that sends the reader to look for his own)
+    const SHARE_SIGNS = { hands: '\u{1F91D}', world: '\u{1F30D}', eyes: '\u{1F440}', lens: '\u{1F50E}', lock: '\u{1F512}', open: '\u{1F513}' };
+    const shareEnd = words => (/[?!:.]$/.test(words) ? words : words + ':');
+    // The stakers that are a pool or a program, by the words of our own cards: 100 SOL or more, nobody's own stake, no exchange and no holder without a pool.
+    const shareIsPool = name => { const def = cvDefOf(name); return !!def && !isNoPool(name) && !/^(OWN_STAKES|BIG_OLD_LOCK_STAKES|ALAMEDA_OLD_STAKES|MINOR_POOLS|OTHER)$/.test(kindOf(def)); };
     function shareWordsPool(id, name) {
         const x = poolNow, def = cvDefOf(id) || {};
         if (!x || x.group !== id || !(x.active > 0)) return [name + ' on the map of Solana stake'];
@@ -11647,15 +11665,18 @@ document.addEventListener('DOMContentLoaded', function () {
         if (ftx && x.epoch !== Number(latestEpochNumber)) { const day = cvSnapshotDate(x.epoch); return [sold + ' was staked with ' + who + ' on Solana in epoch ' + x.epoch + (day ? ', ' + day : '') + gone]; }
         if (ftx) return [/^LOCKED/.test(id) ? sold + ' is still locked, with ' + who + ' on Solana' + gone + '. Where it came from and when it opens' : sold + ' was locked once and is still staked, with ' + who + gone + '. Where it came from and how we know'];
         if (x.epoch !== Number(latestEpochNumber)) { const day = cvSnapshotDate(x.epoch); return [own + ' in epoch ' + x.epoch + (day ? ', ' + day : '') + ': ' + sol + ' staked with ' + who + ' on Solana']; }
-        if (isRest(id)) return [sol + ' staked on Solana has no known owner yet, ' + pct + ' of all stake. StakeMap finds a name for more of it every month'];
-        if (id === 'BIG_CURRENT_LOCKED') return [sol + ' staked on Solana is still under a lockup' + (pct ? ', ' + pct + ' of all stake' : '') + '. Where it came from and when it opens, part by part'];
+        if (isRest(id)) return [SHARE_SIGNS.lens + ' ' + pct + ' of all stake on Solana has no known owner, ' + sol + '! Do you know whose it is?', sol + ' staked on Solana has no known owner yet, ' + pct + ' of all stake. StakeMap finds a name for more of it every month'];
+        if (id === 'BIG_CURRENT_LOCKED') return [SHARE_SIGNS.lock + ' ' + sol + ' staked on Solana is still under a lockup' + (pct ? ', ' + pct + ' of all stake' : '') + '! See where it came from and when it opens:', sol + ' staked on Solana is still under a lockup' + (pct ? ', ' + pct + ' of all stake' : '') + '. Where it came from and when it opens, part by part'];
         if (id === 'MINOR_POOL') return ['The smallest stake pools of Solana have ' + sol + ' together, with ' + who + '. Which pools they are'];
-        if (id === 'BIG_OLD_ONCE_LOCKED') return [sol + ' on Solana was under a lockup once and is still staked, with ' + who + '. Where it came from, part by part, and how we know'];
+        if (id === 'BIG_OLD_ONCE_LOCKED') return [SHARE_SIGNS.open + ' ' + sol + ' on Solana was under a lockup once and is still staked! See where it came from:', sol + ' on Solana was under a lockup once and is still staked, with ' + who + '. Where it came from, part by part, and how we know'];
         if (/^LOCKED_/.test(id)) return [own + ': ' + sol + ' of this stake is still locked, with ' + who + ' on Solana. Where it came from and when it opens'];
         if (/^ONCE_/.test(id)) return [own + ': ' + sol + ' that was locked once is still staked on Solana, with ' + who + '. Where it came from and how we know'];
         if (/FOUNDERS/.test(id)) return ['The genesis of Solana gave stake to its founders. ' + sol + ' of it is staked today with ' + who + (pct ? ', ' + pct + ' of all stake' : '') + '. How we know, epoch by epoch'];
         if (id === 'SELF_STAKE' || id === 'OWN_STAKE') return [shareMany(x.n, 'Solana validator') + ' stake their own SOL with themselves, ' + sol + ' in all. Who they are'];
         const kind = kindOf(def), out = [];
+        if (kind === 'CEX_POOL') out.push(SHARE_SIGNS.eyes + ' ' + own + ' stakes ' + sol + ' on Solana' + of + ' and ' + (x.n === 1 ? 'only one validator got it! See which one:' : (x.n <= 20 ? 'only ' : '') + who + ' got it! See which ones:'));
+        else if (isNoPool(id)) out.push(SHARE_SIGNS.eyes + ' ' + own + ' has ' + sol + ' staked on Solana with ' + who + '! See who got it:');
+        else if (x.n > 2) out.push(SHARE_SIGNS.world + ' ' + own + ' funds ' + shareMany(x.n, 'Solana validator') + ' with ' + sol + '! Is yours one of them?');
         if (kind === 'CEX_POOL') out.push(own + ' stakes ' + sol + ' on Solana' + of + ' with ' + who + '. How that has changed ' + since);
         else if (/^(DELEGATION_PROGRAMS|PERFORMANCE_POOLS|COMMUNITY_POOLS|PAID_STAKEPOOLS)$/.test(kind)) {
             out.push(own + ' gives ' + sol + ' of stake to ' + who + ' on Solana. Who gets it, and how that has changed ' + since);
@@ -11673,12 +11694,19 @@ document.addEventListener('DOMContentLoaded', function () {
         const m = cvVd, e = m && m.epochs ? m.epochs.find(x => x.epoch === m.selectedEpoch) || m.epochs[m.epochs.length - 1] : null;
         if (!e || !(e.active > 0)) return ['Who stakes with ' + name + ' on Solana'];
         const sol = shareSol(e.active), day = cvEpochDate(e.ts);
-        const list = cvEntrySources(m, e).shown.filter(g => g.active >= MIN_ACTIVE_STAKE).sort((a, b) => b.active - a.active), known = list.filter(g => !isRest(g.name));
-        const names = known.slice(0, 3).map(g => rkTitle(g.name).replace(/^Solana Foundation$/, 'the Solana Foundation'));
-        const said = names.length > 1 ? names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1] : names[0] || '';
-        if (e.epoch !== Number(latestEpochNumber)) return [name + ' in epoch ' + e.epoch + (day ? ', ' + day : '') + ': ' + sol + ' of stake on Solana' + (said ? ', most of it from ' + said : '')];
-        const out = [name + ' has ' + sol + ' of stake on Solana' + (said ? ', most of it from ' + said : '') + '. Where it comes from, epoch by epoch'];
-        if (known.length > 3) out.push('Who stakes with ' + name + '? ' + known.slice(0, 3).map(g => rkTitle(g.name) + ' ' + sharePct(g.active, e.active)).join(', ') + ' and ' + (list.length - 3) + ' more');
+        // (whoever has a name; what the operator stakes himself is not told as somebody who came)
+        const own = g => cvMembers(g.name).every(x => (cvDefOf(x) || {}).category === 'OWN_STAKES'), called = g => rkTitle(g.name).replace(/^Solana Foundation$/, 'the Solana Foundation');
+        const list = cvEntrySources(m, e).shown.filter(g => g.active >= MIN_ACTIVE_STAKE).sort((a, b) => b.active - a.active), known = list.filter(g => !isRest(g.name) && !own(g));
+        const three = known.slice(0, 3), join = names => (names.length > 1 ? names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1] : names[0] || '');
+        // ("most of it" only when it is more than half, else the share of the largest one)
+        const said = three.reduce((a, g) => a + g.active, 0) > e.active / 2 ? ', most of it from ' + join(three.filter((g, i) => !i || g.active > e.active * 0.01).map(called)) : three[0] && sharePct(three[0].active, e.active) ? ', ' + sharePct(three[0].active, e.active) + ' of it from ' + called(three[0]) : '';
+        if (e.epoch !== Number(latestEpochNumber)) return [name + ' in epoch ' + e.epoch + (day ? ', ' + day : '') + ': ' + sol + ' of stake on Solana' + said];
+        const pools = known.filter(g => shareIsPool(g.name) && g.active >= 1e11), top = pools.slice(0, 3).map(called);
+        const out = pools.length > 2 ? [SHARE_SIGNS.hands + ' ' + pools.length + ' pools and programs stake with ' + name + ', ' + shareSol(pools.reduce((a, g) => a + g.active, 0)) + ' in all! ' + join(top).replace(/^the /, 'The ') + ' are the largest. Who stakes with your validator?']
+            : three[0] && three[0].active > e.active / 2 ? [SHARE_SIGNS.hands + ' ' + sol + ' of stake with ' + name + ', most of it from ' + called(three[0]) + '! Who stakes with your validator?'] : [];
+        out.push(name + ' has ' + sol + ' of stake on Solana' + said + '. Where it comes from, epoch by epoch');
+        const seen = known.filter(g => sharePct(g.active, e.active)).slice(0, 3);
+        if (seen.length > 2 && list.length > 3) out.push('Who stakes with ' + name + '? ' + seen.map(g => rkTitle(g.name) + ' ' + sharePct(g.active, e.active)).join(', ') + ' and ' + (list.length - 3) + ' more');
         return out;
     }
     // What is shared: the name, the words, the address of the app and of the page for search, the picture.
@@ -11708,7 +11736,7 @@ document.addEventListener('DOMContentLoaded', function () {
         const night = document.body.classList.contains('dark-theme-body');
         const canCopy = x.image && window.ClipboardItem && navigator.clipboard && navigator.clipboard.write;
         return '<div class="cv-share-head"><b>Share ' + escapeHtml(x.name) + '</b><button type="button" class="cv-share-x" aria-label="Close"><i class="fas fa-xmark" aria-hidden="true"></i></button></div>' +
-            '<div class="cv-share-post"><textarea rows="3" maxlength="250" spellcheck="false" aria-label="The words of the post">' + escapeHtml(x.words[0]) + ':</textarea><div class="u"><span>' + escapeHtml(x.link.replace(/^https:\/\//, '')) + '</span>' +
+            '<div class="cv-share-post"><textarea rows="3" maxlength="250" spellcheck="false" aria-label="The words of the post">' + escapeHtml(shareEnd(x.words[0])) + '</textarea><div class="u"><span>' + escapeHtml(x.link.replace(/^https:\/\//, '')) + '</span>' +
             (x.words.length > 1 ? '<button type="button" data-share-turn><i class="fas fa-shuffle" aria-hidden="true"></i>Other words</button>' : '') + '</div>' +
             (x.image ? '<figure><img src="' + escapeHtml(x.image) + '" width="1200" height="630" alt="' + escapeHtml(x.name) + ' on StakeMap"></figure>' : '') + '</div>' +
             (x.image ? '<p class="cv-share-say">The picture comes with the link as soon as the post is out.' + (canCopy ? ' To see it before that, copy it and paste it into the post, or ' : ' You can also ') + '<button type="button" data-share-save="' + escapeHtml(x.image) + '">save it</button>.</p>' : '') +
@@ -11770,7 +11798,7 @@ document.addEventListener('DOMContentLoaded', function () {
                     if (go) cvShareGo(go, box, e);
                     if (turn) {
                         box.__at = ((box.__at || 0) + 1) % box.__share.words.length;
-                        box.querySelector('textarea').value = box.__share.words[box.__at] + ':';
+                        box.querySelector('textarea').value = shareEnd(box.__share.words[box.__at]);
                     }
                     if (pic && box.__pic) {
                         const done = () => { pic.classList.add('is-copied'); setTimeout(() => pic.classList.remove('is-copied'), 1800); };
@@ -14374,12 +14402,10 @@ document.addEventListener('DOMContentLoaded', function () {
         const loader = document.getElementById('sofzp-loader-overlay');
         document.getElementById('stake-pool-dashboard').classList.add('is-loading');
 
-        document.getElementById('summary-container').innerHTML = 
-            '<div class="sp-summary-card total-stake-card"><div class="skeleton skeleton-text-small" style="width: 30%;"></div><div class="skeleton skeleton-text" style="height: 100px;"></div></div>';
-        
-        document.getElementById('groups-grid-container').innerHTML = '<div class="sp-groups-grid">' +
-            Array(3).fill('<div class="sp-block sp-group-card"><div class="card-header"><div class="skeleton skeleton-img"></div><div style="flex:1;"><div class="skeleton skeleton-text"></div></div></div><div class="card-body"><div class="card-stats"><div class="stat-item"><div class="skeleton skeleton-text-small"></div><div class="skeleton skeleton-text"></div></div><div class="stat-item"><div class="skeleton skeleton-text-small"></div><div class="skeleton skeleton-text"></div></div></div></div></div>').join('') + '</div>';
-        
+        // (quiet empty places where the numbers will stand)
+        document.getElementById('summary-container').innerHTML = '<div class="cv-wait-in" aria-hidden="true"><i></i><i></i></div>';
+        document.getElementById('groups-grid-container').innerHTML = '<div class="cv-wait-cards" aria-hidden="true">' + '<i></i>'.repeat(6) + '</div>';
+
         // (without a choice of his own a visitor gets the theme of his system, which the head of the page has set already)
         applyTheme(safeStorage.getItem('siteTheme') || safeStorage.getItem('dashboardTheme') || document.documentElement.getAttribute('data-theme') || 'light');
 
@@ -14405,23 +14431,23 @@ document.addEventListener('DOMContentLoaded', function () {
         if (!fetched || !fetched.latestData) {
             console.error('[stake-dashboard] Failed to load data from any source.');
             document.getElementById('stake-pool-dashboard').innerHTML = 
-                '<div style="text-align:center; padding: 40px 20px; color: #fff; max-width: 600px; margin: 0 auto;">' +
-                  '<h3 style="color:#ff6b6b; margin-bottom: 16px;">Could not load StakeMap data</h3>' +
-                  '<p style="color:#ccc; line-height: 1.6; margin-bottom: 16px;">' +
-                    'The browser could not reach the data servers (<code style="background:#333;padding:2px 6px;border-radius:3px;">raw.githubusercontent.com</code> and ' +
-                    '<code style="background:#333;padding:2px 6px;border-radius:3px;">data.stakemap.info</code>) ' +
+                '<div style="text-align:center; padding: 40px 20px; color: var(--text-color); max-width: 600px; margin: 0 auto;">' +
+                  '<h3 style="margin-bottom: 16px;">Could not load StakeMap data</h3>' +
+                  '<p style="line-height: 1.6; margin-bottom: 16px;">' +
+                    'The browser could not reach the data servers (<code style="padding:2px 6px;border-radius:3px;background:color-mix(in srgb, var(--text-color) 10%, transparent);">raw.githubusercontent.com</code> and ' +
+                    '<code style="padding:2px 6px;border-radius:3px;background:color-mix(in srgb, var(--text-color) 10%, transparent);">data.stakemap.info</code>) ' +
                     'in time. This usually happens when:' +
                   '</p>' +
-                  '<ul style="color:#ccc; text-align: left; line-height: 1.8; max-width: 500px; margin: 0 auto;">' +
+                  '<ul style="text-align: left; line-height: 1.8; max-width: 500px; margin: 0 auto;">' +
                     '<li>Security software is inspecting HTTPS traffic</li>' +
                     '<li>A corporate firewall or DNS filter blocks these hosts</li>' +
                     '<li>An ad-blocker or privacy extension has overly broad rules</li>' +
                     '<li>The internet connection is unstable or very slow</li>' +
                     '<li>ISP-level filtering (rare)</li>' +
                   '</ul>' +
-                  '<p style="color:#ccc; margin-top: 20px;">' +
+                  '<p style="margin-top: 20px;">' +
                     'Try a different browser or network, or pause the security software for a moment. ' +
-                    '<br>You can also <a href="javascript:location.reload()" style="color:#4a90ff;">refresh</a> the page.' +
+                    '<br>You can also <a href="javascript:location.reload()" style="color:var(--header-color);">refresh</a> the page.' +
                   '</p>' +
                 '</div>';
             if (loader) loader.classList.add('hidden');
@@ -14504,10 +14530,13 @@ document.addEventListener('DOMContentLoaded', function () {
         activateTab(initialTab);
         switchToEpochWithLazyLoad(initialEpoch, fetched.historicData);
 
-        if (loader) {
-            loader.classList.add('hidden');
-        }
+        // (what waits over the page goes when the asked view stands in its place: the main page now, a list
+        // after its scroll, the page of a pool or a validator when it is drawn, a way back at the old place)
+        const uncover = () => { if (loader) loader.classList.add('hidden'); };
+        if (!loader || loader.classList.contains('is-home')) uncover();
+        else setTimeout(uncover, 1500);
         document.getElementById('stake-pool-dashboard').classList.remove('is-loading');
+        if ((document.getElementById('cv-find-input') || {}).value) findRender();
         // A plain visit starts at the top. A link that names another tab (or a
         // reload on that tab) starts at the tab bar, where its content begins.
         if (came === null && !urlState.validator && !new URLSearchParams(window.location.search).get('pool')) {
@@ -14516,6 +14545,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
             } else {
                 requestAnimationFrame(() => requestAnimationFrame(() => {
+                    requestAnimationFrame(uncover);
                     if (initialTab === 'pools') { cvHold(document.getElementById('pools-tools')); return; }
                     const tabsNavAtLoad = document.querySelector('.sp-tabs-nav');
                     if (tabsNavAtLoad) tabsNavAtLoad.scrollIntoView({ behavior: 'instant', block: 'start' });
@@ -15919,12 +15949,14 @@ document.addEventListener('DOMContentLoaded', function () {
             // activateTab() above rewrote the epoch parameter: restore the link as it came.
             window.history.replaceState(window.history.state, '', validatorHref(urlState.validator, urlState.epoch));
             cvRenderRoute(came === null);
+            if (came === null) requestAnimationFrame(uncover);
         } else if (poolParam) {
             setTimeout(() => {
                 showPoolDetail(poolParam, { history: true, fresh: came === null });
+                if (came === null) requestAnimationFrame(uncover);
             }, 100);
         }
-        if (came !== null) setTimeout(() => placeBack(came), 120);
+        if (came !== null) setTimeout(() => { placeBack(came); setTimeout(uncover, 60); }, 120);
         
         
         window.addEventListener('resize', refreshDescCollapsers);
@@ -15945,13 +15977,13 @@ document.addEventListener('DOMContentLoaded', function () {
         console.error('[stake-dashboard] main() crashed:', err);
         const dash = document.getElementById('stake-pool-dashboard');
         if (dash) {
-            dash.innerHTML = '<div style="text-align:center; padding: 40px 20px; color: #fff; max-width: 600px; margin: 0 auto;">' +
-                '<h3 style="color:#ff6b6b; margin-bottom: 16px;">StakeMap could not start</h3>' +
-                '<p style="color:#ccc; line-height: 1.6;">Something went wrong while loading the page:</p>' +
+            dash.innerHTML = '<div style="text-align:center; padding: 40px 20px; color: var(--text-color); max-width: 600px; margin: 0 auto;">' +
+                '<h3 style="margin-bottom: 16px;">StakeMap could not start</h3>' +
+                '<p style="line-height: 1.6;">Something went wrong while loading the page:</p>' +
                 '<pre style="background:#222;color:#f88;padding:12px;border-radius:6px;text-align:left;overflow:auto;font-size:12px;">' +
                   (err && err.message ? err.message : String(err)) +
                 '</pre>' +
-                '<p style="color:#ccc;"><a href="javascript:location.reload()" style="color:#4a90ff;">Refresh page</a> or open browser console (F12) for details.</p>' +
+                '<p><a href="javascript:location.reload()" style="color:var(--header-color);">Refresh page</a> or open browser console (F12) for details.</p>' +
                 '</div>';
         }
         const loader = document.getElementById('sofzp-loader-overlay');

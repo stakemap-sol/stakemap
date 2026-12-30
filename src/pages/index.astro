@@ -26,6 +26,10 @@ if (!versionMatch) {
 // (the published page takes the light files, see astro.config.mjs)
 const appFile = (type: 'js' | 'css') => `/dashboard-assets/stake-dashboard.${import.meta.env.PROD ? 'min.' : ''}${type}?v=${DASHBOARD_VERSION}`;
 const DASHBOARD_VERSION = versionMatch[1];
+// (the address of the manifest is the one the app asks for, or the browser would load it twice)
+const MANIFEST_URL = fs
+  .readFileSync(path.join(publicDir, 'dashboard-assets', 'stake-dashboard.js'), 'utf8')
+  .match(/const MANIFEST_URL = '([^']+)';/)![1];
 
 // Isometric pool sprites: the dashboard is told which ones this build
 // ships, so it never asks for a file that is not there. A sprite is keyed
@@ -144,6 +148,25 @@ const pageJsonLd: object[] = [
 
     <!-- The data API: the first request goes out a little sooner -->
     <link rel="preconnect" href="https://data.stakemap.info" crossorigin />
+    <!-- The numbers of now start on their way together with the styles. (Whoever was here
+         some minutes ago has them already: "what this browser has seen last" in the app.) -->
+    <script is:inline define:vars={{ manifest: MANIFEST_URL, live: `${api}/app/live.json` }}>
+      (function () {
+        try {
+          if (Date.now() - Number(localStorage.getItem('stakemap:last') || 0) < 330000) return;
+        } catch (_) {
+          /* no storage: the numbers come from the network */
+        }
+        [manifest, live].forEach(function (href) {
+          var link = document.createElement('link');
+          link.rel = 'preload';
+          link.as = 'fetch';
+          link.crossOrigin = 'anonymous';
+          link.href = href;
+          document.head.appendChild(link);
+        });
+      })();
+    </script>
 
     <!-- Dashboard styles, served from public/dashboard-assets -->
     <link rel="stylesheet" href={appFile('css')} />
