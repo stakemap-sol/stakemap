@@ -501,4 +501,10 @@ test('the page of a wallet: the address never comes to the server', async () => 
   assert.equal(r.status, 302);
   assert.equal(r.headers.get('location'), `/wallet/#${key}`);
   assert.equal(r.headers.get('cache-control'), 'no-store');
+  // (the counter hears which page is open: no address, no searched words, no words of a post)
+  const layout = fs.readFileSync(new URL('src/layouts/Layout.astro', root), 'utf8');
+  const told = new Function(`return ${layout.match(/transformRequest:(function\(p\)\{.*?return p\})/)[1]}`)();
+  assert.deepEqual(told({ n: 'pageview', u: `https://stakemap.info/wallet/#${key}` }), { n: 'pageview', u: 'https://stakemap.info/wallet/' });
+  assert.equal(told({ u: `https://stakemap.info/?tab=validators&search=${key}&epoch=1122` }).u, 'https://stakemap.info/?tab=validators&epoch=1122');
+  assert.equal(told({ u: 'https://stakemap.info/2026/', p: { url: 'https://x.com/intent/post?text=My%20words' } }).p.url, 'https://x.com/intent/post');
 });

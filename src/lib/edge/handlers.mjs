@@ -165,7 +165,9 @@ export const epochs = (ctx) => answer(ctx, async (url) => {
   return give(ctx, url, epochPage({ story, index, list: readStakerList(must(list, 'list')) }, common), form);
 });
 
-/** /wallet/, the same as .json and .md: where a wallet stakes. The address stays in the browser, an address in the path goes behind the # sign. */
+/** /wallet/, the same as .json and .md: where a wallet stakes. The address stays in the browser, an address in the path goes behind the # sign.
+ *  The browser itself watches over it: this page runs our own files and the counter, and talks to nobody else. */
+const WALLET_POLICY = `upgrade-insecure-requests; script-src 'self' 'unsafe-inline' https://plausible.io; connect-src 'self' ${new URL(DATA).origin} https://plausible.io; form-action 'self'`;
 export const wallet = (ctx) => answer(ctx, async (url) => {
   if (url.pathname === '/wallet') return moved(`/wallet/${url.search}`);
   const key = url.pathname.match(/^\/wallet\/([1-9A-HJ-NP-Za-km-z]{32,44})\/?$/);
@@ -174,7 +176,9 @@ export const wallet = (ctx) => answer(ctx, async (url) => {
   if (!form) throw new NotFound();
   const [wallets, yields] = await Promise.all([data('wallets/index.json'), extra('yields/latest.json')]);
   if (!wallets?.now) throw new NotFound(); // (the page begins with its data)
-  return give(ctx, url, walletPage({ wallets, yields }, common), form[1] || 'html');
+  const page = await give(ctx, url, walletPage({ wallets, yields }, common), form[1] || 'html');
+  if (!form[1]) page.headers.set('Content-Security-Policy', WALLET_POLICY);
+  return page;
 });
 
 /** /unlocks/, the same as .json and .md, and as a calendar to subscribe to: when locked stake opens. */

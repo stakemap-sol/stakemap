@@ -63,9 +63,11 @@ const allJsonLd: object[] = jsonLd
   : baseJsonLd;
 
 // Plausible Analytics. Rendered only in production builds, so local dev
-// sessions never reach the stats.
+// sessions never reach the stats. The counter hears which page is open and nothing more: what stands
+// behind the # sign (a wallet), what somebody looks for and the words of a post stay in the browser.
 const plausibleInit =
-  'window.plausible=window.plausible||function(){(plausible.q=plausible.q||[]).push(arguments)},plausible.init=plausible.init||function(i){plausible.o=i||{}};plausible.init();';
+  'window.plausible=window.plausible||function(){(plausible.q=plausible.q||[]).push(arguments)},plausible.init=plausible.init||function(i){plausible.o=i||{}};' +
+  'plausible.init({transformRequest:function(p){var u=new URL(p.u);u.hash="";u.searchParams.delete("search");u.searchParams.delete("q");p.u=u.href;if(p.p&&p.p.url)p.p.url=p.p.url.split("?")[0];return p}});';
 ---
 
 <!doctype html>
