@@ -72,6 +72,8 @@ function pagesOf(rows) {
 // Signs that are drawn while the registry still names a plain picture.
 const SIGNS = { IA_SOL: 'iasol', PHASE_YIELD: 'yield', FUSE_SOL: 'fusesol', HYLO_SOL_PLUS: 'hylosol_plus' };
 
+/** Names under which stake can grow although nobody staked more: the rest, many small ones together, and stake whose lockup ended, which only goes from one name to another. */
+export const notOneStaker = (group) => /^(?:OTHER|SELF_STAKE|MINOR_POOL|(?:ONCE|LOCKED)_.+)$/.test(group);
 /** Name, address and logo of a staker; `list` is stakers/index.json. */
 export function stakerOf(group, list) {
   const page = BY_GROUP.get(group);

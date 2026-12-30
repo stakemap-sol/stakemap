@@ -3,7 +3,7 @@
 // revision of 2026-07-28 and, for the clients of before, the ones that begin with `initialize`.
 // The answers are Markdown from the same code as the pages, each with its page and its epoch.
 
-import { DATA, HOME, allPages, fmtSol, readStakerList, stakerOf } from './kit.mjs';
+import { DATA, HOME, allPages, fmtSol, notOneStaker, readStakerList, stakerOf } from './kit.mjs';
 import { isUnlocked, programsList, stakerPage, validatorPage } from './pages.mjs';
 import { REGIONS } from './programs.mjs';
 import { idleFacts } from './wallet.mjs';
@@ -378,7 +378,7 @@ async function wallet({ address }) {
 const YEAR = 2026;
 const HONOURS = {
   best: (x, who) => `place ${x.place} of ${x.of} for its ${who}`, tenth: (x, who) => `among the best ten percent for its ${who}`, zero: () => '0% commission and 0% MEV commission in every epoch',
-  double: () => 'twice the stake or more', magnet: (x) => `${x.joined.length} new pools and programs`, wide: (x) => `funds ${x.validators} validators`, new: () => `new in ${YEAR}`, every: () => 'rewards in every epoch',
+  double: () => 'twice the stake or more', magnet: (x) => `${x.joined.length} new pools and programs`, wide: (x) => `${x.validators} validators with 100 SOL or more of it`, new: () => `new in ${YEAR}`, every: () => 'rewards in every epoch',
 };
 const millions = (x) => `${(x / 1e6).toFixed(1)}M`;
 const honours = (x, who) => (x.signs || []).filter((k) => HONOURS[k]).map((k) => `- ${HONOURS[k](x, who)}`).join('\n');
@@ -388,6 +388,7 @@ async function year({ validator: query, pool }) {
   if (!all) throw new Say('The year is not published yet.');
   const stakers = await list();
   const about = `Epochs ${all.first_epoch} to ${all.last_epoch}, from ${all.from.slice(0, 10)} to ${all.to.slice(0, 10)}${all.whole ? ', the whole year' : ', the year goes on'}.`;
+  const was = (now, then) => (all.whole ? then : now); // (after its last epoch the year is told as what it was)
   const foot = (page) => `Measured on the chain, after commission. Past rates are no promise.\n\n---\nData: StakeMap - ${page}`;
   const picture = (key) => `A picture of it, free to share: ${DATA}/cards/${YEAR}/${key}.jpg`;
   const pools = (all.pools || []).map((r) => Object.fromEntries(all.pools_fields.map((f, i) => [f, r[i]])));
@@ -398,10 +399,10 @@ async function year({ validator: query, pool }) {
     const names = (groups) => groups.map((g) => stakerOf(g, stakers).name).join(', ');
     return [`# ${nameOf(v)} in ${YEAR}`, about,
       [`- Its stakers earned ${sum(x.earned)} SOL, ${sum(x.earned_mev)} of it MEV and shared fees.`,
-        x.thousand != null && `- 1,000 SOL of 1 January are ${sum(x.thousand)} SOL now${x.place ? `, place ${x.place} of ${x.of} validators` : ''}; the median validator made ${sum(x.median_thousand)} of them.`,
-        `- Stake: ${sol(x.stake_first)} when the year opened, ${sol(x.stake)} now, ${sol(x.stake_high[1])} at the most (epoch ${x.stake_high[0]}).`,
+        x.thousand != null && `- 1,000 SOL of 1 January ${was('are', 'became')} ${sum(x.thousand)} SOL ${was('now', 'by the end of the year')}${x.place ? `, place ${x.place} of ${x.of} validators` : ''}; the median validator made ${sum(x.median_thousand)} of them.`,
+        `- Stake: ${sol(x.stake_first)} when the year opened, ${sol(x.stake)} ${was('now', 'at its end')}, ${sol(x.stake_high[1])} at the most (epoch ${x.stake_high[0]}).`,
         x.commission_max != null && `- Highest commission of the year: ${x.commission_max}%, on MEV ${(x.mev_commission_max ?? 0) / 100}%.`,
-        x.givers.length > 0 && `- With it now: ${names(x.givers)}.`,
+        x.givers.length > 0 && `- With it ${was('now', 'at the end of the year')}: ${names(x.givers)}.`,
         x.joined.length > 0 && `- Came in ${YEAR}: ${x.joined.map(([g, e]) => `${stakerOf(g, stakers).name} (epoch ${e})`).join(', ')}.`].filter(Boolean).join('\n'),
       honours(x, 'stakers') && `## What the year was special for\n\n${honours(x, 'stakers')}`, x.active_now && picture(v.vote), foot(x.active_now ? `${HOME}/${YEAR}/${v.vote}/` : pageOf(v))].filter(Boolean).join('\n\n');
   }
@@ -412,19 +413,19 @@ async function year({ validator: query, pool }) {
     const shown = (x.earned >= 1 || x.thousand) && x.stake >= 1000 * SOL && x.stake >= x.stake_first / 10; // it has a picture and a page
     return [`# ${p.name} in ${YEAR}`, about,
       [x.earned != null && `- The holders of ${x.symbol || 'its token'} earned ${sum(x.earned)} SOL.`,
-        x.thousand != null && `- 1,000 SOL of 1 January in ${x.symbol || 'its token'} are ${sum(x.thousand)} SOL now, by the price in the account of the pool${x.place ? `, place ${x.place} of ${all.pools_ranked} pools` : ''}; the median pool made ${sum(all.pools_median_thousand)} of them, the median validator ${sum(all.median_thousand)}.`,
-        `- Stake: ${sol(x.stake_first)} when the year opened, ${sol(x.stake)} now.`,
-        `- It funds ${x.validators} validator${x.validators === 1 ? '' : 's'} with 100 SOL or more, ${x.joined} of them not when the year opened; ${x.ever} at any time in the year.`].filter(Boolean).join('\n'),
+        x.thousand != null && `- 1,000 SOL of 1 January in ${x.symbol || 'its token'} ${was('are', 'became')} ${sum(x.thousand)} SOL ${was('now', 'by the end of the year')}, by the price in the account of the pool${x.place ? `, place ${x.place} of ${all.pools_ranked} pools` : ''}; the median pool made ${sum(all.pools_median_thousand)} of them, the median validator ${sum(all.median_thousand)}.`,
+        `- Stake: ${sol(x.stake_first)} when the year opened, ${sol(x.stake)} ${was('now', 'at its end')}.`,
+        `- ${was('It funds', 'At the end of the year it funded')} ${x.validators} validator${x.validators === 1 ? '' : 's'} with 100 SOL or more, ${x.joined} of them not when the year opened; ${x.ever} at any time in the year.`].filter(Boolean).join('\n'),
       honours({ ...x, of: all.pools_ranked }, 'holders') && `## What the year was special for\n\n${honours({ ...x, of: all.pools_ranked }, 'holders')}`,
       shown && picture(x.group), foot(p.slug ? `${HOME}/${shown ? `${YEAR}/pools` : 'stakers'}/${p.slug}/` : `${HOME}/stakers/`)].filter(Boolean).join('\n\n');
   }
-  const grew = all.stakers.filter((r) => r[0] !== 'OTHER').sort((a, b) => b[2] - b[1] - (a[2] - a[1])).slice(0, 8).filter((r) => r[2] > r[1]);
+  const grew = all.stakers.filter((r) => !notOneStaker(r[0])).sort((a, b) => b[2] - b[1] - (a[2] - a[1])).slice(0, 8).filter((r) => r[2] > r[1]);
   return [`# ${YEAR} in Solana staking`, about,
     [`- All stake earned about ${millions(all.earned + (all.kept || 0))} SOL: ${millions(all.earned)} reached the stakers, ${millions(all.kept || 0)} stayed with the validators as commission${all.kept_full ? `, ${millions(all.kept_full)} of that with ${all.full_commission} validators that take 100%, mostly large holders and exchanges that stake their own SOL` : ''}.`,
-      `- 1,000 SOL of 1 January are ${sum(all.median_thousand)} SOL with the median validator.`,
+      `- 1,000 SOL of 1 January ${was('are', 'became')} ${sum(all.median_thousand)} SOL with the median validator.`,
       `- ${all.signs.zero} validators took no commission at all in the year, ${all.signs.new} began in it.`].join('\n'),
-    `## Who staked more than on 1 January\n\n${table(['Staker', 'SOL then', 'SOL now'], grew.map((r) => [stakerOf(r[0], stakers).name, fmtSol(r[1]), fmtSol(r[2])]))}`,
-    pools.length > 0 && `## What the holders of pool tokens earned\n\n${table(['Token', 'Pool', 'SOL earned', '1,000 SOL of 1 January are now', 'Validators funded'], pools.slice(0, 25).map((x) => [x.symbol, stakerOf(x.group, stakers).name, x.earned == null ? 'not measured' : sum(x.earned), sum(x.thousand), x.validators]))}`,
+    `## Who staked more than on 1 January\n\n${table(['Staker', 'SOL then', `SOL ${was('now', 'at the end of the year')}`], grew.map((r) => [stakerOf(r[0], stakers).name, fmtSol(r[1]), fmtSol(r[2])]))}`,
+    pools.length > 0 && `## What the holders of pool tokens earned\n\n${table(['Token', 'Pool', 'SOL earned', `1,000 SOL of 1 January ${was('are now', 'became')}`, 'Validators funded'], pools.slice(0, 25).map((x) => [x.symbol, stakerOf(x.group, stakers).name, x.earned == null ? 'not measured' : sum(x.earned), sum(x.thousand), x.validators]))}`,
     picture('network'), foot(`${HOME}/${YEAR}/`)].filter(Boolean).join('\n\n');
 }
 
