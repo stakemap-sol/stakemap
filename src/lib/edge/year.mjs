@@ -125,9 +125,9 @@ export function validatorPosts(x, n, name, when = () => '') {
   const grew = `1,000 SOL staked with`;
   const zero = has('zero') && n.signs?.zero > 1;
   const began = has('new') && x.began ? when(x.began) : '';
-  const ours = has('best') && thousand ? `${S.cup} Number ${x.place} of all ${x.of || n.ranked} Solana validators in ${y}! ${grew} ${name} on January 1 became ${thousand} SOL. Where does yours stand?`
+  const ours = has('best') && thousand ? `${S.cup} Number ${x.place} of the ${x.of || n.ranked} Solana validators that ran all of ${y}! ${grew} ${name} on January 1 became ${thousand} SOL. Where does yours stand?`
     : has('tenth') && thousand ? `${S.rocket} ${name} is in the top 10% of all Solana validators in ${y}! ${grew} us on January 1 became ${thousand} SOL. Where does yours stand?`
-    : zero ? `${S.heart} ${name} took 0% commission all year! Our stakers earned ${earned} SOL in ${y} and kept all of it. Only ${n.signs.zero} of ${n.ranked} Solana validators can say that. Can yours?`
+    : zero ? `${S.heart} ${name} took 0% commission all year! Our stakers earned ${earned} SOL in ${y} and kept all of it. Only ${n.signs.zero} of the ${n.ranked} Solana validators that ran all year can say that. Can yours?`
     : has('double') && x.stake_first > 0 ? `${S.up} ${name} grew ${times(x.stake, x.stake_first)} times in ${y}! ${fmtShort(x.stake)} SOL of stake now, and ${earned} SOL earned for the people who trusted us. How was the year of your validator?`
     : has('magnet') && (x.joined || []).length > 1 ? `${S.magnet} ${x.joined.length} new pools and programs chose ${name} in ${y}! Our stakers earned ${earned} SOL this year. Who chose your validator?`
     : began ? `${S.young} Our first year on Solana! ${name} began in ${began} and has already earned ${earned} SOL for its stakers. How was the year of your validator?`
@@ -149,15 +149,15 @@ export function poolPosts(x, n, name, symbol, when = () => '') {
   const began = has('new') && x.began ? when(x.began) : '';
   const ours = (has('best') || has('tenth')) && thousand ? `${S.cup} ${symbol} is number ${x.place} of ${n.pools_ranked} large pool tokens on Solana in ${y}! 1,000 SOL became ${thousand} SOL. Which one do you hold?`
     : has('wide') && ever > 1 && x.earned >= 1 ? `${S.world} ${many(ever)} Solana validators got stake from ${name} in ${y}, and its holders earned ${sol(x.earned)} SOL! Was yours one of them?`
-    : has('double') && x.stake_first > 0 && x.validators > 1 ? `${S.up} ${name} grew ${times(x.stake, x.stake_first)} times in ${y}: ${fmtShort(x.stake)} SOL of stake with ${many(x.validators)} validators now! Is yours one of them?`
-    : began && x.validators > 1 ? `${S.young} First year on Solana! ${name} began in ${began} and funds ${many(x.validators)} validators already. Is yours one of them?`
+    : has('double') && x.stake_first > 0 && x.validators > 2 ? `${S.up} ${name} grew ${times(x.stake, x.stake_first)} times in ${y}: ${fmtShort(x.stake)} SOL of stake with ${many(x.validators)} validators now! Is yours one of them?`
+    : began && x.validators > 2 ? `${S.young} First year on Solana! ${name} began in ${began} and funds ${many(x.validators)} validators already. Is yours one of them?`
     : x.earned >= 1 ? `${S.sun} The holders of ${symbol} earned ${sol(x.earned)} SOL in ${y}! What did your SOL do this year?`
     : `${S.sun} ${name} is on the map of Solana stake! Who stakes with your validator?`;
   const out = [['We run it', ours]];
   if (thousand) out.push(['I hold it', `${S.sun} My SOL spent ${y} in ${symbol}: 1,000 SOL of January 1 became ${thousand} SOL${ever > 1 ? `, and ${many(ever)} validators got stake from it` : ''}. What did yours do?`]);
   return out;
 }
-const networkPosts = (n, all) => [['', `${S.map} Stake on Solana earned ${all} SOL in ${n.year}! Every validator has a page with its own year${n.signs?.zero > 1 ? `, and ${n.signs.zero} of ${n.ranked} never took a commission` : ''}. Find yours:`]];
+const networkPosts = (n, all) => [['', `${S.map} Stake on Solana earned ${all} SOL in ${n.year}! Every validator has a page with its own year${n.signs?.zero > 1 ? `, and ${n.signs.zero} of the ${n.ranked} that ran all year never took a commission` : ''}. Find yours:`]];
 
 // ---- parts of the page -------------------------------------------------------
 
