@@ -17354,20 +17354,6 @@ body.dark-theme-body #stake-pool-dashboard .cv-fav[aria-pressed="true"] {
 #stake-pool-dashboard .validator-item.is-fav-last {
     margin-bottom: 14px;
 }
-@media (max-width: 768px) {
-    #stake-pool-dashboard .validator-item .cv-fav.is-rank {
-        position: absolute;
-        top: -9px;
-        right: -8px;
-        width: 34px;
-        height: 34px;
-        margin: 0;
-    }
-    #stake-pool-dashboard .validator-item .cv-fav.is-rank svg {
-        width: 21px;
-        height: 21px;
-    }
-}
 /* in the header of a page: the first of its buttons */
 #stake-pool-dashboard .cv-fav-slot {
     display: contents;
@@ -18675,6 +18661,7 @@ body.dark-theme-body #stake-pool-dashboard .cv-vl-bar i.is-over {
         line-height: 1.35;
     }
     #stake-pool-dashboard .cv-vl .cv-vl-no .cv-fav.is-rank {
+        position: absolute;
         top: 40px;
         right: auto;
         left: 38px;
