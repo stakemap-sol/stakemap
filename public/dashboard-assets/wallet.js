@@ -172,9 +172,13 @@
   });
   // (the names are asked for as soon as somebody begins to type)
   input.addEventListener('focus', () => { get('/yields.json'); }, { once: true });
+  // (how often people share, for the statistics: the page and the way, never the wallet)
+  const told = (how) => { if (window.plausible) window.plausible('Share', { url: location.origin + '/wallet/', props: { page: 'wallet', voice: 'stake', how } }); };
   out.addEventListener('click', (e) => {
     const all = e.target.closest('[data-all]');
     const copy = e.target.closest('[data-copy]');
+    if (e.target.closest('[data-tell]')) told('post');
+    if (copy) told('link');
     if (all) { out.querySelectorAll('.wal-list li[hidden]').forEach((li) => { li.hidden = false; }); all.remove(); }
     if (copy && navigator.clipboard) navigator.clipboard.writeText(location.href).then(() => { copy.textContent = 'Copied'; setTimeout(() => { copy.textContent = 'Copy the link'; }, 1600); }).catch(() => {});
   });

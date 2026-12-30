@@ -230,7 +230,7 @@ export const sitemapStakers = (ctx) => answer(ctx, async () => {
   const list = readStakerList(must(raw, 'list'));
   const own = [...(wallets?.now ? [{ path: '/wallet/', date: wallets.ts }] : []), ...(locked?.days ? [{ path: '/unlocks/', date: locked.read_at }] : []), ...(yields ? [{ path: '/yields/', date: list.ts }] : []), ...(stories?.epochs?.length ? [{ path: '/epochs/', date: stories.epochs[0].ended }, ...stories.epochs.map((e) => ({ path: `/epochs/${e.epoch}/`, date: e.ended }))] : [])];
   const alive = (p) => (p.groups || [p.group]).some((g) => (list.byGroup.get(g)?.active || 0) >= HELD);
-  return send(xml([{ path: '/stakers/', date: list.ts }, { path: '/delegation-programs/', date: list.ts }, ...own, ...allPages().filter(alive).map((p) => ({ path: `/stakers/${p.slug}/`, date: list.ts }))]), 'application/xml');
+  return send(xml([{ path: '/stakers/', date: list.ts }, { path: '/delegation-programs/', date: list.ts }, ...own, ...allPages().filter((p) => !p.main && alive(p)).map((p) => ({ path: `/stakers/${p.slug}/`, date: list.ts }))]), 'application/xml');
 });
 
 /**

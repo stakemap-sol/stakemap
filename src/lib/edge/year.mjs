@@ -188,7 +188,7 @@ function frame({ path, title, description, crumbs, body, json, md, n, card, name
       { '@context': 'https://schema.org', '@type': 'WebPage', name: title, description, url, dateModified: n.to, inLanguage: 'en', isPartOf: { '@type': 'WebSite', name: 'StakeMap', url: `${HOME}/` }, primaryImageOfPage: { '@type': 'ImageObject', contentUrl: card.url, width: 1200, height: 630, caption: name } },
     ],
     // (made when asked for: a page never needs its three forms at once)
-    get body() { return `${crumbsHtml(crumbs)}${body()}${measured(n)}<script src="/dashboard-assets/year.js?v=3" defer></script>`; },
+    get body() { return `${crumbsHtml(crumbs)}${body()}${measured(n)}<script src="/dashboard-assets/year.js?v=4" defer></script>`; },
     get json() { return { ...json(), url, picture: card.url, source: SOURCE, license: 'CC BY 4.0' }; },
     get md() { return `${md()}\n---\nData: ${SOURCE}, ${range(n)} - ${url}\nMeasured on the chain, after commission. Past rates are no promise. License: CC BY 4.0.\n`; },
   };

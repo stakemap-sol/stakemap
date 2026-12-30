@@ -288,14 +288,14 @@ export function stakerTexts(p) {
   const description = fit(`${fill(page.describe || says, fmtShort(p.active)).replace('{who}', `${The}${full}`)} at epoch ${p.epoch}.`, [
     ...(page.note ? [page.note] : []),
     page.describe
-      ? 'See which ones and how it changed.'
+      ? page.more || 'See which ones and how it changed.'
       : one
         ? 'See which one and how the stake changed.'
         : 'See who gets it, who joined and who left.',
     `Every epoch since ${p.since || 'July 2025'}.`,
   ]);
 
-  const lead = [`${The}${page.token && page.what.includes(page.token) ? name : full} ${page.many ? 'are' : 'is'} ${page.what}.`, ...(page.note ? [page.note] : [])];
+  const lead = [page.lead || `${The}${page.token && page.what.includes(page.token) ? name : full} ${page.many ? 'are' : 'is'} ${page.what}.`, ...(page.note ? [page.note] : [])];
   let now = `At epoch ${p.epoch} (${fmtDate(p.date)}) ${fill(says, fmtSol(p.active)).replace('{who}', 'it')}`;
   if (one && p.largest) now += `, ${p.largest.name}`;
   lead.push(`${now}. That is ${fmtShare(p.active, p.network)} of all active stake on Solana.`);

@@ -8,6 +8,10 @@
     const all = (s, root) => Array.from((root || document).querySelectorAll(s));
     const ROOT = location.pathname.replace(/^(\/\d{4}\/).*$/, '$1');
 
+    /* ---- how often people share, for the statistics: what kind of page, in which voice, how. Never whose page ---- */
+    const PAGE = /^\/\d{4}\/$/.test(location.pathname) ? 'solana' : /^\/\d{4}\/pools\//.test(location.pathname) ? 'pool' : 'validator';
+    const told = (how, voice) => { if (window.plausible) window.plausible('Share', { url: location.origin + ROOT, props: { page: PAGE, ...(voice ? { voice } : {}), how } }); };
+
     /* ---- the words of the post: two voices, and whatever the reader writes himself ---- */
     all('.yr-share').forEach(box => {
         const words = $('textarea', box), go = $('[data-yr-x]', box), voices = all('[data-yr-say]', box);
@@ -18,6 +22,7 @@
             words.value = b.dataset.yrSay; fit(); aim();
         }));
         words.addEventListener('input', () => { fit(); aim(); });
+        go.addEventListener('click', () => told('post', voices.length ? (voices[0].classList.contains('on') ? 'run' : 'stake') : ''));
         window.addEventListener('resize', fit);
         if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit);
         fit(); aim();
@@ -32,11 +37,13 @@
         button._t = setTimeout(() => { button.textContent = before; }, 1800);
     }
     all('[data-yr-copy]').forEach(b => b.addEventListener('click', async () => {
+        told('link');
         try { await navigator.clipboard.writeText(b.dataset.yrCopy); said(b, 'Copied'); }
         catch (e) { window.prompt('The link of this page', b.dataset.yrCopy); }
     }));
     // (a picture from another address would only open: it is fetched and then saved; if that fails it opens)
     all('[data-yr-save]').forEach(a => a.addEventListener('click', async e => {
+        told('picture');
         if (e.metaKey || e.ctrlKey || e.shiftKey) return;
         e.preventDefault();
         try {
