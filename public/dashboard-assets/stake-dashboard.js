@@ -5,7 +5,7 @@ document.addEventListener('DOMContentLoaded', function () {
     // Dashboard release version, shown in the info line. The wrapper page
     // (src/pages/index.astro) parses this exact
     // line at build time for the JSON-LD softwareVersion: keep the format.
-    const DASHBOARD_VERSION = '3.39.1';
+    const DASHBOARD_VERSION = '3.40.0';
     const FALLBACK_JSON_URL = 'https://raw.githubusercontent.com/stakemap-sol/Solana-Stake-Pools-Research/main/stakepool-data/mainnet-beta/820/mainnet-beta-4.json';
     const MANIFEST_URL = 'https://raw.githubusercontent.com/stakemap-sol/Solana-Stake-Pools-Research/main/stakepool-data/mainnet-beta/manifest.json';
     // Phase 3: R2 live data endpoints. The manifest may carry live_data_url and
@@ -402,6 +402,7 @@ document.addEventListener('DOMContentLoaded', function () {
         bar.innerHTML = sortBarHtml(items, dir, tail);
         const row = bar.firstElementChild;
         row.scrollLeft = was;
+        favSwitchSync();
         if (sortBarWatch && !sortBarSeen.has(bar)) {
             sortBarSeen.add(bar);
             sortBarWatch.observe(bar);
@@ -1323,11 +1324,18 @@ document.addEventListener('DOMContentLoaded', function () {
     // a visitor looks at. Where there is no copy yet the address of the validator is
     // asked after all, without telling it which page shows the logo.
     const faceFrom = new Map();         // our copy -> the address that the validator wrote
-    const faceCopy = vote => validatorsBaseUrl.replace(/validators\/$/, 'logos/') + vote + '.webp';
+    // (since 30.12.2026 the live file says which of them are here, with the checksum of the picture: no asking in vain,
+    // and a new logo comes at once. A file without these marks: the copy is tried first)
+    let faceMarks = null;
+    function faceMarksRead(list) {
+        const marks = new Map((list || []).filter(v => v && v.info).map(v => [v.info.vote_pubkey, /^[0-9a-f]{6,16}$/.test(v.info.logo) ? v.info.logo : '']));
+        faceMarks = Array.from(marks.values()).some(Boolean) ? marks : null;
+    }
+    const faceCopy = vote => validatorsBaseUrl.replace(/validators\/$/, 'logos/') + vote + '.webp' + (faceMarks && faceMarks.get(vote) ? '?v=' + faceMarks.get(vote) : '');
     function faceUrl(vote, own) {
         if (!vote || !isValidHttpUrl(own)) return '';
         const copy = faceCopy(vote);
-        if (brokenImages.has(copy)) return own;
+        if (brokenImages.has(copy) || (faceMarks && faceMarks.get(vote) === '')) return own;
         faceFrom.set(copy, own);
         return copy;
     }
@@ -1578,9 +1586,10 @@ document.addEventListener('DOMContentLoaded', function () {
             const now = v ? stakeHere(v, group) : 0;
             const gap = now >= 1e9 ? kindGap(now, r.parts.reduce((a, p) => a + p.lamports, 0)) : 0;
             if (!gap) return '';
-            const from = gap > 0 ? kindFrom((cvProgramsCache.get(vote).programs[r.key].epochs || []).filter(x => x.epoch <= r.rec.epoch), gap) : null;
-            return '<div class="pool-tooltip-parts"><small>' + (gap > 0 ? 'No target ' + (from ? 'since epoch ' + (from.until + 1) : 'now') + ', not taken back yet' : 'Still to come') + '</small>' +
-                cvTipRow(gap > 0 ? kindMark(group, { key: from ? from.key : '', over: true }) : '<i class="fas fa-arrow-trend-up cv-vd-pos" aria-hidden="true"></i>', gap > 0 ? (from ? from.label : OVER_WORDS) : 'To its targets', formatNumber(lamportsToSol(Math.abs(gap)), 0) + ' SOL') + '</div>';
+            const from = gap > 0 ? kindMain(r.rec, cvProgramsCache.get(vote).programs[r.key].epochs, gap) : null;
+            const since = !from ? 'now' : from.until ? 'since epoch ' + (from.until + 1) : 'now';
+            return '<div class="pool-tooltip-parts"><small>' + (gap > 0 ? (from && from.fresh ? 'Since epoch ' + r.rec.epoch : 'No target ' + since + ', not taken back yet') : kindThen(r.rec) !== null && kindThen(r.rec) >= 0 ? 'Since epoch ' + r.rec.epoch : 'Still to come') + '</small>' +
+                cvTipRow(gap > 0 ? kindMark(group, { key: (from && from.key) || '', over: true, fresh: !!(from && from.fresh) }) : '<i class="fas fa-arrow-trend-' + (kindThen(r.rec) !== null && kindThen(r.rec) >= 0 ? 'down cv-vd-neg' : 'up cv-vd-pos') + '" aria-hidden="true"></i>', gap > 0 ? (from && from.label) || (from ? 'Came, no target published yet' : OVER_WORDS) : kindThen(r.rec) !== null && kindThen(r.rec) >= 0 ? 'Less than its targets' : 'To its targets', formatNumber(lamportsToSol(Math.abs(gap)), 0) + ' SOL') + '</div>';
         };
         const put = () => {
             if (!tooltip.isConnected || !tooltip.classList.contains('visible') || tooltip.querySelector('.pool-tooltip-parts')) return;
@@ -2410,16 +2419,17 @@ document.addEventListener('DOMContentLoaded', function () {
 		if (imageUrl) {
 			// Block B: theme-variant resolution for pool badge in validators table
 			const isDarkBadge = document.body.classList.contains('dark-theme-body');
-			const resolvedBadge = resolveLogoUrlSync(imageUrl, isDarkBadge);
-			// (the programs of one owner share its logo: each stands on its own colour)
-			const paint = cvOwnerByGroup.has(pool.name) ? ` style="background:color-mix(in srgb, ${cvPartColor(pool.name)} 34%, var(--logo-bg))"` : '';
-			badgeContentHtml = `<img class="pool-badge-image"${paint} src="${resolvedBadge}" data-logo-default="${imageUrl}" alt="${poolTitle}">`;
+			// (the drawn sign, v3.40.0: a square logo in a round place looked like a stamp)
+			const resolvedBadge = resolveLogoUrlSync(imageUrl, isDarkBadge, 96);
+			badgeContentHtml = `<img class="pool-badge-image" src="${resolvedBadge}" data-logo-default="${imageUrl}" data-logo-iso="96" alt="${poolTitle}">`;
 		} else if (pool.name.toLowerCase() === 'other') { // Changed this line
-			badgeContentHtml = OTHER_GROUP_SVG;
+			badgeContentHtml = otherIsoImg(96) + OTHER_GROUP_SVG;
 		} else {
 			badgeContentHtml = `<span class="pool-badge-initials">${getInitials(pool.name)}</span>`;
 		}
 
+        // (the programs of one owner share its logo: each stands on its own colour)
+        const paint = cvOwnerByGroup.has(pool.name) ? ` style="background:color-mix(in srgb, ${cvPartColor(pool.name)} 34%, var(--logo-bg))"` : '';
         const tooltipId = `pool-tooltip-${validatorId}-${pool.name.replace(/\s+/g, '-')}`;
         const epochNote = isStale ? ` (epoch ${epochNum})` : '';
         // Stake movement rings (D7 + Viktor 26.09): green = activating, red =
@@ -2441,7 +2451,7 @@ document.addEventListener('DOMContentLoaded', function () {
 			<div class="pool-badge-wrapper${asKind ? ' is-part' : movementClass}"${movementStyle} data-group="${escapeHtml(pool.name)}"
 				 onmouseenter="window.showPoolTooltip(this)"
 				 onmouseleave="window.hidePoolTooltip()">
-				${asKind ? cvMark(pool.name, { paint: cvPartPaint(pool.name) }) : `<div class="pool-badge">
+				${asKind ? cvMark(pool.name, { paint: cvPartPaint(pool.name) }) : `<div class="pool-badge"${paint}>
 					${badgeContentHtml}
 				</div>`}
 				<div class="pool-badge-stake">${activeStakeFormatted}</div>
@@ -2503,7 +2513,7 @@ document.addEventListener('DOMContentLoaded', function () {
 			const rank = ranks.get(validator);
 			const votePubkey = validator.info?.vote_pubkey || '';
 			const mine = favHas('validator', votePubkey);
-			const lastMine = mine && !favHas('validator', (validatorsToRender[index + 1] || { info: {} }).info?.vote_pubkey || '');
+			const lastMine = mine && favList.first && !favHas('validator', (validatorsToRender[index + 1] || { info: {} }).info?.vote_pubkey || '');
 			const identityPubkey = validator.info?.identity_pubkey || '';
 			const validatorId = votePubkey.replace(/[^a-zA-Z0-9]/g, '') || `validator-${index}`;
 	
@@ -2527,7 +2537,7 @@ document.addEventListener('DOMContentLoaded', function () {
 			const poolsHtml = pools.map(pool => {
 				const poolDef = latestPoolDefinitions.find(d => d.group === pool.name);
 				return splitBadgesHtml(pool, votePubkey) || createPoolBadgeHtml(pool, validatorId, poolDef, isStaleView, selectedEpochValue);
-			}).join('');
+			});
 	
 			const isDelinquent = !!(validator.meta && validator.meta.delinquent === true);
 			// The stake on the move stands under the total stake, in a line of its own.
@@ -2564,7 +2574,7 @@ document.addEventListener('DOMContentLoaded', function () {
 						</div>
 						${flowsHtml ? '<div class="stake-flows">' + flowsHtml + '</div>' : ''}
 					</div>
-					<div class="validator-pools" data-vote="${escapeHtml(votePubkey)}">${poolsHtml}</div>
+					<div class="validator-pools${cvTypes ? ' is-typed' : ''}" data-vote="${escapeHtml(votePubkey)}">${cvTypes ? typedPoolsHtml(pools, poolsHtml) : poolsHtml.join('')}</div>
 				</div>
 			`;
 		});
@@ -2580,7 +2590,7 @@ document.addEventListener('DOMContentLoaded', function () {
 			`;
 		}
 	
-		listContainer.innerHTML = html + inactiveHtml;
+		keepNodes(listContainer, html + inactiveHtml, '.validator-item');
 		cvFillInactiveChips();
 	
 		// Images that failed before the error listener could see them.
@@ -2639,7 +2649,7 @@ document.addEventListener('DOMContentLoaded', function () {
             { attr: ' data-rk-open="1" aria-expanded="' + (cvRkOpen === 1) + '"', icon: 'fa-layer-group', label: 'Stake from', active: validatorsSortMode === 'from', dir: false },
             item('activating', 'fa-arrow-trend-up', 'Activating', true),
             item('deactivating', 'fa-arrow-trend-down', 'Deactivating', true), item('age', 'fa-hourglass-half', 'Age', true)];
-        sortBarRender(sortBar, items, validatorsSortAsc ? 'asc' : 'desc', pastEpochBadge + (cvProgramsUrl ? '<button type="button" class="cv-split" data-split aria-pressed="' + cvSplit + '" data-cv-tip="One icon for every part of a stake: the gauges of The Vault, the matching of JPool"><i class="fas fa-puzzle-piece" aria-hidden="true"></i><span>Kinds of stake</span></button>' : ''));
+        sortBarRender(sortBar, items, validatorsSortAsc ? 'asc' : 'desc', pastEpochBadge + (cvProgramsUrl ? '<div class="cv-switches"><button type="button" class="cv-split" data-split="types" aria-pressed="' + cvTypes + '" data-cv-tip="The stakers of a validator by category: programs, pools, exchanges, holders"><i class="fas fa-folder-tree" aria-hidden="true"></i><span>By category</span></button><button type="button" class="cv-split" data-split="split" aria-pressed="' + cvSplit + '" data-cv-tip="One icon for every part of a stake: the gauges of The Vault, the matching of JPool"><i class="fas fa-puzzle-piece" aria-hidden="true"></i><span>Kinds of stake</span></button></div>' : ''));
         rkRender();
     }
     // ============================================================
@@ -2649,38 +2659,96 @@ document.addEventListener('DOMContentLoaded', function () {
     // /?tab=validators&split=1
     // ============================================================
     let cvSplit = false;
+    // ---------- the stakers of a validator by category (v3.40.0) ----------
+    // The icons of a row in the order of the site, each category with its name and its
+    // sum: with many of them the exchanges, the programs and the pools are found at once.
+    // /?tab=validators&types=1
+    let cvTypes = false;
+    function typedPoolsHtml(pools, html) {
+        const by = new Map();
+        pools.forEach((p, i) => {
+            const def = latestPoolDefinitions.find(d => d.group === p.name);
+            const cat = p.name === 'OTHER' || !def ? 'OTHER' : kindOf(def);
+            const box = by.get(cat) || { sum: 0, html: '', n: 0 };
+            box.sum += p.active_lamports || 0;
+            box.html += html[i];
+            box.n += (html[i].match(/class="pool-badge-wrapper/g) || []).length;
+            by.set(cat, box);
+        });
+        const order = (categoryOrder.length ? categoryOrder : buildCategoryOrderFrom(latestPoolDefinitions)).filter(c => c !== 'OTHER' && by.has(c));
+        const all = order.concat(Array.from(by.keys()).filter(c => c !== 'OTHER' && order.indexOf(c) < 0), by.has('OTHER') ? ['OTHER'] : []);
+        return all.map(c => {
+            const box = by.get(c);
+            return '<div class="cv-type" data-type="' + escapeHtml(c) + '"><div class="t">' + escapeHtml(c === 'OTHER' ? 'No known owner' : navName(categoryName(c))) + (box.n > 1 && box.sum >= 1e9 ? ' <b>' + formatCompact(lamportsToSol(box.sum)) + '</b>' : '') + '</div><div class="i">' + box.html + '</div></div>';
+        }).join('');
+    }
+    // (how somebody likes the rows stays for the next visit; an address that says it is stronger)
+    const ROWS_KEY = 'validatorRows';
+    const rowsKept = () => String(safeStorage.getItem(ROWS_KEY) || '').split(' ');
+    function rowsAsk(p) {
+        const kept = p.has('split') || p.has('types') ? [] : rowsKept();
+        return { split: p.get('split') === '1' || kept.indexOf('split') >= 0, types: p.get('types') === '1' || kept.indexOf('types') >= 0 };
+    }
     let splitAt = null;             // { epoch, by }: by = group -> the file of its program in that epoch
+    // The newest epoch: every program in one small file made for this switch (v3.40.0). A past epoch, or a
+    // server without that file: the files of the programs.
+    function splitFile() {
+        return cvFetchJsonState(cvProgramsUrl + 'split.json').then(x => {
+            const s = x.state === 'ok' ? x.data : null;
+            if (!s || !Array.isArray(s.groups) || !s.validators) return null;
+            const files = s.groups.map(g => ({ program: g.key, group: g.group, epoch: g.epoch, light: true, parts_total: g.parts || [], validators: {} }));
+            const put = (vote, rows, over) => (rows || []).forEach(([g, p, lamports, until]) => {
+                const file = files[g], part = file && file.parts_total[p];
+                if (!part) return;
+                const r = file.validators[vote] || (file.validators[vote] = { parts: [] });
+                if (over) (r.over = r.over || []).push({ key: part.key, label: part.label, lamports, until, now: (r.parts.find(q => q.key === part.key) || {}).lamports || 0 });
+                else r.parts.push({ key: part.key, label: part.label, kind: part.kind, lamports });
+            });
+            Object.keys(s.validators).forEach(vote => put(vote, s.validators[vote]));
+            Object.keys(s.over || {}).forEach(vote => put(vote, s.over[vote], true));
+            const by = new Map(files.filter(f => PW_FILES[f.group]).map(f => [f.group, f]));
+            return by.size ? by : null;
+        }).catch(() => null);
+    }
     function splitLoad() {
         const epoch = rkEpoch();
         if (!cvSplit || (splitAt && splitAt.epoch === epoch)) return;
         const mine = splitAt = { epoch, by: new Map() };
-        Promise.all(Object.keys(PW_FILES).map(g => rkLoad(g, epoch).then(d => { if (d && d.validators) mine.by.set(g, d); }))).then(() => { if (cvSplit && splitAt === mine) renderValidatorsListItems(); });
+        (epoch === Number(latestEpochNumber) ? splitFile() : Promise.resolve(null)).then(by => {
+            if (by) { mine.by = by; return null; }
+            return Promise.all(Object.keys(PW_FILES).map(g => rkLoad(g, epoch).then(d => { if (d && d.validators) mine.by.set(g, d); })));
+        }).then(() => { if (cvSplit && splitAt === mine) renderValidatorsListItems(); });
     }
+    // (stake that the pool takes back in this very epoch: the surplus is what goes)
+    const splitKinds = (d, vote, whole, out) => kindsOf(d, vote, whole).map(k => (k.over && out >= MIN_ACTIVE_STAKE ? { ...k, out } : k));
     function splitBadgesHtml(pool, vote) {
         const d = cvSplit && splitAt && splitAt.epoch === rkEpoch() ? splitAt.by.get(pool.name) : null;
         const whole = pool.active_lamports || 0;
-        return whole < 1e9 ? '' : kindsOf(d, vote, whole).filter(k => k.lamports >= 1e9).map(k => '<div class="pool-badge-wrapper is-part' + (k.aim && kindGap(k.lamports, k.aim) ? ' is-short' : '') + '" data-cv-kind="' + escapeHtml(pool.name + '|' + kindId(k)) + '">' +
+        return whole < 1e9 ? '' : splitKinds(d, vote, whole, pool.deactivating_lamports || 0).filter(k => k.lamports >= 1e9).map(k => '<div class="pool-badge-wrapper is-part' + (k.aim && kindGap(k.lamports, k.aim) ? ' is-short' : '') + '" data-cv-kind="' + escapeHtml(pool.name + '|' + kindId(k)) + '">' +
             kindMark(pool.name, k) + '<div class="pool-badge-stake">' + formatCompact(lamportsToSol(k.lamports)) + '</div></div>').join('');
     }
     // What one of these icons stands for: the part, how much of the stake of the pool it
     // is, what the pool gives it for, and what is still to come or to go.
-    function kindTipHtml(group, vote, id, whole, d, from) {
-        const list = kindsOf(d, vote, whole);
+    function kindTipHtml(group, vote, id, whole, d, out) {
+        const list = splitKinds(d, vote, whole, out);
         const it = list.find(k => kindId(k) === id);
         if (!it) return '';
-        const key = it.key || (from && from.key) || '';
-        const k = { ...it, key }, prog = PW_FILES[group], pool = rkTitle(group);
-        const how = ((cvHow[prog] || {}).parts || {})[key] || {};
+        const prog = PW_FILES[group], pool = rkTitle(group);
+        const how = ((cvHow[prog] || {}).parts || {})[it.key] || {};
         const all = list.reduce((s, x) => s + x.lamports, 0) || 1, pct = it.lamports / all * 100;
         const sol = lamports => formatNumber(lamportsToSol(lamports), 0) + ' SOL';
-        const until = it.until || (from && from.until) || 0;
-        const why = (((d.validators[vote] || {}).parts || []).find(p => p.key === key) || {}).missing || [];
+        const why = (((d.validators[vote] || {}).parts || []).find(p => p.key === it.key) || {}).missing || [];
         const short = it.aim ? kindGap(it.aim, it.lamports) : 0;
-        const what = it.over ? (key ? 'It had this part until epoch ' + until + '. ' : '') + pool + ' has no target for this stake now and has not taken it back yet.' : how.what || '';
-        const foot = it.over ? (why.length ? why[0].label : '') : short > 0 ? 'Target: ' + sol(it.aim) + ', ' + sol(short) + ' still to come' : prog === 'jito' || it.kind === 'chain' ? 'Read from the chain in epoch ' + d.epoch : 'Target of epoch ' + d.epoch + ': ' + sol(it.aim);
-        return '<div class="cv-kt"><div class="cv-kt-head">' + kindMark(group, k) + '<span><b>' + escapeHtml((from && from.label) || it.label) + '</b><small>' + escapeHtml(pool) + '</small></span></div>' +
+        const what = !it.over ? how.what || '' :
+            it.key && it.until ? 'It had ' + (it.now ? 'more of this part' : 'this part') + ' until epoch ' + it.until + '. There is no target for it now: the stake is still here, until ' + pool + ' takes it back.' :
+            it.key || it.fresh === false ? 'There is no target for it now: the stake is still here, until ' + pool + ' takes it back.' :
+            it.fresh ? 'It came after epoch ' + d.epoch + '. The target behind it is not published yet.' :
+            'More than the targets of epoch ' + d.epoch + ': stake that is still here from before, or that came with a newer target.';
+        const foot = it.over ? (why.length ? why[0].label : '') : short > 0 ? 'Target of epoch ' + d.epoch + ': ' + sol(it.aim) + ', ' + sol(short) + (it.less ? ' less since then' : ' still to come') : prog === 'jito' || it.kind === 'chain' ? 'Read from the chain in epoch ' + d.epoch : 'Target of epoch ' + d.epoch + ': ' + sol(it.aim);
+        const tag = !it.over ? '' : it.out ? '<em class="is-going">On its way out: ' + sol(Math.min(it.out, it.lamports)) + '</em>' : it.key || it.fresh === false ? '<em>No target now</em>' : '';
+        return '<div class="cv-kt"><div class="cv-kt-head">' + kindMark(group, it) + '<span><b>' + escapeHtml(it.label) + '</b><small>' + escapeHtml(pool) + '</small>' + tag + '</span></div>' +
             '<div class="cv-kt-sum"><b>' + formatNumber(lamportsToSol(it.lamports), 0) + '<small> SOL</small></b>' + (list.length > 1 ? '<span>' + (pct < 1 ? '&lt;1' : pct > 99 ? '&gt;99' : Math.round(pct)) + '% of ' + cvTlShort(whole) + '</span>' : '') + '</div>' +
-            (list.length > 1 ? '<div class="cv-kt-bar" aria-hidden="true">' + list.map(x => '<i class="' + (x.over ? 'is-over' : 'p' + Math.max(0, Object.keys(RK_NAMES[group] || {}).indexOf(x.key)) % 4) + (x === it ? ' is-it' : '') + '" style="flex-grow:' + Math.max(1, Math.round(x.lamports / all * 1000)) + '"></i>').join('') + '</div>' : '') +
+            (list.length > 1 ? '<div class="cv-kt-bar" aria-hidden="true">' + list.map(x => '<i class="' + (x.over ? 'is-over' + (x.out ? ' is-going' : '') : 'p' + Math.max(0, Object.keys(RK_NAMES[group] || {}).indexOf(x.key)) % 4) + (x === it ? ' is-it' : '') + '" style="flex-grow:' + Math.max(1, Math.round(x.lamports / all * 1000)) + '"></i>').join('') + '</div>' : '') +
             (what ? '<p>' + escapeHtml(what) + '</p>' : '') + (foot ? '<small class="cv-kt-foot">' + escapeHtml(foot) + '</small>' : '') + '</div>';
     }
     function showKindTip(el) {
@@ -2689,20 +2757,25 @@ document.addEventListener('DOMContentLoaded', function () {
         const d = splitAt && splitAt.by.get(group);
         const v = validatorsData.find(x => (x.info || {}).vote_pubkey === vote);
         if (!d || !v) return;
-        const whole = stakeHere(v, group);
-        const put = from => { const html = kindTipHtml(group, vote, id, whole, d, from); if (html) cvShowTipHtml(el, html); };
-        put(null);
-        if (!Object.keys(cvHow).length) cvLoadHow().then(() => { if (cvTipTarget === el) put(null); });
-        // (where stake over the targets came from: the records of this validator, one small file)
-        if (id !== KIND_OVER) return;
+        const at = v.poolStake || getResolvedGroups(v, validatorsPoolDefs).find(g => g.name === group) || {};
+        const whole = at.active_lamports || 0, out = at.deactivating_lamports || 0;
+        const put = now => { const html = kindTipHtml(group, vote, now, whole, d, out); if (html) cvShowTipHtml(el, html); };
+        put(id);
+        if (!Object.keys(cvHow).length) cvLoadHow().then(() => { if (cvTipTarget === el) put(el.getAttribute('data-cv-kind').split('|')[1]); });
+        // (over a target, or below it: the records of this validator, one small file, know what was there before)
+        const it = kindsOf(d, vote, whole).find(k => kindId(k) === id);
+        if (!it || !(it.over || kindGap(it.aim, it.lamports))) return;
         const found = () => {
-            if (cvTipTarget !== el) return;
             const slot = cvProgramsCache.get(vote), prog = slot && slot.programs && slot.programs[PW_FILES[group]];
-            const over = kindsOf(d, vote, whole).find(k => kindId(k) === id);
-            const from = prog && over ? kindFrom((prog.epochs || []).filter(x => x.epoch <= d.epoch), over.lamports) : null;
-            if (!from) return;
-            put(from);
-            el.querySelector('.cv-mark').outerHTML = kindMark(group, { ...over, key: from.key });
+            if (!prog) return;
+            kindFill(d, vote, prog.epochs);
+            const list = splitKinds(d, vote, whole, out);
+            const now = list.find(k => kindId(k) === id) || list.filter(k => k.over).sort((a, b) => b.lamports - a.lamports)[0];
+            if (!now || !el.isConnected) return;
+            el.setAttribute('data-cv-kind', group + '|' + kindId(now));
+            const mark = el.querySelector('.cv-mark');
+            if (mark && now.over) mark.outerHTML = kindMark(group, now);
+            if (cvTipTarget === el) put(kindId(now));
         };
         const known = cvProgramsCache.get(vote);
         if (known && known.state !== 'loading') { found(); return; }
@@ -2711,10 +2784,12 @@ document.addEventListener('DOMContentLoaded', function () {
     document.addEventListener('click', (e) => {
         const b = e.target && e.target.closest ? e.target.closest('[data-split]') : null;
         if (!b) return;
-        cvSplit = !cvSplit;
-        b.setAttribute('aria-pressed', cvSplit);
+        const key = b.getAttribute('data-split'), on = b.getAttribute('aria-pressed') !== 'true';
+        if (key === 'types') cvTypes = on; else cvSplit = on;
+        b.setAttribute('aria-pressed', String(on));
+        safeStorage.setItem(ROWS_KEY, [cvSplit ? 'split' : '', cvTypes ? 'types' : ''].filter(Boolean).join(' '));
         const url = new URL(window.location);
-        if (cvSplit) url.searchParams.set('split', '1'); else url.searchParams.delete('split');
+        if (on) url.searchParams.set(key, '1'); else url.searchParams.delete(key);
         window.history.replaceState(window.history.state, '', url);
         renderValidatorsListItems();
     });
@@ -2755,13 +2830,18 @@ document.addEventListener('DOMContentLoaded', function () {
     // (stake over the targets is one of them where somebody has it: it is counted when the stake of the epoch is there)
     const rkParts = (d, group) => {
         const list = ((d && d.parts_total) || []).filter(x => x.lamports > 0 && x.key !== 'leaving');
-        const over = d && group ? validatorsData.map(v => kindShare({ d, group }, v, KIND_OVER)).filter(x => x > 0) : [];
-        return over.length ? list.concat({ key: KIND_OVER, label: kindOverWords(d), lamports: over.reduce((a, x) => a + x, 0), validators: over.length }) : list;
+        return !d || !group ? list : list.concat(kindsOver(d).map(k => {
+            const got = validatorsData.map(v => kindShare({ d, group }, v, k.key)).filter(x => x > 0);
+            return { ...k, lamports: got.reduce((a, x) => a + x, 0), validators: got.length };
+        }).filter(k => k.validators));
     };
     const rkTitle = group => rmTitle(cvSourceTitle(group, cvSourceDef(group)));
     const rkPart = c => (c && c.part ? rkParts(c.d, c.group).find(x => x.key === c.part) || null : null);
-    const rkWords = c => (rkPart(c) ? rkPart(c).label + ', ' + rkTitle(c.group) : 'Stake from ' + rkTitle(c.group));
-    const rkLogo = c => (c.part ? kindMark(c.group, { key: c.part === KIND_OVER ? '' : c.part, over: c.part === KIND_OVER }) : cvSourceLogoMini(cvTlSource(c.group), 96));
+    const rkOwner = group => (cvOwners.has(group) ? group : cvOwnerByGroup.get(group) || '');
+    // (one of several rows of an owner says which one it is)
+    const rkName = group => (cvOwnerByGroup.has(group) ? cvPartLabel(group) + ', ' + rkTitle(rkOwner(group)) : rkTitle(group));
+    const rkWords = c => (rkPart(c) ? rkPart(c).label + ', ' + rkTitle(c.group) : 'Stake from ' + rkName(c.group));
+    const rkLogo = c => (c.part ? kindMark(c.group, { key: c.part === KIND_OVER ? '' : c.part, over: c.part === KIND_OVER || c.part === 'leaving', fresh: false }) : cvSourceLogoMini(cvTlSource(c.group), 96));
     // What every validator has of each of them in the epoch on the page.
     function rkCount() {
         const epoch = rkEpoch();
@@ -2779,7 +2859,7 @@ document.addEventListener('DOMContentLoaded', function () {
             c.by = new Map(validatorsData.map(v => {
                 const vote = v.info.vote_pubkey;
                 if (c.part) return [vote, c.d ? kindShare(c, v, c.part) : 0];
-                const g = getResolvedGroups(v, validatorsPoolDefs).find(x => x.name === c.group);
+                const g = cvPickGroup(getResolvedGroups(v, validatorsPoolDefs), c.group);
                 // (stake that only begins to come counts as well, with nothing active yet)
                 return [vote, g && meetsStakeThreshold(g.active_lamports, g.activating_lamports) ? Math.max(1, g.active_lamports || 0) : 0];
             }));
@@ -2833,10 +2913,10 @@ document.addEventListener('DOMContentLoaded', function () {
         if (!words.length || /\+/.test(text) || !cvProgramsUrl) return [];
         const has = (list, w) => list.some(x => x.startsWith(w) || (w.length > 4 && w.endsWith('s') && x.startsWith(w.slice(0, -1))));      // (gauges, gauge)
         const out = [];
-        RK_FIRST.concat(latestPoolDefinitions.map(d => d.group)).filter((g, i, a) => g && a.indexOf(g) === i).forEach(group => {
+        RK_FIRST.map(g => rkOwner(g) || g).concat(Array.from(cvOwners.keys()), RK_FIRST, latestPoolDefinitions.map(d => d.group)).filter((g, i, a) => g && a.indexOf(g) === i).forEach(group => {
             const def = cvSourceDef(group);
-            const own = rkTokens(rkTitle(group) + ' ' + group + ' ' + ((def && def.long_name) || ''));
-            if (words.every(w => has(own, w))) out.push({ group, part: '', label: rkTitle(group) });
+            const own = rkTokens(rkTitle(group) + ' ' + group + ' ' + ((def && def.long_name) || '') + ' ' + (cvOwnerByGroup.has(group) ? cvPartLabel(group) + ' ' + rkTitle(rkOwner(group)) : ''));
+            if (words.every(w => has(own, w))) out.push({ group, part: '', label: cvOwnerByGroup.has(group) ? cvPartLabel(group) + ', ' + rkTitle(rkOwner(group)) : rkTitle(group) });
             Object.entries(RK_NAMES[group] || {}).forEach(([part, name]) => {
                 const its = rkTokens(name);
                 if (words.some(w => has(its, w)) && words.every(w => has(its, w) || has(own, w))) out.push({ group, part, label: name + ', ' + rkTitle(group), both: words.some(w => !has(its, w)) });
@@ -2868,30 +2948,78 @@ document.addEventListener('DOMContentLoaded', function () {
         return '<div class="stake-stat is-from" data-cv-tip="' + escapeHtml(rkWords(c) + ': ' + formatNumber(lamportsToSol(of), 0) + ' SOL') + '">' + rkLogo(c) + '<span class="value">' + formatCompact(lamportsToSol(of)) + '</span></div>';
     }).join('');
     // The pools to choose from: the programs that give stake first, then every other one by its stake.
+    // An owner with several rows of the registry is one of them, with its rows as parts.
     function rkGroups() {
         const sums = new Map();
-        validatorsData.forEach(v => getResolvedGroups(v, validatorsPoolDefs).forEach(g => { if (meetsStakeThreshold(g.active_lamports, 0)) { const x = sums.get(g.name) || [0, 0]; sums.set(g.name, [x[0] + g.active_lamports, x[1] + 1]); } }));
-        const at = g => { const i = RK_FIRST.indexOf(g); return i < 0 ? 99 : i; };
-        return Array.from(sums, ([group, [lamports, n]]) => ({ group, lamports, n })).filter(x => !isRest(x.group)).sort((a, b) => at(a.group) - at(b.group) || b.lamports - a.lamports);
+        const add = (name, sol) => { const x = sums.get(name) || [0, 0]; sums.set(name, [x[0] + sol, x[1] + 1]); };
+        validatorsData.forEach(v => {
+            const own = new Map();
+            getResolvedGroups(v, validatorsPoolDefs).forEach(g => {
+                if (!meetsStakeThreshold(g.active_lamports, 0)) return;
+                add(g.name, g.active_lamports);
+                const key = cvOwnerByGroup.get(g.name);
+                if (key) own.set(key, (own.get(key) || 0) + g.active_lamports);
+            });
+            own.forEach((sol, key) => add(key, sol));
+        });
+        const at = g => { const i = Math.min(...cvMembers(g).map(x => { const n = RK_FIRST.indexOf(x); return n < 0 ? 99 : n; })); return i; };
+        const row = group => { const [lamports, n] = sums.get(group) || [0, 0]; return { group, lamports, n }; };
+        return Array.from(sums.keys()).filter(g => !isRest(g) && !cvOwnerByGroup.has(g))
+            .map(g => ({ ...row(g), first: at(g) < 99, parts: cvOwners.has(g) ? cvMembers(g).filter(x => sums.has(x)).map(row).sort((a, b) => b.lamports - a.lamports) : [] }))
+            .sort((a, b) => at(a.group) - at(b.group) || b.lamports - a.lamports);
+    }
+    // What the words of the field name: owners and pools, the rows of an owner, the parts of a program.
+    function rkFind(text) {
+        const words = String(text || '').toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+        const hit = name => { const own = name.toLowerCase().split(/[^a-z0-9]+/); return words.every(w => own.some(x => x.startsWith(w))); };
+        const out = [];
+        rkGroups().forEach(x => {
+            const title = rkTitle(x.group);
+            if (hit(title + ' ' + x.group + ' ' + ((cvDefOf(x.group) || {}).long_name || ''))) out.push({ ...x, part: '', label: title });
+            x.parts.forEach(p => { if (hit(cvPartLabel(p.group) + ' ' + title + ' ' + p.group)) out.push({ ...p, part: '', label: cvPartLabel(p.group) + ', ' + title }); });
+            [x].concat(x.parts).forEach(g => Object.entries(RK_NAMES[g.group] || {}).forEach(([part, name]) => { if (hit(name + ' ' + rkTitle(g.group))) out.push({ group: g.group, part, label: name + ', ' + rkTitle(g.group) }); }));
+        });
+        return out;
+    }
+    const rkChip = (attr, on, inner) => '<button type="button" class="cv-rk-chip' + (on ? ' is-on' : '') + '" ' + attr + ' aria-pressed="' + on + '">' + inner + '</button>';
+    const rkPoolChip = (x, on) => rkChip('data-rk-group="' + escapeHtml(x.group) + '"' + (x.part ? ' data-rk-of="' + escapeHtml(x.part) + '"' : '') + (x.n ? ' data-cv-tip="' + escapeHtml(cvTlShort(x.lamports) + ' SOL, ' + formatNumber(x.n, 0) + (x.n === 1 ? ' validator' : ' validators')) + '"' : ''), on,
+        (x.part ? cvPartMark(x.group, x.part) : cvOwnerByGroup.has(x.group) ? cvMark(x.group, { paint: cvPartPaint(x.group) }) : cvSourceLogoMini(cvTlSource(x.group), 96)) + '<span>' + escapeHtml(x.label || rkTitle(x.group)) + '</span>');
+    // The list under the field: the programs first, all of them by category, or what the words name.
+    function rkFoundHtml(now, text) {
+        const on = x => now === x.group || (!!now && rkOwner(now) === x.group);
+        if (String(text || '').trim()) {
+            const got = rkFind(text), some = got.slice(0, 30);
+            return some.length ? '<div class="cv-rk-pools">' + some.map(x => rkPoolChip(x, false)).join('') + (got.length > some.length ? '<span class="cv-rk-lead">and ' + (got.length - some.length) + ' more, go on typing</span>' : '') + '</div>' : '<p class="cv-rk-none">Nothing by this name gives stake in this epoch</p>';
+        }
+        const list = rkGroups(), first = list.filter(x => x.first);
+        const cat = (title, rows) => '<div class="cv-rk-cat"><span class="t">' + escapeHtml(title) + '</span><div class="cv-rk-pools">' + rows.map(x => rkPoolChip(x, on(x))).join('') + '</div></div>';
+        const more = '<button type="button" class="cv-rk-chip is-more" data-rk-all="1">' + (cvRkAll ? 'Show less' : 'All ' + list.length + ' pools and holders') + '</button>';
+        if (!cvRkAll && first.length > 3) return cat('Programs that give stake', first).replace(/<\/div><\/div>$/, more + '</div></div>');
+        const by = new Map();
+        list.forEach(x => { const c = cvOwners.has(x.group) ? cvOwners.get(x.group).category : kindOf(cvDefOf(x.group) || { group: x.group }); by.set(c, (by.get(c) || []).concat(x)); });
+        const order = (categoryOrder.length ? categoryOrder : buildCategoryOrderFrom(latestPoolDefinitions)).filter(c => by.has(c));
+        return order.concat(Array.from(by.keys()).filter(c => order.indexOf(c) < 0)).map(c => cat(categoryName(c), by.get(c).slice().sort((a, b) => b.lamports - a.lamports))).join('') + (first.length > 3 ? more : '');
     }
     function rkRender() {
         const box = document.getElementById('validators-rk');
         if (!box) return;
-        const chip = (attr, on, inner) => '<button type="button" class="cv-rk-chip' + (on ? ' is-on' : '') + '" ' + attr + ' aria-pressed="' + on + '">' + inner + '</button>';
+        const chip = rkChip;
         const all = rkEach();
-        const pools = at => {
-            const list = rkGroups();
-            const own = list.filter(x => RK_FIRST.indexOf(x.group) >= 0);
-            const shown = cvRkAll || own.length < 4 ? list : own;
-            return '<div class="cv-rk-pools" role="group" aria-label="Choose a pool" data-rk-at="' + at + '">' + (at ? '<span class="cv-rk-lead">and also stake from</span>' : '') + shown.map(x => chip('data-rk-group="' + escapeHtml(x.group) + '" data-cv-tip="' + escapeHtml(cvTlShort(x.lamports) + ' SOL, ' + formatNumber(x.n, 0) + (x.n === 1 ? ' validator' : ' validators')) + '"', !!all[at] && all[at].group === x.group, cvSourceLogoMini(cvTlSource(x.group), 96) + '<span>' + escapeHtml(rkTitle(x.group)) + '</span>')).join('') +
-                (list.length > own.length && own.length >= 4 ? '<button type="button" class="cv-rk-chip is-more" data-rk-all="1">' + (cvRkAll ? 'Show less' : 'All ' + list.length + ' pools and holders') + '</button>' : '') +
-                (at && at === all.length ? '<button type="button" class="cv-rk-chip is-more" data-rk-open="' + (at + 1) + '"><i class="fas fa-xmark" aria-hidden="true"></i>Cancel</button>' : '') + '</div>';
-        };
+        // (what somebody is typing stays, also when fresh numbers come)
+        const typing = box.querySelector('[data-rk-find]');
+        const words = typing && cvRkOpen === Number(typing.getAttribute('data-rk-find')) ? typing.value : '', held = !!typing && document.activeElement === typing;
+        const pools = at => '<div class="cv-rk-box" data-rk-at="' + at + '"><div class="cv-rk-find">' + (at ? '<span class="cv-rk-lead">and also stake from</span>' : '') +
+            '<label class="cv-rk-search"><i class="fas fa-magnifying-glass" aria-hidden="true"></i><input type="text" data-rk-find="' + (at + 1) + '" placeholder="Find a pool or a holder" aria-label="Find a pool, an exchange or a holder" autocomplete="off" autocapitalize="off" spellcheck="false" value="' + escapeHtml(words) + '"></label>' +
+            '<button type="button" class="cv-rk-shut" data-rk-open="' + (at + 1) + '" aria-label="Close"><i class="fas fa-xmark" aria-hidden="true"></i></button></div>' +
+            '<div class="cv-rk-found">' + rkFoundHtml(all[at] ? all[at].group : '', words) + '</div></div>';
         // One condition, one line: the pool, the parts of its stake, the way out of it.
         const line = (c, i) => {
             const parts = c.d ? pwListParts(c) : [];
+            const owner = rkOwner(c.group), name = owner || c.group;
+            const rows = owner ? cvMembers(owner).filter(g => g === c.group || validatorsData.some(v => getResolvedGroups(v, validatorsPoolDefs).some(x => x.name === g && meetsStakeThreshold(x.active_lamports, 0)))) : [];
             return '<div class="cv-rk-now" data-rk-at="' + i + '">' + (i ? '<span class="cv-rk-lead">and also</span>' : '') +
-                '<button type="button" class="cv-rk-chip is-pool" data-rk-open="' + (i + 1) + '" aria-label="' + escapeHtml(rkTitle(c.group)) + ', choose another pool">' + cvSourceLogoMini(cvTlSource(c.group), 96) + '<span>' + escapeHtml(rkTitle(c.group)) + '</span><i class="fas fa-chevron-down" aria-hidden="true"></i></button>' +
+                '<button type="button" class="cv-rk-chip is-pool" data-rk-open="' + (i + 1) + '" aria-label="' + escapeHtml(rkTitle(name)) + ', choose another pool">' + cvSourceLogoMini(cvTlSource(name), 96) + '<span>' + escapeHtml(rkTitle(name)) + '</span><i class="fas fa-chevron-down" aria-hidden="true"></i></button>' +
+                (rows.length > 1 ? '<span class="cv-rk-slide"><span class="cv-rk-parts" data-cv-scroll="x" role="group" aria-label="Which of its stakes">' + chip('data-rk-group="' + escapeHtml(owner) + '"', c.group === owner, 'All of it') + rows.map(g => chip('data-rk-group="' + escapeHtml(g) + '"', c.group === g, cvMark(g, { paint: cvPartPaint(g) }) + escapeHtml(cvPartLabel(g)))).join('') + '</span>' + scrollArrowsHtml('x') + '</span>' : '') +
                 (parts.length > 1 ? '<span class="cv-rk-slide"><span class="cv-rk-parts" data-cv-scroll="x" role="group" aria-label="Which part of its stake">' + chip('data-rk-part=""', !c.part, 'All of it') + parts.map(x => chip('data-rk-part="' + escapeHtml(x.key) + '"', c.part === x.key, x.mark + escapeHtml(x.label))).join('') + '</span>' + scrollArrowsHtml('x') + '</span>' : '') +
                 (i === all.length - 1 && all.length < RK_MAX && !cvRkOpen ? '<button type="button" class="cv-rk-chip is-more" data-rk-open="' + (all.length + 1) + '" data-cv-tip="Only the validators that have another stake as well"><i class="fas fa-plus" aria-hidden="true"></i>and also</button>' : '') +
                 '<button type="button" class="cv-rk-x" data-rk-clear="1" aria-label="' + (all.length > 1 ? 'Take ' + escapeHtml(rkWords(c)) + ' out of the search' : 'Back to all validators') + '"><i class="fas fa-xmark" aria-hidden="true"></i></button></div>';
@@ -2906,11 +3034,27 @@ document.addEventListener('DOMContentLoaded', function () {
         const whole = all.map(c => '<a data-cv-nav href="' + escapeHtml(poolHref(c.group, rkEpoch()) + (rkPart(c) ? '&part=' + encodeURIComponent(c.part) : '')) + '">' + escapeHtml(rkTitle(c.group)) + ', the whole page</a>').filter((x, i, a) => a.indexOf(x) === i).join(' ');
         const at = Array.from(box.querySelectorAll('.cv-rk-parts')).map(x => x.scrollLeft);
         box.innerHTML = all.map((c, i) => (cvRkOpen === i + 1 ? pools(i) : line(c, i))).join('') + (cvRkOpen > all.length ? pools(all.length) : '') + (cvRk && cvRkOpen !== 1 ? '<p class="cv-rk-say">' + said + whole + '</p>' : '') +
-            (guess.length ? '<div class="cv-rk-pools"><span class="cv-rk-lead">Stake from</span>' + guess.map(x => chip('data-rk-group="' + escapeHtml(x.group) + '" data-rk-of="' + escapeHtml(x.part) + '"', false, (x.part ? cvPartMark(x.group, x.part) : cvSourceLogoMini(cvTlSource(x.group), 96)) + '<span>' + escapeHtml(x.label) + '</span>')).join('') + '</div>' : '');
+            (guess.length ? '<div class="cv-rk-pools"><span class="cv-rk-lead">Stake from</span>' + guess.map(x => rkPoolChip(x, false)).join('') + '</div>' : '');
+        const field = box.querySelector('[data-rk-find]');
+        if (field && held) { field.focus({ preventScroll: true }); field.setSelectionRange(words.length, words.length); }
         // (on a phone the parts are a row that moves sideways: the chosen one stays in sight)
         box.querySelectorAll('.cv-rk-parts').forEach((x, i) => { x.scrollLeft = at[i] || 0; scrollIntoRow(x, x.querySelector('.is-on')); scrollHint(x); });
         if (cvRk && cvRk.part && !Object.keys(cvHow).length) cvLoadHow().then(() => { if (Object.keys(cvHow).length) rkRender(); });
     }
+    document.addEventListener('input', (e) => {
+        const field = e.target && e.target.matches && e.target.matches('[data-rk-find]') ? e.target : null;
+        const box = field && field.closest('.cv-rk-box');
+        if (!box) return;
+        const c = rkEach()[Number(box.getAttribute('data-rk-at'))];
+        box.querySelector('.cv-rk-found').innerHTML = rkFoundHtml(c ? c.group : '', field.value);
+    });
+    document.addEventListener('keydown', (e) => {
+        const field = e.target && e.target.matches && e.target.matches('[data-rk-find]') ? e.target : null;
+        if (!field || (e.key !== 'Enter' && e.key !== 'Escape')) return;
+        e.preventDefault();
+        const b = field.closest('.cv-rk-box').querySelector(e.key === 'Escape' ? '.cv-rk-shut' : field.value.trim() ? '.cv-rk-found [data-rk-group]' : '.cv-rk-none-yet');
+        if (b) b.click();
+    });
     document.addEventListener('click', (e) => {
         const b = e.target && e.target.closest ? e.target.closest('[data-rk-open],[data-rk-group],[data-rk-part],[data-rk-clear],[data-rk-all]') : null;
         if (!b) return;
@@ -2921,8 +3065,9 @@ document.addEventListener('DOMContentLoaded', function () {
             const n = Number(b.getAttribute('data-rk-open'));
             cvRkOpen = cvRkOpen === n ? 0 : n;
             updateSortButtons(document.getElementById('epoch-stale-pill')?.style.display !== 'none', document.getElementById('epoch-select')?.value);
-            const first = cvRkOpen && document.querySelector('.cv-rk-pools button');
-            if (first && e.detail === 0) first.focus();
+            // (on a computer the field waits for words at once; on a phone the keyboard would cover the list)
+            const field = cvRkOpen && document.querySelector('[data-rk-find]');
+            if (field && (e.detail === 0 || (window.matchMedia && window.matchMedia('(hover: hover)').matches))) field.focus({ preventScroll: true });
         } else if (b.hasAttribute('data-rk-all')) { cvRkAll = !cvRkAll; rkRender(); }
         else if (b.hasAttribute('data-rk-clear')) rkSet('', '', at);
         else if (b.hasAttribute('data-rk-group')) rkSet(b.getAttribute('data-rk-group'), b.getAttribute('data-rk-of') || '', at);
@@ -3317,6 +3462,7 @@ document.addEventListener('DOMContentLoaded', function () {
         put('from', tab === 'validators' && cvRk ? cvRk.group : null);
         put('also', tab === 'validators' && cvRk ? rkAddress(cvRk.also) : null);
         put('split', tab === 'validators' && cvSplit ? '1' : null);
+        put('types', tab === 'validators' && cvTypes ? '1' : null);
         if (!url.searchParams.get('pool')) put('part', tab === 'validators' && cvRk ? cvRk.part : null);     // (on the page of a pool it is a part of that pool)
         history.replaceState(null, '', url);
     }
@@ -4313,6 +4459,7 @@ document.addEventListener('DOMContentLoaded', function () {
         const box = document.createElement('div');
         box.innerHTML = html;
         const fresh = box.firstElementChild;
+        fresh.__cvSame = nodeSame(fresh.outerHTML);         // (the next order of the list moves it as it is)
         const chart = fresh.querySelector('.interactive-chart-container');
         const was = card.querySelector('.interactive-chart-container');
         if (chart && (!was || was.__cvNear || was.querySelector('svg'))) chart.__cvNear = true;
@@ -4339,14 +4486,14 @@ document.addEventListener('DOMContentLoaded', function () {
                 (small.length ? '<div class="category-section cv-cat cv-cat-tiles">' + tilesHtml(small.map(g => poolTileHtml(g, p.epoch)), 'small', smallTitle, width) + '</div>' : '');
         }
         let html = '';
-        p.categories.forEach(cat => {
-            const cards = big.filter(g => (g.category || 'OTHER') === cat);
-            const tiles = small.filter(g => (g.category || 'OTHER') === cat);
+        p.cats.forEach(cat => {
+            const cards = big.filter(g => p.catOf(g) === cat);
+            const tiles = small.filter(g => p.catOf(g) === cat);
             const n = cards.length + tiles.length;
             if (!n) return;
-            const title = categoryName(cat);
+            const title = catTitle(cat);
             const size = cards.length ? ' cv-cat-n' + Math.min(3, cards.length) : ' cv-cat-tiles';
-            html += '<div class="category-section cv-cat' + size + '" data-deck-box data-cat="' + escapeHtml(cat) + '" data-nav="' + escapeHtml(navName(categoryName(cat))) + '">' +
+            html += '<div class="category-section cv-cat' + size + '" data-deck-box data-cat="' + escapeHtml(cat) + '" data-nav="' + escapeHtml(navName(title)) + '">' +
                 '<div class="category-header"><div class="title">' + escapeHtml(title) + '</div><div class="cv-cat-tools">' +
                 (cat === 'OTHER' && n === 1 ? '' : '<div class="meta">' + poolsCount(n, cat) + '</div>') + (cards.length > 1 ? pagerHtml() : '') + '</div></div>' +
                 (cards.length ? deckHtml(cards.map(card).join(''), cat, title, cards.length, cards.length > columns) : '') +
@@ -4420,11 +4567,11 @@ document.addEventListener('DOMContentLoaded', function () {
         };
         let rows = '';
         if (mode === 'category') {
-            p.categories.forEach(cat => {
-                const list = p.list.filter(g => (g.category || 'OTHER') === cat);
+            p.cats.forEach(cat => {
+                const list = p.list.filter(g => p.catOf(g) === cat);
                 if (!list.length) return;
                 const sum = list.reduce((a, g) => a + g.total_active_lamports, 0);
-                rows += '<div class="cv-st-group" data-nav="' + escapeHtml(navName(categoryName(cat))) + '"><span>' + escapeHtml(categoryName(cat)) + '</span><span class="cv-st-group-meta">' + poolsCount(list.length, cat) + ', ' + cardSol(lamportsToSol(sum)).text + ' SOL, ' +
+                rows += '<div class="cv-st-group" data-nav="' + escapeHtml(navName(catTitle(cat))) + '"><span>' + escapeHtml(catTitle(cat)) + '</span><span class="cv-st-group-meta">' + poolsCount(list.length, cat) + ', ' + cardSol(lamportsToSol(sum)).text + ' SOL, ' +
                     shareText(cvNetworkActive > 0 ? sum / cvNetworkActive * 100 : 0) + '</span></div>' + part(list, cat);
             });
         } else {
@@ -5139,6 +5286,29 @@ document.addEventListener('DOMContentLoaded', function () {
             (poolsEmptyOpen ? '<div class="cv-tiles">' + p.empty.map(g => poolEmptyTileHtml(g, p.series(g.name), p.epoch)).join('') + '</div>' : '') + '</div>';
     }
 
+    // A list that is drawn again in another order: what has not changed is moved and not
+    // made anew, so no picture and no chart of it goes away for a moment (v3.40.0).
+    // (what a star changes in place, the number of a chart and the gap after the favorites do not count)
+    const nodeSame = html => html.replace(/ id="chart-container-[^"]+"| aria-pressed="\w+"(?= aria-label="Favorite: )| is-fav-last| is-fav\b|(?:Take it off|Add to) your favorites/g, '');
+    function keepNodes(box, html, sel) {
+        const was = new Map();
+        box.querySelectorAll(sel).forEach(el => { if (el.__cvSame) was.set(el.__cvSame, el); });
+        const next = document.createElement('div');
+        next.innerHTML = html;
+        next.querySelectorAll(sel).forEach(el => {
+            el.__cvSame = nodeSame(el.outerHTML);
+            const old = was.get(el.__cvSame);
+            if (!old) return;
+            was.delete(el.__cvSame);
+            const chart = el.querySelector('.interactive-chart-container'), drawn = old.querySelector('.interactive-chart-container');
+            if (chart && drawn) drawn.id = chart.id;
+            old.className = el.className;
+            el.replaceWith(old);
+        });
+        box.replaceChildren(...next.childNodes);
+    }
+    const FAV_CAT = 'FAVORITES';
+    const catTitle = cat => (cat === FAV_CAT ? 'Favorites' : categoryName(cat));
     function populateGroupsBlock(
         aggregatedData,
         historicDataByPool,
@@ -5175,12 +5345,15 @@ document.addEventListener('DOMContentLoaded', function () {
             empty.push({ name: def.group, definition: def, category: kindOf(def) });
         });
         const p = { list: poolsView === 'map' ? list : favFirst(list, 'pool', g => g.name), empty, series, epoch, mode, isStale, selEpoch, highlightEpoch, categories: orderedCategories(list, categoryOrderInput) };
+        const mine = new Set(favList.first && poolsView !== 'map' ? list.filter(g => favHas('pool', g.name)) : []);
+        p.catOf = g => (mine.has(g) ? FAV_CAT : g.category || 'OTHER');
+        p.cats = mine.size ? [FAV_CAT].concat(p.categories) : p.categories;
         const places = deckPlaces(container);
         const width = container.clientWidth || 1150;
         const columns = poolsColumns(width);
         container.dataset.columns = String(columns);
         const slid = (container.querySelector('.cv-map-scroll') || {}).scrollLeft;
-        container.innerHTML = (poolsView === 'table' ? poolsTableHtml(p) : (poolsView === 'map' ? poolsMapHtml(p, width) : poolsCardsHtml(p, columns, width))) + poolsEmptyHtml(p);
+        keepNodes(container, (poolsView === 'table' ? poolsTableHtml(p) : (poolsView === 'map' ? poolsMapHtml(p, width) : poolsCardsHtml(p, columns, width))) + poolsEmptyHtml(p), '.sp-pool-card, .cv-st-row:not(.cv-st-head), .cv-tile');
         if (slid && container.querySelector('.cv-map-scroll')) container.querySelector('.cv-map-scroll').scrollLeft = slid;
         plotsReady(container);
         findHeroDraw(list, epoch);
@@ -5568,10 +5741,12 @@ document.addEventListener('DOMContentLoaded', function () {
         favDraw();
     }
     // ============================================================
-    // FAVORITES (v3.39.0): a star puts a pool or a validator on top of its
-    // lists and on the strip of sea under the search. Nobody can follow who
-    // chose what: the list stands in this browser alone. No account, no cookie,
-    // no address that holds it, no event for the statistics, and no request
+    // FAVORITES (v3.39.0): a star puts a pool or a validator on the strip of
+    // sea under the search. It moves nothing in a list by itself: the switch
+    // "Favorites first" beside the ways to sort does, and so does the button of
+    // the note that comes with a star (v3.40.0). Nobody can follow who chose
+    // what: the list stands in this browser alone. No account, no cookie, no
+    // address that holds it, no event for the statistics, and no request
     // because of it: the logo of a validator is kept beside it as a small copy.
     // ============================================================
     const FAV_KEY = 'stakemap:favorites';
@@ -5582,6 +5757,7 @@ document.addEventListener('DOMContentLoaded', function () {
         try { d = JSON.parse(safeStorage.getItem(FAV_KEY)); } catch (_) { d = null; }
         const list = k => (d && Array.isArray(d[k]) ? d[k] : []);
         return {
+            first: !!d && d.first === true,
             pools: list('pools').filter(favText),
             validators: list('validators').filter(v => v && favText(v.vote) && /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(v.vote))
                 .map(v => ({ vote: v.vote, name: favText(v.name) ? v.name : '', face: favText(v.face) && /^data:image\/(webp|png);base64,[\w+/=]+$/.test(v.face) ? v.face : '' }))
@@ -5591,9 +5767,9 @@ document.addEventListener('DOMContentLoaded', function () {
     const favSave = () => safeStorage.setItem(FAV_KEY, JSON.stringify(favList));
     const favPool = name => cvOwnerByGroup.get(name) || name;       // (the programs of one owner are one favorite)
     const favHas = (kind, key) => (kind === 'pool' ? favList.pools.some(g => favPool(g) === favPool(key)) : favList.validators.some(v => v.vote === key));
-    // The same order, the favorites first.
+    // The same order, the favorites first where the visitor wants it so.
     function favFirst(list, kind, keyOf) {
-        const mine = list.filter(x => favHas(kind, keyOf(x)));
+        const mine = favList.first ? list.filter(x => favHas(kind, keyOf(x))) : [];
         return mine.length ? mine.concat(list.filter(x => mine.indexOf(x) < 0)) : list;
     }
     const favTip = on => (on ? 'Take it off your favorites' : 'Add to your favorites');
@@ -5681,22 +5857,15 @@ document.addEventListener('DOMContentLoaded', function () {
         brokenImages.add(img.getAttribute('src'));
         img.outerHTML = '<span class="cv-fav-coin">' + escapeHtml(img.dataset.letters || '') + '</span>';
     }, true);
-    // What the visitor looks at stays where it is while something over it grows or moves.
-    function favStill(key, change) {
+    // The star under the finger stays where it is while the strip over it grows.
+    function favStill(btn, change) {
+        const still = btn && btn.isConnected && !btn.closest('.cv-favs, .cv-find-win');
+        const was = still ? btn.getBoundingClientRect().top : 0;
         const root = document.documentElement;
-        const hero = document.getElementById('cv-hero');
-        const stars = () => Array.from(document.querySelectorAll('#stake-pool-dashboard .cv-fav:not(.is-land)')).filter(b => b.offsetParent && b.dataset.favKey !== key);
-        const seen = hero && hero.offsetParent && hero.getBoundingClientRect().bottom > 130 ? null : stars().find(b => b.getBoundingClientRect().top > 130);
-        const was = seen ? { key: seen.dataset.favKey, top: seen.getBoundingClientRect().top } : null;
-        const held = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.favKey : '';
         root.style.overflowAnchor = 'none';
         change();
-        const now = was && stars().find(b => b.dataset.favKey === was.key);
-        if (now) window.scrollBy({ top: now.getBoundingClientRect().top - was.top, behavior: 'instant' });
-        if (held && !document.activeElement.dataset.favKey) {
-            const same = Array.from(document.querySelectorAll('#stake-pool-dashboard .cv-fav')).find(b => b.offsetParent && b.dataset.favKey === held);
-            if (same) same.focus({ preventScroll: true });
-        }
+        const by = still && btn.isConnected ? btn.getBoundingClientRect().top - was : 0;
+        if (Math.abs(by) > 1) window.scrollBy({ top: by, behavior: 'instant' });
         requestAnimationFrame(() => { root.style.overflowAnchor = ''; });
     }
     let favRows = null;             // (the page of a pool draws its validators again)
@@ -5726,22 +5895,66 @@ document.addEventListener('DOMContentLoaded', function () {
             b.classList.toggle('is-pop', on);
         });
         if (window.hidePoolTooltip) window.hidePoolTooltip();
-        // (the first one says where it went)
-        if (first) {
-            const tip = btn.getAttribute('data-cv-tip');
-            btn.setAttribute('data-cv-tip', 'On top from now on\nOnly in this browser, nobody else can see it');
-            showCvTip(btn);
-            btn.setAttribute('data-cv-tip', tip);
-            const note = document.getElementById('dynamic-pool-tooltip');
-            setTimeout(() => { if (note && note.isConnected && window.hidePoolTooltip) window.hidePoolTooltip(); }, 2600);
+        // (a view that is out of sight is drawn again on the way back to it)
+        const main = document.getElementById('main-dashboard-view');
+        if ((!main || main.style.display === 'none') && mainRenderedEpoch !== null) mainRenderedEpoch = -1;
+        favStill(btn, () => { favDraw(); favSwitchSync(); });
+        favSay(on ? btn : null, first);
+    }
+    // "Favorites first": beside the ways to sort, as soon as there is a favorite.
+    const FAV_BARS = { 'sorting-bar': 'pools', 'validators-sort-bar': 'validators', 'pool-validators-sort-bar': 'validators' };
+    function favSwitchSync() {
+        Object.keys(FAV_BARS).forEach(id => {
+            const bar = document.getElementById(id);
+            if (!bar || !bar.childElementCount) return;
+            const was = bar.querySelector('[data-favtop]');
+            if (!favList[FAV_BARS[id]].length) { if (was) was.remove(); return; }
+            if (was) { was.setAttribute('aria-pressed', String(favList.first)); return; }
+            let box = bar.querySelector('.cv-switches');
+            if (!box) { box = document.createElement('div'); box.className = 'cv-switches'; bar.appendChild(box); }
+            box.insertAdjacentHTML('afterbegin', '<button type="button" class="cv-split" data-favtop aria-pressed="' + favList.first + '" data-cv-tip="Your favorites before all the others">' + FAV_STAR + '<span>Favorites first</span></button>');
+        });
+    }
+    function favTopSet(on, from) {
+        favList.first = on;
+        favSave();
+        favSwitchSync();
+        favLists('pool');
+        favLists('validator');
+        cvNavSoon();
+        // (asked for from below: the start of the list shows what has changed)
+        const bar = from && Object.keys(FAV_BARS).map(id => document.getElementById(id)).find(b => b && b.offsetParent);
+        if (bar && bar.getBoundingClientRect().top < 0) bar.scrollIntoView({ behavior: calmMotion() ? 'instant' : 'smooth', block: 'center' });
+    }
+    // The note that comes with a star: what it did, and the offer to change the order.
+    let favSayTimer = 0;
+    function favSay(btn, first) {
+        const root = document.getElementById('stake-pool-dashboard');
+        let box = document.getElementById('cv-fav-say');
+        clearTimeout(favSayTimer);
+        if (!btn || !root) { if (box) box.remove(); return; }
+        if (!box) {
+            box = document.createElement('div');
+            box.id = 'cv-fav-say';
+            box.className = 'cv-say';
+            box.setAttribute('role', 'status');
+            ['pointerenter', 'focusin'].forEach(n => box.addEventListener(n, () => clearTimeout(favSayTimer)));
+            ['pointerleave', 'focusout'].forEach(n => box.addEventListener(n, () => { clearTimeout(favSayTimer); favSayTimer = setTimeout(() => box.remove(), 2500); }));
+            root.appendChild(box);
         }
-        setTimeout(() => favStill(key, () => { favDraw(); favLists(kind); }), calmMotion() ? 0 : (first ? 900 : 380));
+        const listed = !!btn.closest('.sp-pool-card, .cv-st-row, .validator-item, .cv-vrow');
+        box.classList.toggle('is-over', !!document.getElementById('cv-epoch-turned'));
+        box.innerHTML = '<div class="cv-say-in">' + FAV_STAR + '<span><b>In your favorites</b>' + (first ? '<small>Only in this browser, nobody else can see it</small>' : listed ? '' : '<small>Under the search on the main page</small>') + '</span>' +
+            (listed ? '<button type="button" data-favtop-go>' + (favList.first ? 'Move it up now' : 'Show favorites first') + '</button>' : '') + '</div>';
+        favSayTimer = setTimeout(() => box.remove(), first ? 9000 : 6500);
     }
     document.addEventListener('click', (e) => {
         const at = sel => (e.target && e.target.closest ? e.target.closest(sel) : null);
         const star = at('#stake-pool-dashboard .cv-fav');
         if (star) { e.preventDefault(); e.stopPropagation(); favToggle(star); return; }
         if (at('[data-favs-all]')) { favOpen = !favOpen; favDraw(); }
+        if (at('[data-favtop]')) favTopSet(!favList.first);
+        if (at('[data-favtop-go]')) { favTopSet(true, true); favSay(null); }
     }, true);
     // (another tab of the same browser)
     window.addEventListener('storage', (e) => {
@@ -5749,6 +5962,7 @@ document.addEventListener('DOMContentLoaded', function () {
         favList = favRead();
         document.querySelectorAll('#stake-pool-dashboard .cv-fav').forEach(b => { const on = favHas(b.dataset.fav, b.dataset.favKey); b.setAttribute('aria-pressed', String(on)); b.setAttribute('data-cv-tip', favTip(on)); });
         favDraw();
+        favSwitchSync();
         favLists('pool');
         favLists('validator');
     });
@@ -6167,6 +6381,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 if (turned) return;
             }
             if (!away) await cvQuietMoment();
+            faceMarksRead(live.validators);
             cvApplyLive(live);
         } catch (_) {
             /* the next minute asks again */
@@ -6618,6 +6833,7 @@ document.addEventListener('DOMContentLoaded', function () {
             const live = await fetchJsonWithCache(liveUrl, 'live', LIVE_FETCH_TIMEOUT_MS);
             if (live && live.metadata && Array.isArray(live.validators) && live.validators.length > 0) {
                 console.log('[stake-dashboard] latest snapshot source: R2 live');
+                faceMarksRead(live.validators);
                 return live;
             }
             console.warn('[stake-dashboard] live.json looks malformed, falling back to GitHub');
@@ -6711,6 +6927,7 @@ document.addEventListener('DOMContentLoaded', function () {
         if (behind > LIGHT_BEHIND_MAX_MS) throw new Error('the light copy is ' + Math.round(behind / 60000) + ' minutes behind');
         updateLoaderProgress(75, 'Building the page...');
         validatorsBaseUrl = dataApiUrl(manifest.live_data_url || LIVE_DATA_URL_DEFAULT).replace(/[^/]*$/, 'validators/');
+        faceMarksRead(latestData.validators);
         buildCanonicalKeyGroup(latestData.pool_definitions);
         const defsByGroup = new Map();
         (latestData.pool_definitions || []).forEach(d => {
@@ -7531,12 +7748,13 @@ document.addEventListener('DOMContentLoaded', function () {
         if (tab === 'validators') {
             const want = rkAsked(p).filter(c => cvDefOf(c.group));
             const words = p.get('search') || '';
-            const split = p.get('split') === '1';
+            const rows = rowsAsk(p);
             const ask = p.get('also') === '' && want.length ? 2 : 0;
-            if (rkAddress(want) !== rkAddress(rkEach()) || words !== searchQuery || split !== cvSplit || ask !== cvRkOpen) {
+            if (rkAddress(want) !== rkAddress(rkEach()) || words !== searchQuery || rows.split !== cvSplit || rows.types !== cvTypes || ask !== cvRkOpen) {
                 cvRk = rkList(want);
                 cvRkOpen = ask;
-                cvSplit = split;
+                cvSplit = rows.split;
+                cvTypes = rows.types;
                 searchQuery = words;
                 const field = document.querySelector('.validators-search-input');
                 if (field) { field.value = words; field.closest('.validators-search-container').classList.toggle('has-value', words.length > 0); }
@@ -8174,7 +8392,7 @@ document.addEventListener('DOMContentLoaded', function () {
     const PART_SIGNS = {
         sfdp: { matching: 'clone', residual: 'equals' }, vault: { directed: 'hand-pointer', leaders: 'trophy', performance: 'gauge-high', gauges: 'check-to-slot' },
         jpool: { community_good: 'seedling', performance: 'gauge-high', matching: 'clone', direct: 'hand-pointer' }, jag: { performance: 'gauge-high', goods: 'seedling', partners: 'handshake', directed: 'hand-pointer' },
-        blaze: { verified: 'certificate', custom: 'hand-pointer', rest: 'check-to-slot' }, jito: { share: 'equals', directed: 'hand-pointer', leaving: 'right-from-bracket' }, marinade: { auction: 'gavel' }, shinobi: { seat: 'chair' }
+        blaze: { verified: 'certificate', custom: 'hand-pointer', rest: 'check-to-slot' }, jito: { share: 'equals', directed: 'hand-pointer', leaving: 'hourglass-half' }, marinade: { auction: 'gavel' }, shinobi: { seat: 'chair' }
     };
     const cvPartSign = (program, key) => (PART_SIGNS[program] || {})[key] || 'chart-pie';
     const OWN_SIGNS = { INVESTORS: 'sack-dollar', FROM_FOUNDERS: 'key', FOUNDATION: 'building-columns', FTX_2021: 'handshake', FTX_2020: 'handshake', TDS22: 'flask', TEAM: 'people-group', SALE_2021: 'receipt', VALIDATORS_2020: 'server', OTHER: 'question' };
@@ -8342,7 +8560,7 @@ document.addEventListener('DOMContentLoaded', function () {
             (g.deactivating > 0 ? cvTipRow(cvTipIco('deactivating'), 'Deactivating', '-' + exact(g.deactivating), 'is-down') : '') +
             (g.count ? cvTipRow(cvTipIco('stake-accounts'), 'Stake accounts', formatNumber(g.count)) : '') + tipChange(g.delta) +
             (g.parts || []).map(x => cvTipRow(cvSourceLogoMini(x), cvPartLabel(x.name), exact(x.active))).join('') +
-            (g.plan ? '<div class="cv-tip-plan">By its target of epoch ' + g.plan.epoch + '</div>' + g.plan.parts.map(x => cvTipRow('<i class="cv-tip-dot' + (x.way ? ' is-' + x.way : '') + '" style="--c:' + x.color + '"></i>', escapeHtml(rmFirst(x.label)), (x.way ? (x.way === 'in' ? '+' : '-') : '') + exact(x.lamports), x.way ? (x.way === 'in' ? 'is-up' : 'is-down') : '')).join('') : '');
+            (g.plan ? '<div class="cv-tip-plan">By its target of epoch ' + g.plan.epoch + '</div>' + g.plan.parts.map(x => cvTipRow('<i class="cv-tip-dot' + (x.way ? ' is-' + x.way : '') + '" style="--c:' + x.color + '"></i>', escapeHtml(rmFirst(x.label)), (x.way === 'in' ? '+' : '') + exact(x.lamports), x.way === 'in' ? 'is-up' : '')).join('') : '');
         if (cvSourcesView === 'bubbles') {
             // Bubbles: every staker of the epoch as a bubble sized by its
             // stake, packed around the largest one. A bubble takes the colour
@@ -12199,8 +12417,8 @@ document.addEventListener('DOMContentLoaded', function () {
         const goal = Math.max(rec.target || 0, parts.reduce((a, p) => a + p.lamports, 0));
         const gap = pgGap(now, goal);
         if (!parts.length || (parts.length < 2 && !gap)) return null;
-        const slot = cvProgramsCache.get(m.vote), from = gap < 0 ? kindFrom((slot.programs[key].epochs || []).filter(x => x.epoch <= rec.epoch), -gap) : null;
-        if (gap) parts.push({ label: gap > 0 ? 'on its way' : (from ? from.label + ', leaves' : 'leaves'), sign: from ? from.key : '', lamports: Math.abs(gap), way: gap > 0 ? 'in' : 'out', color: gap > 0 ? '#2fae5b' : '#dc3545' });
+        const slot = cvProgramsCache.get(m.vote), from = gap < 0 ? kindMain(rec, slot.programs[key].epochs, -gap) : null;
+        if (gap) parts.push({ label: gap > 0 ? 'on its way' : from && from.fresh ? 'came since' : (from ? from.label + ', no target now' : 'no target now'), sign: (from && from.key) || '', lamports: Math.abs(gap), way: gap > 0 ? 'in' : 'over', color: gap > 0 ? '#2fae5b' : '#8b9592' });
         return { parts, goal, gap, epoch: rec.epoch, group, key };
     }
     // One bar: the parts of a target in the shades of its pool, what is still on its way lies hatched over their end, what leaves stands behind them.
@@ -12211,8 +12429,8 @@ document.addEventListener('DOMContentLoaded', function () {
     }
     // (in a card the names are short: they stand in one line)
     const PLAN_SHORT = { 'Direct stake matching': 'Matching', 'Direct stake leaders': 'Leaders', 'Directed stake': 'Directed', 'Elite performance': 'Elite', 'Direct stake': 'Direct', 'Community Good': 'Community', 'Verified Validators': 'Verified', 'Chosen by holders': 'Chosen', 'Gauge votes and the equal part': 'Gauges', 'Won in the auction': 'Auction', 'Directed stake and snapshot providers': 'Directed' };
-    const planPartsHtml = (plan, short) => '<div class="cv-ow is-plan">' + planBarHtml(plan, 'cv-ow-bar cv-rm-bar') + '<div class="cv-ow-keys">' + plan.parts.map(x => '<span' + (x.way ? ' class="is-' + x.way + '"' : '') + '>' + cvMark(plan.group, { sign: x.way && !x.sign ? (x.way === 'in' ? 'arrow-down' : 'arrow-up') : cvPartSign(plan.key, x.sign || x.key), paint: '--c:' + x.color }) + '<small>' + escapeHtml(short ? PLAN_SHORT[x.label] || x.label : x.label) + '</small><b>' +
-        (x.way ? (x.way === 'in' ? '+' : '-') : '') + cvTlShort(x.lamports) + '</b></span>').join('') + '</div></div>';
+    const planPartsHtml = (plan, short) => '<div class="cv-ow is-plan">' + planBarHtml(plan, 'cv-ow-bar cv-rm-bar') + '<div class="cv-ow-keys">' + plan.parts.map(x => '<span' + (x.way ? ' class="is-' + x.way + '"' : '') + '>' + cvMark(plan.group, { sign: x.way && !x.sign ? (x.way === 'in' ? 'arrow-down' : 'hourglass-half') : cvPartSign(plan.key, x.sign || x.key), paint: '--c:' + x.color }) + '<small>' + escapeHtml(short ? PLAN_SHORT[x.label] || x.label : x.label) + '</small><b>' +
+        (x.way === 'in' ? '+' : '') + cvTlShort(x.lamports) + '</b></span>').join('') + '</div></div>';
     // The programs that say something about a validator in an epoch.
     function cvProgramRows(m, E) {
         const slot = cvLoadPrograms(m.vote);
@@ -13218,8 +13436,11 @@ document.addEventListener('DOMContentLoaded', function () {
     // (within five percent or ten SOL a stake is at its targets: it goes back and forth around them, and the
     // number of the program itself stays as it is, so that anybody can compare it with the page of the program)
     const kindGap = (now, goal) => (Math.abs(now - goal) > Math.max(0.05 * Math.max(now, goal), 1e10) ? now - goal : 0);
-    // (a program that counts it as a part of its own has a word for it)
-    const kindOverWords = d => (((d && d.parts_total) || []).find(p => p.key === 'leaving') || {}).label || OVER_WORDS;
+    const kindGoal = r => ((r && r.parts) || []).reduce((a, p) => a + (p.key === 'leaving' ? 0 : p.lamports || 0), 0);
+    // A record is one or two epochs older than the stake on the page (v3.40.0). What was over the targets in the
+    // record itself is stake that the pool has not taken back. What came only after it has a newer target that is
+    // not published yet: nobody is going to take it away. (null: the file does not say what was there then)
+    const kindThen = r => (r && typeof r.actual === 'number' ? kindGap(r.actual, kindGoal(r)) : null);
     const kindsAt = new WeakMap();
     function kindsOf(d, vote, whole) {
         const r = d && d.validators ? d.validators[vote] : null;
@@ -13228,23 +13449,38 @@ document.addEventListener('DOMContentLoaded', function () {
         const kept = kindsAt.get(d).get(vote);
         if (kept && kept.whole === whole) return kept.list;
         const parts = (r.parts || []).filter(p => p.lamports > 0 && p.key !== 'leaving');
-        const goal = parts.reduce((a, p) => a + p.lamports, 0);
+        const goal = kindGoal(r), then = kindThen(r);
         // (nothing there yet: the targets alone)
         const gap = whole >= 1e9 ? kindGap(whole, goal) : 0;
         // (less than the targets: the largest part is the one on its way, when the others fit into what is there)
         const top = parts.reduce((a, p) => (a && a.lamports >= p.lamports ? a : p), null);
         const last = gap < 0 ? whole - goal + top.lamports : 0;
         const here = p => (gap >= 0 ? p.lamports : last > 0.02 * top.lamports ? (p === top ? last : p.lamports) : Math.round(p.lamports * whole / goal));
-        const list = parts.map(p => ({ key: p.key, label: p.label, kind: p.kind, aim: p.lamports, lamports: here(p) }));
+        const list = parts.map(p => ({ key: p.key, label: p.label, kind: p.kind, aim: p.lamports, lamports: here(p), less: then !== null && then >= 0 }));
         if (gap > 0) {
-            // (over: the parts it came from, when the file knows them)
-            const from = (Array.isArray(r.over) ? r.over : []).filter(o => o && o.key && o.lamports > 0);
-            const left = gap - from.reduce((a, o) => a + o.lamports, 0);
-            from.forEach(o => list.push({ key: o.key, label: o.label || o.key, lamports: o.lamports, until: o.until || 0, over: true }));
-            if (!from.length || kindGap(left, 0) > 0) list.push({ key: '', label: kindOverWords(d), lamports: from.length ? left : gap, over: true });
+            // (the parts it was, as the file tells them, with what of them is still there; Jito counts it as a part of its own)
+            const from = (Array.isArray(r.over) ? r.over : (r.parts || []).filter(p => p.key === 'leaving')).filter(o => o && o.key && o.lamports > 0);
+            const named = from.reduce((a, o) => a + o.lamports, 0);
+            const all = named > 0 && (named >= gap || !kindGap(gap, named));
+            from.forEach(o => list.push({ key: o.key, label: o.label || o.key, lamports: all ? Math.round(o.lamports / named * gap) : o.lamports, until: o.until || 0, now: o.now || 0, over: true }));
+            if (!all) list.push({ key: '', label: OVER_WORDS, lamports: gap - named, over: true, fresh: then === null ? null : named > 0 || then <= 0 });
         }
         kindsAt.get(d).set(vote, { whole, list });
         return list;
+    }
+    // The record of one validator says more than a file of all of them: what was there then, what is
+    // missing for a part, and with the records before it which part a surplus was.
+    function kindFill(d, vote, epochs) {
+        const rec = (epochs || []).find(x => x.epoch === d.epoch), was = d.validators[vote];
+        if (!rec || !was) return;
+        const r = { ...was, actual: rec.actual, parts: rec.parts || was.parts, over: rec.over || was.over };
+        const gap = kindThen(r);
+        if (!r.over && gap > 0 && !(r.parts || []).some(p => p.key === 'leaving' && p.lamports > 0)) {
+            const from = kindFrom(epochs.filter(x => x.epoch <= rec.epoch), gap);
+            if (from) r.over = [{ ...from, lamports: gap }];
+        }
+        d.validators[vote] = r;
+        if (kindsAt.has(d)) kindsAt.get(d).delete(vote);
     }
     const kindId = k => (k.over ? KIND_OVER + (k.key ? ':' + k.key : '') : k.key);
     // The part that stake over the targets came from, by the records of the epochs before:
@@ -13254,17 +13490,25 @@ document.addEventListener('DOMContentLoaded', function () {
         const now = new Map(((last || {}).parts || []).map(p => [p.key, p.lamports || 0]));
         for (let i = list.length - 2; i >= 0; i--) {
             const lost = (list[i].parts || []).filter(p => p.key !== 'leaving').map(p => ({ key: p.key, label: p.label, by: (p.lamports || 0) - (now.get(p.key) || 0) })).sort((a, b) => b.by - a.by)[0];
-            if (lost && lost.by > 0.6 * gap) return { key: lost.key, label: lost.label, until: list[i].epoch };
+            if (lost && lost.by > 0.6 * gap) return { key: lost.key, label: lost.label, until: list[i].epoch, now: now.get(lost.key) || 0 };
         }
         return null;
     }
+    // Most of a surplus in one word: { key, label, until, now }, { fresh } for stake that came after the record, or null.
+    function kindMain(rec, epochs, gap) {
+        const told = (rec.over || [])[0] || (rec.parts || []).find(p => p.key === 'leaving' && p.lamports > 0);
+        if (told) return { key: told.key, label: told.label, until: told.until || 0, now: told.now || 0 };
+        return kindThen(rec) === 0 ? { fresh: true } : kindFrom((epochs || []).filter(x => x.epoch <= rec.epoch), gap);
+    }
     const stakeHere = (v, group) => (v.poolStake ? v.poolStake.active_lamports || 0 : (getResolvedGroups(v, validatorsPoolDefs).find(g => g.name === group) || {}).active_lamports || 0);
     const kindsHere = (w, v) => kindsOf(w.d, v.info.vote_pubkey, stakeHere(v, w.group));
-    const kindShare = (w, v, key) => kindsHere(w, v).filter(k => (key === KIND_OVER || key === 'leaving' ? k.over : !k.over && k.key === key)).reduce((a, k) => a + k.lamports, 0);
-    const kindMark = (group, k) => (k.over ? cvMark(group, { sign: k.key ? cvPartSign(PW_FILES[group], k.key) : 'right-from-bracket', cls: 'is-over' }) : cvPartMark(group, k.key));
+    const kindShare = (w, v, key) => kindsHere(w, v).filter(k => (key === 'leaving' ? k.over && k.key === key : key === KIND_OVER ? k.over && k.key !== 'leaving' : !k.over && k.key === key)).reduce((a, k) => a + k.lamports, 0);
+    const kindMark = (group, k) => (k.over ? cvMark(group, { sign: k.key ? cvPartSign(PW_FILES[group], k.key) : k.fresh === false ? 'hourglass-half' : 'plus', cls: 'is-over' + (k.out ? ' is-going' : k.key || k.fresh === false ? '' : ' is-new') }) : cvPartMark(group, k.key));
+    // (what stands over the targets of a program: Jito has a word of its own for it)
+    const kindsOver = d => ((d && d.parts_total) || []).filter(p => p.key === 'leaving').map(p => ({ key: p.key, label: p.label })).concat({ key: KIND_OVER, label: OVER_WORDS });
     // The parts of a pool in one shape for a list of validators: of(vote) = what a validator has of it, in lamports.
     const pwListParts = w => (w && w.d ? w.parts.filter(p => p.key !== KIND_OVER) : []).map((p, i) => ({ key: p.key, label: p.label, mark: cvMark(w.group, { sign: cvPartSign(w.key, p.key), cls: pwCls(w, p, i) }), short: (PART_SHORT[w.key] || {})[p.key] || cvShortPart(p.label), cls: pwCls(w, p, i),
-        words: '', of: v => kindShare(w, v, p.key) })).concat(!w || !w.d || w.parts.some(p => p.key === 'leaving') ? [] : [{ key: KIND_OVER, label: OVER_WORDS, mark: cvMark(w.group, { sign: 'right-from-bracket', cls: 'is-over' }), short: 'Surplus', cls: 'is-over', words: '', of: v => kindShare(w, v, KIND_OVER) }]);
+        words: '', of: v => kindShare(w, v, p.key) })).concat(!w || !w.d ? [] : [{ key: KIND_OVER, label: OVER_WORDS, mark: cvMark(w.group, { sign: 'hourglass-half', cls: 'is-over' }), short: 'Surplus', cls: 'is-over', words: '', of: v => kindShare(w, v, KIND_OVER) }]);
     const PART_MIN = 5e8;                   // (in the line of a row less than half a SOL is no part of a stake; the list of a part holds everybody who has it)
     // (about how wide a name is in the small letters of a row)
     const partRoom = name => Array.from(name).reduce((a, c) => a + (/[iljtfrI ]/.test(c) ? 3.4 : /[mwMW]/.test(c) ? 9.2 : 6.4), 0);
@@ -13841,7 +14085,9 @@ document.addEventListener('DOMContentLoaded', function () {
 			searchQuery = urlState.search;
 		}
         const asked = new URLSearchParams(window.location.search);
-        cvSplit = urlState.tab === 'validators' && asked.get('split') === '1';
+        const rows = rowsAsk(asked);
+        cvSplit = rows.split;
+        cvTypes = rows.types;
         cvRk = urlState.tab === 'validators' ? rkList(rkAsked(asked)) : null;
         if (cvRk) {
             validatorsSortMode = 'from';
@@ -13904,7 +14150,7 @@ document.addEventListener('DOMContentLoaded', function () {
         }
         
         // (an address that asks for the top of a pool nobody knows shows everybody)
-        if (cvRk) cvRk = rkList(rkEach().filter(c => latestPoolDefinitions.some(d => d.group === c.group)));
+        if (cvRk) cvRk = rkList(rkEach().filter(c => cvDefOf(c.group)));
         if (!cvRk && validatorsSortMode === 'from') { validatorsSortMode = 'active-stake'; cvRkOpen = 0; }
         buildCanonicalKeyGroup(latestPoolDefinitions);
         nameRemap = appHistory ? new Map(Object.entries(appHistory.h.name_remap || {})) : createNameRemap(latestPoolDefinitions, allEpochData);
