@@ -5,7 +5,7 @@ document.addEventListener('DOMContentLoaded', function () {
     // Dashboard release version, shown in the info line. The wrapper page
     // (src/pages/index.astro) parses this exact
     // line at build time for the JSON-LD softwareVersion: keep the format.
-    const DASHBOARD_VERSION = '3.42.0';
+    const DASHBOARD_VERSION = '3.42.1';
     const FALLBACK_JSON_URL = 'https://raw.githubusercontent.com/stakemap-sol/Solana-Stake-Pools-Research/main/stakepool-data/mainnet-beta/820/mainnet-beta-4.json';
     const MANIFEST_URL = 'https://raw.githubusercontent.com/stakemap-sol/Solana-Stake-Pools-Research/main/stakepool-data/mainnet-beta/manifest.json';
     // Phase 3: R2 live data endpoints. The manifest may carry live_data_url and
@@ -2841,9 +2841,13 @@ document.addEventListener('DOMContentLoaded', function () {
             const list = splitKinds(d, vote, whole, out);
             const now = list.find(k => kindId(k) === id) || list.filter(k => k.over).sort((a, b) => b.lamports - a.lamports)[0];
             if (!now || !el.isConnected) return;
-            el.setAttribute('data-cv-kind', group + '|' + kindId(now));
-            const mark = el.querySelector('.cv-mark');
-            if (mark && now.over) mark.outerHTML = kindMark(group, now);
+            // (the sign and its share of the bar are the same part)
+            const was = el.getAttribute('data-cv-kind'), row = el.closest('.cv-vl-of');
+            (row ? Array.from(row.querySelectorAll('[data-cv-kind]')).filter(x => x.getAttribute('data-cv-kind') === was) : [el]).forEach(x => {
+                x.setAttribute('data-cv-kind', group + '|' + kindId(now));
+                const mark = x.querySelector('.cv-mark');
+                if (mark && now.over) mark.outerHTML = kindMark(group, now);
+            });
             if (cvTipTarget === el) put(kindId(now));
         };
         const known = cvProgramsCache.get(vote);
@@ -5353,7 +5357,7 @@ document.addEventListener('DOMContentLoaded', function () {
     // A list that is drawn again in another order: what has not changed is moved and not
     // made anew, so no picture and no chart of it goes away for a moment (v3.40.0).
     // (what a star changes in place, the number of a chart and the gap after the favorites do not count)
-    const nodeSame = html => html.replace(/ id="chart-container-[^"]+"| aria-pressed="\w+"(?= aria-label="Favorite: )| is-fav-last| is-fav\b|(?:Take it off|Add to) your favorites/g, '');
+    const nodeSame = html => html.replace(/ id="chart-container-[^"]+"| aria-pressed="\w+"(?= aria-label="Favorite: )| is-fav-last| is-fav\b|(?:Remove from|Add to) your favorites/g, '');
     function keepNodes(box, html, sel) {
         const was = new Map();
         box.querySelectorAll(sel).forEach(el => { if (el.__cvSame) was.set(el.__cvSame, el); });
