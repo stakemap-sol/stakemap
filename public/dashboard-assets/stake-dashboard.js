@@ -5,7 +5,7 @@ document.addEventListener('DOMContentLoaded', function () {
     // Dashboard release version, shown in the info line. The wrapper page
     // (src/pages/index.astro) parses this exact
     // line at build time for the JSON-LD softwareVersion: keep the format.
-    const DASHBOARD_VERSION = '3.42.2';
+    const DASHBOARD_VERSION = '3.42.3';
     const FALLBACK_JSON_URL = 'https://raw.githubusercontent.com/stakemap-sol/Solana-Stake-Pools-Research/main/stakepool-data/mainnet-beta/820/mainnet-beta-4.json';
     const MANIFEST_URL = 'https://raw.githubusercontent.com/stakemap-sol/Solana-Stake-Pools-Research/main/stakepool-data/mainnet-beta/manifest.json';
     // Phase 3: R2 live data endpoints. The manifest may carry live_data_url and
@@ -12439,16 +12439,20 @@ document.addEventListener('DOMContentLoaded', function () {
             '<span style="--h:' + (stake / top).toFixed(3) + '"><b>' + shortSol(lamportsToSol(stake)).replace(/\.0(?=[MK])/, '') + '</b><i></i><em>' + pgNum(bond) + ' SOL</em><small>' + pgNum(cost) + '</small></span>').join('') +
             '</div><small>Below each bond: what this stake would have cost, in SOL per epoch.</small></div>';
     }
+    // The seats of the Jito pool that are in force. A record counts who passed the rules (of): all of them
+    // had a seat while there were 400, since the selection of epoch 1130 there are fewer seats than that.
+    const jitoSeats = (rec, a) => Math.min(rec.of || 0, rec.seats || (a && a.epoch > 1130 ? a.seats : !a && rec.epoch > 1130 ? 250 : 0) || rec.of || 0);
     const PG_CARDS = {
         jito: (r) => {
             const rec = r.rec;
             const seat = rec.state === 'in';
             const directed = (rec.parts || []).some(p => p.key === 'directed' && p.lamports > 0);
-            const out = { pill: seat ? ['good', 'Seat ' + rec.rank + ' of ' + rec.of] : ['mute', 'No seat'],
+            const a = r.live ? rec.ahead : null;
+            const seats = jitoSeats(rec, a);
+            const out = { pill: seat ? ['good', 'Seat ' + rec.rank + ' of ' + seats] : ['mute', 'No seat'],
                 plan: seat && rec.target > 0 ? (directed ? 'directed stake ' : 'equal share ') + shortSol(lamportsToSol(rec.target)) : '', next: '', ahead: null };
             // (what lies with a validator without a seat goes back in small steps)
-            if (r.live && !seat && !directed && !(rec.target > 0) && r.now > 1e11) out.expect = { delta: -r.now, say: 'it has no seat, so the pool takes its stake back step by step', why: 'It has no seat, so the pool takes its stake back step by step' };
-            const a = r.live ? rec.ahead : null;
+            if (r.live && !seat && !directed && !(rec.target > 0) && r.now > 1e11) out.expect = { delta: -r.now, soon: true, say: 'it has no seat, so the pool takes its stake back step by step', why: 'It has no seat, so the pool takes its stake back step by step' };
             const move = (rec.moves || []).slice().sort((x, y) => Math.abs(y.lamports) - Math.abs(x.lamports))[0];
             if (move) out.move = '<b class="' + (move.lamports > 0 ? 'cv-vd-pos">+' : 'cv-vd-neg">-') + pgSol(Math.abs(move.lamports)) + '</b> in epoch ' + rec.epoch + ': ' +
                 escapeHtml(PG_MOVES[move.key] || pgWord(move.label || ''));
@@ -12476,11 +12480,15 @@ document.addEventListener('DOMContentLoaded', function () {
             out.ahead = { ok, text: '<b>Place ' + a.place + ' of ' + a.of + '</b>' + (ok ? ' for ' + a.seats + ' Jito seats' : ', the Jito pool takes ' + a.seats) };
             out.places = pgPlaces(r.prog.epochs, { epoch, place: a.place }) + pgLater(a);
             // Fewer seats share the same pool: the equal share of the coming choice.
-            const share = a.share || (seat && !directed && rec.target > 0 && rec.of > 0 ? rec.target * rec.of / a.seats : 0);
+            const share = a.share || (seat && !directed && rec.target > 0 && seats > 0 ? rec.target * seats / a.seats : 0);
             const from = 'From epoch ' + epoch + cvAbout(epoch + 0.5) + ', ';
             if (!ok && seat && !directed && r.now > 1e11) out.expect = { delta: -r.now, why: from + 'its equal share goes back step by step, the last places first' };
             else if (ok) delete out.expect;
-            if (ok && share && !directed && pgGap(r.now, share)) out.expect = { delta: share - r.now, why: from + a.seats + ' seats share the pool: about ' + pgSol(share) + ' each, step by step' };
+            // (when the selection has been made and the next one has as many seats, the way to an equal share begins now)
+            const chosen = seat && seats === a.seats && rec.target > 0;
+            if (ok && chosen && !directed && pgGap(r.now, rec.target)) out.expect = { delta: rec.target - r.now, soon: true, say: 'every seat goes to an equal share of about ' + pgSol(rec.target) + ', step by step',
+                why: 'The ' + seats + ' seats share the pool: about ' + pgSol(rec.target) + ' each, step by step' };
+            else if (ok && !chosen && share && !directed && pgGap(r.now, share)) out.expect = { delta: share - r.now, why: from + a.seats + ' seats share the pool: about ' + pgSol(share) + ' each, step by step' };
             return out;
         },
         sfdp: (r) => {
@@ -12774,8 +12782,8 @@ document.addEventListener('DOMContentLoaded', function () {
             if (a.place || seat) push({ at: rmAt(epoch + 0.5), epoch, tone: ok ? 'ok' : (seat ? 'no' : 'mute'), title: 'Selection for ' + (a.seats || 250) + ' seats',
                 text: a.place ? 'Place ' + a.place + ' of ' + a.of + ' by the data of epoch ' + rec.epoch + ': ' + (ok ? (seat ? 'it keeps its seat' : 'it gets a seat') : short + (short === 1 ? ' place' : ' places') + ' short of a seat') + '.'
                     : 'By the data of epoch ' + rec.epoch + ' it does not pass: ' + pgIssues(a.issues && a.issues.length ? a.issues : rec.issues) + '.',
-                sol: card.expect ? card.expect.delta : 0 });
-            else if (card.expect) push({ at: 2, day: 'Over time', tone: 'no', title: rmTitle(src.title), text: rmFirst(card.expect.say) + '.', sol: card.expect.delta });
+                sol: card.expect && !card.expect.soon ? card.expect.delta : 0 });
+            if (card.expect && card.expect.soon) push({ at: 2, day: card.expect.delta < 0 ? 'Over time' : 'Next epochs', tone: card.expect.delta < 0 ? 'no' : 'ok', title: rmTitle(src.title), text: rmFirst(card.expect.say) + '.', sol: card.expect.delta });
         } else if (card.expect && !card.expect.cond && !lost) {
             const d = card.expect.delta;
             // (a loss of a few percent is no alarm)
@@ -13397,6 +13405,7 @@ document.addEventListener('DOMContentLoaded', function () {
             const last = a.last_seat || {};
             const out = paOut(d, v => !(v.ahead && v.ahead.place), v => v.state === 'in');
             const before = d.seats && d.seats !== a.seats ? 'The last selection had ' + d.seats + ' seats. ' : '';
+            const have = Object.keys(d.validators).filter(k => d.validators[k].state === 'in').length;
             // What the last seat asks for in the selections after this one.
             const rate = s => formatNumber((s || {}).commission || 0, 0) + '% / ' + formatNumber((s || {}).mev_commission || 0, ((s || {}).mev_commission || 0) % 1 ? 1 : 0) + '%';
             const steps = [{ epoch: a.epoch, last_seat: last }].concat((a.later || []).filter(x => x && x.last_seat));
@@ -13404,11 +13413,11 @@ document.addEventListener('DOMContentLoaded', function () {
                 '<span' + (i ? '' : ' class="is-next"') + '><b>' + rate(x.last_seat) + '</b><small>epoch ' + x.epoch + escapeHtml(cvAbout(x.epoch + 0.5).replace(', about ', ', ')) + '</small></span>').join('') + '</div></div>';
             return { rows, out, later, outHead: ['Do not pass', 'What keeps it out', 'Stake from the pool, SOL'], seats: a.seats, all: list.length, title: 'The next selection', lead: 'epoch ' + a.epoch + cvAbout(a.epoch + 0.5) + ', by the data of epoch ' + (a.made_after_epoch || d.epoch),
                 rail: [a.seats + ' seats', formatNumber(list.length, 0)],
-                text: '<b>' + formatNumber(list.length, 0) + ' validators pass the rules, ' + a.seats + ' get a seat.</b> ' + before + (lose.length ? formatNumber(lose.length, 0) + ' of the ' + formatNumber(d.passed || lose.length, 0) + ' that have one today would be without it, with ' + pgSol(sum) + ' of equal shares. ' : '') +
+                text: '<b>' + formatNumber(list.length, 0) + ' validators pass the rules, ' + a.seats + ' get a seat.</b> ' + before + (lose.length ? formatNumber(lose.length, 0) + ' of the ' + formatNumber(have, 0) + ' that have one today would be without it, with ' + pgSol(sum) + ' of equal shares. ' : '') +
                     (last.commission !== undefined ? 'The last seat goes to ' + formatNumber(last.commission, 0) + '% commission and ' + formatNumber(last.mev_commission || 0, (last.mev_commission || 0) % 1 ? 2 : 0) + '% MEV commission.' : ''),
                 small: 'Ranked by commission, then MEV commission, then age of the vote account. The arrow compares with the last selection, in epoch ' + (d.chosen_in_epoch || a.epoch - 10) + '. Places move until the selection is made.',
                 heads: ['Place', 'Validator', 'Commission / MEV', 'Age, epochs', 'Stake, SOL'], yes: 'a seat', no: 'no seat', line: a.seats + ' seats', outside: 'Outside', from: '1',
-                strip: { ok: false, text: '<b>' + a.seats + ' seats</b> from epoch ' + a.epoch + ', ' + formatNumber(list.length, 0) + ' validators pass the rules' } };
+                strip: { ok: false, text: '<b>' + a.seats + ' seats</b> ' + (before ? 'from epoch ' : 'are given again in epoch ') + a.epoch + ', ' + formatNumber(list.length, 0) + ' validators pass the rules' } };
         },
         marinade: (d) => {
             const list = Object.keys(d.validators).map(vote => ({ vote, v: d.validators[vote] })).filter(x => x.v.place).sort((x, y) => x.v.place - y.v.place);
