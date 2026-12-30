@@ -1,11 +1,27 @@
-/* The pages /2026/: the field that finds a validator, the order and the signs of
-   the list, the link and the picture to take along. Without this file every
-   page is complete, the list then stands in its first order. */
+/* The pages /2026/: the words of a post, the field that finds a validator, the
+   order and the signs of the list, the link and the picture to take along.
+   Without this file every page is complete: the button opens a post with the
+   first words, the list stands in its first order. */
 (function () {
     'use strict';
     const $ = (s, root) => (root || document).querySelector(s);
     const all = (s, root) => Array.from((root || document).querySelectorAll(s));
     const ROOT = location.pathname.replace(/^(\/\d{4}\/).*$/, '$1');
+
+    /* ---- the words of the post: two voices, and whatever the reader writes himself ---- */
+    all('.yr-share').forEach(box => {
+        const words = $('textarea', box), go = $('[data-yr-x]', box), voices = all('[data-yr-say]', box);
+        const fit = () => { words.style.height = 'auto'; words.style.height = words.scrollHeight + 2 + 'px'; };
+        const aim = () => { go.href = 'https://x.com/intent/post?text=' + encodeURIComponent(words.value.trim()) + '&url=' + encodeURIComponent(box.dataset.yrUrl) + '&via=stakemap_sol'; };
+        voices.forEach(b => b.addEventListener('click', () => {
+            voices.forEach(v => { v.classList.toggle('on', v === b); v.setAttribute('aria-pressed', String(v === b)); });
+            words.value = b.dataset.yrSay; fit(); aim();
+        }));
+        words.addEventListener('input', () => { fit(); aim(); });
+        window.addEventListener('resize', fit);
+        if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit);
+        fit(); aim();
+    });
 
     /* ---- the link and the picture ---- */
     function said(button, words) {
@@ -81,7 +97,20 @@
 
     /* ---- the field ---- */
     const form = $('.yr-find'), input = form && $('input', form), hits = form && $('.yr-hits', form);
-    if (!form || !rows.length) return;      // on the page of one validator the field leads to the list
+    if (!form) return;
+    // (the page of one validator has no list: the field reads it when somebody goes into it, and without it leads to /2026/)
+    const alone = !rows.length;
+    async function read() {
+        const get = path => fetch(form.dataset.src + path).then(r => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))));
+        const year = ROOT.replace(/\D/g, ''), [y, shown] = await Promise.all([get('year/' + year + '.json'), get('cards/' + year + '/index.json')]);
+        const at = {}, has = new Set(shown.validators);
+        y.fields.forEach((f, i) => { at[f] = i; });
+        rows = y.rows.filter(r => has.has(r[at.vote])).map(r => {
+            const vote = r[at.vote], name = (r[at.name] || '').trim() || vote.slice(0, 8) + '...' + vote.slice(-4);
+            return { name, low: name.toLowerCase(), vote, href: ROOT + vote + '/', signs: [], value: [0, r[at.earned] || 0, r[at.thousand] || 0] };
+        });
+    }
+    if (alone) input.addEventListener('focus', () => read().then(() => { if (input.value.trim()) show(); }).catch(() => {}), { once: true });
     const find = q => {
         q = q.trim().toLowerCase();
         if (!q) return [];
@@ -90,6 +119,7 @@
     };
     let at = -1;
     function show() {
+        if (!rows.length) return [];
         const found = find(input.value).slice(0, 8);
         at = -1;
         hits.hidden = !input.value.trim();
@@ -115,6 +145,7 @@
         }
     });
     form.addEventListener('submit', e => {
+        if (!rows.length) return;       // (the address /2026/?q= knows what to do)
         e.preventDefault();
         const links = all('a', hits), to = links[at] || (show().length ? $('a', hits) : null);
         if (to) location.href = to.href;
@@ -122,7 +153,7 @@
     document.addEventListener('click', e => { if (!form.contains(e.target)) hits.hidden = true; });
 
     // /2026/?q=name, from the field of another page: one of that name opens at once
-    const asked = new URLSearchParams(location.search).get('q');
+    const asked = alone ? null : new URLSearchParams(location.search).get('q');
     if (asked) {
         input.value = asked;
         const found = find(asked), q = asked.trim().toLowerCase();

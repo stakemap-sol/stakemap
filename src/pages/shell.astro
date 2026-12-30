@@ -1299,8 +1299,7 @@ import Layout from '../layouts/Layout.astro';
     margin: 22px 0 14px;
   }
   .sm-page .yr-do .go {
-    align-self: stretch;
-    margin-left: auto;
+    justify-content: center;
     padding-block: 9px;
   }
   .sm-page .yr-hero a,
@@ -1315,11 +1314,137 @@ import Layout from '../layouts/Layout.astro';
     background: #fdf6e8;
     box-shadow: 0 0 0 1px var(--color-border), 0 18px 44px -22px rgb(8 40 46 / 55%);
   }
-  .sm-page .yr-do {
+  /* the words of a post and the one large button of the page */
+  .sm-page .yr-share {
+    margin: 0 0 22px;
+  }
+  .sm-page .yr-voice {
     display: flex;
     flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 9px;
+  }
+  .sm-page .yr-voice button {
+    padding: 6px 14px;
+    border: 1px solid var(--color-border);
+    border-radius: 999px;
+    background: none;
+    color: var(--color-text-muted);
+    font: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .sm-page .yr-voice button:hover,
+  .sm-page .yr-voice button.on {
+    border-color: #e0a12c;
+    color: var(--color-text);
+  }
+  .sm-page .yr-voice button.on {
+    background: color-mix(in srgb, #f0b445 20%, transparent);
+  }
+  .sm-page .yr-share textarea {
+    display: block;
+    width: 100%;
+    min-height: 108px;
+    margin: 0 0 14px;
+    padding: 14px 16px;
+    border: 1px solid var(--color-border);
+    border-radius: 14px;
+    background: var(--color-card);
+    color: var(--color-text);
+    font: inherit;
+    font-size: 17.5px;
+    line-height: 1.45;
+    resize: none;
+  }
+  .sm-page .yr-share textarea:focus-visible {
+    border-color: #e0a12c;
+    outline: 2px solid color-mix(in srgb, #f0b445 40%, transparent);
+    outline-offset: 0;
+  }
+  .sm-page .yr-gold {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    padding: 14px 28px;
+    border-radius: 14px;
+    overflow: hidden;
+    background: linear-gradient(180deg, #ffdc84, #efac31);
+    box-shadow: 0 0 0 1px rgb(150 95 8 / 35%), 0 12px 26px -12px rgb(190 120 12 / 75%);
+    color: #2b1b02;
+    font-size: 19px;
+    font-weight: 750;
+    line-height: 1.25;
+    text-decoration: none;
+    transition: transform 0.16s ease, filter 0.16s ease;
+  }
+  .sm-page .yr-gold:hover {
+    filter: brightness(1.05);
+    transform: translateY(-1px);
+  }
+  .sm-page .yr-gold:focus-visible {
+    outline: 3px solid var(--color-primary);
+    outline-offset: 3px;
+  }
+  /* (one light over it when the page has opened, then it rests) */
+  @media (prefers-reduced-motion: no-preference) {
+    .sm-page .yr-gold::after {
+      content: '';
+      position: absolute;
+      inset: -20% auto -20% -45%;
+      width: 34%;
+      background: linear-gradient(100deg, transparent, rgb(255 255 255 / 75%), transparent);
+      transform: skewX(-18deg);
+      animation: yr-light 1.15s 0.9s ease-in-out 1 both;
+    }
+    @keyframes yr-light {
+      to {
+        left: 125%;
+      }
+    }
+  }
+  .sm-page .yr-do {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
     gap: 10px;
-    margin: 0 0 24px;
+  }
+  .sm-page .yr-do .yr-gold,
+  .sm-page .yr-do .go {
+    grid-column: 1 / -1;
+  }
+  /* (a wide screen has the button right under the picture, beside the words) */
+  @media (min-width: 760px) {
+    .sm-page .yr-share {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 324px;
+      grid-template-rows: auto 1fr;
+      gap: 9px 18px;
+      align-items: start;
+    }
+    .sm-page .yr-share > .yr-voice {
+      grid-column: 1;
+      margin: 0;
+    }
+    .sm-page .yr-share > textarea {
+      grid-column: 1;
+      margin: 0;
+    }
+    .sm-page .yr-share > .yr-do {
+      grid-column: 2;
+      grid-row: 1 / span 2;
+    }
+    .sm-page .yr-do .yr-gold {
+      padding: 19px 20px;
+      font-size: 21px;
+    }
+    .sm-page .yr-do .yr-b {
+      padding-inline: 8px;
+      font-size: 14.5px;
+      white-space: nowrap;
+    }
   }
   .sm-page .yr-b {
     display: inline-flex;
@@ -1367,6 +1492,10 @@ import Layout from '../layouts/Layout.astro';
     margin-bottom: 10px;
     font-size: 18px;
     font-weight: 700;
+  }
+  .sm-page .yr-find.large label {
+    font-size: clamp(20px, 2.6vw, 24px);
+    line-height: 1.25;
   }
   .sm-page .yr-find > div {
     display: flex;
@@ -1580,13 +1709,17 @@ import Layout from '../layouts/Layout.astro';
     font-weight: 600;
   }
   @media (max-width: 640px) {
-    .sm-page .yr-do {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
+    .sm-page .yr-do .yr-gold {
+      padding: 16px 18px;
     }
-    .sm-page .yr-do .main,
-    .sm-page .yr-do .go {
-      grid-column: 1 / -1;
+    .sm-page .yr-do .yr-b {
+      padding-inline: 8px;
+      font-size: 14px;
+    }
+    .sm-page .yr-share textarea {
+      min-height: 0;
+      padding: 12px 14px;
+      font-size: 16px;
     }
     .sm-page .yr-hero a,
     .sm-page .yr-hero img {
