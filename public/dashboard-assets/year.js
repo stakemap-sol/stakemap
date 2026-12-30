@@ -100,8 +100,8 @@
     if (!form) return;
     // (the page of one validator has no list: the field reads it when somebody goes into it, and without it leads to /2026/)
     const alone = !rows.length;
+    const get = path => fetch(form.dataset.src + path).then(r => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))));
     async function read() {
-        const get = path => fetch(form.dataset.src + path).then(r => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))));
         const year = ROOT.replace(/\D/g, ''), [y, shown] = await Promise.all([get('year/' + year + '.json'), get('cards/' + year + '/index.json')]);
         const at = {}, has = new Set(shown.validators);
         y.fields.forEach((f, i) => { at[f] = i; });
@@ -111,6 +111,24 @@
         });
     }
     if (alone) input.addEventListener('focus', () => read().then(() => { if (input.value.trim()) show(); }).catch(() => {}), { once: true });
+    // What was typed says by itself where it leads: a vote account or an identity to the page of that
+    // validator, any other address to the page of a wallet. There the address stands behind the # sign,
+    // which a browser sends to nobody.
+    // (the field speaks of a wallet only here: without this file it would go to the server)
+    const KEY = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
+    input.placeholder = 'Name, key or wallet';
+    let nodes = null;
+    async function lead(text) {
+        const key = text.trim(), brief = key.slice(0, 4) + '...' + key.slice(-4);
+        const own = rows.find(r => r.vote === key);
+        if (own) return { href: own.href, name: own.name, note: '' };
+        try {
+            nodes = nodes || (await get('validators/index.json')).validators;
+            const v = nodes.find(x => x.vote === key || x.identity === key || (x.former_identities || []).includes(key));
+            if (v) return { href: (rows.some(r => r.vote === v.vote) ? ROOT : '/validators/') + v.vote + '/', name: v.name || brief, note: v.vote === key ? '' : 'by its identity' };
+        } catch (e) { /* the page of a wallet knows a validator when it sees one */ }
+        return { href: '/wallet/#' + key, name: 'The wallet ' + brief, note: 'where it stakes' };
+    }
     const find = q => {
         q = q.trim().toLowerCase();
         if (!q) return [];
@@ -119,7 +137,8 @@
     };
     let at = -1;
     function show() {
-        if (!rows.length) return [];
+        const typed = input.value.trim(), key = KEY.test(typed);
+        if (!rows.length && !key) return [];
         const found = find(input.value).slice(0, 8);
         at = -1;
         hits.hidden = !input.value.trim();
@@ -130,7 +149,14 @@
             s.textContent = r.value[1] ? Math.round(r.value[1]).toLocaleString('en-US') + ' SOL' : '';
             a.appendChild(s); li.appendChild(a); hits.appendChild(li);
         });
-        if (!found.length && input.value.trim()) { const li = document.createElement('li'); li.className = 'none'; li.textContent = 'No validator with stake today has this name or key.'; hits.appendChild(li); }
+        if (!found.length && key) {
+            lead(typed).then(x => {
+                if (input.value.trim() !== typed) return;
+                const li = document.createElement('li'), a = document.createElement('a'), s = document.createElement('span');
+                a.href = x.href; a.textContent = x.name; s.textContent = x.note;
+                a.appendChild(s); li.appendChild(a); hits.textContent = ''; hits.appendChild(li);
+            });
+        } else if (!found.length && typed) { const li = document.createElement('li'); li.className = 'none'; li.textContent = 'No validator with stake today has this name or key.'; hits.appendChild(li); }
         return found;
     }
     input.addEventListener('input', show);
@@ -145,6 +171,8 @@
         }
     });
     form.addEventListener('submit', e => {
+        const typed = input.value.trim();
+        if (KEY.test(typed)) { e.preventDefault(); lead(typed).then(x => { location.href = x.href; }); return; }
         if (!rows.length) return;       // (the address /2026/?q= knows what to do)
         e.preventDefault();
         const links = all('a', hits), to = links[at] || (show().length ? $('a', hits) : null);
@@ -159,6 +187,7 @@
         const found = find(asked), q = asked.trim().toLowerCase();
         const same = found.filter(r => r.low === q || r.vote.toLowerCase() === q);
         if (same.length === 1 || found.length === 1) { location.replace((same[0] || found[0]).href); return; }
+        if (KEY.test(asked.trim())) { history.replaceState(null, '', ROOT); lead(asked).then(x => location.replace(x.href)); return; }
         show(); input.focus();
         history.replaceState(null, '', ROOT);
     }
