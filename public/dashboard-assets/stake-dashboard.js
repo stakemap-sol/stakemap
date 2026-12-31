@@ -11540,7 +11540,8 @@ document.addEventListener('DOMContentLoaded', function () {
         line.innerHTML = '';
         // (an owner: the moves of all its programs, each row names the program)
         cvPoolMoves = { group, data: null, net: cvOwners.has(group), st: cvMovesState(4) };
-        if (isRest(group)) return;
+        // (the rest has no moves by name, and an address can still lead to its validators)
+        if (isRest(group)) { setTimeout(() => cvOpenBlock(document.getElementById('pool-detail-view')), 300); return; }
         const mine = cvPoolMoves;
         Promise.all(cvMembers(group).map(g => cvLoadMoves('by-group/' + encodeURIComponent(g)))).then(files => {
             const good = files.filter(Boolean);
