@@ -5,7 +5,7 @@ document.addEventListener('DOMContentLoaded', function () {
     // Dashboard release version, shown in the info line. The wrapper page
     // (src/pages/index.astro) parses this exact
     // line at build time for the JSON-LD softwareVersion: keep the format.
-    const DASHBOARD_VERSION = '3.45.1';
+    const DASHBOARD_VERSION = '3.46.0';
     const FALLBACK_JSON_URL = 'https://raw.githubusercontent.com/stakemap-sol/Solana-Stake-Pools-Research/main/stakepool-data/mainnet-beta/820/mainnet-beta-4.json';
     const MANIFEST_URL = 'https://raw.githubusercontent.com/stakemap-sol/Solana-Stake-Pools-Research/main/stakepool-data/mainnet-beta/manifest.json';
     // Phase 3: R2 live data endpoints. The manifest may carry live_data_url and
@@ -1963,7 +1963,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 (snap ? '\nData snapshot: ' + snap : ''), true);
             subheaderTip(num, 'Latest epoch\nClick to choose another epoch');
         } else {
-            meta.innerHTML = '<span class="cv-ep-past">past epoch</span>';
+            meta.innerHTML = '<span class="cv-ep-past">' + (pastDay(epoch, 'medium') || 'past epoch') + '</span>';
             subheaderTip(meta, 'Epoch ' + epoch + ', a past epoch' +
                 (pct !== null ? '\nSnapshot taken at ' + pct.toFixed(2) + '% of the epoch' : '') +
                 (snap ? '\n' + snap : ''), true);
@@ -2383,6 +2383,8 @@ document.addEventListener('DOMContentLoaded', function () {
     // split = both at once (share = the activating part, %), dashed = the
     // whole stake is arriving (activating only) or leaving (all the active
     // stake is deactivating). Amounts under 0.1 SOL do not count.
+    const STATE_NOTE = { 'new': 'All of its stake is activating', leaving: 'All of its stake is deactivating' };
+    const stateHtml = state => (state ? '<div class="cv-tip-state"><span class="cv-state is-' + state + '">' + state + '</span>' + STATE_NOTE[state] + '</div>' : '');
     function poolBadgeRing(pActive, pAct, pDeact) {
         const activatingOnly = pActive < MIN_ACTIVE_STAKE && pAct >= MIN_ACTIVE_STAKE;
         const hasAct = pAct >= MIN_ACTIVE_STAKE;
@@ -2406,6 +2408,7 @@ document.addEventListener('DOMContentLoaded', function () {
     // ============================================================
     const VL_QUIET = 0.01;                  // (a staker with a smaller share of the stake is drawn quietly)
     const VL_ARC = 0.025;                   // (such a share of the ring is seen, smaller ones are one light piece at its end)
+    const VL_DUST = 1e11, VL_DUST_OF = 1e13; // (by category: what is under 100 SOL stands together at the end, with a validator of 10,000 SOL or more)
     // Two lists have these rows, all validators and those of a pool page. A list says whose numbers its rows read,
     // what is taken apart, what it is sorted by (asked), and what stands in place of the signs (over).
     const vlAll = {
@@ -2437,7 +2440,9 @@ document.addEventListener('DOMContentLoaded', function () {
             r.of.push(p);
             rows.set(key, r);
         });
-        return Array.from(rows.values()).sort((a, b) => (b.at - a.at) || (b.act - a.act));
+        // (what arrives as a whole stands where its amount puts it)
+        const large = r => Math.max(r.at, r.at < MIN_ACTIVE_STAKE ? r.act : 0);
+        return Array.from(rows.values()).sort((a, b) => (large(b) - large(a)) || (b.act - a.act));
     }
     // The same as signs of a row: with the switch on, a pool gives way to the parts of its stake.
     function vlSigns(v, cx) {
@@ -2453,9 +2458,17 @@ document.addEventListener('DOMContentLoaded', function () {
             if (!kinds.length) out.push({ name: r.name, at: r.at, act: r.act, out: r.out, size: Math.max(r.at, r.act, r.out), cat, paint: '--c:' + color });
         });
         if (!typed) return out;
-        const order = categoryOrder.length ? categoryOrder : buildCategoryOrderFrom(latestPoolDefinitions);
-        const place = c => (c === 'OTHER' ? 1e3 : order.indexOf(c) < 0 ? 999 : order.indexOf(c));
-        return out.map((x, i) => [x, i]).sort((a, b) => place(a[0].cat) - place(b[0].cat) || a[1] - b[1]).map(x => x[0]);
+        // (the categories from the largest to the smallest, inside of each the stakers from the largest to the smallest)
+        const sums = vlSums(out), all = Array.from(sums.values()).reduce((a, x) => a + x, 0);
+        out.forEach(x => { if (all >= VL_DUST_OF && sums.get(x.cat) < VL_DUST) x.cat = 'DUST'; });
+        const weight = c => (c === 'DUST' ? -1 : sums.get(c));
+        return out.map((x, i) => [x, i]).sort((a, b) => weight(b[0].cat) - weight(a[0].cat) || (a[0].cat < b[0].cat ? -1 : a[0].cat > b[0].cat ? 1 : 0) || a[1] - b[1]).map(x => x[0]);
+    }
+    // What every category has of a stake: a pool that stands as its kinds counts once, with its stake on the chain.
+    function vlSums(list) {
+        const sums = new Map(), seen = new Set();
+        list.forEach(x => { if (seen.has(x.name)) return; seen.add(x.name); sums.set(x.cat, (sums.get(x.cat) || 0) + (x.of === undefined ? x.size : x.of)); });
+        return sums;
     }
     // The ring: the shares from the top clockwise, the largest first. What the list is sorted by is lit.
     function vlRing(v, cx) {
@@ -2483,23 +2496,23 @@ document.addEventListener('DOMContentLoaded', function () {
     // (in the row of one validator its own stake is not "All Self Stakes")
     const VL_OWN = { SELF_STAKE: 'Self-stake', ID_STAKE: 'Stake of the node key', BOND_STAKE: 'Bond at Marinade' };
     const vlName = x => (x.kind ? x.kind.label + ', ' + rkTitle(x.name) : VL_OWN[x.name] || rkTitle(x.name));
-    // (under the logo a mark in the colour of its piece of the ring, when it has one of its own)
-    function vlSignHtml(x, asked, quiet, piece) {
+    // (under every logo the same short line: all of it is the stake of the validator, what is filled is the share of this staker, in the colour of its piece of the ring)
+    function vlSignHtml(x, asked, quiet, share) {
         const ring = poolBadgeRing(x.at, x.act, x.out);
         const of = lamportsToSol(ring.activatingOnly ? x.act : x.at), amount = (ring.activatingOnly ? '+' : '') + (of > 0 && of < 1 ? '&lt;1' : formatCompact(of));
-        return '<span class="cv-vl-it' + ring.cls + (x.kind && x.kind.aim && kindGap(x.kind.lamports, x.kind.aim) ? ' is-short' : '') + (asked.size && !asked.has(x.name) ? ' is-off' : '') + (quiet ? ' is-quiet' : '') + '"' + (ring.share === null ? '' : ' style="--act-share:' + ring.share + '%"') +
-            vlKey(x) + ' role="img" aria-label="' + escapeHtml(vlName(x)) + ', ' + amount + ' SOL">' + vlLogo(x) + '<i class="c' + (piece ? vlTone(x) + '" style="' + x.paint : '') + '"></i><b>' + amount + '</b></span>';
+        return '<span class="cv-vl-it' + (x.kind && x.kind.gone ? ' is-exiting' : ring.cls) + (x.kind && x.kind.aim && kindGap(x.kind.lamports, x.kind.aim) ? ' is-short' : '') + (asked.size && !asked.has(x.name) ? ' is-off' : '') + (quiet ? ' is-quiet' : '') + '"' + (ring.share === null ? '' : ' style="--act-share:' + ring.share + '%"') +
+            vlKey(x) + ' role="img" aria-label="' + escapeHtml(vlName(x)) + ', ' + amount + ' SOL">' + vlLogo(x) + '<i class="c' + vlTone(x) + '" style="' + (x.paint ? x.paint + ';' : '') + '--w:' + (share * 100).toFixed(1) + '%"></i><b>' + amount + '</b></span>';
     }
     function vlOfHtml(v, cx) {
         const all = ((v.totals || {}).total_active_lamports) || 0, typed = cx.typed(), parts = cx.over(v), asked = cx.asked();
         // (what the row tells already is not told twice: the pool of this page stands in the column of the amount, a pool with its parts before the others)
         const told = cx.own ? asked : new Set(parts ? [cx.first()] : []), list = vlSigns(v, cx).filter(x => !told.has(x.name));
         const lit = cx.own ? new Set() : asked;
-        const signs = some => some.map(x => vlSignHtml(x, lit, x.size < all * VL_QUIET, x.at > 0 && x.at >= all * VL_ARC)).join('');
+        const signs = some => some.map(x => vlSignHtml(x, lit, x.size < all * VL_QUIET, all > 0 ? Math.min(1, x.at / all) : 0)).join('');
         const its = !typed ? signs(list) : Array.from(new Set(list.map(x => x.cat))).map(c => {
             // (the sum is the stake on the chain, with and without its kinds: those can stand at their targets)
             const mine = list.filter(x => x.cat === c), sum = Array.from(new Map(mine.map(x => [x.name, x.of === undefined ? x.at : x.of])).values()).reduce((a, x) => a + x, 0);
-            return '<span class="cv-vl-set" data-type="' + escapeHtml(c) + '"><span class="t">' + escapeHtml(c === 'OTHER' ? 'No known owner' : navName(categoryName(c))) + (mine.length > 1 && sum >= 1e9 ? ' <b>' + formatCompact(lamportsToSol(sum)) + '</b>' : '') + '</span><span class="i">' + signs(mine) + '</span></span>';
+            return '<span class="cv-vl-set" data-type="' + escapeHtml(c) + '"><span class="t">' + escapeHtml(c === 'OTHER' ? 'Unknown' : c === 'DUST' ? 'Under 100 SOL' : navName(categoryName(c))) + (c !== 'DUST' && mine.length > 1 && sum >= 1e9 ? ' <b>' + formatCompact(lamportsToSol(sum)) + '</b>' : '') + '</span><span class="i">' + signs(mine) + '</span></span>';
         }).join('');
         return '<div class="cv-vl-of' + (typed ? ' is-typed' : '') + '">' + parts + (its ? '<div class="cv-vl-its">' + its + '</div>' : '') + '</div>';
     }
@@ -2543,10 +2556,11 @@ document.addEventListener('DOMContentLoaded', function () {
         const v = vlRowOf(el), key = el.getAttribute('data-cv-st'), cx = vlListOf(el);
         const r = v && vlStakers(v, cx).find(x => x.name === key);
         if (!r) return;
-        const x = cvTlSource(key), all = ((v.totals || {}).total_active_lamports) || 0, epoch = cx.epoch();
+        const x = cvTlSource(key), all = ((v.totals || {}).total_active_lamports) || 0, epoch = cx.epoch(), ring = poolBadgeRing(r.at, r.act, r.out);
         const exact = lamports => formatNumber(lamportsToSol(lamports || 0), 2) + ' SOL';
         cvShowTipHtml(el, '<div class="pool-tooltip-title cv-tip-pool">' + cvSourceLogoMini(x, 96) + '<span>' + escapeHtml(VL_OWN[key] || x.title) + '</span></div>' +
             (epoch !== Number(latestEpochNumber) ? '<div class="pool-tooltip-epoch">Epoch ' + epoch + '</div>' : '') +
+            stateHtml(ring.activatingOnly ? 'new' : ring.cls === ' is-exiting' ? 'leaving' : '') +
             cvTipRow(cvTipIco('active-stake'), 'Active stake', exact(r.at)) +
             (all > 0 && r.at > 0 ? cvTipRow(cvTipIco('share'), 'Share of validator', shareText(r.at / all * 100)) : '') +
             (r.act >= MIN_ACTIVE_STAKE ? cvTipRow(cvTipIco('activating'), 'Activating', '+' + exact(r.act), 'is-up') : '') +
@@ -2765,7 +2779,8 @@ document.addEventListener('DOMContentLoaded', function () {
         if (!by) p.then(x => { mine.by = x; if (cvSplit && splitAt === mine) renderValidatorsListItems(); });
     }
     // (stake that the pool takes back in this very epoch: the surplus is what goes)
-    const splitKinds = (d, vote, whole, out) => kindsOf(d, vote, whole).map(k => (k.over && out >= MIN_ACTIVE_STAKE ? { ...k, out } : k));
+    // (and when all of the stake goes, every kind of it goes)
+    const splitKinds = (d, vote, whole, out) => { const gone = out >= MIN_ACTIVE_STAKE && out >= whole; return kindsOf(d, vote, whole).map(k => ((k.over || gone) && out >= MIN_ACTIVE_STAKE ? { ...k, out, gone } : k)); };
     // What one of these icons stands for: the part, how much of the stake of the pool it
     // is, what the pool gives it for, and what is still to come or to go.
     function kindTipHtml(group, vote, id, whole, d, out) {
@@ -2784,7 +2799,7 @@ document.addEventListener('DOMContentLoaded', function () {
             it.fresh ? 'It came after epoch ' + d.epoch + '. The target behind it is not published yet.' :
             'More than the targets of epoch ' + d.epoch + ': stake that is still here from before, or that came with a newer target.';
         const foot = it.over ? (why.length ? why[0].label : '') : short > 0 ? 'Target of epoch ' + d.epoch + ': ' + sol(it.aim) + ', ' + sol(short) + (it.less ? ' less since then' : ' still to come') : prog === 'jito' || it.kind === 'chain' ? 'Read from the chain in epoch ' + d.epoch : 'Target of epoch ' + d.epoch + ': ' + sol(it.aim);
-        const tag = !it.over ? '' : it.out ? '<em class="is-going">On its way out: ' + sol(Math.min(it.out, it.lamports)) + '</em>' : it.key || it.fresh === false ? '<em>No target now</em>' : '';
+        const tag = !it.over && !it.gone ? '' : it.out ? '<em class="is-going">On its way out: ' + sol(Math.min(it.out, it.lamports)) + '</em>' : it.key || it.fresh === false ? '<em>No target now</em>' : '';
         return '<div class="cv-kt"><div class="cv-kt-head">' + kindMark(group, it) + '<span><b>' + escapeHtml(it.label) + '</b><small>' + escapeHtml(pool) + '</small>' + tag + '</span></div>' +
             '<div class="cv-kt-sum"><b>' + formatNumber(lamportsToSol(it.lamports), 0) + '<small> SOL</small></b>' + (list.length > 1 ? '<span>' + (pct < 1 ? '&lt;1' : pct > 99 ? '&gt;99' : Math.round(pct)) + '% of ' + cvTlShort(whole) + '</span>' : '') + '</div>' +
             (list.length > 1 ? '<div class="cv-kt-bar" aria-hidden="true">' + list.map(x => '<i class="' + (x.over ? 'is-over' + (x.out ? ' is-going' : '') : 'p' + Math.max(0, Object.keys(RK_NAMES[group] || {}).indexOf(x.key)) % 4) + (x === it ? ' is-it' : '') + '" style="flex-grow:' + Math.max(1, Math.round(x.lamports / all * 1000)) + '"></i>').join('') + '</div>' : '') +
@@ -5809,6 +5824,8 @@ document.addEventListener('DOMContentLoaded', function () {
         if (!hero) return;
         hero.dataset.season = seasonOf(epoch);
         heroOf = { list, epoch };
+        const ask = hero.querySelector('.cv-hero-ask'), day = pastDay(epoch);
+        if (ask) ask.textContent = day ? 'Who staked with whom on\u00a0' + day + '?' : 'Who stakes with whom on Solana?';
         if (!heroLands.length) heroLands = heroPick([]);
         heroPut(hero);
         findHintsDraw();
@@ -5915,9 +5932,9 @@ document.addEventListener('DOMContentLoaded', function () {
         const wide = ((box.parentNode || {}).clientWidth || 0) - 44;
         const free = list => (wide < 600 ? 0 : side ? (wide - all.length * 124) / 4 : (wide - Math.min(room, list.length) * 124) / 2);
         const set = (icon, name, list) => (list.length ? '<div class="cv-favs-set' + (both && free(list) > 112 ? ' is-loose' : '') + '">' + (both ? '<span class="k">' + kitImg(icon, ' width="44" height="44"') + name + '</span>' : '') + '<div class="cv-favs-lands">' + cut(list) + '</div></div>' : '');
-        const html = !all.length ? '' : '<div class="cv-favs-head"><span class="t">' + FAV_STAR + 'Favorites</span><span class="n" tabindex="0" data-cv-tip="' +
-            'Only you can see this list\nIt stays in this browser: no account, no cookie, nothing is sent"><i class="fas fa-lock" aria-hidden="true"></i>Only in this browser</span></div>' +
-            '<div class="cv-favs-row' + (both ? ' is-two' : '') + '">' + set('nav-pools', 'Pools', pools) + set(dark ? 'building-night' : 'building-day', 'Validators', validators) + '</div>' +
+        const html = !all.length ? '' : '<div class="cv-favs-head"><span class="t">' + FAV_STAR + 'Favorites' + (pastDay(epoch) ? ' <i class="l">on ' + pastDay(epoch) + '</i><i class="s">on ' + pastDay(epoch, 'medium') + '</i>' : '') + '</span><span class="n" tabindex="0" data-cv-tip="' +
+            'Only you can see this list\nIt stays in this browser: no account, no cookie, nothing is sent"><i class="fas fa-lock" aria-hidden="true"></i><span class="w">Only in this browser</span></span></div>' +
+            '<div class="cv-favs-row' + (both ? ' is-two' + (side ? ' is-side' : '') : '') + '">' + set('nav-pools', 'Pools', pools) + set(dark ? 'building-night' : 'building-day', 'Validators', validators) + '</div>' +
             (long ? '<button type="button" class="cv-hint cv-favs-all" data-favs-all aria-expanded="' + favOpen + '">' + (favOpen ? 'Show less' : 'Show all ' + all.length) + '</button>' : '');
         box.hidden = !html;
         box.classList.toggle('is-few', !both && all.length < across - 2);
@@ -8024,6 +8041,13 @@ document.addEventListener('DOMContentLoaded', function () {
         if (isNaN(d.getTime())) return '';
         return new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium' }).format(d);
     }
+    // ("15 November 2026" for a past epoch, nothing for the newest one: what the page shows is of that day, its season too)
+    function pastDay(epoch, style = 'long') {
+        const md = Number(epoch) === Number(latestEpochNumber) ? null : ((epochMap && epochMap.get(Number(epoch))) || {}).metadata;
+        const d = md && md.timestamp_utc ? new Date(md.timestamp_utc) : null;
+        // (a date stays in one line)
+        return d && !isNaN(d.getTime()) ? new Intl.DateTimeFormat('en-GB', { dateStyle: style }).format(d).replace(/ /g, '\u00a0') : '';
+    }
     // Chart over epochs. x follows the epoch number, so an epoch missing from
     // the history shows as a break in the line instead of a silent jump.
     // points: [{ epoch, ts, value }] ascending. opts: { height, grid,
@@ -8713,7 +8737,9 @@ document.addEventListener('DOMContentLoaded', function () {
             return (dir === 'asc' ? c : -c) || (b.active - a.active);
         });
         const byActive = arr => arr.slice().sort((a, b) => (b.active - a.active) || (b.activating - a.activating));
-        const cats = orderedCategories(list.concat(pastList), categoryOrder.length ? categoryOrder : buildCategoryOrderFrom(latestPoolDefinitions));
+        // (the categories from the largest to the smallest, those without stake in this epoch at the end)
+        const catSum = cat => list.reduce((a, g) => a + (g.category === cat ? g.active || g.activating || 0 : 0), 0);
+        const cats = orderedCategories(list.concat(pastList), categoryOrder.length ? categoryOrder : buildCategoryOrderFrom(latestPoolDefinitions)).map(c => [c, catSum(c)]).sort((a, b) => b[1] - a[1]).map(x => x[0]);
         const freshOrder = (key, dir) => (key === 'category'
             ? cats.reduce((acc, cat) => acc.concat(byActive(list.filter(g => g.category === cat))), [])
             : sortedBy(list, key, dir));
@@ -8738,15 +8764,11 @@ document.addEventListener('DOMContentLoaded', function () {
             const ring = poolBadgeRing(g.active, g.activating, g.deactivating);
             return ring.activatingOnly ? 'new' : (ring.cls === ' is-exiting' ? 'leaving' : '');
         };
-        const STATE_NOTE = { 'new': 'All of its stake is activating', leaving: 'All of its stake is deactivating' };
         const stateTag = g => {
             const s = stateOf(g);
             return s ? '<span class="cv-state is-' + s + '" data-cv-tip="' + STATE_NOTE[s] + '">' + s + '</span>' : '';
         };
-        const tipState = g => {
-            const s = stateOf(g);
-            return s ? '<div class="cv-tip-state"><span class="cv-state is-' + s + '">' + s + '</span>' + STATE_NOTE[s] + '</div>' : '';
-        };
+        const tipState = g => stateHtml(stateOf(g));
         const tipHead = g => '<div class="pool-tooltip-title cv-tip-pool">' + cvSourceLogoMini(g) + '<span>' + escapeHtml(g.title) + '</span></div>' +
             (isPast ? '<div class="pool-tooltip-epoch">Epoch ' + E + '</div>' : '') + tipState(g);
         const tipLink = g => '<a class="cv-tip-go" data-cv-nav href="' + href(g) + '">Open its page' + CV_GO_SVG + '</a>';
@@ -9081,7 +9103,8 @@ document.addEventListener('DOMContentLoaded', function () {
         let html = '';
         if (sortKey === 'category') {
             html = '<div class="cv-cat-flow">';
-            cats.forEach(cat => {
+            // (cards keep their places while the epoch changes, and so do their groups)
+            Array.from(new Set(ordered.map(g => g.category))).forEach(cat => {
                 const inCat = ordered.filter(g => g.category === cat);
                 const n = inCat.length;
                 if (!n) return;
