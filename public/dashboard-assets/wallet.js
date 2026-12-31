@@ -132,6 +132,11 @@
     const mine = known(all, OWN);
     const maker = mine && !held.some((x) => x.vote === OWN) && address !== OWN && mine.thousand_sol_since_july_2025
       ? '<div class="wal-maker">' + face({ vote: OWN, v: mine }) + '<p>StakeMap is made by <a href="/validators/' + OWN + '/">CryptoVik</a>, a validator with ' + mine.commission_percent + '% commission and ' + Number(mine.mev_commission_percent || 0) + '% on MEV. Its stakers earned ' + rate(mine.year_percent_30_epochs) + ' a year at the same pace. Staking with it keeps this map free.</p><a class="go" href="https://cryptovik.info/#stake" target="_blank" rel="noopener">Stake with CryptoVik</a></div>' : '';
+    // (what one can tell others: neither the address nor an amount stands in it, and the link is the one of the page)
+    const free = held.length > 0 && held.every((x) => x.v && x.v.commission_percent === 0 && !Number(x.v.mev_commission_percent || 0));
+    const named = Array.from(document.querySelectorAll('.wal-try a')).some((a) => a.getAttribute('href') === '#' + address);
+    const words = '\u2600\uFE0F My SOL earns ' + (year === null ? '' : number(year, 1)) + '% a year on Solana with ' + many(held.length, 'validator', 'validators') + (free ? (held.length > 1 ? ', and none of them takes a commission' : ', and it takes no commission') : '') + '! What does yours do? No sign-in, and the address stays in your browser:';
+    const tell = year !== null && !named ? '<div class="yr-share"><textarea rows="3" maxlength="240" spellcheck="false" aria-label="The words of your post, change them as you like">' + esc(words) + '</textarea><div class="yr-do"><a class="yr-gold" data-tell href="' + esc(post(words)) + '" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true"><path fill="currentColor" d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg><span>Share what it earns</span></a></div></div>' : '';
     out.innerHTML = '<section class="wal-card"><div class="wal-head"><div><small>Wallet ' + esc(short(address)) + ', epoch ' + file.epoch + '</small><h2>' + (held.length ? amount(total) + ' SOL with ' + many(held.length, 'validator', 'validators') : 'Nothing is staked now') + '</h2></div>' +
       '<button type="button" class="yr-b" data-copy>Copy the link</button></div>' + bar +
       (states.length || year !== null ? '<dl class="wal-facts">' + (year !== null ? '<div><dt>What it earns</dt><dd>' + rate(year) + '<small>a year, at the pace of the last 30 epochs</small></dd></div>' +
@@ -140,10 +145,12 @@
         states.map((s) => '<div><dt>On the move</dt><dd class="' + s[0] + '">' + s[1] + '<small>SOL ' + s[2] + '</small></dd></div>').join('') + '</dl>' : '') +
       '<div class="wal-notes" id="wal-notes"' + (notes.length ? '' : ' hidden') + '><h3>Worth a look</h3><ul>' + notes.map((n) => '<li>' + n + '</li>').join('') + '</ul></div>' +
       (held.length ? '<ol class="wal-list">' + held.map(line).join('') + '</ol>' + (held.length > FIRST ? '<button type="button" class="yr-b" data-all>Show all ' + held.length + ' validators</button>' : '') : '') +
-      '<p class="wal-foot">Read once per epoch from the chain, after commission, with MEV. Past rates are no promise.</p>' + maker + '</section>';
+      '<p class="wal-foot">Read once per epoch from the chain, after commission, with MEV. Past rates are no promise.</p>' + tell + maker + '</section>';
     // (a logo that is not there leaves the letters)
     out.querySelectorAll('img').forEach((img) => img.addEventListener('error', () => img.remove()));
   }
+  const post = (words) => 'https://x.com/intent/post?text=' + encodeURIComponent(words.trim()) + '&url=' + encodeURIComponent('https://stakemap.info/wallet/') + '&via=stakemap_sol';
+  out.addEventListener('input', (e) => { const go = out.querySelector('[data-tell]'); if (go && e.target.matches('textarea')) go.href = post(e.target.value); });
   const known = (all, vote) => ((all && all.validators) || []).find((v) => v.vote_account === vote) || null;
 
   // ---- the field and the address behind the # sign ---------------------------
@@ -165,9 +172,13 @@
   });
   // (the names are asked for as soon as somebody begins to type)
   input.addEventListener('focus', () => { get('/yields.json'); }, { once: true });
+  // (how often people share, for the statistics: the page and the way, never the wallet)
+  const told = (how) => { if (window.plausible) window.plausible('Share', { url: location.origin + '/wallet/', props: { page: 'wallet', voice: 'stake', how } }); };
   out.addEventListener('click', (e) => {
     const all = e.target.closest('[data-all]');
     const copy = e.target.closest('[data-copy]');
+    if (e.target.closest('[data-tell]')) told('post');
+    if (copy) told('link');
     if (all) { out.querySelectorAll('.wal-list li[hidden]').forEach((li) => { li.hidden = false; }); all.remove(); }
     if (copy && navigator.clipboard) navigator.clipboard.writeText(location.href).then(() => { copy.textContent = 'Copied'; setTimeout(() => { copy.textContent = 'Copy the link'; }, 1600); }).catch(() => {});
   });

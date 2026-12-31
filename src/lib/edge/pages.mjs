@@ -290,7 +290,7 @@ ${sourceBlock({ epoch, date, live, files })}`;
   const md = `# ${texts.h1}\n\n${texts.lead.join('\n\n')}\n\n${page.known ? `**How we know:** ${page.known}${proofs.length ? ` See it on ${proofs.map(([at, url]) => `[${at}](${url})`).join(' and ')}.` : ''}\n\n` : ''}${rules ? `## ${texts.headings.rules}\n\n${how.chooses}\n\n${howMd(rules, how)}\n\n` : ''}${gain ? `${yieldMd(gain).trim()}\n\n` : ''}## ${texts.headings.validators}, epoch ${epoch}\n\n| # | Validator | Active stake, SOL | Share | Change |\n|---:|---|---:|---:|---:|\n${rows.map((r, i) => `| ${i + 1} | [${label(r).replace(/[|[\]]/g, ' ')}](${HOME}/validators/${r.vote}/) | ${fmtSol(r.active)} | ${fmtShare(r.active, active)} | ${r.was < HELD ? 'new' : signed(r.active - r.was)} |`).join('\n')}\n${months.length > 1 ? `\n## ${texts.headings.history}\n\n| Month | Epoch | Active stake, SOL |\n|---|---:|---:|\n${months.map((p) => `| ${month(p.ts)} | ${p.epoch} | ${fmtSol(p.active)} |`).join('\n')}\n` : ''}${sourceMd({ epoch, url: HOME + path, live })}`;
 
   return {
-    path, title: texts.title, description: texts.description, robots: active ? '' : 'noindex,follow', date, files,
+    path, title: texts.title, description: texts.description, robots: active ? '' : 'noindex,follow', date, files, ...(page.main ? { main: `/stakers/${page.main}/` } : {}),
     jsonld: structured({ path, name: `Stake of ${page.name}`, description: texts.description, date, crumbs, about: { '@type': 'Thing', name: page.name, description: page.what, ...(row?.url ? { sameAs: row.url } : {}) }, files }),
     body, json, md,
   };

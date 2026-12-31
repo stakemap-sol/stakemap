@@ -234,6 +234,13 @@ test('the year: a validator, a pool, the network', async () => {
   assert.match(all, /\| JitoSOL \| Jito[^|]* \| 560,394\.97 \| 1,052\.77 \| 300 \|/);
   assert.doesNotMatch(all, /Kraken/i); // who staked less is not listed
   assert.match(await say('year', { validator: OTHER }), /had no stake in the part of 2026/);
+  // when the year is over it is told as what it was
+  const end = { last_epoch: 1130, to: '2027-01-01T12:50:12+00:00', whole: true };
+  files = { ...files, 'year/2026.json': { ...files['year/2026.json'], ...end }, [`year/2026/${VOTE}.json`]: { ...files[`year/2026/${VOTE}.json`], ...end } };
+  for (const words of [await say('year', { validator: 'CryptoVik' }), await say('year', { pool: 'JitoSOL' }), await say('year', {})]) {
+    assert.match(words, /Epochs 904 to 1130, from 2026-01-01 to 2027-01-01, the whole year\./);
+    assert.doesNotMatch(words, /\bnow\b|goes on|It funds|undefined|NaN/);
+  }
   files = MUST;
   assert.match(await say('year', {}), /not published yet/);
 });

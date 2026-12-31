@@ -165,7 +165,9 @@ export const epochs = (ctx) => answer(ctx, async (url) => {
   return give(ctx, url, epochPage({ story, index, list: readStakerList(must(list, 'list')) }, common), form);
 });
 
-/** /wallet/, the same as .json and .md: where a wallet stakes. The address stays in the browser, an address in the path goes behind the # sign. */
+/** /wallet/, the same as .json and .md: where a wallet stakes. The address stays in the browser, an address in the path goes behind the # sign.
+ *  The browser itself watches over it: this page runs our own files and the counter, and talks to nobody else. */
+const WALLET_POLICY = `upgrade-insecure-requests; script-src 'self' 'unsafe-inline' https://plausible.io; connect-src 'self' ${new URL(DATA).origin} https://plausible.io; form-action 'self'`;
 export const wallet = (ctx) => answer(ctx, async (url) => {
   if (url.pathname === '/wallet') return moved(`/wallet/${url.search}`);
   const key = url.pathname.match(/^\/wallet\/([1-9A-HJ-NP-Za-km-z]{32,44})\/?$/);
@@ -174,7 +176,9 @@ export const wallet = (ctx) => answer(ctx, async (url) => {
   if (!form) throw new NotFound();
   const [wallets, yields] = await Promise.all([data('wallets/index.json'), extra('yields/latest.json')]);
   if (!wallets?.now) throw new NotFound(); // (the page begins with its data)
-  return give(ctx, url, walletPage({ wallets, yields }, common), form[1] || 'html');
+  const page = await give(ctx, url, walletPage({ wallets, yields }, common), form[1] || 'html');
+  if (!form[1]) page.headers.set('Content-Security-Policy', WALLET_POLICY);
+  return page;
 });
 
 /** /unlocks/, the same as .json and .md, and as a calendar to subscribe to: when locked stake opens. */
@@ -204,10 +208,11 @@ export const badges = (ctx) => answer(ctx, async (url) => {
   const ask = url.pathname.match(/^\/badge\/([A-Za-z0-9-]+?)(?:-(light|dark))?\.svg$/);
   if (!ask) throw new NotFound();
   const [, id, look = 'auto'] = ask;
+  // (the list comes first: a staker that nobody has written about has its name from there)
+  const list = readStakerList(must(await data('stakers/index.json'), 'list'));
   const page = KEY.test(id) ? null : pageOfSlug(id);
   if (!page && !KEY.test(id)) throw new NotFound();
-  const [raw, ...files] = await Promise.all([data('stakers/index.json'), ...(page ? (page.groups || [page.group]).map((g) => data(`stakers/${g}.json`)) : [data(`validators/${id}.json`)])]);
-  const list = readStakerList(must(raw, 'list'));
+  const files = await Promise.all(page ? (page.groups || [page.group]).map((g) => data(`stakers/${g}.json`)) : [data(`validators/${id}.json`)]);
   const parts = files.filter(Boolean);
   const what = !parts.length ? null : page ? stakerBadge(page, parts, list) : validatorBadge(parts[0], list);
   if (!what) throw new NotFound();
@@ -225,7 +230,7 @@ export const sitemapStakers = (ctx) => answer(ctx, async () => {
   const list = readStakerList(must(raw, 'list'));
   const own = [...(wallets?.now ? [{ path: '/wallet/', date: wallets.ts }] : []), ...(locked?.days ? [{ path: '/unlocks/', date: locked.read_at }] : []), ...(yields ? [{ path: '/yields/', date: list.ts }] : []), ...(stories?.epochs?.length ? [{ path: '/epochs/', date: stories.epochs[0].ended }, ...stories.epochs.map((e) => ({ path: `/epochs/${e.epoch}/`, date: e.ended }))] : [])];
   const alive = (p) => (p.groups || [p.group]).some((g) => (list.byGroup.get(g)?.active || 0) >= HELD);
-  return send(xml([{ path: '/stakers/', date: list.ts }, { path: '/delegation-programs/', date: list.ts }, ...own, ...allPages().filter(alive).map((p) => ({ path: `/stakers/${p.slug}/`, date: list.ts }))]), 'application/xml');
+  return send(xml([{ path: '/stakers/', date: list.ts }, { path: '/delegation-programs/', date: list.ts }, ...own, ...allPages().filter((p) => !p.main && alive(p)).map((p) => ({ path: `/stakers/${p.slug}/`, date: list.ts }))]), 'application/xml');
 });
 
 /**

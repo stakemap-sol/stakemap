@@ -159,7 +159,7 @@ test('one set of colours, and a land with its seasons', () => {
   const block = app.slice(app.indexOf('    const STAKER_COLORS = {'), app.indexOf('    };', app.indexOf('    const STAKER_COLORS = {')));
   const theirs = Object.fromEntries([...block.matchAll(/([A-Z0-9_]+): '(#[0-9A-Fa-f]{6})'/g)].map((m) => [m[1], m[2]]));
   // (the app writes a family of locked stake once, for the lockup that runs and for the time after it)
-  for (const k of ['INVESTORS', 'FROM_FOUNDERS', 'FOUNDATION', 'FTX_2021', 'FTX_2020', 'TDS22', 'OTHER']) { theirs[`LOCKED_${k}`] = theirs[`ONCE_${k}`] = theirs[k]; delete theirs[k]; }
+  for (const k of ['INVESTORS', 'FROM_FOUNDERS', 'FOUNDATION', 'FTX_2021', 'FTX_2020', 'TDS22', 'TEAM', 'SALE_2021', 'VALIDATORS_2020', 'OTHER']) { theirs[`LOCKED_${k}`] = theirs[`ONCE_${k}`] = theirs[k]; delete theirs[k]; }
   assert.deepEqual({ ...COLORS }, { ...theirs, OTHER: '#8A94A6' });
   const dates = ['2026-11-27', '2026-11-29', '2026-12-01', '2026-12-03', '2027-03-02'].map((d) => `${d}T00:00:00Z`);
   const svg = bands('t', [{ key: 'JITO_POOL', name: 'Jito', values: [1, 0, 3, 4, 5] }], 'a', 'b', dates);
@@ -403,7 +403,7 @@ test('an address of the app carries the head of the page it belongs to', async (
 const yearFile = (over = {}) => ({
   year: 2026, first_epoch: 904, last_epoch: 1125, epochs: 222, from: '2026-01-01T12:00:00+00:00', to: '2026-12-27T04:21:12+00:00', whole: false,
   validators: 6, active_validators: 5, earned: 17200000, earned_mev: 390000, kept: 1710000, kept_full: 900000, full_commission: 57, ranked: 489, median_thousand: 1054.33, signs: { best: 3, zero: 119, tenth: 45, double: 62, magnet: 40, new: 104, every: 489 },
-  stakers_fields: ['group', 'first', 'last', 'validators_first', 'validators_last'], stakers: [['JITO_POOL', 9e15, 12e15, 300, 416], ['NEW_POOL', 0, 5e12, 0, 2], ['SF_INCENTIVE', 1e15, 3e15, 50, 60], ['SFDP_STAKE', 1e16, 1e16, 300, 310], ['OTHER', 1e16, 9e16, 9, 9]],
+  stakers_fields: ['group', 'first', 'last', 'validators_first', 'validators_last'], stakers: [['JITO_POOL', 9e15, 12e15, 300, 416], ['NEW_POOL', 0, 5e12, 0, 2], ['SF_INCENTIVE', 1e15, 3e15, 50, 60], ['SFDP_STAKE', 1e16, 1e16, 300, 310], ['ONCE_FTX_2021', 1e15, 6e15, 5, 9], ['OTHER', 1e16, 9e16, 9, 9]],
   pools_ranked: 40, pools_median_thousand: 1055, pools_fields: ['group', 'name', 'symbol', 'earned', 'thousand', 'place', 'stake_first', 'stake', 'validators_first', 'validators', 'joined', 'ever', 'began', 'signs'],
   pools: [['JITO_POOL', 'Jito', 'JitoSOL', 589987, 1055.18, 21, 9e15, 12e15, 300, 416, 120, 470, false, ['wide']], ['PHASE_POOL', 'Phase', '', null, null, null, 0, 5e13, 0, 86, 86, 86, 1080, ['new']]],
   fields: ['vote', 'name', 'earned', 'thousand', 'place', 'stake', 'givers', 'joined', 'signs'],
@@ -448,6 +448,25 @@ test('the year of a validator: what it is glad to show', () => {
   assert.doesNotMatch(validatorYear({ x: { ...one, whole: true }, n: readYear(yearFile({ whole: true })), list, ends }).body, /so far|go on until/);
 });
 
+test('the year when it is over: its last epoch ends on the first day of the next one', () => {
+  const n = readYear(yearFile({ whole: true, last_epoch: 1130, epochs: 227, to: '2027-01-01T12:50:12+00:00' }));
+  const ends = new Map([[999, '2026-07-11T00:00:00+00:00'], [1061, '2026-10-18T00:00:00+00:00'], [1069, '2026-10-26T00:00:00+00:00']]);
+  const x = { ...one, whole: true, epochs: 227 };
+  const shown = { validators: n.rows.slice(0, 5).map((r) => r.vote), pools: ['JITO_POOL', 'PHASE_POOL'] };
+  const pages = [
+    ...[x, { ...x, signs: ['magnet'], joined: [['NEW_POOL', 1062], ['JITO_POOL', 1070]] }, { ...x, signs: ['double'], stake: 9e14 }, { ...x, signs: ['new'], began: 1000 }, { ...x, signs: [] }, { ...x, earned: 0, thousand: null, place: undefined }].map((v) => validatorYear({ x: v, n, list, ends })),
+    ...[{}, { signs: [] }, { signs: ['double'] }, { earned: 0, thousand: null }].map((o) => poolYear({ x: { ...n.pools[0], ...o }, page: pageOf('JITO_POOL'), n, list })), networkYear({ n, shown, list, pageOf }),
+  ];
+  for (const p of pages) {
+    const said = `${p.title} ${p.description} ${p.body.replace(/data-yr-say="([^"]*)"/g, '>$1<').replace(/<[^>]+>/g, ' ')} ${p.md}`;
+    assert.doesNotMatch(said, /2027|so far|\bnow\b|this year|go on until|undefined|NaN/, p.path);
+  }
+  assert.match(pages[0].body, /epochs 904 to 1130, the whole year/);
+  assert.match(pages.at(-1).body, /<th[^>]*>31 December<\/th>/);
+  // and the same words speak of today as long as it runs
+  assert.match(validatorYear({ x: { ...one, signs: ['double'], stake: 9e14 }, n: readYear(yearFile()), list, ends }).body, /900\.0K SOL of stake now, and|1 January to 27 December 2026/);
+});
+
 test('the year of a pool and of the network', () => {
   const n = readYear(yearFile());
   const jito = poolYear({ x: n.pools[0], page: pageOf('JITO_POOL'), n, list });
@@ -464,6 +483,7 @@ test('the year of a pool and of the network', () => {
   assert.match(all.body, /younger than the year[^<]*: <a href="\/2026\/pools\/phase/);
   assert.match(all.body, /Solana Foundation<\/a><\/span><\/td><td class="num aside">11\.00M/, 'the programs of the Foundation together');
   assert.doesNotMatch(all.body.slice(all.body.indexOf('Who added')), /data-yr|A&lt;b&gt;/, 'nobody without a stake of 1 January');
+  assert.deepEqual(all.json.added_most.map((g) => g.group), ['JITO_POOL', 'SFDP_STAKE'], 'a lockup that ended is no new stake');
   assert.equal(all.json.validators.length, 5);
 });
 
@@ -501,4 +521,10 @@ test('the page of a wallet: the address never comes to the server', async () => 
   assert.equal(r.status, 302);
   assert.equal(r.headers.get('location'), `/wallet/#${key}`);
   assert.equal(r.headers.get('cache-control'), 'no-store');
+  // (the counter hears which page is open: no address, no searched words, no words of a post)
+  const layout = fs.readFileSync(new URL('src/layouts/Layout.astro', root), 'utf8');
+  const told = new Function(`return ${layout.match(/transformRequest:(function\(p\)\{.*?return p\})/)[1]}`)();
+  assert.deepEqual(told({ n: 'pageview', u: `https://stakemap.info/wallet/#${key}` }), { n: 'pageview', u: 'https://stakemap.info/wallet/' });
+  assert.equal(told({ u: `https://stakemap.info/?tab=validators&search=${key}&epoch=1122` }).u, 'https://stakemap.info/?tab=validators&epoch=1122');
+  assert.equal(told({ u: 'https://stakemap.info/2026/', p: { url: 'https://x.com/intent/post?text=My%20words' } }).p.url, 'https://x.com/intent/post');
 });

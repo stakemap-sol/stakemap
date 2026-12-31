@@ -49,11 +49,21 @@ const WHAT = {
   DELEGATION_PROGRAMS: 'a program that delegates stake to Solana validators', CEX_POOL: 'an exchange that stakes SOL', DEX_POOL: 'a DeFi protocol that stakes SOL',
   OWN_STAKES: 'stake that comes from validators themselves', BIG_OLD_LOCK_STAKES: 'a large holder of staked SOL',
 };
+// A part of the locked stake says where it came from, not whose it is today: nobody "stakes" there.
+function lockWords({ group, name }) {
+  const state = /^(LOCKED|ONCE)_/.exec(group)?.[1];
+  if (!state) return {};
+  const own = String(name || group).replace(/ \((once locked|locked)\)$/, '');
+  const how = state === 'ONCE' ? 'that was locked once and is still staked, on' : 'under a lockup that still runs, staked on';
+  return { what: state === 'ONCE' ? 'SOL that was locked once and is still staked' : 'staked SOL under a lockup that still runs',
+    says: '{sol} SOL of it is on {n} validators', describe: `${own}: {sol} SOL ${how} {n} Solana validators`,
+    ...(/_FTX_/.test(group) ? { note: 'It does not belong to them any more.' } : {}) };
+}
 function pagesOf(rows) {
   rows.forEach((r) => {
     const slug = String(r.group).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
     if (!slug || BY_GROUP.has(r.group) || BY_SLUG.has(slug) || NO_PAGE.has(r.group) || !(r.active >= 1e9) || PAGES.some((p) => p.groups?.includes(r.group))) return;
-    const page = { group: r.group, slug, name: r.name || r.group, what: WHAT[r.category] || 'a stake pool on Solana', byData: true };
+    const page = { group: r.group, slug, name: r.name || r.group, what: WHAT[r.category] || 'a stake pool on Solana', ...lockWords(r), byData: true };
     PAGES = [...PAGES, page];
     BY_GROUP.set(r.group, page);
     BY_SLUG.set(slug, page);
@@ -62,6 +72,8 @@ function pagesOf(rows) {
 // Signs that are drawn while the registry still names a plain picture.
 const SIGNS = { IA_SOL: 'iasol', PHASE_YIELD: 'yield', FUSE_SOL: 'fusesol', HYLO_SOL_PLUS: 'hylosol_plus' };
 
+/** Names under which stake can grow although nobody staked more: the rest, many small ones together, and stake whose lockup ended, which only goes from one name to another. */
+export const notOneStaker = (group) => /^(?:OTHER|SELF_STAKE|MINOR_POOL|(?:ONCE|LOCKED)_.+)$/.test(group);
 /** Name, address and logo of a staker; `list` is stakers/index.json. */
 export function stakerOf(group, list) {
   const page = BY_GROUP.get(group);
@@ -154,21 +166,21 @@ export const facts = (items) =>
 
 // (the colours of the app, STAKER_COLORS in stake-dashboard.js: scripts/edge-test.mjs compares the two)
 export const COLORS = {
-  COINBASE: '#0052FF', KRAKEN: '#5741D9', UPBIT: '#2456B8', OKX: '#4B5563', BINANCE_STAKING: '#C99700', BITHUMB: '#F47521', GEMINI: '#00B8D4', ROBINHOOD: '#7FB800', COINSPOT: '#F2A900',
-  JUPITER_PERPS: '#5FA777', FOUNDERS_NINE: '#C9A227', FOUNDERS_THREE: '#E6CB73',
+  COINBASE: '#0052FF', KRAKEN: '#5741D9', UPBIT: '#2456B8', OKX: '#4B5563', BINANCE_STAKING: '#C99700', BITHUMB: '#F47521', GEMINI: '#00B8D4', ROBINHOOD: '#A6D400', COINSPOT: '#F2A900',
+  JUPITER_PERPS: '#2BA8D9', FOUNDERS_NINE: '#C9A227', FOUNDERS_THREE: '#E6CB73',
   SFDP_STAKE: '#9945FF', SF_INCENTIVE: '#6D5DF6', SF_DISCRETIONARY: '#C58CFF', JITO_POOL: '#14C99B', MARINADE: '#0E9AA7', MAR_SELECT: '#6CCFD6', BLAZESTAKE: '#22B8FF',
-  VAULT_POOL: '#FF6A1F', JPOOL_POOL: '#F7C81E', PHASE_POOL: '#5B8CFF', STKE_POOL: '#FF5C8A', JAG_POOL: '#C98A1B', DYNO_POOL: '#8C5A3C', SHINOBI_POOL: '#D64545',
-  DEFIN_POOL: '#E055C8', FIREDANCER: '#7BC043', DOUBLEZERO: '#4A5FA5', EDGEVANA: '#1F5FBF', SELF_STAKE: '#9A8F3C', BOND_STAKE: '#6B8E9F', BINANCE_POOL: '#F0B90B',
-  JUPITER_POOL: '#8BC34A', BIG_CURRENT_LOCKED: '#5D7183', BIG_OLD_ONCE_LOCKED: '#A9B7C2',
+  VAULT_POOL: '#FF6A1F', JPOOL_POOL: '#F7C81E', PHASE_POOL: '#5B8CFF', STKE_POOL: '#F08FC0', JAG_POOL: '#C27A12', DYNO_POOL: '#8C5A3C', SHINOBI_POOL: '#E2AE62',
+  DEFIN_POOL: '#E055C8', FIREDANCER: '#8AD3C4', DOUBLEZERO: '#4A5FA5', EDGEVANA: '#1F5FBF', SELF_STAKE: '#9A8F3C', BOND_STAKE: '#6B8E9F', BINANCE_POOL: '#F0B90B',
+  JUPITER_POOL: '#6FDDC2', BIG_CURRENT_LOCKED: '#5D7183', BIG_OLD_ONCE_LOCKED: '#A9B7C2',
   // (locked stake by where it comes from: the same colour while the lockup runs and after it)
-  LOCKED_INVESTORS: '#1A9A8B', ONCE_INVESTORS: '#1A9A8B', LOCKED_FROM_FOUNDERS: '#D4AF37', ONCE_FROM_FOUNDERS: '#D4AF37', LOCKED_FOUNDATION: '#8B6FE8', ONCE_FOUNDATION: '#8B6FE8', LOCKED_FTX_2021: '#2F7FC4', ONCE_FTX_2021: '#2F7FC4', LOCKED_FTX_2020: '#7DBFEA', ONCE_FTX_2020: '#7DBFEA', LOCKED_TDS22: '#E0726A', ONCE_TDS22: '#E0726A', LOCKED_OTHER: '#93A0AB', ONCE_OTHER: '#93A0AB',
-  DFDVSOL_POOL: '#D97757', SANCTUM_POOL: '#FF5A5A', PHANTOM_POOL: '#AB9FF2',
+  LOCKED_INVESTORS: '#1A9A8B', ONCE_INVESTORS: '#1A9A8B', LOCKED_FROM_FOUNDERS: '#D4AF37', ONCE_FROM_FOUNDERS: '#D4AF37', LOCKED_FOUNDATION: '#8B6FE8', ONCE_FOUNDATION: '#8B6FE8', LOCKED_FTX_2021: '#2F7FC4', ONCE_FTX_2021: '#2F7FC4', LOCKED_FTX_2020: '#7DBFEA', ONCE_FTX_2020: '#7DBFEA', LOCKED_TDS22: '#D98FB5', ONCE_TDS22: '#D98FB5', LOCKED_TEAM: '#6FB0BC', ONCE_TEAM: '#6FB0BC', LOCKED_SALE_2021: '#C98F6B', ONCE_SALE_2021: '#C98F6B', LOCKED_VALIDATORS_2020: '#8FB36A', ONCE_VALIDATORS_2020: '#8FB36A', LOCKED_OTHER: '#93A0AB', ONCE_OTHER: '#93A0AB',
+  DFDVSOL_POOL: '#DE8B4E', SANCTUM_POOL: '#F28B7D', PHANTOM_POOL: '#AB9FF2',
   BYBIT_POOL: '#F79A3E', HELIUS_POOL: '#FF7A45', MEXC_POOL: '#3355CC', BITGET_POOL: '#3FD0D8', DRIFT_POOL: '#5FA4DB', GATE_SOL: '#3078DB', FORWARD_SOL: '#4D5663',
   HYLO_SOL: '#6C7A89', AXIOM_SOL: '#224199', BULK_SOL: '#5B6B7A', PRISMA_SOL: '#2C5CCA', RAKURAI_SOL: '#3095DB', RAIKU_SOL: '#7B6FD6', SAVE_SOL: '#DB6730', SFSOL_LST: '#254A94',
-  THETA_SOL: '#926E48', CORVUS_SOL: '#5A5F73', BONK_POOL: '#DBC530', BACKPACK_POOL: '#DB3E3A', CRYPTO_COM_POOL: '#1F3C88', JAPAN_SOL: '#D23B4B', HANABI_POOL: '#2FB79C',
-  LANTERN_POOL: '#D8B630', SHARK_POOL: '#2CB3A8', SOLAYER_POOL: '#1F8C7A', STARKE_POOL: '#26AF9D', STAR_POOL: '#D62F6B', STRONGHOLD_POOL: '#A9C22F', ZIPPY_STAKE: '#2BB2C1',
+  THETA_SOL: '#926E48', CORVUS_SOL: '#5A5F73', BONK_POOL: '#DBC530', BACKPACK_POOL: '#CF7F78', CRYPTO_COM_POOL: '#1F3C88', JAPAN_SOL: '#EFA6B4', HANABI_POOL: '#2FB79C',
+  LANTERN_POOL: '#D8B630', SHARK_POOL: '#2CB3A8', SOLAYER_POOL: '#1F8C7A', STARKE_POOL: '#26AF9D', STAR_POOL: '#D277A6', STRONGHOLD_POOL: '#A9C22F', ZIPPY_STAKE: '#2BB2C1',
   ADRA_POOL: '#2CA7C8', DAO_POOL: '#DBAA30', EVERSOL_STAKE: '#304EDB', LAINE_POOL: '#6D7785', LAYER33_POOL: '#4A4F5A', LIDO_POOL: '#30B1DB', MANGO_SOL: '#DBAE30',
-  MARGINFI_POOL: '#B4C24A', PICO_POOL: '#D9A72C', SOCEAN_POOL: '#DB4775', ID_STAKE: '#C98F2B', MINOR_POOL: '#9AA3AF', ALAMEDA_MAIN: '#7A8794', ALAMEDA_PLUS: '#98A3AD',
+  MARGINFI_POOL: '#B4C24A', PICO_POOL: '#D9A72C', SOCEAN_POOL: '#E58BB0', ID_STAKE: '#C98F2B', MINOR_POOL: '#9AA3AF', ALAMEDA_MAIN: '#7A8794', ALAMEDA_PLUS: '#98A3AD',
   OTHER: '#8A94A6',
 };
 const FREE = ['#FF8A4C', '#2FA37C', '#EC5F8A', '#8BC34A', '#B07AA1', '#5AA9A1', '#A3714F', '#7C6CF2', '#C2B23A'];

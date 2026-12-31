@@ -7,7 +7,7 @@
 // and stake that went away stand in the lists of the map, not here.
 
 import { cleanName } from '../page-texts/page-texts.mjs';
-import { DATA, HOME, esc, face, facts, fmtDate, fmtShort, fmtSol, link, month, stakerOf, table } from './kit.mjs';
+import { DATA, HOME, esc, face, facts, fmtDate, fmtShort, fmtSol, link, month, notOneStaker, stakerOf, table } from './kit.mjs';
 
 export const YEAR = 2026;
 const ROOT = `/${YEAR}/`;
@@ -81,7 +81,9 @@ const until = (n) => (n.whole ? '' : ' so far');
 const inYear = (n) => `in ${n.year}${until(n)}`;
 /** The month in which an epoch began, without the year when it is the year of the page. */
 const monthOf = (ends, n) => (epoch) => { const at = ends.get(epoch - 1) || ends.get(epoch); return at ? month(at).replace(` ${n.year}`, '') : ''; };
-const range = (n) => (n.range ??= `epochs ${n.first_epoch} to ${n.last_epoch}, 1 January to ${fmtDate(n.to)}`);
+const range = (n) => (n.range ??= `epochs ${n.first_epoch} to ${n.last_epoch}${n.whole ? '' : `, 1 January to ${fmtDate(n.to)}`}`);
+/** The same words while the year runs and after its last epoch, which ends on the first day of the next one. */
+const was = (n, now, then) => (n.whole ? then : now);
 
 /** The signs of honour, the rarest first: [icon, short words, one line]. */
 function signsOf(x, n, name, when) {
@@ -91,7 +93,7 @@ function signsOf(x, n, name, when) {
     tenth: () => ['stake-rank', 'Top 10% for stakers', `${place}, place ${x.place} of the ${n.ranked} validators that were there all year.`],
     zero: () => ['share', '0% commission all year', `0% of the rewards and 0% of MEV in every one of the ${x.epochs} epochs. ${n.signs?.zero > 1 ? `${n.signs.zero} validators can say that.` : ''}`.trim()],
     double: () => ['activating', `Stake grew ${times(x.stake, x.stake_first)} times`, `From ${fmtShort(x.stake_first)} SOL on 1 January to ${fmtShort(x.stake)} SOL.`],
-    magnet: () => ['people', `${x.joined.length} new pools and programs`, 'None of them had stake with it on 1 January, and every one of them has stake with it now.'],
+    magnet: () => ['people', `${x.joined.length} new pools and programs`, `None of them had stake with it on 1 January, and every one of them ${was(n, 'has stake with it now', 'had it at the end of the year')}.`],
     new: () => ['nav-pools', `New in ${n.year}`, `Its first stake came ${when(x.began) ? `in ${when(x.began)}` : `with epoch ${x.began}`}.`],
     every: () => ['vote-account-age', 'Rewards in every epoch', `Not one of the ${x.epochs} epochs went by without rewards for its stakers.`],
   };
@@ -102,11 +104,62 @@ function poolSignsOf(x, n, symbol, when) {
     best: () => ['stake-rank', `No. ${x.place} for holders`, `1,000 SOL of 1 January became ${two(x.thousand)} SOL in ${symbol}${x.place === 1 ? `, more than in any other of the ${n.pools_ranked} large pool tokens` : `, place ${x.place} of the ${n.pools_ranked} large pool tokens`}.`],
     tenth: () => ['stake-rank', 'Top 10% for holders', `Place ${x.place} of ${n.pools_ranked} by what 1,000 SOL of 1 January became.`],
     double: () => ['activating', `Stake grew ${times(x.stake, x.stake_first)} times`, `From ${fmtShort(x.stake_first)} SOL on 1 January to ${fmtShort(x.stake)} SOL.`],
-    wide: () => ['validators', `Funds ${count(x.validators, 'validator')}`, 'Every one of them holds 100 SOL or more of it.'],
+    wide: () => ['validators', `${was(n, 'Funds', 'Funded')} ${count(x.validators, 'validator')}`, `Every one of them ${was(n, 'holds 100 SOL or more of it', 'held 100 SOL or more of it at the end of the year')}.`],
     new: () => ['nav-pools', `New in ${n.year}`, `It began ${when(x.began) ? `in ${when(x.began)}` : `with epoch ${x.began}`}.`],
   };
   return (x.signs || []).filter((k) => all[k]).map((k) => ({ key: k, icon: all[k]()[0], title: all[k]()[1], line: all[k]()[2] }));
 }
+
+// ---- the words of a post -----------------------------------------------------
+// One sign, the best thing of the year first, the name, one number, and a
+// question that sends the reader to look for his own. The reader of the page
+// sees the words before the press and changes them as he likes.
+
+const S = { cup: '\u{1F3C6}', rocket: '\u{1F680}', heart: '\u{1F49A}', up: '\u{1F4C8}', magnet: '\u{1F9F2}', young: '\u{1F331}', bolt: '\u26A1', sun: '\u2600\uFE0F', world: '\u{1F30D}', map: '\u{1F5FA}\uFE0F' };
+
+/** A validator: [who speaks, the words] for the one who runs it and for the one who stakes with it. */
+export function validatorPosts(x, n, name, when = () => '') {
+  const has = (k) => (x.signs || []).includes(k);
+  const y = n.year;
+  const earned = sol(x.earned || 0);
+  const thousand = x.thousand ? sol(x.thousand) : '';
+  if (!(x.earned >= 1)) return [['We run it', `${S.sun} ${name} is on the map of Solana stake! Is your validator there too?`]];
+  const grew = `1,000 SOL staked with`;
+  const zero = has('zero') && n.signs?.zero > 1;
+  const began = has('new') && x.began ? when(x.began) : '';
+  const ours = has('best') && thousand ? `${S.cup} Number ${x.place} of the ${x.of || n.ranked} Solana validators that ran all of ${y}! ${grew} ${name} on January 1 became ${thousand} SOL. Where does yours stand?`
+    : has('tenth') && thousand ? `${S.rocket} ${name} is in the top 10% of all Solana validators in ${y}! ${grew} us on January 1 became ${thousand} SOL. Where does yours stand?`
+    : zero ? `${S.heart} ${name} took 0% commission all year! Our stakers earned ${earned} SOL in ${y} and kept all of it. Only ${n.signs.zero} of the ${n.ranked} Solana validators that ran all year can say that. Can yours?`
+    : has('double') && x.stake_first > 0 ? `${S.up} ${name} grew ${times(x.stake, x.stake_first)} times in ${y}! ${fmtShort(x.stake)} SOL of stake ${was(n, 'now', 'by December 31')}, and ${earned} SOL earned for the people who trusted us. How was the year of your validator?`
+    : has('magnet') && (x.joined || []).length > 1 ? `${S.magnet} ${x.joined.length} new pools and programs chose ${name} in ${y}, and our stakers earned ${earned} SOL! Who chose your validator?`
+    : began ? `${S.young} Our first year on Solana! ${name} began in ${began} and has already earned ${earned} SOL for its stakers. How was the year of your validator?`
+    : has('every') ? `${S.bolt} ${earned} SOL earned for the people who stake with ${name} in ${y}, with rewards in every single epoch! How much did your validator bring?`
+    : `${S.sun} ${earned} SOL earned for the people who stake with ${name} in ${y}! How much did your validator bring?`;
+  const mine = (has('best') || has('tenth')) && thousand ? `${S.rocket} I picked well: ${name} is in the top 10% of all Solana validators in ${y}! 1,000 SOL of January 1 became ${thousand} SOL. How did you pick?`
+    : zero && thousand ? `${S.heart} My validator took 0% commission all year! ${grew} ${name} on January 1 became ${thousand} SOL. What did yours do for you in ${y}?`
+    : thousand ? `${S.sun} My SOL spent ${y} with ${name}: 1,000 SOL of January 1 became ${thousand} SOL. What did yours do?`
+    : `${S.sun} I stake with ${name}, and its stakers earned ${earned} SOL in ${y}! What did your validator bring?`;
+  return [['We run it', ours], ['I stake with it', mine]];
+}
+/** A pool with a token: for the one who runs it and for the one who holds the token. */
+export function poolPosts(x, n, name, symbol, when = () => '') {
+  const has = (k) => (x.signs || []).includes(k);
+  const y = n.year;
+  const thousand = x.thousand ? sol(x.thousand) : '';
+  const many = (v) => v.toLocaleString('en-US');
+  const ever = Math.max(x.ever || 0, x.validators || 0);
+  const began = has('new') && x.began ? when(x.began) : '';
+  const ours = (has('best') || has('tenth')) && thousand ? `${S.cup} ${symbol} is number ${x.place} of ${n.pools_ranked} large pool tokens on Solana in ${y}! 1,000 SOL became ${thousand} SOL. Which one do you hold?`
+    : has('wide') && ever > 1 && x.earned >= 1 ? `${S.world} ${many(ever)} Solana validators got stake from ${name} in ${y}, and its holders earned ${sol(x.earned)} SOL! Was yours one of them?`
+    : has('double') && x.stake_first > 0 && x.validators > 2 ? `${S.up} ${name} grew ${times(x.stake, x.stake_first)} times in ${y}: ${fmtShort(x.stake)} SOL of stake with ${many(x.validators)} validators! Is yours one of them?`
+    : began && x.validators > 2 ? `${S.young} First year on Solana! ${name} began in ${began} and funds ${many(x.validators)} validators already. Is yours one of them?`
+    : x.earned >= 1 ? `${S.sun} The holders of ${symbol} earned ${sol(x.earned)} SOL in ${y}! What did your SOL do?`
+    : `${S.sun} ${name} is on the map of Solana stake! Who stakes with your validator?`;
+  const out = [['We run it', ours]];
+  if (thousand) out.push(['I hold it', `${S.sun} My SOL spent ${y} in ${symbol}: 1,000 SOL of January 1 became ${thousand} SOL${ever > 1 ? `, and ${many(ever)} validators got stake from it` : ''}. What did yours do?`]);
+  return out;
+}
+const networkPosts = (n, all) => [['', `${S.map} Stake on Solana earned ${all} SOL in ${n.year}! Every validator has a page with its own year${n.signs?.zero > 1 ? `, and ${n.signs.zero} of the ${n.ranked} that ran all year never took a commission` : ''}. Find yours:`]];
 
 // ---- parts of the page -------------------------------------------------------
 
@@ -116,12 +169,16 @@ const medals = (list) => `<ul class="yr-signs">${list.map((s) => `<li>${ICON[s.i
 
 const picture = (id, stamp) => `${PICTURES}/${id}.jpg?v=${stamp}`; // (a new picture has a new address, so nobody shows an old one)
 const hero = (src, alt) => `<figure class="yr-hero"><a href="${esc(src)}" target="_blank" rel="noopener"><img src="${esc(src)}" alt="${esc(alt)}" width="1200" height="630" fetchpriority="high"></a></figure>`;
-/** `text` is what a post begins with; the reader changes it as he likes. */
-const actions = ({ url, text, src, file, live }) => `<div class="yr-do"><a class="yr-b main" href="${esc(`https://x.com/intent/post?text=${encodeURIComponent(`${text}\n`)}&url=${encodeURIComponent(url)}`)}" target="_blank" rel="noopener">Share on X</a><button class="yr-b" type="button" data-yr-copy="${esc(url)}">Copy the link</button><a class="yr-b" href="${esc(src)}" download="${esc(file)}" data-yr-save target="_blank" rel="noopener">Save the picture</a><a class="go" href="${esc(live)}">Open it on the map</a></div>`;
-const field = (label, note = '') => `<form class="yr-find" action="${ROOT}" method="get" role="search"><label for="yr-q">${esc(label)}</label><div><input id="yr-q" name="q" type="search" placeholder="Name or vote account" autocomplete="off" spellcheck="false" enterkeyhint="search"><button class="yr-b main" type="submit">Show</button></div><ul class="yr-hits" hidden></ul>${note}</form>`;
+const X_SIGN = '<svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true"><path fill="currentColor" d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>';
+/** The address that opens a post with these words. Without the script of the page it is the first of `posts`. */
+export const postOf = (text, url) => `https://x.com/intent/post?text=${encodeURIComponent(text)}&url=${encodeURIComponent(url)}&via=stakemap_sol`;
+/** posts = [[who speaks, the words], ...], `label` = what the large button says. */
+const actions = ({ url, posts, src, file, live, label = `Share your ${YEAR}` }) => `<div class="yr-share" data-yr-url="${esc(url)}">${posts.length > 1 ? `<div class="yr-voice" role="group" aria-label="Who is speaking">${posts.map(([who, text], i) => `<button type="button" class="${i ? '' : 'on'}" aria-pressed="${!i}" data-yr-say="${esc(text)}">${esc(who)}</button>`).join('')}</div>` : ''}<textarea rows="3" maxlength="240" spellcheck="false" aria-label="The words of your post, change them as you like">${esc(posts[0][1])}</textarea>
+<div class="yr-do"><a class="yr-gold" data-yr-x href="${esc(postOf(posts[0][1], url))}" target="_blank" rel="noopener">${X_SIGN}<span>${esc(label)}</span></a><a class="yr-b" href="${esc(src)}" download="${esc(file)}" data-yr-save target="_blank" rel="noopener">Save the picture</a><button class="yr-b" type="button" data-yr-copy="${esc(url)}">Copy the link</button><a class="go" href="${esc(live)}">Open it on the map</a></div></div>`;
+const field = (label, large = false) => `<form class="yr-find${large ? ' large' : ''}" action="${ROOT}" method="get" role="search" data-src="${DATA}/"><label for="yr-q">${esc(label)}</label><div><input id="yr-q" name="q" type="search" placeholder="Name or vote account" autocomplete="off" spellcheck="false" enterkeyhint="search"><button class="yr-b main" type="submit">Show</button></div><ul class="yr-hits" hidden></ul></form>`;
 const crumbsHtml = (crumbs) => `<nav class="crumbs" aria-label="Breadcrumb"><a href="/">StakeMap</a>${crumbs.map((c, i) => `<span aria-hidden="true">/</span>${i < crumbs.length - 1 ? link(c.path, c.name) : `<b>${esc(c.name)}</b>`}`).join('')}</nav>`;
 
-const measured = (n) => `<section class="about"><h2>How it is counted</h2><p>Measured on the chain and not estimated: inflation, MEV and shared fees as they reached the stakers, after commission, epoch by epoch (${range(n)}). ${n.whole ? '' : 'The numbers go on until the last epoch of the year is over. '}Pools and programs count from 100 SOL on. Past rates are no promise.</p><p>The same as data, free to use with a link: <a href="${DATA}/year/${n.year}.json">year/${n.year}.json</a>. <a href="/api/">All data and its description</a>.</p></section>`;
+const measured = (n) => `<section class="about"><h2>How it is counted</h2><p>Measured on the chain and not estimated: inflation, MEV and shared fees as they reached the stakers, after commission, epoch by epoch (${range(n)}${was(n, '', ', the whole year')}). ${was(n, 'The numbers go on until the last epoch of the year is over. ', '')}Pools and programs count from 100 SOL on. Past rates are no promise.</p><p>The same as data, free to use with a link: <a href="${DATA}/year/${n.year}.json">year/${n.year}.json</a>. <a href="/api/">All data and its description</a>.</p></section>`;
 
 function frame({ path, title, description, crumbs, body, json, md, n, card, name }) {
   const url = HOME + path;
@@ -133,7 +190,7 @@ function frame({ path, title, description, crumbs, body, json, md, n, card, name
       { '@context': 'https://schema.org', '@type': 'WebPage', name: title, description, url, dateModified: n.to, inLanguage: 'en', isPartOf: { '@type': 'WebSite', name: 'StakeMap', url: `${HOME}/` }, primaryImageOfPage: { '@type': 'ImageObject', contentUrl: card.url, width: 1200, height: 630, caption: name } },
     ],
     // (made when asked for: a page never needs its three forms at once)
-    get body() { return `${crumbsHtml(crumbs)}${body()}${measured(n)}<script src="/dashboard-assets/year.js?v=1" defer></script>`; },
+    get body() { return `${crumbsHtml(crumbs)}${body()}${measured(n)}<script src="/dashboard-assets/year.js?v=4" defer></script>`; },
     get json() { return { ...json(), url, picture: card.url, source: SOURCE, license: 'CC BY 4.0' }; },
     get md() { return `${md()}\n---\nData: ${SOURCE}, ${range(n)} - ${url}\nMeasured on the chain, after commission. Past rates are no promise. License: CC BY 4.0.\n`; },
   };
@@ -160,7 +217,7 @@ export function validatorYear({ x, n, list, ends = new Map() }) {
   const path = pathOf(row);
   const src = picture(x.vote, n.last_epoch);
   const lead = [
-    earned ? `The stakers of ${name} earned ${sol(x.earned)} SOL ${inYear(n)}, after its commission.` : `${name} holds ${fmtSol(x.stake)} SOL of stake ${n.whole ? `at the end of ${n.year}` : 'now'}.`,
+    earned ? `The stakers of ${name} earned ${sol(x.earned)} SOL ${inYear(n)}, after its commission.` : `${name} ${was(n, 'holds', 'held')} ${fmtSol(x.stake)} SOL of stake ${was(n, 'now', `at the end of ${n.year}`)}.`,
     x.thousand ? `1,000 SOL staked with it on 1 January grew to ${two(x.thousand)} SOL${good ? `, place ${x.place} of the ${x.of} validators that were there all year; with the median validator it was ${two(x.median_thousand)} SOL` : ''}.` : '',
   ].filter(Boolean).join(' ');
   const title = titled(name, `in ${n.year}${earned ? `: ${sol(x.earned)} SOL for its stakers` : ''}`);
@@ -175,17 +232,16 @@ export function validatorYear({ x, n, list, ends = new Map() }) {
     earned && ['Earned by its stakers', `${sol(x.earned)} SOL`, x.earned_mev >= 1 ? `${sol(x.earned_mev)} SOL of it from MEV and shared fees` : 'after commission'],
     x.thousand && ['1,000 SOL of 1 January', `${two(x.thousand)} SOL`, good ? `place ${x.place} of ${x.of}, median ${two(x.median_thousand)}` : 'with every reward left where it is'],
     grew ? ['Stake', `${fmtShort(x.stake)} SOL`, `${fmtShort(x.stake_first)} SOL on 1 January`] : x.stake_high && ['Highest stake', `${fmtShort(x.stake_high[1])} SOL`, `${when(x.stake_high[0]) ? `${when(x.stake_high[0])}, ` : ''}epoch ${x.stake_high[0]}`],
-    from.length && ['Pools and programs', String(from.length), came.length ? `${came.length} of them new in ${n.year}` : 'that stake with it'],
+    from.length && ['Pools and programs', String(from.length), came.length ? `${came.length} of them new in ${n.year}` : was(n, 'that stake with it', 'that staked with it')],
   ];
   const url = HOME + path;
-  const text = earned ? `${name} ${inYear(n)}: its stakers earned ${sol(x.earned)} SOL${x.thousand ? `, and 1,000 SOL staked on 1 January became ${two(x.thousand)} SOL` : ''}.` : `${name} ${inYear(n)} on Solana.`;
   const body = () => `<header class="top plain"><div><h1>${esc(name)} in <em>${n.year}</em></h1></div></header>
-${hero(src, alt)}${actions({ url, text, src, file: `${row.slug || x.vote.slice(0, 8)}-${n.year}.jpg`, live: `/?validator=${x.vote}` })}
+${hero(src, alt)}${actions({ url, posts: validatorPosts(x, n, name, when), src, file: `${row.slug || x.vote.slice(0, 8)}-${n.year}.jpg`, live: `/?validator=${x.vote}` })}
+${field(`Find your validator, see its ${n.year}`, true)}
 <div class="lead"><p>${esc(lead)}</p></div>${facts(tiles.filter(Boolean).map(([k, v, note]) => [k, esc(v), esc(note)]))}
 ${signs.length ? `<section><h2>What the year was special for</h2>${medals(signs)}</section>` : ''}
 ${came.length ? `<section><h2>Who came in ${n.year}</h2>${flags(came)}</section>` : ''}
-${from.length ? `<section><h2>Who stakes with ${esc(name)}</h2><p>${from.map((g) => link(g.href, g.name)).join(', ')}. ${link(`/validators/${x.vote}/`, `All stake of ${name}, epoch by epoch`)}.</p></section>` : `<p class="more">${link(`/validators/${x.vote}/`, `All stake of ${name}, epoch by epoch`)}</p>`}
-<section>${field('And what did yours bring?')}</section>`;
+${from.length ? `<section><h2>Who ${was(n, 'stakes', 'staked')} with ${esc(name)}${was(n, '', ` at the end of ${n.year}`)}</h2><p>${from.map((g) => link(g.href, g.name)).join(', ')}. ${link(`/validators/${x.vote}/`, `All stake of ${name}, epoch by epoch`)}.</p></section>` : `<p class="more">${link(`/validators/${x.vote}/`, `All stake of ${name}, epoch by epoch`)}</p>`}`;
   const md = () => `# ${name} in ${n.year}\n\n${lead}\n\nVote account: ${x.vote}\n${signs.length ? `\n## What the year was special for\n\n${signs.map((s) => `- ${s.title}. ${s.line}`).join('\n')}\n` : ''}${came.length ? `\n## Who came\n\n${came.map((c) => `- ${c.name}, since ${c.month || `epoch ${c.epoch}`}`).join('\n')}\n` : ''}${from.length ? `\nPools and programs with 100 SOL or more: ${from.map((g) => g.name).join(', ')}.\n` : ''}`;
   return frame({
     path, title, description, crumbs: [{ name: String(n.year), path: ROOT }, { name, path }], body, md, n, name: alt,
@@ -208,15 +264,15 @@ export function poolYear({ x, page, n, list, ends = new Map() }) {
   const path = poolPath(page);
   const src = picture(x.group, n.last_epoch);
   const lead = [
-    earned ? `The holders of ${symbol} earned ${sol(x.earned)} SOL ${inYear(n)}, after the fees of the pool.` : `${name} stakes ${fmtSol(x.stake)} SOL ${n.whole ? `at the end of ${n.year}` : 'now'}.`,
-    x.thousand ? `1,000 SOL put into ${symbol} on 1 January are ${two(x.thousand)} SOL now${good ? `, place ${x.place} of ${n.pools_ranked} large pool tokens; in the median one they are ${two(n.pools_median_thousand)} SOL` : ''}.` : '',
-    x.validators ? `The pool funds ${count(x.validators, 'validator')} with 100 SOL or more${x.joined > 0 && x.joined < x.validators ? `, ${x.joined} of them new since 1 January` : ''}.` : '',
+    earned ? `The holders of ${symbol} earned ${sol(x.earned)} SOL ${inYear(n)}, after the fees of the pool.` : `${name} ${was(n, 'stakes', 'staked')} ${fmtSol(x.stake)} SOL ${was(n, 'now', `at the end of ${n.year}`)}.`,
+    x.thousand ? `1,000 SOL put into ${symbol} on 1 January ${was(n, 'are', 'became')} ${two(x.thousand)} SOL ${was(n, 'now', 'by the end of the year')}${good ? `, place ${x.place} of ${n.pools_ranked} large pool tokens; in the median one they ${was(n, 'are', 'became')} ${two(n.pools_median_thousand)} SOL` : ''}.` : '',
+    x.validators ? `${was(n, 'The pool funds', 'At the end of the year the pool funded')} ${count(x.validators, 'validator')} with 100 SOL or more${x.joined > 0 && x.joined < x.validators ? `, ${x.joined} of them new since 1 January` : ''}.` : '',
   ].filter(Boolean).join(' ');
   const title = titled(name, `in ${n.year}${earned ? `: ${sol(x.earned)} SOL for its holders` : ''}`);
   const description = described(
     earned ? `The holders of ${symbol} earned ${sol(x.earned)} SOL ${inYear(n)}, after the fees of the pool.` : `${name} on Solana in ${n.year}: ${fmtSol(x.stake)} SOL of stake.`,
     x.thousand ? `1,000 SOL of 1 January became ${two(x.thousand)} SOL.` : '',
-    x.validators ? `It funds ${count(x.validators, 'validator')}.` : '',
+    x.validators ? `${was(n, 'It funds', 'At the end it funded')} ${count(x.validators, 'validator')}.` : '',
     `The year of the pool, from the chain, epoch by epoch.`,
   );
   const alt = `${name} in ${n.year} on Solana: ${[earned ? `${sol(x.earned)} SOL earned by its holders` : '', x.thousand ? `${two(x.thousand)} SOL from 1,000 SOL of 1 January` : '', x.validators ? `${count(x.validators, 'validator')} funded` : ''].filter(Boolean).join(', ')}, and its stake as land through the four seasons`;
@@ -226,13 +282,12 @@ export function poolYear({ x, page, n, list, ends = new Map() }) {
     grew ? ['Stake', `${fmtShort(x.stake)} SOL`, `${fmtShort(x.stake_first)} SOL on 1 January`] : ['Stake', `${fmtShort(x.stake)} SOL`, `epoch ${n.last_epoch}`],
     x.validators && ['Validators funded', x.validators.toLocaleString('en-US'), x.ever > x.validators ? `${x.ever.toLocaleString('en-US')} at some time in the year` : 'with 100 SOL or more'],
   ];
-  const text = earned ? `${name} ${inYear(n)}: its holders earned ${sol(x.earned)} SOL${x.thousand ? `, and 1,000 SOL staked on 1 January became ${two(x.thousand)} SOL` : ''}.` : `${name} ${inYear(n)} on Solana.`;
   const body = () => `<header class="top plain"><div><h1>${esc(name)} in <em>${n.year}</em></h1></div></header>
-${hero(src, alt)}${actions({ url: HOME + path, text, src, file: `${page.slug}-${n.year}.jpg`, live: `/?pool=${x.group}` })}
+${hero(src, alt)}${actions({ url: HOME + path, posts: poolPosts(x, n, name, symbol, when), src, file: `${page.slug}-${n.year}.jpg`, live: `/?pool=${x.group}` })}
+${field(`Find your validator, see its ${n.year}`, true)}
 <div class="lead"><p>${esc(lead)}</p></div>${facts(tiles.filter(Boolean).map(([k, v, note]) => [k, esc(v), esc(note)]))}
 ${signs.length ? `<section><h2>What the year was special for</h2>${medals(signs)}</section>` : ''}
-<p class="more">${link(`/stakers/${page.slug}/`, `Which validators ${name} stakes with, epoch by epoch`)}</p>
-<section>${field('And what did your validator bring?')}</section>`;
+<p class="more">${link(`/stakers/${page.slug}/`, `Which validators ${name} stakes with, epoch by epoch`)}</p>`;
   const md = () => `# ${name} in ${n.year}\n\n${lead}\n${signs.length ? `\n## What the year was special for\n\n${signs.map((s) => `- ${s.title}. ${s.line}`).join('\n')}\n` : ''}`;
   return frame({
     path, title, description, crumbs: [{ name: String(n.year), path: ROOT }, { name, path }], body, md, n, name: alt,
@@ -254,7 +309,7 @@ export function growth(n, list) {
     const s = sums.get(o) || [0, 0];
     sums.set(o, [s[0] + first, s[1] + last]);
   }
-  return [...sums].filter(([g, [a, b]]) => !['OTHER', 'SELF_STAKE', 'MINOR_POOL'].includes(g) && a >= 1e12 && b > a)
+  return [...sums].filter(([g, [a, b]]) => !notOneStaker(g) && a >= 1e12 && b > a)
     .map(([group, [first, last]]) => { const s = stakerOf(group, list); return { group, name: OWNER_NAME[group]?.[0] || s.page?.name || s.name, href: OWNER_NAME[group]?.[1] || s.href, logo: s.logo, first, last }; })
     .sort((a, b) => (b.last - b.first) - (a.last - a.first)).slice(0, 10);
 }
@@ -262,9 +317,9 @@ export function growth(n, list) {
 const SIGN_WORDS = {
   zero: ['share', '0% commission all year', 'on the rewards and on MEV, in every epoch'],
   tenth: ['stake-rank', 'Top 10% for stakers', 'by what 1,000 SOL of 1 January became, the first three among them'],
-  double: ['activating', 'Stake at least doubled', 'and stands at 10,000 SOL or more'],
+  double: ['activating', 'Stake at least doubled', 'to 10,000 SOL or more'],
   magnet: ['people', 'Three new pools or more', 'that had no stake with them on 1 January'],
-  new: ['nav-pools', 'New this year', 'their first stake came after 1 January'],
+  new: ['nav-pools', `New in ${YEAR}`, 'their first stake came after 1 January'],
   every: ['vote-account-age', 'Rewards in every epoch', 'not one of them without'],
 };
 
@@ -299,8 +354,8 @@ export function networkYear({ n, shown, list, pageOf }) {
   const grown = growth(n, list);
   const body = () => `<header class="top plain"><div><h1><em>${n.year}</em>${esc(h1.slice(String(n.year).length))}</h1></div></header>
 <div class="lead"><p>${esc(lead)}</p></div>
-${field(`Find your validator, see its ${n.year}`)}
-${hero(src, alt)}${actions({ url: HOME + ROOT, text: `${who} on Solana earned ${M(all)} SOL ${inYear(n)}. See what your validator brought.`, src, file: `solana-${n.year}.jpg`, live: '/' })}
+${field(`Find your validator, see its ${n.year}`, true)}
+${hero(src, alt)}${actions({ url: HOME + ROOT, posts: networkPosts(n, M(all)), src, file: `solana-${n.year}.jpg`, live: '/', label: `Share Solana's ${n.year}` })}
 ${facts([
     kept ? ['Earned by all stake', `${M(all)} SOL`, 'inflation, MEV and shared fees'] : null,
     ['Reached the stakers', `${M(n.earned)} SOL`, `${M(n.earned_mev)} SOL of it from MEV and shared fees`],
@@ -310,7 +365,7 @@ ${facts([
 <section><h2>What validators can be proud of</h2><ul class="yr-signs pick">${Object.keys(SIGN_WORDS).map(signRow).join('')}</ul></section>
 <section id="validators"><h2>Every validator</h2><p class="yr-said" data-yr-said hidden></p><div class="yr-sort" role="group" aria-label="Order of the list"><button type="button" class="on" data-yr-sort="1">Earned by its stakers</button><button type="button" data-yr-sort="2">What 1,000 SOL became</button></div>${listOf(caption, rows.slice(0, FIRST_ROWS))}${rows.length > FIRST_ROWS ? `<details data-yr-rest><summary>${count(rows.length - FIRST_ROWS, 'more validator')}</summary>${listOf(`${caption}, from place ${FIRST_ROWS + 1} on`, rows.slice(FIRST_ROWS))}</details>` : ''}</section>
 ${pools.length ? `<section id="pools"><h2>Every pool with a token</h2><p>What the holders of the token earned together, after the fees of the pool.</p>${shots.length > 2 ? `<ul class="yr-shots">${shots.map((p) => `<li><a href="${poolPath(p.page)}"><img src="${esc(picture(p.group, n.last_epoch))}" alt="${esc(`${p.page.name} in ${n.year}`)}" width="1200" height="630" loading="lazy" decoding="async"></a></li>`).join('')}</ul>` : ''}${table(`What the tokens of stake pools brought in ${n.year}, ${range(n)}`, [{ text: 'Pool' }, { text: 'Earned by holders, SOL', num: 1 }, { text: '1,000 SOL became', num: 1 }, { text: 'Validators funded', num: 1, aside: 1 }], withNumbers.map((p) => [`<span class="who">${face(p.page.name, stakerOf(p.group, list).logo)}<a href="${poolPath(p.page)}">${esc(p.page.name)}</a></span>`, p.earned >= 1 ? sol(p.earned) : '-', p.thousand ? two(p.thousand) : '-', p.validators ? p.validators.toLocaleString('en-US') : '-']))}${young.length ? `<p class="more">The token is younger than the year, or has no price of 1 January: ${young.map((p) => link(poolPath(p.page), p.page.name)).join(', ')}.</p>` : ''}</section>` : ''}
-${grown.length ? `<section><h2>Who added the most stake in ${n.year}</h2>${table(`Active stake on 1 January and in epoch ${n.last_epoch}, SOL`, [{ text: 'Staker' }, { text: '1 January', num: 1, aside: 1 }, { text: fmtDate(n.to).replace(/ \d+$/, ''), num: 1 }, { text: 'More', num: 1 }], grown.map((g) => [`<span class="who">${face(g.name, g.logo)}${link(g.href, g.name)}</span>`, fmtShort(g.first), fmtShort(g.last), { html: `+${fmtShort(g.last - g.first)}`, cls: 'up' }]))}</section>` : ''}`;
+${grown.length ? `<section><h2>Who added the most stake in ${n.year}</h2>${table(`Active stake on 1 January and in epoch ${n.last_epoch}, SOL`, [{ text: 'Staker' }, { text: '1 January', num: 1, aside: 1 }, { text: was(n, fmtDate(n.to).replace(/ \d+$/, ''), '31 December'), num: 1 }, { text: 'More', num: 1 }], grown.map((g) => [`<span class="who">${face(g.name, g.logo)}${link(g.href, g.name)}</span>`, fmtShort(g.first), fmtShort(g.last), { html: `+${fmtShort(g.last - g.first)}`, cls: 'up' }]))}</section>` : ''}`;
   const md = () => `# ${h1}\n\n${lead}\n\n## Every validator\n\n| Validator | Earned by its stakers, SOL | 1,000 SOL of 1 January became | Signs |\n|---|---:|---:|---|\n${rows.map((r) => `| [${(r.name || keyName(r.vote)).replace(/\|/g, '/')}](${HOME}${pathOf(r)}) | ${r.earned >= 1 ? sol(r.earned) : '-'} | ${r.thousand ? two(r.thousand) : '-'} | ${r.signs.map((k) => ({ best: `No. ${r.place}`, ...Object.fromEntries(Object.entries(SIGN_WORDS).map(([key, w]) => [key, w[1]])) })[k]).join(', ')} |`).join('\n')}\n${pools.length ? `\n## Every pool with a token\n\n| Pool | Earned by holders, SOL | 1,000 SOL of 1 January became |\n|---|---:|---:|\n${pools.map((p) => `| [${p.page.name}](${HOME}${poolPath(p.page)}) | ${p.earned >= 1 ? sol(p.earned) : '-'} | ${p.thousand ? two(p.thousand) : '-'} |`).join('\n')}\n` : ''}${grown.length ? `\n## Who added the most stake\n\n${grown.map((g) => `- ${g.name}: ${fmtShort(g.first)} to ${fmtShort(g.last)} SOL`).join('\n')}\n` : ''}`;
   return frame({
     path: ROOT, title, description: `${who} on Solana earned ${M(all)} SOL ${inYear(n)}. What 1,000 SOL of 1 January became with each of ${count(rows.length, 'validator')}, with a page and a picture for every one.`, crumbs: [{ name: String(n.year), path: ROOT }], body, md, n, name: alt,

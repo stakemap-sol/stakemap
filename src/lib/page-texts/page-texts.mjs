@@ -274,23 +274,28 @@ export function stakerTexts(p) {
 
   let base = page.title;
   if (!base) {
-    const say = (x) => (one ? `${x}: its Solana validator and stake` : `${x} validators: who gets its stake`);
+    // (a name that ends with a year or with a word in brackets is a part of an owner: "Private sale, 2021: its Solana validators and stake")
+    const part = /, \d{4}|\)$/.test(name);
+    const say = (x) => (one ? `${x}: its Solana validator and stake` : part ? `${x}: its Solana validators and stake` : `${x} validators: who gets its stake`);
     base = say(full).length > TITLE_MAX + 4 ? say(name) : say(full);
+    if (part && base.length > TITLE_MAX + 4) base = base.replace(/ and stake$/, '');
   }
 
   // "Stake ... stakes" would be silly for rows that are stake themselves.
   const says = page.says || (one ? '{who} stakes {sol} SOL with one Solana validator' : '{who} stakes {sol} SOL with {n} Solana validators');
 
+  // (a note belongs to the name: it comes before everything else)
   const description = fit(`${fill(page.describe || says, fmtShort(p.active)).replace('{who}', `${The}${full}`)} at epoch ${p.epoch}.`, [
+    ...(page.note ? [page.note] : []),
     page.describe
-      ? 'See which ones and how it changed.'
+      ? page.more || 'See which ones and how it changed.'
       : one
         ? 'See which one and how the stake changed.'
         : 'See who gets it, who joined and who left.',
     `Every epoch since ${p.since || 'July 2025'}.`,
   ]);
 
-  const lead = [`${The}${page.token && page.what.includes(page.token) ? name : full} ${page.many ? 'are' : 'is'} ${page.what}.`];
+  const lead = [page.lead || `${The}${page.token && page.what.includes(page.token) ? name : full} ${page.many ? 'are' : 'is'} ${page.what}.`, ...(page.note ? [page.note] : [])];
   let now = `At epoch ${p.epoch} (${fmtDate(p.date)}) ${fill(says, fmtSol(p.active)).replace('{who}', 'it')}`;
   if (one && p.largest) now += `, ${p.largest.name}`;
   lead.push(`${now}. That is ${fmtShare(p.active, p.network)} of all active stake on Solana.`);
