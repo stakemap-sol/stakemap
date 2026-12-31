@@ -5,7 +5,7 @@ document.addEventListener('DOMContentLoaded', function () {
     // Dashboard release version, shown in the info line. The wrapper page
     // (src/pages/index.astro) parses this exact
     // line at build time for the JSON-LD softwareVersion: keep the format.
-    const DASHBOARD_VERSION = '3.46.0';
+    const DASHBOARD_VERSION = '3.46.1';
     const FALLBACK_JSON_URL = 'https://raw.githubusercontent.com/stakemap-sol/Solana-Stake-Pools-Research/main/stakepool-data/mainnet-beta/820/mainnet-beta-4.json';
     const MANIFEST_URL = 'https://raw.githubusercontent.com/stakemap-sol/Solana-Stake-Pools-Research/main/stakepool-data/mainnet-beta/manifest.json';
     // Phase 3: R2 live data endpoints. The manifest may carry live_data_url and
@@ -2491,6 +2491,11 @@ document.addEventListener('DOMContentLoaded', function () {
     const vlTone = x => (x.kind && x.kind.over ? ' is-over' : isRest(x.name) ? ' is-rest' : '');
     // (beside an amount: which piece of the ring it is)
     const vlDot = name => '<i class="cv-vl-dot' + vlTone({ name }) + '" style="--c:' + vlColor(name) + '" aria-hidden="true"></i>';
+    // (what a list is about stands before its amount as the largest sign of the row, with the line and the edge of all the others)
+    function vlLead(sign, name, of, all, moves) {
+        const ring = moves ? poolBadgeRing(moves.at || 0, moves.act || 0, moves.out || 0) : { cls: '', share: null };
+        return '<span class="cv-vl-s cv-vl-lead' + ring.cls + '"' + (ring.share === null ? '' : ' style="--act-share:' + ring.share + '%"') + ' aria-hidden="true">' + sign + '<i class="c" style="--c:' + vlColor(name) + ';--w:' + (all > 0 ? Math.min(1, of / all) * 100 : 0).toFixed(1) + '%"></i></span>';
+    }
     const vlKey = x => (x.kind ? ' data-cv-kind="' + escapeHtml(x.name + '|' + kindId(x.kind)) + '"' : ' data-cv-st="' + escapeHtml(x.name) + '"');
     const vlLogo = x => (x.kind ? kindMark(x.name, x.kind) : cvOwnerByGroup.has(x.name) ? cvMark(x.name, { paint: cvPartPaint(x.name) }) : cvSourceLogoMini(cvTlSource(x.name), 96));
     // (in the row of one validator its own stake is not "All Self Stakes")
@@ -2500,7 +2505,7 @@ document.addEventListener('DOMContentLoaded', function () {
     function vlSignHtml(x, asked, quiet, share) {
         const ring = poolBadgeRing(x.at, x.act, x.out);
         const of = lamportsToSol(ring.activatingOnly ? x.act : x.at), amount = (ring.activatingOnly ? '+' : '') + (of > 0 && of < 1 ? '&lt;1' : formatCompact(of));
-        return '<span class="cv-vl-it' + (x.kind && x.kind.gone ? ' is-exiting' : ring.cls) + (x.kind && x.kind.aim && kindGap(x.kind.lamports, x.kind.aim) ? ' is-short' : '') + (asked.size && !asked.has(x.name) ? ' is-off' : '') + (quiet ? ' is-quiet' : '') + '"' + (ring.share === null ? '' : ' style="--act-share:' + ring.share + '%"') +
+        return '<span class="cv-vl-s cv-vl-it' + (x.kind && x.kind.gone ? ' is-exiting' : ring.cls) + (x.kind && x.kind.aim && kindGap(x.kind.lamports, x.kind.aim) ? ' is-short' : '') + (asked.size && !asked.has(x.name) ? ' is-off' : '') + (quiet ? ' is-quiet' : '') + '"' + (ring.share === null ? '' : ' style="--act-share:' + ring.share + '%"') +
             vlKey(x) + ' role="img" aria-label="' + escapeHtml(vlName(x)) + ', ' + amount + ' SOL">' + vlLogo(x) + '<i class="c' + vlTone(x) + '" style="' + (x.paint ? x.paint + ';' : '') + '--w:' + (share * 100).toFixed(1) + '%"></i><b>' + amount + '</b></span>';
     }
     function vlOfHtml(v, cx) {
@@ -2532,10 +2537,12 @@ document.addEventListener('DOMContentLoaded', function () {
         const small = '<small data-cv-flow="active"' + by + '>of ' + all + '</small>';
         const box = (first, rest) => '<div class="cv-vl-sum">' + first + (rest === undefined ? small : rest) + '</div>';
         if (cvRk) {
-            const each = rkEach(), own = c => c.by.get(vote) || 0, dot = c => (own(c) > 0 ? vlDot(cvSplit ? c.group : favPool(c.group)) : '');
-            // (one staker: its share of the whole; several: each has the mark of its piece of the ring)
-            const one = each.length === 1 ? '<small data-cv-flow="active"' + by + '>' + (each[0].part ? '' : dot(each[0])) + vlShare(own(each[0]), t.total_active_lamports || 0) + '<span class="of">of ' + all + '</span></small>' : small;
-            return box(each.map((c, i) => '<span class="from' + (i ? '' : ' is-first') + '" data-cv-tip="' + escapeHtml(rkWords(c) + ': ' + formatNumber(lamportsToSol(own(c)), 0) + ' SOL') + '">' + rkLogo(c) + '<b>' + formatCompact(lamportsToSol(own(c))) + '</b>' + (each.length > 1 ? dot(c) : '') + '</span>').join(''), one + vlFlowsHtml(v));
+            const each = rkEach(), own = c => c.by.get(vote) || 0, whole = t.total_active_lamports || 0, here = vlStakers(v, vlAll), one = each.length === 1;
+            const lead = c => { const name = cvSplit ? c.group : favPool(c.group); return vlLead(rkLogo(c), name, own(c), whole, c.part ? null : here.find(x => x.name === name)); };
+            const froms = each.map((c, i) => '<span class="from' + (i ? '' : ' is-first') + '" data-cv-tip="' + escapeHtml(rkWords(c) + ': ' + formatNumber(lamportsToSol(own(c)), 0) + ' SOL') + '">' + lead(c) + '<b>' + formatCompact(lamportsToSol(own(c))) + '</b></span>').join('');
+            // (one staker: its share of the whole beside it; several stand side by side)
+            return '<div class="cv-vl-sum is-' + (one ? 'one' : 'some') + '">' + (one ? froms : '<div class="cv-vl-froms">' + froms + '</div>') +
+                (one ? '<small data-cv-flow="active"' + by + '>' + vlShare(own(each[0]), whole) + '<span class="of">of ' + all + '</span></small>' : small) + vlFlowsHtml(v) + '</div>';
         }
         if (validatorsSortMode === 'age' && validatorsHasAge) {
             const a = cvListAge(v);
@@ -2647,7 +2654,7 @@ document.addEventListener('DOMContentLoaded', function () {
 				</div>
 			`;
 		});
-		html = '<div class="cv-vls"><div class="cv-vl-head" aria-hidden="true"><span>#</span><span></span><span>Validator</span><span>' + (cvRk ? 'Stake from' : { age: 'Age', activating: 'Activating', deactivating: 'Deactivating' }[validatorsSortMode] || 'Stake') + '</span><span>' + (!cvSplit && !cvTypes && cvRk && rkPartsRow(validatorsToRender[0]) ? 'Its parts, and who else stakes' : 'Where the stake comes from') + '</span></div>' + html + '</div>';
+		html = '<div class="cv-vls' + (cvRk ? ' has-lead' : '') + '"><div class="cv-vl-head" aria-hidden="true"><span>#</span><span></span><span>Validator</span><span>' + (cvRk ? 'Stake from' : { age: 'Age', activating: 'Activating', deactivating: 'Deactivating' }[validatorsSortMode] || 'Stake') + '</span><span>' + (!cvSplit && !cvTypes && cvRk && rkPartsRow(validatorsToRender[0]) ? 'Its parts, and who else stakes' : 'Where the stake comes from') + '</span></div>' + html + '</div>';
 	
 		if (filteredValidators.length > validatorsVisibleCount) {
 			html += `
@@ -15892,7 +15899,7 @@ document.addEventListener('DOMContentLoaded', function () {
             // The stake in this pool, or first what the list is sorted by, with the whole stake of the validator beside it.
             const sumHtml = v => {
                 const here = v.poolStake, all = v.totals.total_active_lamports || 0, mode = poolDetailSortMode;
-                const whole = '<small' + tip(tileTip('Total stake', all)) + '>' + (!part && here.active_lamports > 0 && all > 0 ? vlDot(currentPoolGroup) : '') + vlShare(part ? part.of(v) : here.active_lamports, all) + '<span class="of">of ' + first(all) + '</span></small>';
+                const whole = '<small' + tip(tileTip('Total stake', all)) + '>' + vlShare(part ? part.of(v) : here.active_lamports, all) + '<span class="of">of ' + first(all) + '</span></small>';
                 const inHere = '<small' + tip(tileTip(cvHere('Stake in this pool'), here.active_lamports)) + '>' + poolSign + first(here.active_lamports) + (here.active_lamports > 0 && all > 0 ? vlDot(currentPoolGroup) : '') + '</small>';
                 const box = (line, rest) => '<div class="cv-vl-sum">' + line + rest + '</div>';
                 if (mode === 'total-stake') return box('<span class="all"' + tip(tileTip('Total stake', all)) + '>' + cardIco('active-stake') + '<b>' + first(all) + '</b></span>', inHere + flowsHtml(v));
@@ -15902,8 +15909,9 @@ document.addEventListener('DOMContentLoaded', function () {
                 const outHere = !part && isOut(here.taken_out_lamports), arriving = !part && here.active_lamports < MIN_ACTIVE_STAKE && here.activating_lamports >= MIN_ACTIVE_STAKE;
                 const words = tileTip(cvHere('Stake in this pool'), here.active_lamports) + (part ? '\n' + part.label + part.words + ': ' + formatNumber(lamportsToSol(part.of(v)), 0) + ' SOL' : '') +
                     (outHere ? '\nOf it ' + outBy(currentPoolGroup) + ': ' + formatNumber(lamportsToSol(here.taken_out_lamports), 2) + ' SOL, ' + outWords(here.taken_out_lamports, here.taken_out_staying_lamports, pastEpoch) : '');
-                return box('<span class="from is-first cv-vrow-in' + (arriving ? ' is-new' : '') + '"' + tip(words) + '>' + (part ? part.mark : poolSign) + '<b>' + (arriving ? '+' + first(here.activating_lamports) : first(part ? part.of(v) : here.active_lamports)) + '</b>' +
-                    (outHere ? '<span class="cv-out">' + OUT_SIGN + formatCompact(lamportsToSol(here.taken_out_lamports)) + '</span>' : '') + '</span>', whole + flowsHtml(v));
+                const lead = vlLead(part ? part.mark : poolSign, currentPoolGroup, part ? part.of(v) : here.active_lamports, all, part ? null : { at: here.active_lamports, act: here.activating_lamports, out: here.deactivating_lamports });
+                return '<div class="cv-vl-sum is-one"><span class="from is-first cv-vrow-in' + (arriving ? ' is-new' : '') + '"' + tip(words) + '>' + lead + '<b>' + (arriving ? '+' + first(here.activating_lamports) : first(part ? part.of(v) : here.active_lamports)) + '</b>' +
+                    (outHere ? '<span class="cv-out">' + OUT_SIGN + formatCompact(lamportsToSol(here.taken_out_lamports)) + '</span>' : '') + '</span>' + whole + flowsHtml(v) + '</div>';
             };
             vlPool.over = partsLine;
 
@@ -15917,7 +15925,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 }
             });
             const column = part ? part.short : { 'total-stake': 'Stake', activating: 'Activating', deactivating: 'Deactivating', age: 'Age' }[poolDetailSortMode] || cvHere('In this pool').replace(/^./, c => c.toUpperCase());
-            container.innerHTML = '<div class="cv-vls"><div class="cv-vl-head" aria-hidden="true"><span>#</span><span></span><span>Validator</span><span>' + escapeHtml(column) + '</span><span>' + (several ? 'Its parts, and who else stakes' : 'Who else stakes with it') + '</span></div>' + rowsHtml(0, poolRowsVisible) + '</div>' + moreHtml();
+            container.innerHTML = '<div class="cv-vls' + (['total-stake', 'activating', 'deactivating', 'age'].includes(poolDetailSortMode) ? '' : ' has-lead') + '"><div class="cv-vl-head" aria-hidden="true"><span>#</span><span></span><span>Validator</span><span>' + escapeHtml(column) + '</span><span>' + (several ? 'Its parts, and who else stakes' : 'Who else stakes with it') + '</span></div>' + rowsHtml(0, poolRowsVisible) + '</div>' + moreHtml();
             checkImages();
             container.onclick = (e) => {
                 const btn = e.target && e.target.closest ? e.target.closest('#pool-rows-more') : null;
