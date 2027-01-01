@@ -164,6 +164,9 @@ function fit(head, optional) {
 
 // ---- validators --------------------------------------------------------
 
+/** Since when a validator has not voted, in words. silent - { epoch, day } of its last vote, epoch 0 = never (validators/silent.json). */
+export const silentWords = ({ epoch, day }) => `It has not voted ${!epoch ? 'yet' : day ? `since ${fmtDate(`${day}T12:00:00Z`)}` : epoch < 820 ? 'for more than a year' : `since epoch ${epoch}`}`;
+
 /**
  * @param v {
  *   name, vote, active, activating, rank, validators, epoch, date,
@@ -207,18 +210,22 @@ export function validatorTexts(v) {
   const say = (n) => (n ? `Largest staker${n > 1 ? 's' : ''}: ${top.slice(0, n).map((x) => `${x.short} ${fmtShort(x.active)}`).join(', ')}.` : '');
   let shown = top.length;
   while (shown > 1 && `${intro} ${say(shown)} ${account}`.length > DESC_MAX) shown -= 1;
-  const description = fit(intro, [say(shown), account, 'Every change since July 2025.'].filter(Boolean));
+  // (that nobody earns anything here comes before whose stake it is)
+  const dead = v.silent ? `${silentWords(v.silent)}, so the stake here earns nothing.` : '';
+  const description = fit(intro, [dead, say(shown), account, 'Every change since July 2025.'].filter(Boolean));
 
   const lead = [
     `${clean ? `${clean} is a Solana validator` : `This Solana validator has no public name. It is known by its vote account, ${v.vote}`}${
       clean ? ' with' : ', and has'
     } ${fmtSol(v.active)} SOL of active stake, number ${v.rank} of ${v.validators} by stake, at epoch ${v.epoch} (${fmtDate(v.date)}).`,
   ];
+  if (dead) lead.push(dead);
   if (top.length) {
     const names = top.map((x) => `${x.inline || x.short} (${fmtSol(x.active)} SOL, ${fmtShare(x.active, v.active)})`);
     // "large accounts that are still locked" are one row, but many accounts.
     const single = top.length === 1 && !/\baccounts\b/.test(names[0]);
-    lead.push(single ? `The largest known staker is ${names[0]}.` : `The largest known stakers are ${list(names)}.`);
+    // (the many people behind an app are no staker, and a part of the locked stake says where it came from, not who stakes it)
+    lead.push(single && /^people /.test(top[0].inline || '') ? `Its stake comes from ${top[0].inline}: ${fmtSol(top[0].active)} SOL, ${fmtShare(top[0].active, v.active)}.` : top.some((x) => x.origin) ? `The largest part${top.length > 1 ? 's' : ''} with a known origin ${top.length > 1 ? 'are' : 'is'} ${list(names)}.` : single ? `The largest known staker is ${names[0]}.` : `The largest known stakers are ${list(names)}.`);
   }
   if (v.other?.active > 0) {
     const from = `${Number.isFinite(v.other.accounts) ? count(v.other.accounts, 'stake account') : 'stake accounts'} without a known owner`;
@@ -288,7 +295,7 @@ export function stakerTexts(p) {
   const description = fit(`${fill(page.describe || says, fmtShort(p.active)).replace('{who}', `${The}${full}`)} at epoch ${p.epoch}.`, [
     ...(page.note ? [page.note] : []),
     page.describe
-      ? page.more || 'See which ones and how it changed.'
+      ? page.more || (one ? 'See which one and how it changed.' : 'See which ones and how it changed.')
       : one
         ? 'See which one and how the stake changed.'
         : 'See who gets it, who joined and who left.',
@@ -352,8 +359,8 @@ export function listTexts({ epoch, date, validators, stakers, network, programs 
       path: '/stakers/',
       title: withBrand('Solana stake pools and delegation programs: the full list'),
       h1: 'Solana stake pools and delegation programs',
-      description: `${stakers} stake pools, delegation programs, exchanges and known holders that stake on Solana, with the validators each one chooses. Epoch ${epoch}.`,
-      lead: `StakeMap knows ${stakers} stakers by name: stake pools, delegation programs, exchanges and large holders. Each has a page with the validators it stakes with.`,
+      description: `${stakers} stake pools, delegation programs, exchanges, funds, apps and known holders that stake on Solana, with the validators each one chooses. Epoch ${epoch}.`,
+      lead: `StakeMap knows ${stakers} stakers by name: stake pools, delegation programs, exchanges, funds, apps and large holders. Each has a page with the validators it stakes with.`,
     },
     // The question of a validator operator: where can I get stake, what do they ask for.
     ...(programs && {

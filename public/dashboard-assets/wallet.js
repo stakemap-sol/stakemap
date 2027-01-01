@@ -41,13 +41,14 @@
     if (!window.crypto || !crypto.subtle) { say('This browser cannot make the fingerprint of an address.', 'bad'); return; }
     say('Looking the wallet up...', 'wait');
     const mark = await fingerprint(address);
-    const [file, all] = await Promise.all([get(DATA + 'wallets/' + mark.slice(0, 3) + '.json'), get('/yields.json')]);
+    const [file, all, silent] = await Promise.all([get(DATA + 'wallets/' + mark.slice(0, 3) + '.json'), get('/yields.json'), get(DATA + 'validators/silent.json')]);
     if (asked !== address) return;
     if (!file) { say('The data did not arrive. Please try once more.', 'bad'); return; }
     const key = mark.slice(3, 19);
     const rows = file.wallets[key] || [];
     const idle = file.idle[key] || [0, 0];
     const known = new Map(((all && all.validators) || []).map((v) => [v.vote_account, v]));
+    lookedUp(address, rows.length || idle[0] ? 'yes' : 'no');
     if (!rows.length && !idle[0]) {
       const v = known.get(address);
       say(v ? 'This is the vote account of a validator: <a href="/validators/' + address + '/">' + esc(v.name) + '</a>. Type the address of a wallet to see where it stakes.'
@@ -67,6 +68,9 @@
       const names = new Map(((index && index.validators) || []).map((v) => [v.vote, v]));
       held.forEach((x) => { const i = names.get(x.vote); if (i) x.i = i; });
     }
+    // (who has missed a whole epoch: an hour of outage is no news, and an old file says nothing)
+    const quiet = silent && silent.validators && Date.now() - Date.parse(silent.ts) < 36e5 ? silent : null;
+    held.forEach((x) => { const s = quiet && quiet.validators[x.vote]; if (s && (!s[0] || s[0] < quiet.epoch - 1)) x.silent = { epoch: s[0] || 0, day: s[2] || '' }; });
     draw(address, file, held, idle, all);
     const warned = await Promise.all(held.slice(0, 12).map((x) => get(DATA + 'alerts/' + x.vote + '.json').then((a) => [x, ((a && a.alerts) || []).filter((n) => n.open && n.kind === 'terms')])));
     if (asked !== address) return;
@@ -74,6 +78,9 @@
     const more = warned.filter((w) => w[1].length).map((w) => '<li>' + who(w[0]) + ': ' + esc(w[1][0].title) + '.</li>').join('');
     if (notes && more) { notes.querySelector('ul').insertAdjacentHTML('beforeend', more); notes.hidden = false; }
   }
+  // Since when a validator has not voted: for a sentence, and short for its line in the list.
+  const silentDay = (x, style) => new Intl.DateTimeFormat('en-GB', { ...style, timeZone: 'UTC' }).format(new Date(x.silent.day + 'T12:00:00Z')).replace(' ', '\u00a0');
+  const silentWords = (x) => (!x.silent.epoch ? 'yet' : x.silent.day ? 'since ' + silentDay(x, { day: 'numeric', month: 'long', year: 'numeric' }) : 'for a long time');
   const nameOf = (x) => ((x.v && x.v.name) || (x.i && x.i.name) || '').trim() || short(x.vote);
   const who = (x) => '<a href="/validators/' + x.vote + '/">' + esc(nameOf(x)) + '</a>';
   const face = (x) => {
@@ -81,6 +88,14 @@
     const letters = ((words[0] || '?')[0] + (words[1] ? words[1][0] : '')).toUpperCase();
     return '<span class="face" aria-hidden="true">' + esc(letters) + '<img src="' + DATA + 'logos/' + x.vote + '.webp" alt="" width="36" height="36" loading="lazy" decoding="async"></span>';
   };
+
+  // (that a wallet was looked up, for the statistics: once per visit, whether it stakes, never which one it was. The examples of the page do not count)
+  const counted = new Set();
+  function lookedUp(address, found) {
+    if (counted.has(address) || Array.from(document.querySelectorAll('.wal-try a')).some((a) => a.getAttribute('href') === '#' + address)) return;
+    counted.add(address);
+    if (window.plausible) window.plausible('Wallet', { url: location.origin + '/wallet/', props: { found } });
+  }
 
   // ---- what there is to see --------------------------------------------------
   function draw(address, file, held, idle, all) {
@@ -98,16 +113,18 @@
     const notes = [];
     if (idle[0] >= SOL / 10) notes.push('<b>' + amount(idle[0]) + ' SOL</b> lie in ' + many(idle[1], 'stake account', 'stake accounts') + ' without a validator and earn nothing. You can stake them again or take them out in your wallet app.');
     // (a pool with hundreds of validators: only those that matter for this wallet)
-    const said = [];
+    const said = [], dead = [];
     held.forEach((x) => {
       const v = x.v;
-      if (x.sum < total * 0.02) return;
       const push = (text) => said.push(text);
+      // (stake that earns nothing is told however small its part is)
+      if (x.silent && x.sum >= SOL / 10) { dead.push('<b>' + who(x) + ' has not voted ' + silentWords(x) + '</b>, so ' + amount(x.sum) + ' SOL there earn nothing. In your wallet app you can switch this stake off, and give it to another validator when the epoch is over.'); return; }
+      if (x.sum < total * 0.02) return;
       if (x.i && !x.i.stake_rank) push(who(x) + ' has no active stake in the network any more, so ' + amount(x.sum) + ' SOL there earn nothing.');
       else if (v && v.commission_percent >= 100) push(who(x) + ' keeps every reward: its commission is 100%.');
       else if (v && median && typeof v.year_percent_30_epochs === 'number' && x.active * (median - v.year_percent_30_epochs) / 100 >= SOL / 20 && v.year_percent_30_epochs < median - 0.25) push(who(x) + ' brought ' + rate(v.year_percent_30_epochs) + ' a year, the median validator ' + rate(median) + ': on ' + amount(x.active) + ' SOL that is about ' + amount(x.active * (median - v.year_percent_30_epochs) / 100) + ' SOL a year.');
     });
-    notes.push(...said.slice(0, 5));
+    notes.push(...dead.concat(said).slice(0, 5));
     const color = (i) => 'var(--w' + Math.min(i, 5) + ')';
     const parts = held.slice(0, 24).map((x, i) => [x.sum, color(i)]);
     const rest = total - parts.reduce((a, p) => a + p[0], 0);
@@ -120,6 +137,7 @@
       const d = own !== null && median ? own - median : null;
       const even = d !== null && Math.abs(d) < 0.03;
       const facts = [];
+      if (x.silent) facts.push('<span class="down">' + (!x.silent.epoch ? 'has not voted yet' : x.silent.day ? 'no vote since ' + silentDay(x, { day: 'numeric', month: 'short' }) : 'does not vote') + '</span>');
       if (v) facts.push('commission ' + v.commission_percent + '%' + (v.mev_commission_percent === null ? '' : ', MEV ' + Number(v.mev_commission_percent) + '%'));
       if (v && v.highest_commission_percent > v.commission_percent) facts.push('once ' + v.highest_commission_percent + '%');
       if (v && v.thousand_sol_since_july_2025) facts.push('1,000 SOL of July 2025 are ' + number(v.thousand_sol_since_july_2025, 2));

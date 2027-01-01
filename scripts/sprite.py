@@ -54,8 +54,10 @@ def raise_up(im):
     solid = im.getchannel('A').point(lambda v: 255 if v > 110 else 0)
     # The side takes the colour of the edge next to it, so the colours of the logo stay its own.
     rgb = np.asarray(im.convert('RGB')).astype(float)
-    dark = Image.fromarray((rgb * 0.56 + np.array([8, 14, 20]) * 0.44).clip(0, 255).astype('uint8'))
-    light = Image.fromarray((rgb * 0.80 + np.array([8, 14, 20]) * 0.20).clip(0, 255).astype('uint8'))
+    # (a side as black as a black front would leave nothing to see on a dark page: it gets some grey)
+    lift = np.clip((64 - rgb @ np.array([0.30, 0.59, 0.11])) / 64, 0, 1)[..., None]
+    dark = Image.fromarray((rgb * 0.56 + np.array([8, 14, 20]) * 0.44 + lift * np.array([44, 49, 54])).clip(0, 255).astype('uint8'))
+    light = Image.fromarray((rgb * 0.80 + np.array([8, 14, 20]) * 0.20 + lift * np.array([88, 94, 100])).clip(0, 255).astype('uint8'))
     out = Image.new('RGBA', (w, h), (0, 0, 0, 0))
     body = Image.new('L', (w, h), 0)
     for i in range(DEEP, 0, -1):

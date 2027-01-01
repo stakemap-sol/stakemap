@@ -69,5 +69,7 @@ ${about.map(([q, a, href]) => `<section class="wal-q"><h2>${esc(q)}</h2><p>${esc
 <script src="/dashboard-assets/wallet.js" defer></script>`;
   const md = `# ${h1}\n\n${lead} Open it: ${HOME}${path}\n\n## How large the wallets are that stake SOL\n\nEpoch ${epoch}: ${n0(now.wallets)} wallets stake ${millions(now.lamports)} SOL.\n\n| Stake of a wallet | Wallets | Share of all stake |\n|---|---:|---:|\n${sizes.map((r) => `| ${r.join(' | ')} |`).join('\n')}\n\n${rest ? `## ${rest.h2}\n\n${rest.text.join('\n\n')}\n\n` : ''}${about.map(([q, a, href]) => `## ${q}\n\n${a}${href ? ` ${HOME}${href}` : ''}`).join('\n\n')}\n${sourceMd({ epoch, url: HOME + path, live: path })}`;
   const json = { kind: 'wallet', url: HOME + path, epoch, date, wallets: now.wallets, staked_sol: Math.round(now.lamports / 1e9), sizes: now.sizes.map(([sol, count, lamports]) => ({ from_sol: sol, wallets: count, staked_sol: Math.round(lamports / 1e9) })), idle_sol: Math.round((now.idle?.lamports || 0) / 1e9), ...(rest ? { idle: rest.json } : {}), how: `${HOME}/api/`, source: `StakeMap by CryptoVik, ${HOME}`, license: 'CC BY 4.0' };
-  return { path, title, description, robots: '', date, files, jsonld: structured({ path, name: h1, description, date, crumbs, files }), body, json, md };
+  // (the picture for links: the ships at anchor are the SOL that no validator has)
+  const card = { url: `${HOME}/og/stakemap-wallet.jpg`, alt: 'Where is your SOL staked? Ships full of coins lie at anchor by night, on StakeMap' };
+  return { path, title, description, robots: '', date, files, card, jsonld: structured({ path, name: h1, description, date, crumbs, files }), body, json, md };
 }

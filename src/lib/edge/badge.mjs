@@ -62,7 +62,7 @@ const NONE = 'No active stake now';
 // One owner counts once. Own stake, large holders and the wallets of exchanges are no
 // pools. The picture for links counts by the same two lists.
 const OWNER = { SF_INCENTIVE: 'SFDP_STAKE', SF_DISCRETIONARY: 'SFDP_STAKE', MAR_SELECT: 'MARINADE', BINANCE_STAKING: 'BINANCE_POOL' };
-const NO_POOL = new Set(['OTHER', 'SELF_STAKE', 'ID_STAKE', 'BOND_STAKE', 'MINOR_POOL', 'BIG_CURRENT_LOCKED', 'BIG_OLD_ONCE_LOCKED', 'ALAMEDA_OLD_STAKES', 'COINBASE', 'KRAKEN', 'UPBIT', 'OKX', 'BINANCE_STAKING', 'ROBINHOOD', 'BITHUMB', 'COINSPOT', 'GEMINI', 'JUPITER_PERPS', 'FOUNDERS_NINE', 'FOUNDERS_THREE']);
+const NO_POOL = new Set(['OTHER', 'SELF_STAKE', 'ID_STAKE', 'BOND_STAKE', 'MINOR_POOL', 'BIG_CURRENT_LOCKED', 'BIG_OLD_ONCE_LOCKED', 'ALAMEDA_OLD_STAKES', 'COINBASE', 'KRAKEN', 'UPBIT', 'OKX', 'BINANCE_STAKING', 'ROBINHOOD', 'BITHUMB', 'COINSPOT', 'GEMINI', 'UPHOLD', 'JUPITER_PERPS', 'FOUNDERS_NINE', 'FOUNDERS_THREE', 'SF_WALLETS']);
 
 /** The words and the land of a validator: `shard` is validators/<vote>.json, `list` stakers/index.json. */
 export function validatorBadge(shard, list) {
@@ -72,7 +72,7 @@ export function validatorBadge(shard, list) {
   // (a sign that stands on somebody's site is always a sign, never a broken picture)
   if (!now || !(now.active >= HELD)) return { name, line: NONE, values: [...(shard.epochs || []).map((e) => e.active || 0), 0] };
   const from = new Map();
-  Object.entries(now.groups || {}).filter(([g, x]) => x[0] >= FUNDED && !NO_POOL.has(g) && !/^(LOCKED|ONCE)_/.test(g)).forEach(([g]) => { const o = OWNER[g] || g; if (!from.has(o)) from.set(o, stakerOf(o, list)); });
+  Object.entries(now.groups || {}).filter(([g, x]) => x[0] >= FUNDED && !NO_POOL.has(g) && !/^(LOCKED|ONCE|APP|FUND)_/.test(g)).forEach(([g]) => { const o = OWNER[g] || g; if (!from.has(o)) from.set(o, stakerOf(o, list)); });
   const [first] = from.values();
   const sol = `${fmtShort(now.active)} SOL`;
   const values = (shard.epochs || []).map((e) => e.active || 0);

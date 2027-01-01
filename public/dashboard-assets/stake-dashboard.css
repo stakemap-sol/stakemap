@@ -17458,3 +17458,25 @@ body.dark-theme-body #stake-pool-dashboard .cv-vl-dot.is-rest {
         }
     }
 }
+
+/* ============================================================
+   A LOCKUP THAT ENDS (v3.48.0): a step of the way ahead of its own. What can
+   leave from that day on is marked on the land and not counted as gone
+   ============================================================ */
+#stake-pool-dashboard .cv-path #cv-path-may rect {
+    fill: #c98a1b;
+}
+#stake-pool-dashboard .cv-path .may {
+    fill: url(#cv-path-may);
+    stroke: #c98a1b;
+    stroke-width: 1.5;
+    stroke-dasharray: 2 4;
+}
+#stake-pool-dashboard .cv-path-step.is-lock { --tone: #8a5a00; }
+body.dark-theme-body #stake-pool-dashboard .cv-path-step.is-lock { --tone: #ffc46b; }
+#stake-pool-dashboard .cv-path-say.is-lock { --tone: #e2a63b; }
+#stake-pool-dashboard .cv-path-say.is-lock .n b { color: var(--text-color); }
+/* (a validator that does not vote: its sign keeps its size, the words have the room) */
+#stake-pool-dashboard #cv-vd-ahead .cv-ahead > .cv-lastmove-ico {
+    flex: none;
+}

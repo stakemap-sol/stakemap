@@ -91,6 +91,12 @@ const split = (pathname, root) => {
   return { rest, form, id: rest.replace(/\.(json|md)$/, '').replace(/\/$/, ''), slash: rest.endsWith('/') };
 };
 
+/** The last vote of a validator that has missed a whole epoch, from validators/silent.json. Nothing when that file is old: an hour of outage is no news, and our own node can be the one that is behind. */
+export function silentOf(file, vote, now = Date.now()) {
+  const row = file?.validators?.[vote];
+  if (!row || !(now - Date.parse(file.ts) < 36e5) || (row[0] && row[0] >= file.epoch - 1)) return null;
+  return { epoch: row[0] || 0, day: row[2] || null };
+}
 export const validators = (ctx) => answer(ctx, async (url) => {
   if (url.pathname === '/validators') return moved(`/validators/${url.search}`);
   const { form, id, slash } = split(url.pathname, '/validators/');
@@ -109,7 +115,10 @@ export const validators = (ctx) => answer(ctx, async (url) => {
     return moved(`/validators/${v.vote}${form === 'html' ? '/' : `.${form}`}`);
   }
   if (form === 'html' && !slash) return moved(`/validators/${id}/${url.search}`);
-  return give(ctx, url, withYear(withCard(validatorPage({ shard, list: readStakerList(must(list, 'list')), duplicate: shard.same_name === true, programs, earned }), cards, 'validators', id), ownYear), form);
+  // (the calendar of lockups only where such stake lies)
+  const unlocks = Object.keys(shard.current?.groups || {}).some((g) => g.startsWith('LOCKED_')) ? await extra('unlocks.json') : null;
+  const silent = shard.current?.meta?.delinquent === true ? silentOf(await extra('validators/silent.json'), id) : null;
+  return give(ctx, url, withYear(withCard(validatorPage({ shard, list: readStakerList(must(list, 'list')), duplicate: shard.same_name === true, programs, earned, unlocks, silent }), cards, 'validators', id), ownYear), form);
 });
 
 export const stakers = (ctx) => answer(ctx, async (url) => {

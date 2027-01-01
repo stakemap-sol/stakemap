@@ -47,6 +47,7 @@ export const programText = (slug) => PROGRAMS.find((p) => p.slug === slug) || nu
 const NO_PAGE = new Set(['OTHER']);
 const WHAT = {
   DELEGATION_PROGRAMS: 'a program that delegates stake to Solana validators', CEX_POOL: 'an exchange that stakes SOL', DEX_POOL: 'a DeFi protocol that stakes SOL',
+  THROUGH_AN_APP: 'an app through which people stake SOL', FUNDS_AND_COMPANIES: 'a fund or company that stakes SOL',
   OWN_STAKES: 'stake that comes from validators themselves', BIG_OLD_LOCK_STAKES: 'a large holder of staked SOL',
 };
 // A part of the locked stake says where it came from, not whose it is today: nobody "stakes" there.
@@ -115,6 +116,8 @@ export const CATEGORIES = {
   PAID_STAKEPOOLS: 'Paid stake pools',
   PRIVATE_STAKEPOOLS: 'Private stake pools',
   CEX_POOL: 'Exchanges',
+  THROUGH_AN_APP: 'Through an app',
+  FUNDS_AND_COMPANIES: 'Funds and companies',
   DEX_POOL: 'DeFi protocols',
   MINOR_POOLS: 'Small pools',
   OWN_STAKES: 'Self-stake',
@@ -166,7 +169,9 @@ export const facts = (items) =>
 
 // (the colours of the app, STAKER_COLORS in stake-dashboard.js: scripts/edge-test.mjs compares the two)
 export const COLORS = {
-  COINBASE: '#0052FF', KRAKEN: '#5741D9', UPBIT: '#2456B8', OKX: '#4B5563', BINANCE_STAKING: '#C99700', BITHUMB: '#F47521', GEMINI: '#00B8D4', ROBINHOOD: '#A6D400', COINSPOT: '#F2A900',
+  COINBASE: '#0052FF', KRAKEN: '#5741D9', UPBIT: '#2456B8', OKX: '#4B5563', BINANCE_STAKING: '#C99700', BITHUMB: '#F47521', GEMINI: '#00B8D4', ROBINHOOD: '#A6D400', COINSPOT: '#F2A900', UPHOLD: '#63C29B',
+  SF_WALLETS: '#B84FD0', APP_LEDGER: '#F08A4B', APP_EVERSTAKE: '#3D6BE0', APP_TANGEM: '#7FA3C7', APP_SOLFLARE: '#E9D03A', APP_SOLANA_MOBILE: '#2E9E92', APP_TRUST_WALLET: '#3350E8', APP_PHANTOM: '#9886E5', APP_BITGET: '#12B5C4',
+  FUND_BITWISE: '#3E8E74', FUND_FIDELITY: '#86A84F', FUND_GRAYSCALE: '#8A76C0',
   JUPITER_PERPS: '#2BA8D9', FOUNDERS_NINE: '#C9A227', FOUNDERS_THREE: '#E6CB73',
   SFDP_STAKE: '#9945FF', SF_INCENTIVE: '#6D5DF6', SF_DISCRETIONARY: '#C58CFF', JITO_POOL: '#14C99B', MARINADE: '#0E9AA7', MAR_SELECT: '#6CCFD6', BLAZESTAKE: '#22B8FF',
   VAULT_POOL: '#FF6A1F', JPOOL_POOL: '#F7C81E', PHASE_POOL: '#5B8CFF', STKE_POOL: '#F08FC0', JAG_POOL: '#C27A12', DYNO_POOL: '#8C5A3C', SHINOBI_POOL: '#E2AE62',

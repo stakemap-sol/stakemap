@@ -528,3 +528,60 @@ test('the page of a wallet: the address never comes to the server', async () => 
   assert.equal(told({ u: `https://stakemap.info/?tab=validators&search=${key}&epoch=1122` }).u, 'https://stakemap.info/?tab=validators&epoch=1122');
   assert.equal(told({ u: 'https://stakemap.info/2026/', p: { url: 'https://x.com/intent/post?text=My%20words' } }).p.url, 'https://x.com/intent/post');
 });
+
+test('locked stake on the page of its validator: how much, which day, what it is of the whole', async () => {
+  const { locksHere } = await import('../src/lib/edge/unlocks.mjs');
+  const unlocks = { by_group: {
+    LOCKED_FTX_2021: { [VOTE]: [['2026-12-07', 9e13], ['2027-01-07', 2e14], ['2027-02-07', 3e14]], other: [['2027-01-07', 5e14]] },
+    LOCKED_OTHER: { [VOTE]: [['2027-01-07', 1e14], ['2027-03-01', 5e10]] },
+  } };
+  const x = locksHere(unlocks, { vote: VOTE, name: BAD, active: 3e15, today: '2027-01-01' });
+  assert.deepEqual(x.json, { locked_sol: 600000, next: { date: '2027-01-07', sol: 300000 }, days: [{ date: '2027-01-07', sol: 300000 }, { date: '2027-02-07', sol: 300000 }] });
+  assert.match(x.html, /600,000 SOL with .* are under a lockup, 20% of its stake\. The next part opens on 7 January 2027: 300,000 SOL, 10% of its stake\./);
+  assert.match(x.md, /\| 7 February 2027 \| 300,000 \| 10% \|/);
+  assert.doesNotMatch(x.html, /<script|undefined|NaN/);
+  assert.equal(locksHere(unlocks, { vote: 'nobody', name: 'N', active: 1e15, today: '2027-01-01' }), null);
+  assert.equal(locksHere(null, { vote: VOTE, name: 'N', active: 1e15, today: '2027-01-01' }), null);
+  assert.equal(locksHere(unlocks, { vote: VOTE, name: 'N', active: 1e15, today: '2027-02-08' }), null);
+  // (the words on where it comes from are the same in the app)
+  const app = fs.readFileSync(new URL('public/dashboard-assets/stake-dashboard.js', root), 'utf8');
+  for (const words of ['Sold to FTX and Alameda in 2021, it does not belong to them any more. Of what opened in 2025 and 2026, 93% left within a week.', 'Sold to Alameda in 2020, it lies with the estate of FTX, which took back every part before by the day after.']) {
+    assert.ok(app.includes(words) && fs.readFileSync(new URL('src/lib/edge/unlocks.mjs', root), 'utf8').includes(words), words);
+  }
+});
+
+test('a validator that does not vote says since when, and only after a whole epoch', async () => {
+  const { silentOf } = await import('../src/lib/edge/handlers.mjs');
+  const { validatorTexts } = await import('../src/lib/page-texts/page-texts.mjs');
+  const now = Date.parse('2027-01-01T18:00:00Z');
+  const file = { epoch: 1131, ts: '2027-01-01T17:58:00Z', validators: { a: [1100, 2.2e13, '2026-11-29'], b: [0, 3e13, null], c: [1131, 1e12, '2027-01-01'], d: [1130, 1e12, '2026-12-31'], e: [730, 9e11, null] } };
+  assert.deepEqual(silentOf(file, 'a', now), { epoch: 1100, day: '2026-11-29' });
+  assert.deepEqual(silentOf(file, 'b', now), { epoch: 0, day: null });
+  for (const vote of ['c', 'd', 'nobody']) assert.equal(silentOf(file, vote, now), null);
+  assert.equal(silentOf({ ...file, ts: '2027-01-01T16:30:00Z' }, 'a', now), null, 'an old file says nothing');
+  assert.equal(silentOf(null, 'a', now), null);
+  const say = (silent) => validatorTexts({ name: 'Node', vote: VOTE, active: 2.2e13, activating: 0, rank: 600, validators: 694, epoch: 1131, date: ts, stakers: [{ short: 'Jito', active: 2e13 }], other: null, silent });
+  assert.equal(say(silentOf(file, 'a', now)).lead[1], 'It has not voted since 29 November 2026, so the stake here earns nothing.');
+  assert.match(say(silentOf(file, 'a', now)).description, /^Node has 22,000 SOL of stake at epoch 1131\. It has not voted since 29 November 2026, so the stake here earns nothing\./);
+  assert.equal(say(silentOf(file, 'b', now)).lead[1], 'It has not voted yet, so the stake here earns nothing.');
+  assert.equal(say(silentOf(file, 'e', now)).lead[1], 'It has not voted for more than a year, so the stake here earns nothing.');
+  assert.doesNotMatch(say(null).lead.join(' '), /voted/);
+});
+
+test('people stake through an app, and a part of the locked stake is nobody who stakes', async () => {
+  const { validatorTexts } = await import('../src/lib/page-texts/page-texts.mjs');
+  const say = (stakers) => validatorTexts({ name: 'Node', vote: VOTE, active: 1e16, activating: 0, rank: 6, validators: 694, epoch: 1131, date: ts, stakers, other: null }).lead[1];
+  assert.equal(say([{ short: 'Ledger', inline: 'people who stake in the Ledger app', active: 9.9e15 }]), 'Its stake comes from people who stake in the Ledger app: 9,900,000 SOL, 99%.');
+  assert.equal(say([{ short: 'Jito', active: 9.9e15 }]), 'The largest known staker is Jito (9,900,000 SOL, 99%).');
+  assert.equal(say([{ short: 'Sold, 2021 (locked)', active: 9e15, origin: true }]), 'The largest part with a known origin is Sold, 2021 (locked) (9,000,000 SOL, 90%).');
+  assert.match(say([{ short: 'Sold, 2021 (locked)', active: 5e15, origin: true }, { short: 'Jito', active: 4e15 }]), /^The largest parts with a known origin are Sold, 2021 \(locked\) .* and Jito /);
+  // (the names of 1.01.2027: every one of them has its page, its colour here and in the app, and a sign)
+  const app = fs.readFileSync(new URL('public/dashboard-assets/stake-dashboard.js', root), 'utf8');
+  for (const group of ['APP_LEDGER', 'APP_EVERSTAKE', 'APP_TANGEM', 'APP_SOLFLARE', 'APP_SOLANA_MOBILE', 'APP_TRUST_WALLET', 'APP_PHANTOM', 'APP_BITGET', 'FUND_BITWISE', 'FUND_FIDELITY', 'FUND_GRAYSCALE', 'UPHOLD', 'SF_WALLETS']) {
+    const page = PAGES.find((p) => p.group === group);
+    assert.ok(page && page.known && page.proofs.every(([, url]) => url.startsWith('https://')), group);
+    assert.ok(COLORS[group] && app.includes(`${group}: '${COLORS[group]}'`), `${group}: its colour`);
+  }
+  for (const sign of ['ledger', 'everstake', 'tangem', 'solflare', 'solana_mobile', 'trust_wallet', 'phantom_wallet', 'bitget_wallet', 'bitwise', 'fidelity', 'grayscale', 'uphold', 'sfdp']) for (const size of [96, 256]) assert.ok(fs.existsSync(new URL(`public/pool-logos/${size}/${sign}.webp`, root)), sign);
+});
+

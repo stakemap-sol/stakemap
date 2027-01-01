@@ -51,6 +51,30 @@ ${days.length ? `<section><h2>Every date</h2>${table(`Lockups of stake accounts 
   return { path, title, description, robots: '', date, files, jsonld: structured({ path, name: h1, description, date, crumbs, files }), body, json, md };
 }
 
+// (where such a stake comes from and what became of it before: the same words as on the live page, RM_LOCK_WORDS of the app)
+const FROM = {
+  LOCKED_FTX_2021: 'Sold to FTX and Alameda in 2021, it does not belong to them any more. Of what opened in 2025 and 2026, 93% left within a week.',
+  LOCKED_FTX_2020: 'Sold to Alameda in 2020, it lies with the estate of FTX, which took back every part before by the day after.',
+};
+/** The stake of one validator that is under a lockup, for its own page: how much, the days on which it opens, what the next one is. */
+export function locksHere(unlocks, { vote, name, active, today }) {
+  const rows = Object.entries(unlocks?.by_group || {}).flatMap(([group, by]) => (by[vote] || []).map(([date, lamports]) => ({ group, date, lamports }))).filter((d) => d.date >= today && d.lamports >= 1e11);
+  if (!rows.length || !(active > 0)) return null;
+  const days = new Map();
+  rows.sort((a, b) => a.date.localeCompare(b.date) || b.lamports - a.lamports).forEach((d) => { const x = days.get(d.date) || { date: d.date, lamports: 0, groups: [] }; x.lamports += d.lamports; x.groups.push(d.group); days.set(d.date, x); });
+  const list = [...days.values()], next = list[0], last = list.at(-1), sum = rows.reduce((s, d) => s + d.lamports, 0);
+  const from = FROM[next.groups[0]] || '';
+  const text = `${fmtSol(sum)} SOL with ${name} are under a lockup, ${share(sum, active)} of its stake. ${list.length > 1 ? `The next part opens on ${dayWords(next.date)}: ${fmtSol(next.lamports)} SOL, ${share(next.lamports, active)} of its stake.` : `It opens on ${dayWords(next.date)}.`} From then on its owner can take it, nothing leaves by itself.${from ? ` ${from}` : ''}${list.length > 2 ? ` The last part opens in ${monthWords(last.date)}.` : ''}`;
+  const title = `When does the locked stake with ${name} open?`;
+  const first = list.slice(0, 6);
+  const sol = (l) => Math.round(l / 1e9);
+  return {
+    html: `<section><h2 id="unlocks">${esc(title)}</h2><p>${esc(text)}</p>${list.length > 1 ? table(`The next days on which locked stake with ${name} opens`, [{ text: 'Date' }, { text: 'SOL', num: 1 }, { text: 'Of its stake', num: 1 }], first.map((d) => [esc(dayWords(d.date)), fmtSol(d.lamports), esc(share(d.lamports, active))])) : ''}<p class="more"><a href="/unlocks/">Every date of all locked stake on Solana</a>.</p></section>`,
+    md: `\n## ${title}\n\n${text}\n${list.length > 1 ? `\n| Date | SOL | Of its stake |\n|---|---:|---:|\n${first.map((d) => `| ${dayWords(d.date)} | ${fmtSol(d.lamports)} | ${share(d.lamports, active)} |`).join('\n')}\n` : ''}`,
+    json: { locked_sol: sol(sum), next: { date: next.date, sol: sol(next.lamports) }, days: list.map((d) => ({ date: d.date, sol: sol(d.lamports) })) },
+  };
+}
+
 /** The dates as a calendar: one entry for a day, the same address for the same date. */
 export function unlocksCalendar(unlocks, today) {
   const stamp = unlocks.read_at.replace(/[-:]/g, '').replace(/\.\d+/, '');

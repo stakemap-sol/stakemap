@@ -6,6 +6,7 @@ import { cleanName, listTexts, stakerTexts, validatorTexts } from '../page-texts
 import { mayAsk, moveReason, programFacts, programHeading, withinReach } from './programs.mjs';
 import { tokenYield, validatorYield, yieldHtml, yieldMd } from './yields.mjs';
 import { stakeMoves } from './moves.mjs';
+import { locksHere } from './unlocks.mjs';
 import {
   DATA, FUNDED, HELD, HOME, START_EPOCH, allPages, bands, categoryTitle, day, esc, face, facts, fmtDate, fmtShare, fmtShort, fmtSol, link, month, monthly, pageOfSlug, programText, programTexts, setupOf, share, signed, stakerHere, stakerOf, table, withStake,
 } from './kit.mjs';
@@ -39,7 +40,7 @@ function structured({ path, name, description, date, crumbs, about, files }) {
       isAccessibleForFree: true,
       creator: CREATOR,
       publisher: { '@type': 'Organization', name: 'StakeMap', url: `${HOME}/` },
-      isPartOf: { '@type': 'Dataset', name: 'StakeMap dataset: Solana stake by pool and validator', url: 'https://github.com/stakemap-sol/Solana-Stake-Pools-Research', license: LICENSE, creator: CREATOR, description: 'Per-epoch snapshots of stake from Solana stake pools, delegation programs, exchanges and large holders, validator by validator.' },
+      isPartOf: { '@type': 'Dataset', name: 'StakeMap dataset: Solana stake by pool and validator', url: 'https://github.com/stakemap-sol/Solana-Stake-Pools-Research', license: LICENSE, creator: CREATOR, description: 'Per-epoch snapshots of stake from Solana stake pools, delegation programs, exchanges, funds, apps and large holders, validator by validator.' },
       distribution: files.map(([label, contentUrl, encodingFormat]) => ({ '@type': 'DataDownload', name: label, contentUrl, encodingFormat })),
     },
   ];
@@ -82,7 +83,7 @@ const inline = (g) => g.page?.inline || (g.page?.the ? `the ${g.name}` : g.name)
  * duplicate - another validator with stake has the same clean name;
  * earned - yields/by-validator/<vote>.json.
  */
-export function validatorPage({ shard, list, duplicate = false, programs = null, earned = null }) {
+export function validatorPage({ shard, list, duplicate = false, programs = null, earned = null, unlocks = null, silent = null, today = new Date().toISOString().slice(0, 10) }) {
   const { vote, identity } = shard;
   const epochs = shard.epochs || [];
   const lastFinal = epochs.at(-1) || null;
@@ -110,11 +111,11 @@ export function validatorPage({ shard, list, duplicate = false, programs = null,
 
   const texts = validatorTexts({
     name: shard.name, vote, active, activating: now?.activating || 0, rank: now?.stake_rank, validators: shard.validators_count || list.validators, epoch, date,
-    stakers: named.map((g) => ({ short: g.page?.short || g.name, inline: inline(g), active: g.active })),
+    stakers: named.map((g) => ({ short: g.page?.short || g.name, inline: inline(g), active: g.active, ...(/^(LOCKED|ONCE)_/.test(g.group) ? { origin: true } : {}) })),
     other: other ? { active: other.active, accounts: now?.groups?.OTHER?.[3] } : null,
     previous: before?.active,
     mover: mover && Math.sign(mover.change) === Math.sign(total) && Math.abs(mover.change) >= Math.abs(total) * 0.5 ? { inline: inline(mover), delta: mover.change } : undefined,
-    duplicate, ...setup,
+    duplicate, silent, ...setup,
   });
   const { lead } = texts;
   const name = cleanName(shard.name) || `Validator ${vote.slice(0, 8)}...`;
@@ -148,6 +149,7 @@ export function validatorPage({ shard, list, duplicate = false, programs = null,
   const gain = active ? validatorYield(earned, name) : null;
   const reach = active ? withinReach(programs, list, epoch) : [];
   const ask = active ? mayAsk(programs, list, epoch) : null;
+  const locks = locksHere(unlocks, { vote, name, active, today });
 
   const body = `${crumbsHtml(crumbs)}
 <header class="top">${face(name, shard.icon_url, 'big')}<div><h1>${esc(texts.h1)}</h1><p class="keys-line">Vote account <code>${esc(vote)}</code></p><p class="keys-line">Identity <code>${esc(identity || '')}</code></p></div><a class="go" href="${esc(live)}">Open the live page</a></header>
@@ -166,6 +168,7 @@ ${shown.length ? `<section><h2>${esc(texts.headings.stakers)}</h2>${table(`Stake
   ]))}</section>` : ''}
 ${rules.length ? `<section><h2>${esc(programHeading(name, rules))}</h2><ul class="programs">${rules.map((r) => `<li>${face(r.name, r.logo)}<p>${esc(r.text)}${r.href ? ` ${link(r.href, `All validators of ${r.name === 'The Vault' ? r.name : `the ${r.name}`}`)}.` : ''}</p></li>`).join('')}</ul></section>` : ''}
 ${reach.length || ask ? `<section><h2 id="reach">How could ${esc(name)} get more stake?</h2>${reach.length ? `<ul class="programs">${reach.map((r) => `<li>${face(r.name, r.logo)}<p><b>${esc(r.sum)}.</b> ${esc(r.text)}</p></li>`).join('')}</ul>` : ''}${ask ? `<p>${ask.say(ask.list.map((x) => `<a href="${esc(x.apply)}" rel="noopener">${esc(x.name)}</a>`))}</p>` : ''}<p class="more">${reach.length ? 'Worked out by the rules of each program from its latest targets, auction or selection, as if nobody else changed anything. ' : ''}<a href="/delegation-programs/">What each program asks for</a></p></section>` : ''}
+${locks ? locks.html : ''}
 ${yieldHtml(gain)}
 ${recent.length ? `<section><h2>What changed: who came to ${esc(name)} and who left</h2><ol class="moves">${recent.map((m) => `<li class="${m.type === 'passed' ? 'same' : m.up ? 'up' : 'down'}"><time datetime="${esc((m.ts || '').slice(0, 10))}">${m.now ? 'now' : esc(day(m.ts))}</time><span>${esc(moveLine(m))}<small>epoch ${m.until}, ${esc(fmtShort(m.before))} to ${esc(fmtShort(m.after))} SOL</small></span></li>`).join('')}</ol>${moves.length > recent.length ? `<p class="more"><a href="${esc(live)}">All ${moves.length} moves since epoch ${record[0].epoch} on the live page</a></p>` : ''}</section>` : ''}
 ${record.length > 2 ? `<section><h2>${esc(texts.headings.history)}</h2>${chart}${table(`Active stake of ${name} at the end of every month`, [{ text: 'Month' }, { text: 'Epoch', num: 1 }, { text: 'Active stake, SOL', num: 1 }, { text: 'Change', num: 1 }], months.map((p) => [esc(month(p.ts)), String(p.epoch), fmtSol(p.active), p.change === null ? '' : { html: signed(p.change), cls: p.change > 0 ? 'up' : p.change < 0 ? 'down' : '' }]), 'narrow')}</section>` : ''}
@@ -180,6 +183,8 @@ ${sourceBlock({ epoch, date, live, files })}`;
     programs: rules.map((r) => r.json),
     ...(reach.length ? { within_reach: reach.map((r) => r.json) } : {}),
     ...(ask ? { may_ask: ask.list } : {}),
+    ...(silent ? { does_not_vote: { last_vote_epoch: silent.epoch || null, last_vote_day: silent.day || null } } : {}),
+    ...(locks ? { locked_stake: locks.json } : {}),
     ...(gain ? { yield: gain.json } : {}),
     moves: recent.map((m) => ({ date: (m.ts || '').slice(0, 10) || null, epoch: m.until, what: moveText(m, list), why: m.why || null, type: m.type, staker: stakerHere(m.name, list).name, before_sol: lamports(m.before), after_sol: lamports(m.after) })),
     history_by_month: months.map((p) => ({ month: p.ts.slice(0, 7), epoch: p.epoch, active_sol: lamports(p.active) })),
@@ -187,7 +192,7 @@ ${sourceBlock({ epoch, date, live, files })}`;
   };
   const md = `# ${texts.h1}\n\n${lead.join('\n\n')}\n\n- Vote account: ${vote}\n- Identity: ${identity || '-'}\n${website ? `- Site: ${website}\n` : ''}${names.length ? `- Earlier names: ${names.join(', ')}\n` : ''}${
     shown.length ? `\n## ${texts.headings.stakers}, epoch ${epoch}\n\n| Staker | Active stake, SOL | Share | Change |\n|---|---:|---:|---:|\n${shown.map((g) => `| ${g.href ? `[${g.name}](${HOME}${g.href})` : g.name} | ${fmtSol(g.active)} | ${fmtShare(g.active, active)} | ${g.change === null ? '' : signed(g.change)} |`).join('\n')}\n` : ''
-  }${rules.length ? `\n## ${programHeading(name, rules)}\n\n${rules.map((r) => `- ${r.text}`).join('\n')}\n` : ''}${reach.length || ask ? `\n## How could ${name} get more stake?\n\n${reach.map((r) => `- ${r.sum}. ${r.text}`).concat(ask ? `- ${ask.say(ask.list.map((x) => `[${x.name}](${x.apply})`))}` : []).join('\n')}\n` : ''}${yieldMd(gain)}${recent.length ? `\n## What changed\n\n${recent.map((m) => `- ${m.now ? 'Now' : day(m.ts)} (epoch ${m.until}): ${moveLine(m)}`).join('\n')}\n` : ''}${months.length > 1 ? `\n## ${texts.headings.history}\n\n| Month | Epoch | Active stake, SOL |\n|---|---:|---:|\n${months.map((p) => `| ${month(p.ts)} | ${p.epoch} | ${fmtSol(p.active)} |`).join('\n')}\n` : ''}${sourceMd({ epoch, url: HOME + path, live })}`;
+  }${rules.length ? `\n## ${programHeading(name, rules)}\n\n${rules.map((r) => `- ${r.text}`).join('\n')}\n` : ''}${reach.length || ask ? `\n## How could ${name} get more stake?\n\n${reach.map((r) => `- ${r.sum}. ${r.text}`).concat(ask ? `- ${ask.say(ask.list.map((x) => `[${x.name}](${x.apply})`))}` : []).join('\n')}\n` : ''}${locks ? locks.md : ''}${yieldMd(gain)}${recent.length ? `\n## What changed\n\n${recent.map((m) => `- ${m.now ? 'Now' : day(m.ts)} (epoch ${m.until}): ${moveLine(m)}`).join('\n')}\n` : ''}${months.length > 1 ? `\n## ${texts.headings.history}\n\n| Month | Epoch | Active stake, SOL |\n|---|---:|---:|\n${months.map((p) => `| ${month(p.ts)} | ${p.epoch} | ${fmtSol(p.active)} |`).join('\n')}\n` : ''}${sourceMd({ epoch, url: HOME + path, live })}`;
 
   return {
     path, title: texts.title, description: texts.description, robots: active ? '' : 'noindex,follow', date, files,
@@ -224,7 +229,9 @@ export function stakerPage({ page, parts, list, pools = null }) {
   const middle = from.length >= 6 ? from : held;
   const median = middle.length ? middle[Math.floor(middle.length / 2)].active : 0;
 
-  const texts = stakerTexts({ page, active, network, epoch, date, validators: held.length, largest: held[0] ? { name: label(held[0]), active: held[0].active } : undefined, median, funded: some ? from.length : undefined, previous, joined: joined.length || undefined, left: left || undefined });
+  // (a staker that came later says since when it is there)
+  const begun = parts.map((p) => [p.history.epochs[0], p.history.ts?.[0]]).filter((x) => x[1]).sort((a, b) => a[0] - b[0])[0];
+  const texts = stakerTexts({ page, active, network, epoch, date, since: begun && begun[0] > START_EPOCH ? month(begun[1]) : undefined, validators: held.length, largest: held[0] ? { name: label(held[0]), active: held[0].active } : undefined, median, funded: some ? from.length : undefined, previous, joined: joined.length || undefined, left: left || undefined });
   const row = page.group ? list.byGroup.get(page.group) : null;
   const logo = stakerOf(page.group || page.groups?.[0], list).logo;
 
@@ -397,7 +404,7 @@ export function homeFacts({ list, news = '', yields = false, idle = '' }) {
     .map((p) => ({ page: p, ...list.byGroup.get(p.group) }))
     .sort((a, b) => b.active - a.active)
     .slice(0, 10);
-  return `<section class="home-facts container" aria-label="The map in words"><h2>The map in words</h2><p>At epoch ${list.epoch} (${fmtDate(list.ts)}) ${list.validators.toLocaleString('en-US')} Solana validators hold ${fmtSol(list.network)} SOL of active stake. StakeMap shows who gave it to them: stake pools, delegation programs, exchanges and large holders, epoch by epoch since July 2025.${idle ? ` ${esc(idle)}` : ''}</p><p>The largest known stakers:</p><ol>${top
+  return `<section class="home-facts container" aria-label="The map in words"><h2>The map in words</h2><p>At epoch ${list.epoch} (${fmtDate(list.ts)}) ${list.validators.toLocaleString('en-US')} Solana validators hold ${fmtSol(list.network)} SOL of active stake. StakeMap shows who gave it to them: stake pools, delegation programs, exchanges, funds, apps and large holders, epoch by epoch since July 2025.${idle ? ` ${esc(idle)}` : ''}</p><p>The largest known stakers:</p><ol>${top
     .map((x) => `<li><a href="/stakers/${x.page.slug}/">${esc(x.page.name)}</a>, ${fmtSol(x.active)} SOL with ${x.validators.toLocaleString('en-US')} ${x.validators === 1 ? 'validator' : 'validators'}</li>`)
     .join('')}</ol>${news}<p><a href="/stakers/">All stake pools and delegation programs</a>, <a href="/validators/">all validators</a>, <a href="/delegation-programs/">where a validator can get stake</a>, ${yields ? '<a href="/yields/">what stakers earned</a>, <a href="/wallet/">where a wallet stakes</a>, ' : ''}<a href="/unlocks/">when locked stake opens</a>, <a href="/api/">the open data</a>.</p></section>`;
 }
