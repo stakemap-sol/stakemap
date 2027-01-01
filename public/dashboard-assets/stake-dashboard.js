@@ -5,7 +5,7 @@ document.addEventListener('DOMContentLoaded', function () {
     // Dashboard release version, shown in the info line. The wrapper page
     // (src/pages/index.astro) parses this exact
     // line at build time for the JSON-LD softwareVersion: keep the format.
-    const DASHBOARD_VERSION = '3.47.0';
+    const DASHBOARD_VERSION = '3.47.1';
     const FALLBACK_JSON_URL = 'https://raw.githubusercontent.com/stakemap-sol/Solana-Stake-Pools-Research/main/stakepool-data/mainnet-beta/820/mainnet-beta-4.json';
     const MANIFEST_URL = 'https://raw.githubusercontent.com/stakemap-sol/Solana-Stake-Pools-Research/main/stakepool-data/mainnet-beta/manifest.json';
     // Phase 3: R2 live data endpoints. The manifest may carry live_data_url and
@@ -420,12 +420,16 @@ document.addEventListener('DOMContentLoaded', function () {
         scrollIntoRow(row, showActive ? row.querySelector('.sort-btn.active') : null);
         scrollHintSync(row);
     }
-    function scrollIntoRow(row, el) {
+    // edge = how much of an end of the row lies under its fade and its arrow
+    function scrollIntoRow(row, el, edge = 4) {
         if (!el || row.scrollWidth <= row.clientWidth + 2) return;
         const box = row.getBoundingClientRect();
         const a = el.getBoundingClientRect();
-        if (a.left < box.left + 4) row.scrollLeft += a.left - box.left - 28;
-        else if (a.right > box.right - 4) row.scrollLeft += a.right - box.right + 28;
+        const room = Math.max(28, edge);
+        // (wider than what is free between the two ends: it stands in the middle)
+        if (edge > 28 && a.width > box.width - 2 * edge) row.scrollLeft += (a.left + a.right - box.left - box.right) / 2;
+        else if (a.left < box.left + edge) row.scrollLeft += a.left - box.left - room;
+        else if (a.right > box.right - edge) row.scrollLeft += a.right - box.right + room;
     }
     const sortBarSeen = new WeakSet();
     const sortBarWatch = ('ResizeObserver' in window)
@@ -3144,7 +3148,6 @@ document.addEventListener('DOMContentLoaded', function () {
                 '<button type="button" class="cv-rk-chip is-pool" data-rk-open="' + (i + 1) + '" aria-label="' + escapeHtml(rkTitle(name)) + ', choose another pool">' + cvSourceLogoMini(cvTlSource(name), 96) + '<span>' + escapeHtml(rkTitle(name)) + '</span><i class="fas fa-chevron-down" aria-hidden="true"></i></button>' +
                 (rows.length > 1 ? '<span class="cv-rk-slide"><span class="cv-rk-parts" data-cv-scroll="x" role="group" aria-label="Which of its stakes">' + chip('data-rk-group="' + escapeHtml(owner) + '"', c.group === owner, 'All of it') + rows.map(g => chip('data-rk-group="' + escapeHtml(g) + '"', c.group === g, cvMark(g, { paint: cvPartPaint(g) }) + escapeHtml(cvPartLabel(g)))).join('') + '</span>' + scrollArrowsHtml('x') + '</span>' : '') +
                 (parts.length > 1 ? '<span class="cv-rk-slide"><span class="cv-rk-parts" data-cv-scroll="x" role="group" aria-label="Which part of its stake">' + chip('data-rk-part=""', !c.part, 'All of it') + parts.map(x => chip('data-rk-part="' + escapeHtml(x.key) + '"', c.part === x.key, x.mark + escapeHtml(x.label))).join('') + '</span>' + scrollArrowsHtml('x') + '</span>' : '') +
-                (i === all.length - 1 && all.length < RK_MAX && !cvRkOpen ? '<button type="button" class="cv-rk-chip is-more" data-rk-open="' + (all.length + 1) + '" data-cv-tip="Only the validators that have another stake as well"><i class="fas fa-plus" aria-hidden="true"></i>and also</button>' : '') +
                 '<button type="button" class="cv-rk-x" data-rk-clear="1" aria-label="' + (all.length > 1 ? 'Take ' + escapeHtml(rkWords(c)) + ' out of the search' : 'Back to all validators') + '"><i class="fas fa-xmark" aria-hidden="true"></i></button></div>';
         };
         const guess = cvRk || cvRkOpen ? [] : rkGuess(searchQuery).slice(0, 8);
@@ -3153,15 +3156,20 @@ document.addEventListener('DOMContentLoaded', function () {
         const by = c => (c.part === KIND_OVER ? 'against the targets of epoch ' : PW_FILES[c.group] === 'jito' || rkPart(c).kind === 'chain' ? 'by the chain in epoch ' : 'by the targets of epoch ') + c.d.epoch;
         const named = all.filter(rkPart);
         const said = cvRk && cvRk.wait ? '' : !named.length ? 'Active stake on the chain' + (cvRk && pwListParts(cvRk).length > 1 && all.length < 2 ? ', choose a part of it above' : '') + '. ' : all.length < 2 ? (cvRk.part === KIND_OVER ? 'Stake that is there and has no target now: the pool has not taken it back yet. ' : how && how.what ? escapeHtml(how.what) + ' ' : '') + by(cvRk).replace(/^[ab]/, x => x.toUpperCase()) + '. '
-            : 'In the order of the first one. Parts of a stake count ' + Array.from(new Set(named.map(by))).join(', or ') + '. ';
-        const whole = all.map(c => '<a data-cv-nav href="' + escapeHtml(poolHref(c.group, rkEpoch()) + (rkPart(c) ? '&part=' + encodeURIComponent(c.part) : '')) + '">' + escapeHtml(rkTitle(c.group)) + ', the whole page</a>').filter((x, i, a) => a.indexOf(x) === i).join(' ');
+            : 'In the order of the first one, the parts ' + Array.from(new Set(named.map(by))).join(', or ') + '. ';
+        const pages = all.map(c => [poolHref(c.group, rkEpoch()) + (rkPart(c) ? '&part=' + encodeURIComponent(c.part) : ''), rkTitle(c.group)]).filter((x, i, a) => a.findIndex(y => y[0] === x[0]) === i);
+        const whole = (pages.length > 1 ? 'Whole pages: ' : '') + pages.map(([href, name]) => '<a data-cv-nav href="' + escapeHtml(href) + '">' + escapeHtml(name) + (pages.length > 1 ? '' : ', the whole page') + '</a>').join(', ');
+        // (under the conditions, on a line of its own: one more of them, and what the order and the numbers mean)
+        const more = cvRk && all.length < RK_MAX && !cvRkOpen ? '<button type="button" class="cv-rk-chip is-more" data-rk-open="' + (all.length + 1) + '" data-cv-tip="Only the validators that have another stake as well"><i class="fas fa-plus" aria-hidden="true"></i>and also</button>' : '';
+        const foot = cvRk && !cvRkOpen ? '<div class="cv-rk-foot">' + more + '<p class="cv-rk-say">' + said + whole + '</p></div>' : '';
         const at = Array.from(box.querySelectorAll('.cv-rk-parts')).map(x => x.scrollLeft);
-        box.innerHTML = all.map((c, i) => (cvRkOpen === i + 1 ? pools(i) : line(c, i))).join('') + (cvRkOpen > all.length ? pools(all.length) : '') + (cvRk && cvRkOpen !== 1 ? '<p class="cv-rk-say">' + said + whole + '</p>' : '') +
+        box.classList.toggle('is-set', !!(cvRk || cvRkOpen));
+        box.innerHTML = all.map((c, i) => (cvRkOpen === i + 1 ? pools(i) : line(c, i))).join('') + (cvRkOpen > all.length ? pools(all.length) : '') + foot +
             (guess.length ? '<div class="cv-rk-pools"><span class="cv-rk-lead">Stake from</span>' + guess.map(x => rkPoolChip(x, false)).join('') + '</div>' : '');
         const field = box.querySelector('[data-rk-find]');
         if (field && held) { field.focus({ preventScroll: true }); field.setSelectionRange(words.length, words.length); }
         // (on a phone the parts are a row that moves sideways: the chosen one stays in sight)
-        box.querySelectorAll('.cv-rk-parts').forEach((x, i) => { x.scrollLeft = at[i] || 0; scrollIntoRow(x, x.querySelector('.is-on')); scrollHint(x); });
+        box.querySelectorAll('.cv-rk-parts').forEach((x, i) => { x.scrollLeft = at[i] || 0; scrollIntoRow(x, x.querySelector('.is-on'), 66); scrollHint(x); });
         if (cvRk && cvRk.part && !Object.keys(cvHow).length) cvLoadHow().then(() => { if (Object.keys(cvHow).length) rkRender(); });
     }
     document.addEventListener('input', (e) => {

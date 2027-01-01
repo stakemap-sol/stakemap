@@ -17305,3 +17305,156 @@ body.dark-theme-body #stake-pool-dashboard .cv-vl-dot.is-rest {
     padding-top: 10px;
     border-top: 1px solid color-mix(in srgb, var(--border-color) 60%, transparent);
 }
+
+/* ============================================================
+   THE FILTERS IN ONE FRAME (v3.47.1): what was chosen stands on one quiet card.
+   One line for a pool: its name, its parts as one control, the way out of it;
+   the words "and also" stand on the rule between two of them. Under them, on a
+   line of its own, one more condition and the small print
+   ============================================================ */
+#stake-pool-dashboard .cv-rk.is-set {
+    --cv-rule: color-mix(in srgb, var(--border-color) 60%, transparent);
+    margin: 2px 0 14px;
+    padding: 9px 12px;
+    border: 1px solid var(--border-color);
+    border-radius: 18px;
+    background: var(--card-bg);
+}
+#stake-pool-dashboard .cv-rk.is-set .cv-rk-box {
+    padding: 3px 2px 5px;
+    border: 0;
+    border-radius: 0;
+    background: none;
+}
+/* (the parts are one control: one quiet track, the chosen one lit) */
+#stake-pool-dashboard .cv-rk.is-set .cv-rk-parts {
+    gap: 0;
+    padding: 2px;
+    border-radius: 18px;
+    background: color-mix(in srgb, var(--text-color) 4.5%, transparent);
+}
+#stake-pool-dashboard .cv-rk.is-set .cv-rk-parts .cv-rk-chip {
+    min-height: 30px;
+    padding: 2px 12px;
+    border-color: transparent;
+    background: none;
+}
+#stake-pool-dashboard .cv-rk.is-set .cv-rk-parts .cv-rk-chip.is-on {
+    background: color-mix(in srgb, var(--header-color) 14%, var(--card-bg));
+}
+#stake-pool-dashboard .cv-rk.is-set .cv-rk-chip.is-pool {
+    border-color: var(--border-color);
+}
+#stake-pool-dashboard .cv-rk.is-set .cv-rk-now + .cv-rk-now,
+#stake-pool-dashboard .cv-rk.is-set .cv-rk-box + .cv-rk-now {
+    margin-top: 7px;
+}
+#stake-pool-dashboard .cv-rk.is-set .cv-rk-now {
+    row-gap: 7px;
+}
+#stake-pool-dashboard .cv-rk.is-set .cv-rk-now > .cv-rk-lead {
+    display: flex;
+    flex: 1 0 100%;
+    align-items: center;
+    gap: 10px;
+    margin: 0 -40px 0 2px;
+    font-size: 12.5px;
+    line-height: 16px;
+}
+#stake-pool-dashboard .cv-rk.is-set .cv-rk-now > .cv-rk-lead::after {
+    content: "";
+    flex: 1;
+    height: 1px;
+    background: var(--cv-rule);
+}
+#stake-pool-dashboard .cv-rk.is-set .cv-rk-now > .cv-rk-x {
+    right: -4px;
+    opacity: .75;
+}
+#stake-pool-dashboard .cv-rk.is-set .cv-rk-lead ~ .cv-rk-x {
+    top: 23px;
+}
+#stake-pool-dashboard .cv-rk.is-set .cv-rk-now + .cv-rk-box,
+#stake-pool-dashboard .cv-rk.is-set .cv-rk-foot {
+    margin-top: 9px;
+    padding-top: 9px;
+    border-top: 1px solid var(--cv-rule);
+}
+#stake-pool-dashboard .cv-rk-foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 18px;
+}
+#stake-pool-dashboard .cv-rk-foot .is-more {
+    flex: none;
+    min-height: 30px;
+    padding: 2px 13px;
+    font-size: 13px;
+}
+#stake-pool-dashboard .cv-rk-foot .cv-rk-say {
+    margin: 0 2px 0 auto;
+    font-size: 12.5px;
+    opacity: .89;
+}
+#stake-pool-dashboard.dark-theme .cv-rk-foot .cv-rk-say,
+.dark-theme #stake-pool-dashboard .cv-rk-foot .cv-rk-say {
+    opacity: .74;
+}
+#stake-pool-dashboard .cv-rk-foot .cv-rk-say a {
+    margin: 0;
+    color: inherit;
+    text-decoration: underline;
+    text-decoration-color: color-mix(in srgb, currentColor 35%, transparent);
+    text-underline-offset: 3px;
+}
+#stake-pool-dashboard .cv-rk-foot .cv-rk-say a:focus-visible {
+    color: var(--header-color);
+}
+@media (hover: hover) {
+    #stake-pool-dashboard .cv-rk-foot .cv-rk-say a:hover {
+        color: var(--header-color);
+        text-decoration-color: currentColor;
+    }
+}
+@media (max-width: 1000px) {
+    #stake-pool-dashboard .cv-rk-foot .cv-rk-say {
+        flex: 1 0 100%;
+        margin: 0 2px;
+    }
+}
+@media (max-width: 400px) {
+    #stake-pool-dashboard .cv-rk.is-set .cv-rk-found > .is-more {
+        max-width: 100%;
+        border-radius: 18px;
+        text-align: left;
+        white-space: normal;
+    }
+}
+/* (on a wide screen the pools stand in one column and their parts in the next) */
+@media (min-width: 1001px) {
+    @supports (grid-template-columns: subgrid) {
+        #stake-pool-dashboard .cv-rk.is-set {
+            display: grid;
+            grid-template-columns: auto minmax(0, 1fr);
+            column-gap: 12px;
+        }
+        #stake-pool-dashboard .cv-rk.is-set > *,
+        #stake-pool-dashboard .cv-rk.is-set .cv-rk-now > .cv-rk-lead {
+            grid-column: 1 / -1;
+            min-width: 0;
+        }
+        #stake-pool-dashboard .cv-rk.is-set .cv-rk-now {
+            display: grid;
+            grid-template-columns: subgrid;
+            align-items: start;
+        }
+        #stake-pool-dashboard .cv-rk.is-set .cv-rk-chip.is-pool {
+            justify-self: start;
+        }
+        #stake-pool-dashboard .cv-rk.is-set .cv-rk-parts {
+            grid-column: 2;
+            justify-self: start;
+        }
+    }
+}
