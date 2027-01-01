@@ -8363,7 +8363,8 @@ document.addEventListener('DOMContentLoaded', function () {
         cvCardOrder = null;
         cvPoolFilter = null;
         cvVdShowView();
-        if (fresh) window.scrollTo({ top: 0 });
+        // (at once: the site scrolls smoothly by default, and a page that fills while it scrolls stops half way)
+        if (fresh) window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
         const liveRow = cvFindLiveRow(key);
         const wanted = cvVdEpochFromUrl();
         let vote = liveRow ? liveRow.info.vote_pubkey : key;
