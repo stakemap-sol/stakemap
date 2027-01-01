@@ -262,7 +262,7 @@ export function stakerPage({ page, parts, list, pools = null }) {
 
   const body = `${crumbsHtml(crumbs)}
 <header class="top">${face(page.name, logo, 'big')}<div><h1>${esc(texts.h1)}</h1>${row ? `<p class="keys-line">${esc(categoryTitle(row.category))}${/^https?:\/\//.test(row.url) ? `, <a href="${esc(row.url)}" rel="noopener">${esc(row.url.replace(/^https?:\/\/(www\.)?/i, '').replace(/\/$/, ''))}</a>` : ''}</p>` : ''}</div><a class="go" href="${esc(live)}">Open the live page</a></header>
-<div class="lead">${texts.lead.map((p) => `<p>${esc(p)}</p>`).join('')}${page.known ? `<p class="known"><b>How we know:</b> ${esc(page.known)}${proofs.length ? ` See it on ${proofs.map(([at, url]) => `<a href="${esc(url)}" rel="noopener">${esc(at)}</a>`).join(' and ')}.` : ''}</p>` : ''}</div>
+<div class="lead">${texts.lead.map((p) => `<p>${esc(p)}</p>`).join('')}${page.known ? `<p class="known"><b>How we know:</b> ${esc(page.known)}${proofs.length ? ` See it on ${proofs.map(([at, url]) => `<a href="${esc(url)}" rel="noopener">${esc(at)}</a>`).join(' and ')}.` : ''}</p>` : ''}${page.trial ? `<p class="known"><b>Try it:</b> <code>${esc(page.trial[0])}</code> ${esc(page.trial[1])}</p>` : ''}</div>
 ${facts([
     ['Active stake', `${fmtSol(active)} SOL`, `${signed(active - previous)} since epoch ${epoch - 1}`],
     ['Validators', held.length.toLocaleString('en-US'), [joined.length ? `${joined.length} joined` : '', left ? `${left} left` : ''].filter(Boolean).join(', ')],
@@ -279,7 +279,7 @@ ${sourceBlock({ epoch, date, live, files })}`;
 
   const json = {
     kind: 'staker', url: HOME + path, epoch, date, name: page.name, token: page.token || null, groups: parts.map((p) => p.group), what: page.what, earlier_names: page.former || [],
-    ...(page.known ? { how_we_know: page.known, proofs: proofs.map(([at, url]) => ({ at, url })) } : {}),
+    ...(page.known ? { how_we_know: page.known, proofs: proofs.map(([at, url]) => ({ at, url })), ...(page.trial ? { try_it: page.trial.join(' ') } : {}) } : {}),
     active_stake_sol: lamports(active), share_of_all_stake_percent: Math.round((active / network) * 1e4) / 100, validators: held.length, validators_from_100_sol: from.length, median_sol: lamports(median), change_since_previous_epoch_sol: lamports(active - previous), joined: joined.map((r) => ({ name: label(r), vote_account: r.vote })), left: left ?? null,
     stake_by_validator: rows.map((r) => ({ name: label(r), vote_account: r.vote, url: `${HOME}/validators/${r.vote}/`, active_sol: lamports(r.active), change_sol: lamports(r.active - r.was) })),
     history_by_month: months.map((p) => ({ month: p.ts.slice(0, 7), epoch: p.epoch, active_sol: lamports(p.active), validators: several ? null : p.validators })),
@@ -287,7 +287,7 @@ ${sourceBlock({ epoch, date, live, files })}`;
     ...(gain ? { yield: gain.json } : {}),
     summary: texts.lead.join(' '), source: `${SOURCE}, ${HOME}`, license: 'CC BY 4.0',
   };
-  const md = `# ${texts.h1}\n\n${texts.lead.join('\n\n')}\n\n${page.known ? `**How we know:** ${page.known}${proofs.length ? ` See it on ${proofs.map(([at, url]) => `[${at}](${url})`).join(' and ')}.` : ''}\n\n` : ''}${rules ? `## ${texts.headings.rules}\n\n${how.chooses}\n\n${howMd(rules, how)}\n\n` : ''}${gain ? `${yieldMd(gain).trim()}\n\n` : ''}## ${texts.headings.validators}, epoch ${epoch}\n\n| # | Validator | Active stake, SOL | Share | Change |\n|---:|---|---:|---:|---:|\n${rows.map((r, i) => `| ${i + 1} | [${label(r).replace(/[|[\]]/g, ' ')}](${HOME}/validators/${r.vote}/) | ${fmtSol(r.active)} | ${fmtShare(r.active, active)} | ${r.was < HELD ? 'new' : signed(r.active - r.was)} |`).join('\n')}\n${months.length > 1 ? `\n## ${texts.headings.history}\n\n| Month | Epoch | Active stake, SOL |\n|---|---:|---:|\n${months.map((p) => `| ${month(p.ts)} | ${p.epoch} | ${fmtSol(p.active)} |`).join('\n')}\n` : ''}${sourceMd({ epoch, url: HOME + path, live })}`;
+  const md = `# ${texts.h1}\n\n${texts.lead.join('\n\n')}\n\n${page.known ? `**How we know:** ${page.known}${proofs.length ? ` See it on ${proofs.map(([at, url]) => `[${at}](${url})`).join(' and ')}.` : ''}\n\n` : ''}${page.trial ? `**Try it:** \`${page.trial[0]}\` ${page.trial[1]}\n\n` : ''}${rules ? `## ${texts.headings.rules}\n\n${how.chooses}\n\n${howMd(rules, how)}\n\n` : ''}${gain ? `${yieldMd(gain).trim()}\n\n` : ''}## ${texts.headings.validators}, epoch ${epoch}\n\n| # | Validator | Active stake, SOL | Share | Change |\n|---:|---|---:|---:|---:|\n${rows.map((r, i) => `| ${i + 1} | [${label(r).replace(/[|[\]]/g, ' ')}](${HOME}/validators/${r.vote}/) | ${fmtSol(r.active)} | ${fmtShare(r.active, active)} | ${r.was < HELD ? 'new' : signed(r.active - r.was)} |`).join('\n')}\n${months.length > 1 ? `\n## ${texts.headings.history}\n\n| Month | Epoch | Active stake, SOL |\n|---|---:|---:|\n${months.map((p) => `| ${month(p.ts)} | ${p.epoch} | ${fmtSol(p.active)} |`).join('\n')}\n` : ''}${sourceMd({ epoch, url: HOME + path, live })}`;
 
   return {
     path, title: texts.title, description: texts.description, robots: active ? '' : 'noindex,follow', date, files, ...(page.main ? { main: `/stakers/${page.main}/` } : {}),

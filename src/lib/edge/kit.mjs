@@ -12,7 +12,7 @@ export const FUNDED = 100e9; // many pools leave about 1 SOL with validators the
  * `epoch`) gives a rank to them alone; the one of finished epochs keeps for
  * every validator the rank of the last epoch it was seen in.
  */
-export const withStake = (index) => index.validators.filter((v) => (index.epoch ? v.stake_rank : v.last_epoch === index.last_epoch) && v.active_lamports >= HELD);
+export const withStake = (index) => index.validators.filter((v) => (index.epoch ? v.stake_rank : v.last_epoch === index.last_epoch) && v.active_lamports > 0);
 export const START_EPOCH = 820;
 
 const ENTITIES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };

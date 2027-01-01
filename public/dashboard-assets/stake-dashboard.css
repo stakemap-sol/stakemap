@@ -16073,7 +16073,7 @@ body.dark-theme-body .cv-kt-head em.is-going {
     #stake-pool-dashboard .cv-rk-box .cv-rk-chip {
         max-width: 100%;
     }
-    #stake-pool-dashboard .cv-rk-box .cv-rk-chip > span:last-child {
+    #stake-pool-dashboard .cv-rk-box .cv-rk-chip > span:last-of-type {
         overflow: hidden;
         text-overflow: ellipsis;
     }
@@ -17257,4 +17257,51 @@ body.dark-theme-body #stake-pool-dashboard .cv-vl-dot.is-rest {
     from {
         opacity: 0;
     }
+}
+
+/* ============================================================
+   WHO ELSE STAKES WITH THESE (v3.47.0): with something chosen before, the
+   panel "Stake from" offers only those that stake with the validators that
+   are left, with the number of them; the others are one press away
+   ============================================================ */
+#stake-pool-dashboard .cv-rk-who {
+    margin: 0 0 11px;
+    font-size: 14.5px;
+    font-weight: 600;
+    color: var(--text-color);
+}
+#stake-pool-dashboard .cv-rk-chip > .n {
+    margin: 0 -2px 0 -1px;
+    font-size: 12px;
+    font-style: normal;
+    font-variant-numeric: tabular-nums;
+    color: var(--secondary-text-color);
+}
+#stake-pool-dashboard .cv-rk-chip[data-none] {
+    border-style: dashed;
+    background: none;
+    color: var(--secondary-text-color);
+}
+#stake-pool-dashboard .cv-rk-chip[data-none] .cv-flow-logo,
+#stake-pool-dashboard .cv-rk-chip[data-none] .cv-mark {
+    opacity: .6;
+}
+/* (nobody has all that was chosen) */
+#stake-pool-dashboard .cv-rk-nobody b {
+    color: var(--text-color);
+}
+#stake-pool-dashboard .cv-rk-nobody .cv-rk-pools {
+    justify-content: center;
+    margin-top: 14px;
+}
+#stake-pool-dashboard .cv-rk-nobody .cv-rk-chip > .fas {
+    margin: 0;
+    font-size: 12px;
+    opacity: 1;
+}
+/* (the others under a block without categories) */
+#stake-pool-dashboard .cv-rk-pools + .cv-rk-cat {
+    margin-top: 12px;
+    padding-top: 10px;
+    border-top: 1px solid color-mix(in srgb, var(--border-color) 60%, transparent);
 }
