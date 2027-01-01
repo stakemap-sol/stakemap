@@ -5,7 +5,7 @@ document.addEventListener('DOMContentLoaded', function () {
     // Dashboard release version, shown in the info line. The wrapper page
     // (src/pages/index.astro) parses this exact
     // line at build time for the JSON-LD softwareVersion: keep the format.
-    const DASHBOARD_VERSION = '3.46.1';
+    const DASHBOARD_VERSION = '3.47.1';
     const FALLBACK_JSON_URL = 'https://raw.githubusercontent.com/stakemap-sol/Solana-Stake-Pools-Research/main/stakepool-data/mainnet-beta/820/mainnet-beta-4.json';
     const MANIFEST_URL = 'https://raw.githubusercontent.com/stakemap-sol/Solana-Stake-Pools-Research/main/stakepool-data/mainnet-beta/manifest.json';
     // Phase 3: R2 live data endpoints. The manifest may carry live_data_url and
@@ -420,12 +420,16 @@ document.addEventListener('DOMContentLoaded', function () {
         scrollIntoRow(row, showActive ? row.querySelector('.sort-btn.active') : null);
         scrollHintSync(row);
     }
-    function scrollIntoRow(row, el) {
+    // edge = how much of an end of the row lies under its fade and its arrow
+    function scrollIntoRow(row, el, edge = 4) {
         if (!el || row.scrollWidth <= row.clientWidth + 2) return;
         const box = row.getBoundingClientRect();
         const a = el.getBoundingClientRect();
-        if (a.left < box.left + 4) row.scrollLeft += a.left - box.left - 28;
-        else if (a.right > box.right - 4) row.scrollLeft += a.right - box.right + 28;
+        const room = Math.max(28, edge);
+        // (wider than what is free between the two ends: it stands in the middle)
+        if (edge > 28 && a.width > box.width - 2 * edge) row.scrollLeft += (a.left + a.right - box.left - box.right) / 2;
+        else if (a.left < box.left + edge) row.scrollLeft += a.left - box.left - room;
+        else if (a.right > box.right - edge) row.scrollLeft += a.right - box.right + room;
     }
     const sortBarSeen = new WeakSet();
     const sortBarWatch = ('ResizeObserver' in window)
@@ -1458,34 +1462,31 @@ document.addEventListener('DOMContentLoaded', function () {
 	function filterValidators() {
 		// (words that name a pool are no filter for the names of validators, but a validator called the same stays in the list)
 		const words = cvRk && cvRk.bySearch ? splitSearchTerms(searchQuery) : [];
-		if (words.length) filteredValidators = [...validatorsData]; else filterByWords();
+		filteredValidators = words.length ? [...validatorsData] : wordsFound();
 		if (cvRk) { rkCount(); const all = rkEach(); filteredValidators = filteredValidators.filter(v => all.every(c => c.by.get(v.info.vote_pubkey) > 0) || words.some(w => validatorSearchText(v).base.includes(w))); }
 	}
-	function filterByWords() {
+	// The validators that the words of the search name.
+	function wordsFound() {
 		const searchTerms = splitSearchTerms(searchQuery);
-		if (searchTerms.length === 0) {
-			filteredValidators = [...validatorsData];
-			return;
-		}
+		if (searchTerms.length === 0) return [...validatorsData];
 		const poolKeys = latestPoolDefinitions.map(def => (def.group || '').toLowerCase()).filter(Boolean);
 		const isPoolTerm = term => term.length >= 3 && poolKeys.some(key => key.startsWith(term));
 
 		// Every term names a pool ("pool1+pool2"): keep validators present in
 		// all of them (or whose name or key holds the term), as before.
 		if (searchTerms.every(isPoolTerm)) {
-			filteredValidators = validatorsData.filter(v => {
+			return validatorsData.filter(v => {
 				const text = validatorSearchText(v);
 				const groups = getResolvedGroups(v, validatorsPoolDefs);
 				return searchTerms.every(term => text.base.includes(term) || groups.some(pool =>
 					pool.name.toLowerCase().startsWith(term) &&
 					meetsStakeThreshold(pool.active_lamports, pool.activating_lamports)));
 			});
-			return;
 		}
 		// Otherwise every term is a lookup and "+" joins them: any match is
 		// enough, so "name1+name2+key3" works as a watchlist. Lookups cover the
 		// name, keys, client, version and the word "delinquent".
-		filteredValidators = validatorsData.filter(v => {
+		return validatorsData.filter(v => {
 			const text = validatorSearchText(v).full;
 			return searchTerms.some(term => text.includes(term));
 		});
@@ -2605,7 +2606,7 @@ document.addEventListener('DOMContentLoaded', function () {
 		if (validatorsToRender.length === 0) {
 			listContainer.innerHTML = (inactiveHtml
 				? '<div class="validators-no-results cv-no-active"><p>No active validator matches in this epoch.</p></div>'
-				: '<div class="validators-no-results"><i class="fas fa-search"></i><p>No validators found matching your search criteria.</p></div>') + inactiveHtml;
+				: rkNobodyHtml() || '<div class="validators-no-results"><i class="fas fa-search"></i><p>No validators found matching your search criteria.</p></div>') + inactiveHtml;
 			cvFillInactiveChips();
 			return;
 		}
@@ -2872,6 +2873,7 @@ document.addEventListener('DOMContentLoaded', function () {
     let cvRk = null;                // { group, part, epoch, key, d, parts, past, by, bySearch, also }: d = the file with the parts, by = vote -> lamports, bySearch = the words in the search field name it, also = the other conditions, in the same shape
     let cvRkOpen = 0;               // the pools to choose from are unfolded: for the condition 1, 2, 3 or for a new one
     const RK_MAX = 3;               // (more of them no row could show)
+    const RK_FLAT = 16;             // (as many to choose from stand in one block, more of them by category)
     const rkNew = (group, part) => ({ group, part: part || '', want: part || '', epoch: null, d: null, parts: [], by: new Map(), also: [] });
     const rkEach = () => (cvRk ? [cvRk].concat(cvRk.also) : []);
     const rkList = list => { if (!list.length) return null; list.forEach(c => { c.also = []; }); list[0].also = list.slice(1); return list[0]; };
@@ -2881,6 +2883,7 @@ document.addEventListener('DOMContentLoaded', function () {
     const rkAsked = p => (/^[A-Z0-9_]{2,40}$/.test(p.get('from') || '') ? [rkNew(p.get('from'), p.get('part'))].concat(rkRead(p.get('also'))) : []);
     const rkHref = list => '/?tab=validators&from=' + encodeURIComponent(list[0].group) + (list[0].part ? '&part=' + encodeURIComponent(list[0].part) : '') + (list.length > 1 ? '&also=' + rkAddress(list.slice(1)) : '');
     let cvRkAll = false;            // ... all of them
+    let cvRkOut = false;            // ... and those that do not stake with the validators that are left
     const RK_FIRST = ['SFDP_STAKE', 'JITO_POOL', 'VAULT_POOL', 'JPOOL_POOL', 'JAG_POOL', 'BLAZESTAKE', 'MARINADE', 'MAR_SELECT', 'PHASE_POOL', 'DYNO_POOL', 'SHINOBI_POOL', 'FIREDANCER', 'STKE_POOL', 'DEFIN_POOL', 'STAR_POOL', 'LAYER33_POOL'];
     const rkFiles = new Map();
     const rkEpoch = () => Number((document.getElementById('epoch-select') || {}).value) || Number(latestEpochNumber);
@@ -2915,7 +2918,7 @@ document.addEventListener('DOMContentLoaded', function () {
     const rkOwner = group => (cvOwners.has(group) ? group : cvOwnerByGroup.get(group) || '');
     // (one of several rows of an owner says which one it is)
     const rkName = group => (cvOwnerByGroup.has(group) ? cvPartLabel(group) + ', ' + rkTitle(rkOwner(group)) : rkTitle(group));
-    const rkWords = c => (rkPart(c) ? rkPart(c).label + ', ' + rkTitle(c.group) : 'Stake from ' + rkName(c.group));
+    const rkWords = c => (rkPart(c) ? rkPart(c).label + ', ' + rkTitle(c.group) : isRest(c.group) ? 'Stake without a known owner' : 'Stake from ' + rkName(c.group));
     const rkLogo = c => (c.part ? kindMark(c.group, { key: c.part === KIND_OVER ? '' : c.part, over: c.part === KIND_OVER || c.part === 'leaving', fresh: false }) : cvSourceLogoMini(cvTlSource(c.group), 96));
     // What every validator has of each of them in the epoch on the page.
     function rkCount() {
@@ -2954,14 +2957,23 @@ document.addEventListener('DOMContentLoaded', function () {
         updateSortButtons(stale, epoch);
         setUrlState({ tab: 'validators', epoch: Number(epoch) === Number(latestEpochNumber) ? 'latest' : epoch, search: searchQuery || null });
     }
+    function rkNoWords() {
+        searchQuery = '';
+        const input = document.querySelector('.validators-search-input');
+        if (input) { input.value = ''; const box = input.closest('.validators-search-container'); if (box) box.classList.remove('has-value'); }
+    }
+    // The validators that are left by everything else that was chosen, the words of the search and the other conditions: null = all of them.
+    function rkLeft(at) {
+        const others = rkEach().filter((c, i) => i !== at && !c.wait), words = searchQuery.trim() && !(cvRk && cvRk.bySearch) ? wordsFound() : [];
+        const left = (words.length ? words : validatorsData).filter(v => others.every(c => c.by.get(v.info.vote_pubkey) > 0));
+        return left.length && left.length < validatorsData.length ? left : null;
+    }
     // One condition is chosen, changed or taken away (group = ''); at = which one, 0 = the first.
-    function rkSet(group, part, at) {
-        // (words that name a pool have done their work once a button is pressed)
-        if ((cvRk && cvRk.bySearch) || rkGuess(searchQuery).length) {
-            searchQuery = '';
-            const input = document.querySelector('.validators-search-input');
-            if (input) { input.value = ''; const box = input.closest('.validators-search-container'); if (box) box.classList.remove('has-value'); }
-        }
+    // step = who is chosen is a step of its own, so Back takes it away again.
+    function rkSet(group, part, at, step) {
+        const asked = () => rkAddress(rkEach()) + ' ' + searchQuery, before = asked();
+        // (words that name this pool have done their work, and so have words that name no validator; the others stay and go on choosing)
+        if (searchQuery && ((cvRk && cvRk.bySearch) || (group && (rkGuess(searchQuery).some(x => x.group === group || rkOwner(x.group) === (rkOwner(group) || group)) || !wordsFound().length)))) rkNoWords();
         const all = rkEach();
         const i = Math.min(at || 0, all.length);
         if (!group) all.splice(i, 1);
@@ -2971,8 +2983,10 @@ document.addEventListener('DOMContentLoaded', function () {
         cvRk = rkList(all.filter((c, n) => !all.slice(0, n).some(x => x.group === c.group && x.part === c.part)));     // (the same twice says nothing)
         if (cvRk) cvRk.bySearch = false;
         cvRkOpen = 0;
+        cvRkOut = false;
         if (!cvRk || !was || !i) { validatorsSortMode = cvRk ? 'from' : 'active-stake'; validatorsSortAsc = false; }
         validatorsVisibleCount = firstRows();
+        if (step && asked() !== before) cvPush(window.location.href);
         rkAgain();
     }
     // Words in the search field that name a pool or a part of its stake: "vault",
@@ -3021,24 +3035,24 @@ document.addEventListener('DOMContentLoaded', function () {
     }
     // What a row has of each part of the chosen pool.
     const rkPartsRow = v => { const parts = cvRk && cvRk.d ? pwListParts(cvRk) : []; return parts.length > 1 ? cvPartsHtml(parts, v, cvRk.part) : ''; };
-    // The pools to choose from: the programs that give stake first, then every other one by its stake.
-    // An owner with several rows of the registry is one of them, with its rows as parts.
-    function rkGroups() {
+    // The pools to choose from: the programs that give stake first, then every other one by its stake, the rest without a known owner last.
+    // An owner with several rows of the registry is one of them, with its rows as parts. list = the validators they are counted with.
+    function rkGroups(list) {
         const sums = new Map();
         const add = (name, sol) => { const x = sums.get(name) || [0, 0]; sums.set(name, [x[0] + sol, x[1] + 1]); };
-        validatorsData.forEach(v => {
-            const own = new Map();
-            getResolvedGroups(v, validatorsPoolDefs).forEach(g => {
-                if (!meetsStakeThreshold(g.active_lamports, 0)) return;
-                add(g.name, g.active_lamports);
-                const key = cvOwnerByGroup.get(g.name);
-                if (key) own.set(key, (own.get(key) || 0) + g.active_lamports);
+        // (counted as they are found when one of them is chosen: stake that only begins to come counts as well)
+        const has = g => g && meetsStakeThreshold(g.active_lamports, g.activating_lamports);
+        (list || validatorsData).forEach(v => {
+            const groups = getResolvedGroups(v, validatorsPoolDefs), own = new Set();
+            groups.filter(has).forEach(g => {
+                add(g.name, g.active_lamports || 0);
+                if (cvOwnerByGroup.has(g.name)) own.add(cvOwnerByGroup.get(g.name));
             });
-            own.forEach((sol, key) => add(key, sol));
+            own.forEach(key => { const g = cvPickGroup(groups, key); if (has(g)) add(key, g.active_lamports || 0); });
         });
-        const at = g => { const i = Math.min(...cvMembers(g).map(x => { const n = RK_FIRST.indexOf(x); return n < 0 ? 99 : n; })); return i; };
+        const at = g => (isRest(g) ? 100 : Math.min(...cvMembers(g).map(x => { const n = RK_FIRST.indexOf(x); return n < 0 ? 99 : n; })));
         const row = group => { const [lamports, n] = sums.get(group) || [0, 0]; return { group, lamports, n }; };
-        return Array.from(sums.keys()).filter(g => !isRest(g) && !cvOwnerByGroup.has(g))
+        return Array.from(sums.keys()).filter(g => !cvOwnerByGroup.has(g))
             .map(g => ({ ...row(g), first: at(g) < 99, parts: cvOwners.has(g) ? cvMembers(g).filter(x => sums.has(x)).map(row).sort((a, b) => b.lamports - a.lamports) : [] }))
             .sort((a, b) => at(a.group) - at(b.group) || b.lamports - a.lamports);
     }
@@ -3049,30 +3063,69 @@ document.addEventListener('DOMContentLoaded', function () {
         const out = [];
         rkGroups().forEach(x => {
             const title = rkTitle(x.group);
-            if (hit(title + ' ' + x.group + ' ' + ((cvDefOf(x.group) || {}).long_name || ''))) out.push({ ...x, part: '', label: title });
+            if (hit(title + ' ' + x.group + ' ' + ((cvDefOf(x.group) || {}).long_name || '') + (isRest(x.group) ? ' unknown no known owner' : ''))) out.push({ ...x, part: '', label: title });
             x.parts.forEach(p => { if (hit(cvPartLabel(p.group) + ' ' + title + ' ' + p.group)) out.push({ ...p, part: '', label: cvPartLabel(p.group) + ', ' + title }); });
             [x].concat(x.parts).forEach(g => Object.entries(RK_NAMES[g.group] || {}).forEach(([part, name]) => { if (hit(name + ' ' + rkTitle(g.group))) out.push({ group: g.group, part, label: name + ', ' + rkTitle(g.group) }); }));
         });
         return out;
     }
     const rkChip = (attr, on, inner) => '<button type="button" class="cv-rk-chip' + (on ? ' is-on' : '') + '" ' + attr + ' aria-pressed="' + on + '">' + inner + '</button>';
-    const rkPoolChip = (x, on) => rkChip('data-rk-group="' + escapeHtml(x.group) + '"' + (x.part ? ' data-rk-of="' + escapeHtml(x.part) + '"' : '') + (x.n ? ' data-cv-tip="' + escapeHtml(cvTlShort(x.lamports) + ' SOL, ' + formatNumber(x.n, 0) + (x.n === 1 ? ' validator' : ' validators')) + '"' : ''), on,
-        (x.part ? cvPartMark(x.group, x.part) : cvOwnerByGroup.has(x.group) ? cvMark(x.group, { paint: cvPartPaint(x.group) }) : cvSourceLogoMini(cvTlSource(x.group), 96)) + '<span>' + escapeHtml(x.label || rkTitle(x.group)) + '</span>');
+    // (few = the validators that are left: how many of them have it, pale when nobody has)
+    const rkPoolChip = (x, on, few) => rkChip('data-rk-group="' + escapeHtml(x.group) + '"' + (x.part ? ' data-rk-of="' + escapeHtml(x.part) + '"' : '') + (few && x.none ? ' data-none="1"' : '') +
+        (few && x.none ? ' data-cv-tip="Nothing with ' + (few.length === 1 ? 'this validator' : 'these ' + formatNumber(few.length, 0) + ' validators') + '"' : x.n ? ' data-cv-tip="' + escapeHtml(cvTlShort(x.lamports) + ' SOL, ' + formatNumber(x.n, 0) + (x.n === 1 ? ' validator' : ' validators') + (few && few.length > 1 ? ' of these ' + formatNumber(few.length, 0) : '')) + '"' : ''), on,
+        (x.part ? rkLogo(x) : cvOwnerByGroup.has(x.group) ? cvMark(x.group, { paint: cvPartPaint(x.group) }) : cvSourceLogoMini(cvTlSource(x.group), 96)) + '<span>' + escapeHtml(x.label || rkTitle(x.group)) + '</span>' + (few && few.length > 1 && x.n && !x.none ? '<i class="n">' + formatNumber(x.n, 0) + '</i>' : ''));
+    // Of whose stake one part is chosen: its other parts, for who has both. By the pool: [[name, parts], ...].
+    function rkKin(few, at) {
+        const others = rkEach().filter((c, i) => i !== at && !c.wait), out = new Map();
+        others.forEach(c => {
+            const owner = rkOwner(c.group), name = rkTitle(owner || c.group);
+            const row = g => v => { const x = cvPickGroup(getResolvedGroups(v, validatorsPoolDefs), g); return x && meetsStakeThreshold(x.active_lamports, x.activating_lamports) ? Math.max(1, x.active_lamports || 0) : 0; };
+            const list = c.part ? pwListParts(c).map(p => ({ group: c.group, part: p.key, label: p.label, of: p.of })) : owner && c.group !== owner ? cvMembers(owner).map(g => ({ group: g, part: '', label: cvPartLabel(g), of: row(g) })) : [];
+            const got = list.filter(x => !others.some(o => o.group === x.group && o.part === x.part)).map(x => { const have = few.map(x.of).filter(n => n > 0); return { ...x, n: have.length, lamports: have.reduce((a, n) => a + n, 0) }; }).filter(x => x.n);
+            if (got.length && !out.has(name)) out.set(name, got.sort((a, b) => b.n - a.n || b.lamports - a.lamports));
+        });
+        return Array.from(out);
+    }
     // The list under the field: the programs first, all of them by category, or what the words name.
-    function rkFoundHtml(now, text) {
-        const on = x => now === x.group || (!!now && rkOwner(now) === x.group);
+    // With something chosen before, only those that stake with the validators that are left; the others are one press away.
+    function rkFoundHtml(now, text, at) {
+        const on = x => now === x.group || (!!now && rkOwner(now) === x.group), few = rkLeft(at);
+        const cat = (title, rows, more, cls) => '<div class="cv-rk-cat' + (cls || '') + '"><span class="t">' + escapeHtml(title) + '</span><div class="cv-rk-pools">' + rows.map(x => rkPoolChip(x, on(x), few)).join('') + (more || '') + '</div></div>';
+        const byKind = rows => {
+            const by = new Map();
+            rows.forEach(x => { const c = cvOwners.has(x.group) ? cvOwners.get(x.group).category : kindOf(cvDefOf(x.group) || { group: x.group }); by.set(c, (by.get(c) || []).concat(x)); });
+            const order = (categoryOrder.length ? categoryOrder : buildCategoryOrderFrom(latestPoolDefinitions)).concat(Array.from(by.keys())).filter((c, i, a) => c !== 'OTHER' && by.has(c) && a.indexOf(c) === i).concat(by.has('OTHER') ? 'OTHER' : []);
+            return order.map(c => cat(c === 'OTHER' ? 'No known owner' : categoryName(c), by.get(c).slice().sort((a, b) => (few ? b.n - a.n : 0) || b.lamports - a.lamports))).join('');
+        };
+        const button = (attr, words) => '<button type="button" class="cv-rk-chip is-more" ' + attr + '="1">' + words + '</button>';
         if (String(text || '').trim()) {
-            const got = rkFind(text), some = got.slice(0, 30);
-            return some.length ? '<div class="cv-rk-pools">' + some.map(x => rkPoolChip(x, false)).join('') + (got.length > some.length ? '<span class="cv-rk-lead">and ' + (got.length - some.length) + ' more, go on typing</span>' : '') + '</div>' : '<p class="cv-rk-none">Nothing by this name gives stake in this epoch</p>';
+            const have = few && new Map(rkGroups(few).reduce((a, x) => a.concat(x, x.parts), []).map(x => [x.group, x]));
+            const got = rkFind(text).map(x => (!few ? x : { ...x, n: 0, ...(x.part ? {} : have.get(x.group) || {}), part: x.part, label: x.label, none: !have.has(x.group) })).sort((a, b) => !!a.none - !!b.none), some = got.slice(0, 30);
+            return some.length ? '<div class="cv-rk-pools">' + some.map(x => rkPoolChip(x, false, few)).join('') + (got.length > some.length ? '<span class="cv-rk-lead">and ' + (got.length - some.length) + ' more, go on typing</span>' : '') + '</div>' : '<p class="cv-rk-none">Nothing by this name gives stake in this epoch</p>';
         }
-        const list = rkGroups(), first = list.filter(x => x.first);
-        const cat = (title, rows) => '<div class="cv-rk-cat"><span class="t">' + escapeHtml(title) + '</span><div class="cv-rk-pools">' + rows.map(x => rkPoolChip(x, on(x))).join('') + '</div></div>';
-        const more = '<button type="button" class="cv-rk-chip is-more" data-rk-all="1">' + (cvRkAll ? 'Show less' : 'All ' + list.length + ' pools and holders') + '</button>';
-        if (!cvRkAll && first.length > 3) return cat('Programs that give stake', first).replace(/<\/div><\/div>$/, more + '</div></div>');
-        const by = new Map();
-        list.forEach(x => { const c = cvOwners.has(x.group) ? cvOwners.get(x.group).category : kindOf(cvDefOf(x.group) || { group: x.group }); by.set(c, (by.get(c) || []).concat(x)); });
-        const order = (categoryOrder.length ? categoryOrder : buildCategoryOrderFrom(latestPoolDefinitions)).filter(c => by.has(c));
-        return order.concat(Array.from(by.keys()).filter(c => order.indexOf(c) < 0)).map(c => cat(categoryName(c), by.get(c).slice().sort((a, b) => b.lamports - a.lamports))).join('') + (first.length > 3 ? more : '');
+        const all = rkGroups();
+        if (few) {
+            // (what is chosen already is nobody else; another part of it is found by its name)
+            const told = new Set(rkEach().filter((c, i) => i !== at).map(c => rkOwner(c.group) || c.group)), mine = rkGroups(few).filter(x => !told.has(x.group)), has = new Set(mine.map(x => x.group).concat(Array.from(told)));
+            const out = all.filter(x => !has.has(x.group)).map(x => ({ ...x, none: true })), one = few.length === 1;
+            return '<p class="cv-rk-who">Who ' + (at ? 'else ' : '') + 'stakes with ' + (one ? 'this validator' : 'these ' + formatNumber(few.length, 0) + ' validators') + '</p>' +
+                (mine.length > RK_FLAT ? byKind(mine) : '<div class="cv-rk-pools">' + mine.sort((a, b) => isRest(a.group) - isRest(b.group) || b.n - a.n || b.lamports - a.lamports).map(x => rkPoolChip(x, on(x), few)).join('') + '</div>') +
+                rkKin(few, at).map(([name, parts]) => cat('Another part of ' + name, parts, '', ' is-kin')).join('') +
+                (out.length && cvRkOut ? cat('Not with ' + (one ? 'it' : 'them'), out) : '') +
+                (out.length ? button('data-rk-out', cvRkOut ? 'Show less' : 'Show ' + formatNumber(out.length, 0) + ' more that do not stake with ' + (one ? 'it' : 'them')) : '');
+        }
+        const named = all.filter(x => !isRest(x.group)), first = named.filter(x => x.first);
+        const more = button('data-rk-all', cvRkAll ? 'Show less' : 'All ' + named.length + ' pools and holders');
+        if (!cvRkAll && first.length > 3) return cat('Programs that give stake', first, more) + (all.length > named.length ? cat('No known owner', all.filter(x => isRest(x.group))) : '');
+        return byKind(all) + (first.length > 3 ? more : '');
+    }
+    // Nobody has all that was chosen: what it was, and the two ways on.
+    function rkNobodyHtml() {
+        const all = rkEach(), last = all.length - 1, c = all[last], words = cvRk && !cvRk.bySearch ? searchQuery.trim() : '';
+        if (!c || all.some(x => x.wait)) return '';
+        const name = x => (rkPart(x) ? rkPart(x).label + ', ' + rkTitle(x.group) : isRest(x.group) ? 'somebody unknown' : rkName(x.group));
+        return '<div class="validators-no-results cv-rk-nobody"><p>No validator ' + (words ? 'found by "' + escapeHtml(words) + '" ' : '') + 'has stake from ' + all.map(x => '<b>' + escapeHtml(name(x)) + '</b>').join(' and from ') + ' in epoch ' + rkEpoch() + '</p>' +
+            (last || words ? '<div class="cv-rk-pools" data-rk-at="' + last + '">' + rkChip('data-rk-only="1"', false, rkLogo(c) + '<span>All with ' + escapeHtml(name(c)) + '</span>') + rkChip('data-rk-clear="1"', false, '<i class="fas fa-xmark" aria-hidden="true"></i><span>Without ' + escapeHtml(name(c)) + '</span>') + '</div>' : '') + '</div>';
     }
     function rkRender() {
         const box = document.getElementById('validators-rk');
@@ -3085,7 +3138,7 @@ document.addEventListener('DOMContentLoaded', function () {
         const pools = at => '<div class="cv-rk-box" data-rk-at="' + at + '"><div class="cv-rk-find">' + (at ? '<span class="cv-rk-lead">and also stake from</span>' : '') +
             '<label class="cv-rk-search"><i class="fas fa-magnifying-glass" aria-hidden="true"></i><input type="text" data-rk-find="' + (at + 1) + '" placeholder="Find a pool or a holder" aria-label="Find a pool, an exchange or a holder" autocomplete="off" autocapitalize="off" spellcheck="false" value="' + escapeHtml(words) + '"></label>' +
             '<button type="button" class="cv-rk-shut" data-rk-open="' + (at + 1) + '" aria-label="Close"><i class="fas fa-xmark" aria-hidden="true"></i></button></div>' +
-            '<div class="cv-rk-found">' + rkFoundHtml(all[at] ? all[at].group : '', words) + '</div></div>';
+            '<div class="cv-rk-found">' + rkFoundHtml(all[at] ? all[at].group : '', words, at) + '</div></div>';
         // One condition, one line: the pool, the parts of its stake, the way out of it.
         const line = (c, i) => {
             const parts = c.d ? pwListParts(c) : [];
@@ -3095,7 +3148,6 @@ document.addEventListener('DOMContentLoaded', function () {
                 '<button type="button" class="cv-rk-chip is-pool" data-rk-open="' + (i + 1) + '" aria-label="' + escapeHtml(rkTitle(name)) + ', choose another pool">' + cvSourceLogoMini(cvTlSource(name), 96) + '<span>' + escapeHtml(rkTitle(name)) + '</span><i class="fas fa-chevron-down" aria-hidden="true"></i></button>' +
                 (rows.length > 1 ? '<span class="cv-rk-slide"><span class="cv-rk-parts" data-cv-scroll="x" role="group" aria-label="Which of its stakes">' + chip('data-rk-group="' + escapeHtml(owner) + '"', c.group === owner, 'All of it') + rows.map(g => chip('data-rk-group="' + escapeHtml(g) + '"', c.group === g, cvMark(g, { paint: cvPartPaint(g) }) + escapeHtml(cvPartLabel(g)))).join('') + '</span>' + scrollArrowsHtml('x') + '</span>' : '') +
                 (parts.length > 1 ? '<span class="cv-rk-slide"><span class="cv-rk-parts" data-cv-scroll="x" role="group" aria-label="Which part of its stake">' + chip('data-rk-part=""', !c.part, 'All of it') + parts.map(x => chip('data-rk-part="' + escapeHtml(x.key) + '"', c.part === x.key, x.mark + escapeHtml(x.label))).join('') + '</span>' + scrollArrowsHtml('x') + '</span>' : '') +
-                (i === all.length - 1 && all.length < RK_MAX && !cvRkOpen ? '<button type="button" class="cv-rk-chip is-more" data-rk-open="' + (all.length + 1) + '" data-cv-tip="Only the validators that have another stake as well"><i class="fas fa-plus" aria-hidden="true"></i>and also</button>' : '') +
                 '<button type="button" class="cv-rk-x" data-rk-clear="1" aria-label="' + (all.length > 1 ? 'Take ' + escapeHtml(rkWords(c)) + ' out of the search' : 'Back to all validators') + '"><i class="fas fa-xmark" aria-hidden="true"></i></button></div>';
         };
         const guess = cvRk || cvRkOpen ? [] : rkGuess(searchQuery).slice(0, 8);
@@ -3104,23 +3156,28 @@ document.addEventListener('DOMContentLoaded', function () {
         const by = c => (c.part === KIND_OVER ? 'against the targets of epoch ' : PW_FILES[c.group] === 'jito' || rkPart(c).kind === 'chain' ? 'by the chain in epoch ' : 'by the targets of epoch ') + c.d.epoch;
         const named = all.filter(rkPart);
         const said = cvRk && cvRk.wait ? '' : !named.length ? 'Active stake on the chain' + (cvRk && pwListParts(cvRk).length > 1 && all.length < 2 ? ', choose a part of it above' : '') + '. ' : all.length < 2 ? (cvRk.part === KIND_OVER ? 'Stake that is there and has no target now: the pool has not taken it back yet. ' : how && how.what ? escapeHtml(how.what) + ' ' : '') + by(cvRk).replace(/^[ab]/, x => x.toUpperCase()) + '. '
-            : 'In the order of the first one. Parts of a stake count ' + Array.from(new Set(named.map(by))).join(', or ') + '. ';
-        const whole = all.map(c => '<a data-cv-nav href="' + escapeHtml(poolHref(c.group, rkEpoch()) + (rkPart(c) ? '&part=' + encodeURIComponent(c.part) : '')) + '">' + escapeHtml(rkTitle(c.group)) + ', the whole page</a>').filter((x, i, a) => a.indexOf(x) === i).join(' ');
+            : 'In the order of the first one, the parts ' + Array.from(new Set(named.map(by))).join(', or ') + '. ';
+        const pages = all.map(c => [poolHref(c.group, rkEpoch()) + (rkPart(c) ? '&part=' + encodeURIComponent(c.part) : ''), rkTitle(c.group)]).filter((x, i, a) => a.findIndex(y => y[0] === x[0]) === i);
+        const whole = (pages.length > 1 ? 'Whole pages: ' : '') + pages.map(([href, name]) => '<a data-cv-nav href="' + escapeHtml(href) + '">' + escapeHtml(name) + (pages.length > 1 ? '' : ', the whole page') + '</a>').join(', ');
+        // (under the conditions, on a line of its own: one more of them, and what the order and the numbers mean)
+        const more = cvRk && all.length < RK_MAX && !cvRkOpen ? '<button type="button" class="cv-rk-chip is-more" data-rk-open="' + (all.length + 1) + '" data-cv-tip="Only the validators that have another stake as well"><i class="fas fa-plus" aria-hidden="true"></i>and also</button>' : '';
+        const foot = cvRk && !cvRkOpen ? '<div class="cv-rk-foot">' + more + '<p class="cv-rk-say">' + said + whole + '</p></div>' : '';
         const at = Array.from(box.querySelectorAll('.cv-rk-parts')).map(x => x.scrollLeft);
-        box.innerHTML = all.map((c, i) => (cvRkOpen === i + 1 ? pools(i) : line(c, i))).join('') + (cvRkOpen > all.length ? pools(all.length) : '') + (cvRk && cvRkOpen !== 1 ? '<p class="cv-rk-say">' + said + whole + '</p>' : '') +
+        box.classList.toggle('is-set', !!(cvRk || cvRkOpen));
+        box.innerHTML = all.map((c, i) => (cvRkOpen === i + 1 ? pools(i) : line(c, i))).join('') + (cvRkOpen > all.length ? pools(all.length) : '') + foot +
             (guess.length ? '<div class="cv-rk-pools"><span class="cv-rk-lead">Stake from</span>' + guess.map(x => rkPoolChip(x, false)).join('') + '</div>' : '');
         const field = box.querySelector('[data-rk-find]');
         if (field && held) { field.focus({ preventScroll: true }); field.setSelectionRange(words.length, words.length); }
         // (on a phone the parts are a row that moves sideways: the chosen one stays in sight)
-        box.querySelectorAll('.cv-rk-parts').forEach((x, i) => { x.scrollLeft = at[i] || 0; scrollIntoRow(x, x.querySelector('.is-on')); scrollHint(x); });
+        box.querySelectorAll('.cv-rk-parts').forEach((x, i) => { x.scrollLeft = at[i] || 0; scrollIntoRow(x, x.querySelector('.is-on'), 66); scrollHint(x); });
         if (cvRk && cvRk.part && !Object.keys(cvHow).length) cvLoadHow().then(() => { if (Object.keys(cvHow).length) rkRender(); });
     }
     document.addEventListener('input', (e) => {
         const field = e.target && e.target.matches && e.target.matches('[data-rk-find]') ? e.target : null;
         const box = field && field.closest('.cv-rk-box');
         if (!box) return;
-        const c = rkEach()[Number(box.getAttribute('data-rk-at'))];
-        box.querySelector('.cv-rk-found').innerHTML = rkFoundHtml(c ? c.group : '', field.value);
+        const at = Number(box.getAttribute('data-rk-at')), c = rkEach()[at];
+        box.querySelector('.cv-rk-found').innerHTML = rkFoundHtml(c ? c.group : '', field.value, at);
     });
     document.addEventListener('keydown', (e) => {
         const field = e.target && e.target.matches && e.target.matches('[data-rk-find]') ? e.target : null;
@@ -3130,7 +3187,7 @@ document.addEventListener('DOMContentLoaded', function () {
         if (b) b.click();
     });
     document.addEventListener('click', (e) => {
-        const b = e.target && e.target.closest ? e.target.closest('[data-rk-open],[data-rk-group],[data-rk-part],[data-rk-clear],[data-rk-all]') : null;
+        const b = e.target && e.target.closest ? e.target.closest('[data-rk-open],[data-rk-group],[data-rk-part],[data-rk-clear],[data-rk-only],[data-rk-all],[data-rk-out]') : null;
         if (!b) return;
         const line = b.closest('[data-rk-at]');
         const at = line ? Number(line.getAttribute('data-rk-at')) : 0;
@@ -3138,14 +3195,20 @@ document.addEventListener('DOMContentLoaded', function () {
         if (b.hasAttribute('data-rk-open')) {
             const n = Number(b.getAttribute('data-rk-open'));
             cvRkOpen = cvRkOpen === n ? 0 : n;
+            cvRkOut = false;
             updateSortButtons(document.getElementById('epoch-stale-pill')?.style.display !== 'none', document.getElementById('epoch-select')?.value);
             // (on a computer the field waits for words at once; on a phone the keyboard would cover the list)
             const field = cvRkOpen && document.querySelector('[data-rk-find]');
             if (field && (e.detail === 0 || (window.matchMedia && window.matchMedia('(hover: hover)').matches))) field.focus({ preventScroll: true });
         } else if (b.hasAttribute('data-rk-all')) { cvRkAll = !cvRkAll; rkRender(); }
-        else if (b.hasAttribute('data-rk-clear')) rkSet('', '', at);
-        else if (b.hasAttribute('data-rk-group')) rkSet(b.getAttribute('data-rk-group'), b.getAttribute('data-rk-of') || '', at);
-        else rkSet(rkEach()[at].group, b.getAttribute('data-rk-part'), at);
+        else if (b.hasAttribute('data-rk-out')) { cvRkOut = !cvRkOut; rkRender(); }
+        else if (b.hasAttribute('data-rk-part')) rkSet(rkEach()[at].group, b.getAttribute('data-rk-part'), at);
+        else {
+            const c = rkEach()[at];
+            if (b.hasAttribute('data-rk-only')) { rkNoWords(); cvRk = null; rkSet(c.group, c.part, 0, true); }
+            else if (b.hasAttribute('data-rk-clear')) rkSet('', '', at, true);
+            else rkSet(b.getAttribute('data-rk-group'), b.getAttribute('data-rk-of') || '', at, true);
+        }
         const back = find && document.querySelector(find);
         if (back) back.focus({ preventScroll: true });
     });
@@ -3197,12 +3260,13 @@ document.addEventListener('DOMContentLoaded', function () {
         
         validatorsVisibleCount = firstRows();
         
+        // (first the numbers, then the panel: it shows the parts of a pool that is known already)
+        filterValidators();
+        sortValidators();
         updateSortButtons(
             document.getElementById('epoch-stale-pill')?.style.display !== 'none', 
             document.getElementById('epoch-select')?.value
         );
-        filterValidators();
-        sortValidators();
         updateValidatorStats(
             document.getElementById('epoch-stale-pill')?.style.display !== 'none', 
             document.getElementById('epoch-select')?.value
@@ -5592,13 +5656,16 @@ document.addEventListener('DOMContentLoaded', function () {
         return words.length > 1 && words.every(w => text.includes(w)) ? 1 : 0;
     }
     const findRateKey = (key, q) => (q.length < 4 || !key ? 0 : (key.toLowerCase() === q ? 5 : (key.toLowerCase().startsWith(q) ? 4 : (q.length >= 6 && key.toLowerCase().includes(q) ? 2 : 0))));
+    // (wallets that manage the stake of a staker and do not own it, so the registry does not have them)
+    const FIND_KEYS = { UPBIT: ['8XmdpcJwcqyoezXDbnmMRoxtdfAqkbSxfZbyvXwKnn76'] };
     function findPools(q) {
         const last = poolsLast ? poolsLast.aggregatedData || {} : {};
         const last2 = { ...last };
         const groups = new Map();
         latestPoolDefinitions.forEach(d => {
-            if (!d.group || d.group === 'OTHER') return;
-            if (!groups.has(d.group)) groups.set(d.group, { name: d.group, definition: d, category: kindOf(d), texts: new Set(), keys: [] });
+            if (!d.group) return;
+            if (isRest(d.group)) { groups.set(d.group, { name: d.group, definition: d, category: 'OTHER', texts: new Set(['other stakes', 'unknown owner', 'no known owner', 'without a known owner']), keys: [] }); return; }
+            if (!groups.has(d.group)) groups.set(d.group, { name: d.group, definition: d, category: kindOf(d), texts: new Set(), keys: (FIND_KEYS[d.group] || []).slice() });
             const g = groups.get(d.group);
             [d.long_name, d.short_name].forEach(t => { if (cleanText(t)) g.texts.add(findNorm(cleanText(t).replace(/_/g, ' '))); });
             if (d.public_key) g.keys.push(d.public_key);
@@ -8296,7 +8363,8 @@ document.addEventListener('DOMContentLoaded', function () {
         cvCardOrder = null;
         cvPoolFilter = null;
         cvVdShowView();
-        if (fresh) window.scrollTo({ top: 0 });
+        // (at once: the site scrolls smoothly by default, and a page that fills while it scrolls stops half way)
+        if (fresh) window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
         const liveRow = cvFindLiveRow(key);
         const wanted = cvVdEpochFromUrl();
         let vote = liveRow ? liveRow.info.vote_pubkey : key;
@@ -11540,7 +11608,8 @@ document.addEventListener('DOMContentLoaded', function () {
         line.innerHTML = '';
         // (an owner: the moves of all its programs, each row names the program)
         cvPoolMoves = { group, data: null, net: cvOwners.has(group), st: cvMovesState(4) };
-        if (isRest(group)) return;
+        // (the rest has no moves by name, and an address can still lead to its validators)
+        if (isRest(group)) { setTimeout(() => cvOpenBlock(document.getElementById('pool-detail-view')), 300); return; }
         const mine = cvPoolMoves;
         Promise.all(cvMembers(group).map(g => cvLoadMoves('by-group/' + encodeURIComponent(g)))).then(files => {
             const good = files.filter(Boolean);
@@ -12601,16 +12670,15 @@ document.addEventListener('DOMContentLoaded', function () {
             '<span style="--h:' + (stake / top).toFixed(3) + '"><b>' + shortSol(lamportsToSol(stake)).replace(/\.0(?=[MK])/, '') + '</b><i></i><em>' + pgNum(bond) + ' SOL</em><small>' + pgNum(cost) + '</small></span>').join('') +
             '</div><small>Below each bond: what this stake would have cost, in SOL per epoch.</small></div>';
     }
-    // The seats of the Jito pool that are in force. A record counts who passed the rules (of): all of them
-    // had a seat while there were 400, since the selection of epoch 1130 there are fewer seats than that.
-    const jitoSeats = (rec, a) => Math.min(rec.of || 0, rec.seats || (a && a.epoch > 1130 ? a.seats : !a && rec.epoch > 1130 ? 250 : 0) || rec.of || 0);
+    // The seats of the Jito pool that are in force. A record counts who passed the rules (of): all of them have one while there are more seats than that.
+    const jitoSeats = rec => Math.min(rec.of || 0, rec.seats || rec.of || 0);
     const PG_CARDS = {
         jito: (r) => {
             const rec = r.rec;
             const seat = rec.state === 'in';
             const directed = (rec.parts || []).some(p => p.key === 'directed' && p.lamports > 0);
             const a = r.live ? rec.ahead : null;
-            const seats = jitoSeats(rec, a);
+            const seats = jitoSeats(rec);
             const out = { pill: seat ? ['good', 'Seat ' + rec.rank + ' of ' + seats] : ['mute', 'No seat'],
                 plan: seat && rec.target > 0 ? (directed ? 'directed stake ' : 'equal share ') + shortSol(lamportsToSol(rec.target)) : '', next: '', ahead: null };
             // (what lies with a validator without a seat goes back in small steps)
